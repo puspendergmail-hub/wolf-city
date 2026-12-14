@@ -1,9 +1,11 @@
 // Wolf City - open world test (map v2)
 // Big map with mountains, sea, roads, buildings, collisions, breakable lamps,
 // car damage (dents + smoke), drift, minimap and houses to buy.
-(function () {
+(async function () {
   "use strict";
   const W = window.WC_WORLD;
+  function stage(msg) { setMsg(msg); return new Promise(function (r) { setTimeout(r, 30); }); }
+  await stage("Engine start...");
   const params = new URLSearchParams(location.search);
 
   // ---------- Save ----------
@@ -75,6 +77,7 @@
   }
 
   // ---------- Terrain (chunks) ----------
+  await stage("Zameen ban rahi hai...");
   const CH = 300;                         // chunk size in metres
   const CHN = W.SIZE / CH;                // chunks per side
   const CELLS = CH / W.CELL;              // grid cells per chunk
@@ -138,6 +141,7 @@
   }
 
   // ---------- Water ----------
+  await stage("Paani...");
   const water = BABYLON.MeshBuilder.CreateGround("water", { width: 6000, height: 6000 }, scene);
   water.position.y = W.WATER;
   const waterMat = pbr("waterMat", new BABYLON.Color3(0.05, 0.18, 0.25), 0.08, 0.0);
@@ -145,6 +149,7 @@
   water.material = waterMat;
 
   // ---------- Roads ----------
+  await stage("Sadkein...");
   function roadTex(name, centreYellow) {
     return noiseTex(name, 512, [56, 56, 58], 24, function (ctx, s) {
       ctx.fillStyle = "#e6e6e6";
@@ -226,6 +231,7 @@
   });
 
   // ---------- Sidewalks / blocks ----------
+  await stage("Footpath...");
   const walkMat = pbr("walk", new BABYLON.Color3(1, 1, 1), 0.9);
   walkMat.albedoTexture = noiseTex("concrete", 256, [150, 147, 140], 20, function (ctx, s) {
     ctx.strokeStyle = "rgba(70,70,70,.45)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, s, s);
@@ -283,6 +289,7 @@
   chunkOf(W.HILLTOP.x, W.HILLTOP.z).meshes.push(plaza);
 
   // ---------- Code-made towers ----------
+  await stage("Imaaratein...");
   const towerStyles = [
     { base: [70, 95, 120], win: "#9ec4e0", lit: 0.1, metal: 0.6, rough: 0.2 },
     { base: [180, 170, 150], win: "#2b3644", lit: 0.15, metal: 0.1, rough: 0.6 },
@@ -318,6 +325,7 @@
   });
 
   // ---------- Trees (thin instances per chunk) ----------
+  await stage("Ped...");
   const barkMat = pbr("bark", new BABYLON.Color3(0.3, 0.22, 0.15), 0.95);
   const leafMat = pbr("leaf", new BABYLON.Color3(1, 1, 1), 0.9);
   leafMat.albedoTexture = noiseTex("leafTex", 128, [52, 82, 36], 50);
@@ -369,6 +377,7 @@
   });
 
   // ---------- Street lamps (breakable) ----------
+  await stage("Khambe...");
   const poleMat = pbr("pole", new BABYLON.Color3(0.22, 0.23, 0.25), 0.4, 0.8);
   const bulbMat = pbr("bulb", new BABYLON.Color3(1, 1, 1), 0.3);
   bulbMat.emissiveColor = new BABYLON.Color3(1, 0.9, 0.65);
@@ -445,6 +454,7 @@
   }
 
   // ---------- Markers (green circles) ----------
+  await stage("Markers...");
   const markerMat = pbr("markerMat", new BABYLON.Color3(0.1, 1, 0.2), 0.5);
   markerMat.emissiveColor = new BABYLON.Color3(0.1, 0.9, 0.2);
   markerMat.alpha = 0.55;
@@ -470,6 +480,7 @@
   }
 
   // ---------- Car ----------
+  await stage("Car...");
   const car = new BABYLON.TransformNode("car", scene);
   const carBody = new BABYLON.TransformNode("carBody", scene);
   carBody.parent = car;
@@ -892,6 +903,7 @@
   }
 
   // ---------- Minimap ----------
+  await stage("Map...");
   const MAP_PX = 1500, MPP = W.SIZE / MAP_PX;
   const mapCanvas = document.createElement("canvas");
   mapCanvas.width = mapCanvas.height = MAP_PX;
@@ -1078,13 +1090,18 @@
   });
 
   // ---------- Start ----------
+  await stage("Shuru...");
   st.y = W.groundH(st.x, st.z);
   applyQuality();
   stream();
-  loadCar().then(function () {
-    applyQuality();
-    scene.executeWhenReady(function () { const l = document.getElementById("loading"); if (l) l.remove(); });
-  });
+  await stage("Car model...");
+  await loadCar();
+  applyQuality();
+  setMsg("Graphics taiyaar ho rahe hain...");
+  let started = false;
+  function hideLoading() { if (started) return; started = true; const l = document.getElementById("loading"); if (l) l.remove(); }
+  scene.executeWhenReady(hideLoading);
+  setTimeout(hideLoading, 20000);
 
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);

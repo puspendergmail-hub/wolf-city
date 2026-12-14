@@ -76,10 +76,15 @@
 <div id="loading"><b>WOLF CITY</b><span id="loadmsg">Loading...</span></div>
 
 <script>
-window.addEventListener("error", function (e) {
+function wcShowErr(t) {
   var el = document.getElementById("loadmsg");
-  if (el) el.textContent = "Error: " + e.message + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")";
-});
+  if (el) el.textContent = "Error: " + t;
+  var d = document.getElementById("errbox");
+  if (!d) { d = document.createElement("div"); d.id = "errbox"; d.style.cssText = "position:fixed;left:4px;bottom:4px;right:4px;z-index:9;color:#f88;font:11px monospace;background:rgba(0,0,0,.7);padding:4px;max-height:30%;overflow:auto"; document.body.appendChild(d); }
+  d.textContent += t + "\n";
+}
+window.addEventListener("error", function (e) { wcShowErr(e.message + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")"); });
+window.addEventListener("unhandledrejection", function (e) { var r = e.reason; wcShowErr((r && (r.stack || r.message)) || String(r)); });
 </script>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
