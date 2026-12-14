@@ -1135,6 +1135,7 @@
   const carMeshes = [];            // meshes that can be dented
   const modelWheels = [];
   const parts = [], looseParts = [];
+  const carMats = {};
   let usingModel = false;
 
   const paint = pbr("paint", new BABYLON.Color3(0.55, 0.03, 0.03), 0.3, 0.6);
@@ -1198,6 +1199,8 @@
         if (m.getTotalVertices() > 0) {
           shadowCasters.push(m);
           if (!wheelMeshSet.has(m)) carMeshes.push(m);
+          const mats = m.material ? (m.material.subMaterials || [m.material]) : [];
+          mats.forEach(function (mt) { if (mt) carMats[mt.name] = mt; });
         }
       });
       codeCar.forEach(function (m) { m.setEnabled(false); });
@@ -1212,6 +1215,7 @@
           parent: n.parent, pos: n.position.clone(), rot: n.rotationQuaternion ? n.rotationQuaternion.clone() : null, rotE: n.rotation.clone(), scl: n.scaling.clone() });
       });
       usingModel = true;
+      applyMods();
     }).catch(function (e) { console.warn("car model failed", e); });
   }
 
@@ -1544,7 +1548,7 @@
   // ---------- Camera ----------
   const camera = new BABYLON.UniversalCamera("cam", new BABYLON.Vector3(st.x, 4, st.z - 8), scene);
   camera.minZ = 0.3; camera.maxZ = 3000; camera.fov = 0.85;
-  const CAM_MODES = [{ dist: 7.5, h: 2.6, look: 1.0 }, { dist: 12, h: 4.5, look: 1.2 }, { dist: 4.6, h: 1.6, look: 1.1 }];
+  const CAM_MODES = [{ dist: 7.5, h: 2.6, look: 1.0 }, { dist: 12, h: 4.5, look: 1.2 }, { dist: 4.6, h: 1.6, look: 1.1 }, { fp: true }];
   let camMode = 0;
   const camPos = new BABYLON.Vector3(st.x, 3, st.z - 8);
   const camTarget = new BABYLON.Vector3();
@@ -1565,9 +1569,24 @@
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
   function updateCamera(dt) {
+    if (intro) { introCamera(dt); return; }
     if (inMenu) { menuCamera(dt); return; }
     if (mode === "foot") { footCamera(dt); return; }
+    if (drone) { droneCamera(dt); return; }
     const m = CAM_MODES[camMode];
+    if (m.fp) {
+      // inside the car, driver's seat
+      carBody.computeWorldMatrix(true);
+      const wm = carBody.getWorldMatrix();
+      const eye = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(-0.42, 1.38, -0.15), wm);
+      const ahead = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(-0.42 + Math.sin(camYaw) * 10, 1.2 - camPitch * 4, Math.cos(camYaw) * 10), wm);
+      camera.position.copyFrom(eye); camPos.copyFrom(eye);
+      camera.setTarget(ahead);
+      camera.minZ = 0.05; camera.fov = 0.95;
+      if (dragId === null && clock - lastDrag > 1.5) { camYaw *= Math.exp(-dt * 2); camPitch *= Math.exp(-dt * 2); }
+      return;
+    }
+    camera.minZ = 0.3;
     const sp = Math.hypot(st.vx, st.vz);
     let dirH = st.heading;
     if (st.vF < -2) dirH += Math.PI;
@@ -1866,7 +1885,17 @@
     Object.keys(WEAPONS).forEach(function (k) {
       const w = WEAPONS[k], own = save.guns[k] !== undefined;
       const row = document.createElement("div"); row.className = "row";
-      row.innerHTML = "<span><b>" + w.name + "</b><br><small>" + (own ? "Goliyan: " + save.guns[k] : money(w.price)) + "</small></span>";
+      const lv = (save.gunLv || {})[k] || 0;
+      const statBar = function (label, v) { return "<small>" + label + "</small><div class='bar'><i style='width:" + Math.round(Math.min(1, v) * 100) + "%'></i></div>"; };
+      row.innerHTML = "<span style='flex:1'><b>" + w.name + (own ? " · Lv " + lv : "") + "</b><br><small>" + (own ? "Goliyan: " + save.guns[k] : money(w.price)) + "</small>" +
+        statBar("Damage", w.dmg * w.pellets * (1 + 0.15 * lv) / 100) + statBar("Speed", 0.08 / w.rate * 1.2) + statBar("Range", w.range / 250) + "</span>";
+      if (own && lv < 5) {
+        const up = document.createElement("button"); const cost = Math.round(w.price * 0.4 * (lv + 1));
+        up.textContent = "⬆ " + money(cost); up.style.marginRight = "6px";
+        if (save.gold < cost) { up.disabled = true; up.className = "gray"; }
+        up.addEventListener("click", function () { save.gold -= cost; save.gunLv = save.gunLv || {}; save.gunLv[k] = lv + 1; writeSave(); toast(w.name + " upgrade: Lv " + (lv + 1)); openShop(); });
+        row.appendChild(up);
+      }
       const b = document.createElement("button");
       if (!own) { b.textContent = "BUY"; b.disabled = save.gold < w.price; if (b.disabled) b.className = "gray"; }
       else { b.textContent = "+" + w.mag * 2 + " goli " + money(w.ammoPrice); if (save.gold < w.ammoPrice) { b.disabled = true; b.className = "gray"; } }
@@ -1917,6 +1946,10 @@
     head.material = skin; head.position.set(0, 1.84, 0); head.scaling.y = 1.12; head.parent = person;
     const hr = BABYLON.MeshBuilder.CreateSphere("hairM", { diameter: 0.285, segments: 10, slice: 0.55 }, scene);
     hr.material = hair; hr.position.set(0, 1.86, -0.01); hr.parent = person;
+    const longHair = BABYLON.MeshBuilder.CreateBox("longHair", { width: 0.3, height: 0.42, depth: 0.1 }, scene);
+    longHair.material = hair; longHair.position.set(0, 1.66, -0.13); longHair.parent = person;
+    limbs.mats = { skin: skin, shirt: shirt, jeans: jeans, hair: hair };
+    limbs.longHair = longHair;
     ["L", "R"].forEach(function (side, i) {
       const sx = i ? 0.31 : -0.31;
       const sh = new BABYLON.TransformNode("sh" + side, scene); sh.parent = person; sh.position.set(sx, 1.6, 0);
@@ -1944,6 +1977,17 @@
     limbs.flash = flash;
   })();
   person.setEnabled(false);
+  // ---------- Wardrobe (character look) ----------
+  save.look = save.look || { girl: false, shirt: "#14474f", jeans: "#1f294d", hair: "#100c0a", skin: "#b8856a" };
+  function hex(c) { return BABYLON.Color3.FromHexString(c); }
+  function applyLook() {
+    const L = save.look;
+    limbs.mats.shirt.albedoColor = hex(L.shirt); limbs.mats.jeans.albedoColor = hex(L.jeans);
+    limbs.mats.hair.albedoColor = hex(L.hair); limbs.mats.skin.albedoColor = hex(L.skin);
+    limbs.longHair.setEnabled(!!L.girl);
+    person.scaling.set(L.girl ? 0.92 : 1, L.girl ? 0.96 : 1, L.girl ? 0.92 : 1);
+  }
+  applyLook();
   function updateGunModel() {
     Object.keys(limbs.gunParts).forEach(function (k) { limbs.gunParts[k].forEach(function (m) { m.isVisible = k === weapon; }); });
   }
@@ -1973,7 +2017,26 @@
   let firing = false;
   hold2("fire", function (v) { firing = v; });
   document.getElementById("jump").addEventListener("pointerdown", function (e) { e.preventDefault(); if (!pl.air && mode === "foot") { pl.vy = 5.2; pl.air = true; } });
-  document.getElementById("wpn").addEventListener("pointerdown", function (e) { e.preventDefault(); switchWeapon(); });
+  document.getElementById("wpn").addEventListener("pointerdown", function (e) { e.preventDefault(); openWheel(); });
+  function openWheel() {
+    const wh = document.getElementById("wheel");
+    wh.innerHTML = "";
+    const list = [null].concat(ownedGuns());
+    const cx = wh.clientWidth / 2 || window.innerWidth / 2, cy = wh.clientHeight / 2 || window.innerHeight / 2;
+    const R = 130;
+    list.forEach(function (k, i) {
+      const a = -Math.PI / 2 + i / list.length * Math.PI * 2;
+      const b = document.createElement("div");
+      b.className = "wb" + (k === weapon ? " sel" : "");
+      b.innerHTML = (k ? "🔫<br>" + WEAPONS[k].name + "<br><small>" + (save.guns[k] + (k === weapon ? clip : 0)) + "</small>" : "✊<br>Haath");
+      b.style.left = "calc(50% + " + Math.round(Math.cos(a) * R) + "px)"; b.style.top = "calc(50% + " + Math.round(Math.sin(a) * R) + "px)";
+      b.addEventListener("click", function (e) { e.stopPropagation(); if (weapon) save.guns[weapon] += clip; clip = 0; equip(k); wh.style.display = "none"; });
+      wh.appendChild(b);
+    });
+    if (list.length === 1) { const t = document.createElement("div"); t.className = "wb"; t.style.left = "50%"; t.style.top = "50%"; t.style.width = "220px"; t.style.marginLeft = "-110px"; t.style.borderRadius = "14px"; t.innerHTML = "Koi gun nahi<br><small>Gun Shop (laal gola) se khareedo</small>"; wh.appendChild(t); }
+    wh.onclick = function () { wh.style.display = "none"; };
+    wh.style.display = "block";
+  }
   function hold2(id, fn) {
     const el = document.getElementById(id);
     el.addEventListener("pointerdown", function (e) { e.preventDefault(); fn(true); el.classList.add("on"); });
@@ -2082,7 +2145,8 @@
     actBtn.textContent = "ENTER 🚗";
     // shooting
     if (reloading > 0) { reloading -= dt; if (reloading <= 0) finishReload(); }
-    if (firing && weapon && clock >= nextShot && reloading <= 0) shoot();
+    if (firing && weapon && inSafe && clock >= nextShot) { toast("Safe zone mein goli nahi chala sakte 🛡"); nextShot = clock + 1.5; }
+    if (firing && weapon && !inSafe && clock >= nextShot && reloading <= 0) shoot();
     document.getElementById("cross").style.display = weapon ? "block" : "none";
     const ammoEl = document.getElementById("ammo");
     ammoEl.style.display = weapon ? "block" : "none";
@@ -2123,7 +2187,7 @@
     const fwd = camera.getDirection(new BABYLON.Vector3(0, 0, 1));
     for (let p = 0; p < w.pellets; p++) {
       const d = new BABYLON.Vector3(fwd.x + (Math.random() - 0.5) * w.spread * 2, fwd.y + (Math.random() - 0.5) * w.spread * 2, fwd.z + (Math.random() - 0.5) * w.spread * 2).normalize();
-      const hitP = rayHit(o, d, w.range, w.dmg);
+      const hitP = rayHit(o, d, w.range, w.dmg * (1 + 0.15 * ((save.gunLv || {})[weapon] || 0)));
       // tracer from the gun to the hit point
       limbs.flash.computeWorldMatrix(true);
       const from = limbs.flash.getAbsolutePosition().clone();
@@ -2286,6 +2350,8 @@
       const dist = Math.round(Math.hypot(c.x - me().x, c.z - me().z));
       row(c.name, dist + " m", money(c.price), function () { bookCab(c); closeP(); }, save.gold < c.price);
     });
+    row("🚁 Drone", "Upar se shehar dekho", "UDAO", function () { closeP(); startDrone(); }, !!drone);
+    row("📷 Camera (gaadi ke andar)", "Car mein Camera button se bhi", "BADLO", function () { camMode = (camMode + 1) % CAM_MODES.length; closeP(); }, mode === "foot");
     if (job) row("❌ Abhi wala kaam chhodo", "", "CHHODO", function () { endJob("Kaam chhod diya"); closeP(); });
     document.getElementById("phone").style.display = "block";
     function closeP() { document.getElementById("phone").style.display = "none"; }
@@ -2508,6 +2574,183 @@
     camera.fov = 0.75;
   }
 
+  // ---------- Modify car (paint, rims, window tint, height) ----------
+  save.mod = save.mod || { paint: null, rim: null, tint: 0, low: 0 };
+  const PAINTS = ["#0b0b0d", "#f2f2f2", "#b3121a", "#1b3fa8", "#e8b10f", "#1e7a3a", "#ff6a00", "#7a2fd0", "#8c9196", "#d9a5b3"];
+  function applyMods() {
+    const M = save.mod;
+    const prim = carMats.primary;
+    if (prim && M.paint) {
+      prim.albedoTexture = null;
+      prim.albedoColor = hex(M.paint);
+      prim.metallic = 0.65; prim.roughness = 0.28;
+      if (prim.clearCoat) { prim.clearCoat.isEnabled = true; prim.clearCoat.roughness = 0.05; }
+    }
+    ["roda.0", "roda.1"].forEach(function (n) { const mt = carMats[n]; if (mt && M.rim && n === "roda.1") { mt.albedoTexture = null; mt.albedoColor = hex(M.rim); mt.metallic = 0.9; mt.roughness = 0.25; } });
+    ["glass", "glass.001"].forEach(function (n) {
+      const mt = carMats[n]; if (!mt) return;
+      mt.alpha = 0.35 + M.tint * 0.6;
+      mt.albedoColor = new BABYLON.Color3(0.25 * (1 - M.tint), 0.28 * (1 - M.tint), 0.3 * (1 - M.tint));
+      mt.transparencyMode = 2;
+    });
+    carBody.position.y = -M.low;
+  }
+  function openModify() {
+    const M = save.mod;
+    function sw(list, cur, key, price) {
+      return list.map(function (c) { return "<span class='swatch" + (c === cur ? " on" : "") + "' data-k='" + key + "' data-c='" + c + "' data-p='" + price + "' style='background:" + c + "'></span>"; }).join("");
+    }
+    info("🔧 Modify Car", "<div class='row'><span><b>Paint</b> · 🪙300</span></div>" + sw(PAINTS, M.paint, "paint", 300) +
+      "<div class='row'><span><b>Alloy rims</b> · 🪙400</span></div>" + sw(["#c9ccd1", "#1a1a1a", "#c8a24a", "#b3121a", "#1b3fa8"], M.rim, "rim", 400) +
+      "<div class='row'><span><b>Kaale shishe (tint)</b> · 🪙200</span><span><button data-t='0'>0%</button> <button data-t='0.5'>50%</button> <button data-t='0.9'>90%</button></span></div>" +
+      "<div class='row'><span><b>Suspension (neeche)</b> · 🪙250</span><span><button data-l='0'>Normal</button> <button data-l='0.05'>Low</button> <button data-l='0.1'>Very low</button></span></div>" +
+      (usingModel ? "" : "<small>Car model load hone ke baad dikhega</small>"));
+    const box = document.getElementById("minfoB");
+    function pay(p) { if (save.gold < p) { toast("Gold kam hai"); return false; } save.gold -= p; return true; }
+    box.querySelectorAll(".swatch").forEach(function (e) { e.onclick = function () { if (!pay(+e.dataset.p)) return; M[e.dataset.k] = e.dataset.c; writeSave(); applyMods(); openModify(); }; });
+    box.querySelectorAll("[data-t]").forEach(function (e) { e.onclick = function () { if (!pay(200)) return; M.tint = +e.dataset.t; writeSave(); applyMods(); }; });
+    box.querySelectorAll("[data-l]").forEach(function (e) { e.onclick = function () { if (!pay(250)) return; M.low = +e.dataset.l; writeSave(); applyMods(); }; });
+  }
+  document.getElementById("m_modify").addEventListener("click", openModify);
+
+  // ---------- Wardrobe ----------
+  function openWardrobe() {
+    const L = save.look;
+    function sw(list, key) { return list.map(function (c) { return "<span class='swatch" + (c === L[key] ? " on" : "") + "' data-k='" + key + "' data-c='" + c + "' style='background:" + c + "'></span>"; }).join(""); }
+    info("👕 Wardrobe", "<div class='row'><span><b>Character</b></span><span><button data-g='0'>Ladka</button> <button data-g='1'>Ladki</button></span></div>" +
+      "<div class='row'><span><b>Shirt / Jacket</b> · 🪙150</span></div>" + sw(["#14474f", "#0b0b0d", "#f2f2f2", "#b3121a", "#e8b10f", "#2d5a27", "#7a2fd0", "#d9a5b3"], "shirt") +
+      "<div class='row'><span><b>Pant</b> · 🪙150</span></div>" + sw(["#1f294d", "#0b0b0d", "#6b5a45", "#8c9196", "#f2f2f2"], "jeans") +
+      "<div class='row'><span><b>Baal</b> · free</span></div>" + sw(["#100c0a", "#5a3a1e", "#c9a35c", "#8a1f1f", "#e6e6e6"], "hair") +
+      "<div class='row'><span><b>Skin</b> · free</span></div>" + sw(["#f0c8a8", "#d8a47f", "#b8856a", "#8d5a3c", "#5c3a24"], "skin"));
+    const box = document.getElementById("minfoB");
+    box.querySelectorAll(".swatch").forEach(function (e) {
+      e.onclick = function () {
+        const k = e.dataset.k, paid = k === "shirt" || k === "jeans";
+        if (paid) { if (save.gold < 150) { toast("Gold kam hai"); return; } save.gold -= 150; }
+        L[k] = e.dataset.c; writeSave(); applyLook(); openWardrobe();
+      };
+    });
+    box.querySelectorAll("[data-g]").forEach(function (e) { e.onclick = function () { L.girl = e.dataset.g === "1"; writeSave(); applyLook(); }; });
+  }
+  document.getElementById("m_wardrobe").addEventListener("click", openWardrobe);
+
+  // ---------- Crates (loot boxes paid with diamonds) ----------
+  function openCrates() {
+    info("🎁 Crates", "<div class='row'><span><b>Wolf Crate</b><br><small>Gold, Diamond ya Gun mil sakti hai</small></span><button id='cr1'>💎 10</button></div>" +
+      "<div class='row'><span><b>Gold Crate</b><br><small>Bada inaam: 1000-5000 Gold</small></span><button id='cr2'>💎 25</button></div><div id='crres' style='text-align:center;font-size:20px;padding:12px'></div>");
+    document.getElementById("cr1").onclick = function () { openCrate(10, false); };
+    document.getElementById("cr2").onclick = function () { openCrate(25, true); };
+  }
+  function openCrate(cost, big) {
+    const res = document.getElementById("crres");
+    if (save.dia < cost) { res.textContent = "Diamond kam hain 💎"; return; }
+    save.dia -= cost;
+    let msg;
+    const r = Math.random();
+    const notOwned = Object.keys(WEAPONS).filter(function (k) { return save.guns[k] === undefined; });
+    if (big) { const g = 1000 + Math.floor(Math.random() * 40) * 100; save.gold += g; msg = "🪙 " + g + " Gold!"; }
+    else if (r < 0.15 && notOwned.length) { const k = pick(notOwned); save.guns[k] = WEAPONS[k].mag * 2; msg = "🔫 " + WEAPONS[k].name + " mili!"; }
+    else if (r < 0.3) { const d = 5 + Math.floor(Math.random() * 16); save.dia += d; msg = "💎 " + d + " Diamond!"; }
+    else { const g = 200 + Math.floor(Math.random() * 18) * 100; save.gold += g; msg = "🪙 " + g + " Gold!"; }
+    writeSave();
+    let n = 0;
+    const spin = ["🎁", "✨", "🎁", "💫"];
+    const iv = setInterval(function () { res.textContent = spin[n++ % 4]; if (n > 8) { clearInterval(iv); res.textContent = msg; crashSound(0.1); } }, 120);
+    document.getElementById("mmoney").textContent = "🪙 " + save.gold.toLocaleString() + "   💎 " + save.dia;
+  }
+  document.getElementById("m_crates").addEventListener("click", openCrates);
+
+  // ---------- Daily reward ----------
+  function openDaily() {
+    const now = Date.now(), last = save.lastDaily || 0;
+    const day = ((save.dailyDay || 0) % 7) + 1;
+    const ready = now - last > 20 * 3600 * 1000;
+    let h = "<div style='display:flex;gap:6px;flex-wrap:wrap'>";
+    for (let d = 1; d <= 7; d++) h += "<div class='card' style='width:62px;text-align:center" + (d === day && ready ? ";border-color:#ffd24a" : "") + "'>Din " + d + "<br>" + (d === 7 ? "💎10" : "🪙" + d * 200) + "</div>";
+    h += "</div><br>" + (ready ? "<button id='dclaim'>LO 🎁</button>" : "<small>Agla inaam " + Math.ceil((20 * 3600 * 1000 - (now - last)) / 3600000) + " ghante baad</small>");
+    info("📅 Daily Reward", h);
+    const b = document.getElementById("dclaim");
+    if (b) b.onclick = function () {
+      if (day === 7) save.dia += 10; else save.gold += day * 200;
+      save.dailyDay = day; save.lastDaily = Date.now(); writeSave();
+      toast("Din " + day + " ka inaam mila! 🎁"); openDaily();
+      document.getElementById("mmoney").textContent = "🪙 " + save.gold.toLocaleString() + "   💎 " + save.dia;
+    };
+  }
+  document.getElementById("m_daily").addEventListener("click", openDaily);
+
+  // ---------- Safe zone around the showroom ----------
+  const zoneEl = document.getElementById("zone");
+  let inSafe = false;
+  function updateZone() {
+    const p = me();
+    const s2 = Math.hypot(p.x - W.showroom.x, p.z - W.showroom.z) < 75;
+    if (s2 !== inSafe) { inSafe = s2; zoneEl.style.display = s2 && !inMenu ? "block" : "none"; if (!inMenu) toast(s2 ? "🛡 Aap safe zone mein ho" : "Aap safe zone se bahar ho"); }
+    if (inMenu) zoneEl.style.display = "none";
+  }
+
+  // ---------- Drone mode ----------
+  let drone = null;
+  function startDrone() {
+    const p = me();
+    drone = { x: p.x, y: W.groundH(p.x, p.z) + 25, z: p.z, yaw: mode === "foot" ? footYaw : st.heading };
+    camYaw = 0; camPitch = 0.4;
+    ["left", "right", "footpad"].forEach(function (id) { document.getElementById(id).style.display = "none"; });
+    joy.style.display = "block";
+    document.getElementById("dronepad").style.display = "flex";
+    toast("🚁 Drone mode");
+  }
+  function stopDrone() {
+    drone = null; camPitch = 0; camYaw = 0;
+    document.getElementById("dronepad").style.display = "none";
+    setMode(mode);
+  }
+  let droneUp = 0;
+  hold2("dup", function (v) { droneUp = v ? 1 : 0; });
+  hold2("ddown", function (v) { droneUp = v ? -1 : 0; });
+  document.getElementById("dexit").addEventListener("click", stopDrone);
+  function droneCamera(dt) {
+    const yaw = drone.yaw + camYaw;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    drone.x += (fx * stick.y + fz * stick.x) * 22 * dt;
+    drone.z += (fz * stick.y - fx * stick.x) * 22 * dt;
+    drone.y = Math.max(W.groundH(drone.x, drone.z) + 3, Math.min(400, drone.y + droneUp * 12 * dt));
+    camera.position.set(drone.x, drone.y, drone.z);
+    camera.setTarget(new BABYLON.Vector3(drone.x + fx * 10, drone.y - Math.max(0.1, camPitch) * 10, drone.z + fz * 10));
+    camera.minZ = 0.3;
+    lastStream = Math.min(lastStream, clock - 0.4);
+  }
+
+  // ---------- Opening cinematic ----------
+  let intro = null;
+  function playIntro(done) {
+    const el = document.getElementById("intro");
+    el.style.display = "flex";
+    intro = { t: 0, done: done };
+    setTimeout(function () { document.getElementById("it1").style.opacity = 1; }, 300);
+    setTimeout(function () { document.getElementById("it1").style.opacity = 0; document.getElementById("it2").style.opacity = 1; }, 3200);
+    el.onclick = finishIntro;
+  }
+  function finishIntro() {
+    if (!intro) return;
+    const d = intro.done; intro = null;
+    document.getElementById("intro").style.display = "none";
+    d();
+  }
+  function introCamera(dt) {
+    intro.t += dt;
+    const t = Math.min(1, intro.t / 8);
+    // fly from over the sea, across the city, down to the showroom
+    const e = t * t * (3 - 2 * t);
+    const P0 = [200, 160, -1300], P1 = [0, 120, -300], P2 = [W.showroom.x + 60, 25, W.showroom.z + 40];
+    const a = e < 0.5 ? e * 2 : (e - 0.5) * 2;
+    const A = e < 0.5 ? P0 : P1, B = e < 0.5 ? P1 : P2;
+    camera.position.set(A[0] + (B[0] - A[0]) * a, A[1] + (B[1] - A[1]) * a, A[2] + (B[2] - A[2]) * a);
+    camera.setTarget(new BABYLON.Vector3(W.showroom.x * e, 20 * (1 - e), (W.showroom.z) * e + 200 * (1 - e)));
+    camera.fov = 0.9;
+    if (intro.t > 9) finishIntro();
+  }
+
   // ---------- Story missions ----------
   const MISSIONS = [
     { id: "m1", name: "Parking Test", type: "park", desc: "Car ko peele gole mein khada karo", time: 60, reward: 300,
@@ -2637,7 +2880,13 @@
   stream();
   setMsg("Graphics taiyaar ho rahe hain...");
   let started = false;
-  function hideLoading() { if (started) return; started = true; const l = document.getElementById("loading"); if (l) l.remove(); showMenu(); }
+  function hideLoading() {
+    if (started) return; started = true;
+    const l = document.getElementById("loading"); if (l) l.remove();
+    showMenu();
+    startEl.style.display = "none";
+    playIntro(function () { showMenu(); });
+  }
   scene.executeWhenReady(hideLoading);
   setTimeout(hideLoading, 15000);
   // car model loads in the background (code car until then), then buildings start streaming
@@ -2662,7 +2911,7 @@
       toast("Game smooth chalane ke liye quality: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     clock += dt;
@@ -2677,6 +2926,7 @@
     updateJob(dt);
     updateMission(dt);
     updateCarDelivery(dt);
+    updateZone();
     updateSound();
     if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();

@@ -70,6 +70,22 @@
   #pausebtn { position: fixed; left: 54px; top: 54px; font-size: 20px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 4px 10px; color: #fff; }
   #mission { top: 60px; left: 50%; transform: translateX(-50%); background: rgba(0,20,40,.75); border: 1px solid #4af; padding: 6px 14px; border-radius: 10px; font-size: 14px; display: none; text-align: center; }
   #count { position: fixed; left: 50%; top: 40%; transform: translate(-50%,-50%); font-size: 80px; font-weight: 900; color: #ffd24a; text-shadow: 0 4px 12px #000; display: none; }
+  #start .side { max-height: 80%; overflow: auto; }
+  #start .side button { padding: 7px 12px; font-size: 14px; }
+  #wheel { display: none; position: fixed; inset: 0; z-index: 5; background: rgba(0,0,0,.45); }
+  #wheel .wb { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; background: rgba(20,22,28,.9); border: 2px solid #777; color: #fff; font-size: 13px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #wheel .wb.sel { border-color: #ffd24a; background: rgba(60,50,10,.95); }
+  #intro { position: fixed; inset: 0; z-index: 6; display: none; align-items: center; justify-content: center; flex-direction: column; color: #fff; pointer-events: auto; }
+  #intro .t1 { font-size: 16px; letter-spacing: 6px; opacity: 0; transition: opacity 1s; }
+  #intro .t2 { font-size: 64px; font-weight: 900; letter-spacing: 10px; color: #ffd24a; opacity: 0; transition: opacity 1.2s; text-shadow: 0 6px 20px #000; }
+  #intro .skip { position: absolute; right: 18px; bottom: 14px; font-size: 13px; opacity: .7; }
+  #intro .bars:before, #intro .bars:after { content: ""; position: fixed; left: 0; right: 0; height: 11%; background: #000; }
+  #intro .bars:before { top: 0; } #intro .bars:after { bottom: 0; }
+  .bar { height: 6px; background: #333; border-radius: 3px; overflow: hidden; margin-top: 3px; } .bar i { display: block; height: 100%; background: #ffd24a; }
+  .swatch { display: inline-block; width: 30px; height: 30px; border-radius: 50%; margin: 3px; border: 2px solid #555; }
+  .swatch.on { border-color: #fff; }
+  #zone { top: 86px; left: 50%; transform: translateX(-50%); font-size: 13px; background: rgba(0,60,20,.6); padding: 3px 10px; border-radius: 8px; display: none; }
+  #dronepad { display: none; position: fixed; right: 16px; bottom: 16px; gap: 10px; }
   .chap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .card { background: #1c2028; border: 1px solid #333; border-radius: 12px; padding: 10px; font-size: 13px; }
   .card b { display: block; font-size: 15px; margin-bottom: 4px; }
@@ -126,6 +142,10 @@
     <button id="m_garage">🚗 Garage</button>
     <button id="m_shop">🔫 Arsenal</button>
     <button id="m_estate">🏠 Real Estate</button>
+    <button id="m_wardrobe">👕 Wardrobe</button>
+    <button id="m_modify">🔧 Modify Car</button>
+    <button id="m_crates">🎁 Crates</button>
+    <button id="m_daily">📅 Daily Reward</button>
     <button id="m_settings">⚙️ Settings</button>
   </div>
   <button id="storybtn2">STORY ▶</button>
@@ -134,6 +154,10 @@
 <button id="pausebtn">≡</button>
 <div class="ui" id="mission"></div>
 <div id="count"></div>
+<div id="wheel"></div>
+<div id="intro"><div class="bars"></div><div class="t1" id="it1">WOLF STUDIO PRESENTS</div><div class="t2" id="it2">WOLF CITY</div><div class="skip">Tap karke skip karein ▶</div></div>
+<div class="ui" id="zone">🛡 Safe zone</div>
+<div class="pad" id="dronepad"><div class="btn small" id="dup">⬆</div><div class="btn small" id="ddown">⬇</div><div class="btn small" id="dexit">EXIT</div></div>
 <div class="panel" id="story"><button class="close" data-close="story">✕</button><h3>🎬 Story · Chapter 1: Naya Shehar</h3><div class="chap" id="storybody"></div></div>
 <div class="panel" id="menuinfo"><button class="close" data-close="menuinfo">✕</button><h3 id="minfoT"></h3><div id="minfoB"></div></div>
 <div id="loading"><b>WOLF CITY</b><div class="sub">OPEN WORLD</div><div id="lbar"><div id="lfill"></div></div><span id="loadmsg">Loading...</span><div id="ltip">Tip: DRIFT button dabakar mod par car ghumaiye</div></div>
