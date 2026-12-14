@@ -155,40 +155,60 @@
     return [r, g, b];
   }
 
+  // terrain chunk mesh; step > 1 makes a light far-away version with a skirt that hides gaps
+  function chunkMesh(ci, cj, step) {
+    const pos = [], col = [], uv = [], idx = [];
+    const n = CELLS / step, n1 = n + 1;
+    function vert(gi, gj, drop) {
+      const x = -W.HALF + gi * W.CELL, z = -W.HALF + gj * W.CELL;
+      const h = W.H[gj * W.NP + gi] - drop;
+      pos.push(x, h, z);
+      if (!useSplat) {
+        const hx = W.H[gj * W.NP + Math.min(W.N, gi + 1)] - W.H[gj * W.NP + Math.max(0, gi - 1)];
+        const hz = W.H[Math.min(W.N, gj + 1) * W.NP + gi] - W.H[Math.max(0, gj - 1) * W.NP + gi];
+        const c = terrainColor(h, Math.hypot(hx, hz) / (2 * W.CELL), x, z);
+        col.push(c[0], c[1], c[2], 1);
+      }
+      if (useSplat) uv.push((x + W.HALF) / W.SIZE, (z + W.HALF) / W.SIZE); else uv.push(x / 9, z / 9);
+    }
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) vert(ci * CELLS + i * step, cj * CELLS + j * step, 0);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const a = j * n1 + i, b = a + 1, c = a + n1, d = c + 1;
+      idx.push(a, c, b, d, b, c);
+    }
+    if (step > 1) {
+      // skirt: copy the border 12 m lower and join it
+      const border = [];
+      for (let i = 0; i <= n; i++) border.push([i, 0]);
+      for (let j = 1; j <= n; j++) border.push([n, j]);
+      for (let i = n - 1; i >= 0; i--) border.push([i, n]);
+      for (let j = n - 1; j >= 1; j--) border.push([0, j]);
+      const base = pos.length / 3;
+      border.forEach(function (b) { vert(ci * CELLS + b[0] * step, cj * CELLS + b[1] * step, 12); });
+      for (let k = 0; k < border.length; k++) {
+        const k2 = (k + 1) % border.length;
+        const top1 = border[k][1] * n1 + border[k][0], top2 = border[k2][1] * n1 + border[k2][0];
+        idx.push(top1, base + k, top2, top2, base + k, base + k2, top1, top2, base + k, top2, base + k2, base + k);
+      }
+    }
+    const m = new BABYLON.Mesh("chunk", scene);
+    const vd = new BABYLON.VertexData();
+    vd.positions = pos; vd.indices = idx; vd.uvs = uv;
+    if (!useSplat) vd.colors = col;
+    const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
+    vd.applyToMesh(m);
+    m.material = terrainMat;
+    m.receiveShadows = step === 1;
+    m.freezeWorldMatrix();
+    m.isPickable = false;
+    return m;
+  }
   for (let cj = 0; cj < CHN; cj++) {
     for (let ci = 0; ci < CHN; ci++) {
-      const pos = [], col = [], uv = [], idx = [];
-      const n1 = CELLS + 1;
-      for (let j = 0; j <= CELLS; j++) {
-        for (let i = 0; i <= CELLS; i++) {
-          const gi = ci * CELLS + i, gj = cj * CELLS + j;
-          const x = -W.HALF + gi * W.CELL, z = -W.HALF + gj * W.CELL;
-          const h = W.H[gj * W.NP + gi];
-          pos.push(x, h, z);
-          const hx = W.H[gj * W.NP + Math.min(W.N, gi + 1)] - W.H[gj * W.NP + Math.max(0, gi - 1)];
-          const hz = W.H[Math.min(W.N, gj + 1) * W.NP + gi] - W.H[Math.max(0, gj - 1) * W.NP + gi];
-          const c = terrainColor(h, Math.hypot(hx, hz) / (2 * W.CELL), x, z);
-          col.push(c[0], c[1], c[2], 1);
-          if (useSplat) uv.push((x + W.HALF) / W.SIZE, (z + W.HALF) / W.SIZE); else uv.push(x / 9, z / 9);
-        }
-      }
-      for (let j = 0; j < CELLS; j++) {
-        for (let i = 0; i < CELLS; i++) {
-          const a = j * n1 + i, b = a + 1, c = a + n1, d = c + 1;
-          idx.push(a, c, b, d, b, c);
-        }
-      }
-      const m = new BABYLON.Mesh("chunk", scene);
-      const vd = new BABYLON.VertexData();
-      vd.positions = pos; vd.indices = idx; vd.uvs = uv;
-      if (!useSplat) vd.colors = col;
-      const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
-      vd.applyToMesh(m);
-      m.material = terrainMat;
-      m.receiveShadows = true;
-      m.freezeWorldMatrix();
-      m.isPickable = false;
-      chunks.push({ cx: -W.HALF + (ci + 0.5) * CH, cz: -W.HALF + (cj + 0.5) * CH, meshes: [m] });
+      const m = chunkMesh(ci, cj, 1);
+      const far = chunkMesh(ci, cj, 5);
+      m.addLODLevel(480, far);
+      chunks.push({ cx: -W.HALF + (ci + 0.5) * CH, cz: -W.HALF + (cj + 0.5) * CH, meshes: [], terrain: m });
     }
   }
   function chunkOf(x, z) {
@@ -199,11 +219,35 @@
 
   // ---------- Water ----------
   await stage("Paani...");
-  const water = BABYLON.MeshBuilder.CreateGround("water", { width: 6000, height: 6000 }, scene);
-  water.position.y = W.WATER;
-  const waterMat = pbr("waterMat", new BABYLON.Color3(0.05, 0.18, 0.25), 0.08, 0.0);
-  waterMat.alpha = 0.88;
-  water.material = waterMat;
+  // water only where there really is water: sea, lake, river and the dock basin
+  const waterMat = pbr("waterMat", new BABYLON.Color3(0.04, 0.16, 0.22), 0.06, 0.0);
+  waterMat.alpha = 0.9;
+  const waveTex = noiseTex("waves", 256, [128, 128, 255], 40);
+  waterMat.bumpTexture = waveTex; waveTex.level = 0.35; waveTex.uScale = waveTex.vScale = 60;
+  const waterParts = [];
+  const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 8000, height: 3000 }, scene);
+  sea.position.set(0, W.WATER, -880 - 1500); waterParts.push(sea);
+  const lake = BABYLON.MeshBuilder.CreateDisc("lake", { radius: W.LAKE.r * 1.15, tessellation: 40 }, scene);
+  lake.rotation.x = Math.PI / 2; lake.position.set(W.LAKE.x, W.WATER, W.LAKE.z); waterParts.push(lake);
+  const dock = BABYLON.MeshBuilder.CreateGround("dockW", { width: W.DOCK.x1 - W.DOCK.x0 + 20, height: W.DOCK.z1 - W.DOCK.z0 + 20 }, scene);
+  dock.position.set((W.DOCK.x0 + W.DOCK.x1) / 2, W.WATER, (W.DOCK.z0 + W.DOCK.z1) / 2); waterParts.push(dock);
+  (function () {
+    const pos = [], idx = [], uv = [];
+    const rp = W.river;
+    for (let i = 0; i < rp.length; i++) {
+      const q0 = rp[Math.max(0, i - 1)], q1 = rp[Math.min(rp.length - 1, i + 1)];
+      let dx = q1[0] - q0[0], dz = q1[1] - q0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      pos.push(rp[i][0] - dz * 38, W.WATER, rp[i][1] + dx * 38, rp[i][0] + dz * 38, W.WATER, rp[i][1] - dx * 38);
+      uv.push(rp[i][0] / 40, rp[i][1] / 40, rp[i][0] / 40 + 1, rp[i][1] / 40);
+      if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+    }
+    const m = new BABYLON.Mesh("river", scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.uvs = uv;
+    const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm; vd.applyToMesh(m);
+    waterParts.push(m);
+  })();
+  waterParts.forEach(function (m) { m.material = waterMat; m.isPickable = false; });
+  waterMat.backFaceCulling = false;
 
   // ---------- Roads ----------
   await stage("Sadkein...");
@@ -670,6 +714,161 @@
     for (let x = D.x0; x <= D.x1; x += 2) W.addCollider({ x: x, z: D.z1 + 0.5, r: 0.6, kind: "pillar" });
   })();
 
+  // ---------- Luxury car showroom (glass, steel, interior) ----------
+  await stage("Showroom...");
+  (function () {
+    const S = W.showroom;
+    const x0 = S.x - S.w / 2, x1 = S.x + S.w / 2, z0 = S.z - S.d / 2, z1 = S.z + S.d / 2;
+    const glass = new BABYLON.PBRMaterial("srGlass", scene);
+    glass.albedoColor = new BABYLON.Color3(0.55, 0.68, 0.75); glass.metallic = 0.1; glass.roughness = 0.02;
+    glass.alpha = 0.28; glass.backFaceCulling = false;
+    const steel = pbr("srSteel", new BABYLON.Color3(0.18, 0.19, 0.21), 0.3, 0.9);
+    const floorMat = pbr("srFloor", new BABYLON.Color3(0.92, 0.92, 0.9), 0.08, 0.0);   // polished stone, shows reflections
+    usePh(floorMat, "concrete_pavement_02", 8, 6);
+    floorMat.roughness = 0.1;
+    const white = pbr("srWhite", new BABYLON.Color3(0.95, 0.95, 0.95), 0.4);
+    const dark = pbr("srDark", new BABYLON.Color3(0.07, 0.07, 0.08), 0.3, 0.2);
+    const lightM = pbr("srLight", new BABYLON.Color3(1, 1, 1), 0.3); lightM.emissiveColor = new BABYLON.Color3(1, 0.97, 0.9);
+    const H = S.h;
+    const floor = BABYLON.MeshBuilder.CreateGround("srFloorM", { width: S.w, height: S.d }, scene);
+    floor.position.set(S.x, 0.2, S.z); floor.material = floorMat; floor.receiveShadows = true;
+    const roof = BABYLON.MeshBuilder.CreateBox("srRoof", { width: S.w + 6, height: 1.2, depth: S.d + 6 }, scene);
+    roof.position.set(S.x, H + 0.6, S.z); roof.material = white;
+    const ceil = BABYLON.MeshBuilder.CreatePlane("srCeil", { width: S.w, height: S.d }, scene);
+    ceil.rotation.x = -Math.PI / 2; ceil.position.set(S.x, H - 0.05, S.z); ceil.material = white;
+    // glass walls (east side has a wide drive-in door)
+    const walls = [];
+    function wall(x, z, w, d) { const g = BABYLON.MeshBuilder.CreateBox("srWall", { width: w, height: H, depth: d }, scene); g.position.set(x, H / 2 + 0.2, z); walls.push(g); }
+    wall(S.x, z0, S.w, 0.15); wall(S.x, z1, S.w, 0.15); wall(x0, S.z, 0.15, S.d);
+    const seg = (S.d - S.door) / 2;
+    wall(x1, z0 + seg / 2, 0.15, seg); wall(x1, z1 - seg / 2, 0.15, seg);
+    const glassAll = BABYLON.Mesh.MergeMeshes(walls, true, true); glassAll.material = glass;
+    // steel frame (mullions)
+    const frame = [];
+    for (let x = x0; x <= x1 + 0.1; x += 8) [z0, z1].forEach(function (z) { const b = BABYLON.MeshBuilder.CreateBox("mul", { width: 0.35, height: H, depth: 0.35 }, scene); b.position.set(x, H / 2 + 0.2, z); frame.push(b); });
+    for (let z = z0; z <= z1 + 0.1; z += 8) [x0, x1].forEach(function (x) {
+      if (x === x1 && Math.abs(z - S.z) < S.door / 2) return;
+      const b = BABYLON.MeshBuilder.CreateBox("mul", { width: 0.35, height: H, depth: 0.35 }, scene); b.position.set(x, H / 2 + 0.2, z); frame.push(b);
+    });
+    const door = BABYLON.MeshBuilder.CreateBox("doorTop", { width: 0.6, height: 2.5, depth: S.door + 1 }, scene); door.position.set(x1, H - 1, S.z); frame.push(door);
+    const frameAll = BABYLON.Mesh.MergeMeshes(frame, true, true); frameAll.material = steel;
+    // ceiling light panels
+    const lights = [];
+    for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { const l = BABYLON.MeshBuilder.CreateBox("srL", { width: 6, height: 0.1, depth: 1.2 }, scene); l.position.set(x0 + 10 + i * 15, H - 0.15, z0 + 9 + k * 15); lights.push(l); }
+    const lightAll = BABYLON.Mesh.MergeMeshes(lights, true, true); lightAll.material = lightM;
+    // display turntables with a glowing ring
+    const ringM = pbr("srRing", new BABYLON.Color3(1, 1, 1), 0.3); ringM.emissiveColor = new BABYLON.Color3(0.9, 0.75, 0.35);
+    W.showroomPods.forEach(function (p) {
+      const pod = BABYLON.MeshBuilder.CreateCylinder("pod", { diameter: 8, height: 0.35, tessellation: 40 }, scene); pod.position.set(p.x, 0.37, p.z); pod.material = dark;
+      const ring = BABYLON.MeshBuilder.CreateTorus("podRing", { diameter: 8, thickness: 0.12, tessellation: 40 }, scene); ring.position.set(p.x, 0.55, p.z); ring.material = ringM;
+    });
+    // reception desk, sofas and plants
+    const desk = BABYLON.MeshBuilder.CreateBox("desk", { width: 3, height: 1.1, depth: 9 }, scene); desk.position.set(x0 + 8, 0.75, S.z); desk.material = white;
+    const deskTop = BABYLON.MeshBuilder.CreateBox("deskTop", { width: 3.4, height: 0.1, depth: 9.4 }, scene); deskTop.position.set(x0 + 8, 1.35, S.z); deskTop.material = dark;
+    const sofaM = pbr("sofa", new BABYLON.Color3(0.35, 0.22, 0.14), 0.7);
+    [[x0 + 6, z0 + 6], [x0 + 6, z1 - 6]].forEach(function (p) {
+      const so = BABYLON.MeshBuilder.CreateBox("sofa", { width: 2, height: 0.9, depth: 5 }, scene); so.position.set(p[0], 0.65, p[1]); so.material = sofaM;
+    });
+    const potM = pbr("pot", new BABYLON.Color3(0.15, 0.15, 0.16), 0.5);
+    const bushM = pbr("bushM", new BABYLON.Color3(0.15, 0.32, 0.12), 0.8);
+    [[x0 + 2, z0 + 2], [x0 + 2, z1 - 2], [x1 - 2, z0 + 2], [x1 - 2, z1 - 2]].forEach(function (p) {
+      const pot = BABYLON.MeshBuilder.CreateCylinder("pot", { diameter: 1.2, height: 1, tessellation: 12 }, scene); pot.position.set(p[0], 0.7, p[1]); pot.material = potM;
+      const bush = BABYLON.MeshBuilder.CreateIcoSphere("bush", { radius: 1.1, subdivisions: 2 }, scene); bush.position.set(p[0], 1.9, p[1]); bush.material = bushM;
+    });
+    // sign on the roof edge
+    const signTex = new BABYLON.DynamicTexture("srSign", { width: 1024, height: 160 }, scene, true);
+    signTex.drawText("WOLF MOTORS", null, 120, "bold 110px sans-serif", "#ffffff", "#0d0f12", true);
+    const signM = new BABYLON.StandardMaterial("srSignM", scene); signM.diffuseTexture = signTex; signM.emissiveColor = new BABYLON.Color3(0.8, 0.8, 0.8);
+    const sign = BABYLON.MeshBuilder.CreatePlane("srSignP", { width: 34, height: 5.3 }, scene);
+    sign.position.set(x1 + 3.2, H + 3.2, S.z); sign.rotation.y = -Math.PI / 2; sign.material = signM;
+    // driveway from the door to the street
+    const drive = BABYLON.MeshBuilder.CreateGround("drive", { width: 16, height: S.door }, scene);
+    drive.position.set(x1 + 8, 0.19, S.z); drive.material = crossMat;
+  })();
+
+  // ---------- Villa pools ----------
+  W.pools.forEach(function (p) {
+    const rim = BABYLON.MeshBuilder.CreateBox("poolRim", { width: p.w + 1.6, height: 0.3, depth: p.d + 1.6 }, scene);
+    rim.position.set(p.x, W.VILLA.h + 0.15, p.z); rim.material = walkMat;
+    const wtr = BABYLON.MeshBuilder.CreateGround("pool", { width: p.w, height: p.d }, scene);
+    wtr.position.set(p.x, W.VILLA.h + 0.32, p.z);
+    const pm = pbr("poolW", new BABYLON.Color3(0.1, 0.55, 0.75), 0.05); pm.emissiveColor = new BABYLON.Color3(0.02, 0.12, 0.16);
+    wtr.material = pm;
+    W.addCollider({ x: p.x, z: p.z, hw: p.w / 2 + 0.8, hd: p.d / 2 + 0.8, kind: "building" });
+  });
+
+  // ---------- Speed bumps (yellow and black) ----------
+  (function () {
+    const t = noiseTex("bumpTex", 128, [30, 30, 30], 10, function (ctx) { ctx.fillStyle = "#e0b000"; for (let i = 0; i < 4; i++) ctx.fillRect(i * 32, 0, 16, 128); });
+    const m = new BABYLON.PBRMaterial("bumpMat", scene); m.albedoTexture = t; m.roughness = 0.7; m.metallic = 0;
+    W.bumps.forEach(function (b) {
+      const c = BABYLON.MeshBuilder.CreateBox("bump", { width: b.len, height: 0.13, depth: 1.5 }, scene);
+      c.rotation.y = b.axis === 0 ? 0 : Math.PI / 2;
+      c.position.set(b.x, 0.07, b.z);
+      t.uScale = 3;
+      c.material = m;
+    });
+  })();
+
+  // ---------- Breakable props ----------
+  const propMeshes = {};
+  (function () {
+    const orange = pbr("cone", new BABYLON.Color3(0.95, 0.35, 0.05), 0.6);
+    const whiteB = pbr("coneW", new BABYLON.Color3(0.95, 0.95, 0.95), 0.6);
+    const binM = pbr("bin", new BABYLON.Color3(0.15, 0.3, 0.2), 0.5, 0.4);
+    const woodM = pbr("wood", new BABYLON.Color3(0.45, 0.3, 0.18), 0.8);
+    const barM = new BABYLON.PBRMaterial("barrierM", scene);
+    barM.albedoTexture = noiseTex("barTex", 128, [230, 230, 230], 8, function (ctx) { ctx.fillStyle = "#d02020"; for (let i = 0; i < 4; i++) ctx.fillRect(i * 32, 0, 16, 128); });
+    barM.roughness = 0.6;
+    function merged(parts) { const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); m.isVisible = false; return m; }
+    const c1 = BABYLON.MeshBuilder.CreateCylinder("c", { height: 0.75, diameterTop: 0.06, diameterBottom: 0.38, tessellation: 10 }, scene); c1.position.y = 0.4; c1.material = orange;
+    const c2 = BABYLON.MeshBuilder.CreateCylinder("c2", { height: 0.12, diameterTop: 0.24, diameterBottom: 0.27, tessellation: 10 }, scene); c2.position.y = 0.45; c2.material = whiteB;
+    const c3 = BABYLON.MeshBuilder.CreateBox("cb", { width: 0.5, height: 0.04, depth: 0.5 }, scene); c3.position.y = 0.02; c3.material = orange;
+    propMeshes.cone = merged([c1, c2, c3]);
+    const b1 = BABYLON.MeshBuilder.CreateCylinder("bin", { height: 1, diameterTop: 0.6, diameterBottom: 0.5, tessellation: 12 }, scene); b1.position.y = 0.5; b1.material = binM;
+    propMeshes.bin = merged([b1]);
+    const s1 = BABYLON.MeshBuilder.CreateBox("seat", { width: 1.8, height: 0.08, depth: 0.5 }, scene); s1.position.y = 0.45; s1.material = woodM;
+    const s2 = BABYLON.MeshBuilder.CreateBox("back", { width: 1.8, height: 0.45, depth: 0.06 }, scene); s2.position.set(0, 0.75, -0.22); s2.material = woodM;
+    const s3 = BABYLON.MeshBuilder.CreateBox("legs", { width: 1.6, height: 0.42, depth: 0.4 }, scene); s3.position.y = 0.21; s3.scaling.set(1, 1, 0.2); s3.material = binM;
+    propMeshes.bench = merged([s1, s2, s3]);
+    const r1 = BABYLON.MeshBuilder.CreateBox("bar", { width: 2.2, height: 0.35, depth: 0.12 }, scene); r1.position.y = 0.85; r1.material = barM;
+    const r2 = BABYLON.MeshBuilder.CreateBox("barL", { width: 0.1, height: 0.9, depth: 0.5 }, scene); r2.position.set(-0.9, 0.45, 0); r2.material = binM;
+    const r3 = r2.clone("barR"); r3.position.x = 0.9;
+    propMeshes.barrier = merged([r1, r2, r3]);
+  })();
+  W.props.forEach(function (pr, i) {
+    const inst = propMeshes[pr.type].createInstance("prop" + i);
+    inst.position.set(pr.x, W.groundH(pr.x, pr.z), pr.z);
+    inst.rotation.y = pr.rot * Math.PI / 2;
+    pr.inst = inst; pr.broken = false;
+    chunkOf(pr.x, pr.z).meshes.push(inst);
+  });
+  const flying = [];
+  function knock(pr, vx, vz, sp) {
+    if (pr.broken) return;
+    pr.broken = true;
+    const m = pr.inst;
+    m.rotationQuaternion = BABYLON.Quaternion.FromEulerAngles(m.rotation.x, m.rotation.y, m.rotation.z);
+    flying.push({ m: m, vx: vx * 0.9 + (Math.random() - 0.5) * 2, vz: vz * 0.9 + (Math.random() - 0.5) * 2, vy: 2 + sp * 0.15,
+      ax: new BABYLON.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), w: 4 + sp * 0.3, t: 0 });
+    crashSound(Math.min(1, sp / 30) * 0.5);
+  }
+  function updateFlying(dt) {
+    for (let i = flying.length - 1; i >= 0; i--) {
+      const f = flying[i];
+      f.t += dt;
+      f.vy -= 14 * dt;
+      f.m.position.x += f.vx * dt; f.m.position.z += f.vz * dt; f.m.position.y += f.vy * dt;
+      f.m.rotationQuaternion = BABYLON.Quaternion.RotationAxis(f.ax, f.w * dt).multiply(f.m.rotationQuaternion);
+      const gy = W.groundH(f.m.position.x, f.m.position.z) + 0.15;
+      if (f.m.position.y < gy) {
+        f.m.position.y = gy; f.vy = -f.vy * 0.3; f.vx *= 0.6; f.vz *= 0.6; f.w *= 0.6;
+        if (Math.abs(f.vy) < 0.5 && Math.hypot(f.vx, f.vz) < 0.3) flying.splice(i, 1);
+      }
+      if (f.t > 6) flying.splice(i, 1);
+    }
+  }
+
   // ---------- Code-made towers ----------
   await stage("Imaaratein...");
   const towerStyles = [
@@ -878,6 +1077,7 @@
   const shadowCasters = [];
   const carMeshes = [];            // meshes that can be dented
   const modelWheels = [];
+  const parts = [], looseParts = [];
   let usingModel = false;
 
   const paint = pbr("paint", new BABYLON.Color3(0.55, 0.03, 0.03), 0.3, 0.6);
@@ -944,6 +1144,16 @@
         }
       });
       codeCar.forEach(function (m) { m.setEnabled(false); });
+      // body parts that can break off (GTA style): bumpers, bonnet, boot, doors
+      res.transformNodes.forEach(function (n) {
+        const nm = n.name.toLowerCase();
+        if (!/^(bump_front|bump_rear|bonnet|boot|door_lf|door_rf|door_lr|door_rr)_ok$/.test(nm)) return;
+        const bb = n.getHierarchyBoundingVectors(true);
+        if (!isFinite(bb.min.x)) return;
+        const c = BABYLON.Vector3.TransformCoordinates(bb.min.add(bb.max).scale(0.5), inv);
+        parts.push({ node: n, name: nm, local: c, hp: nm.indexOf("door") === 0 ? 70 : 45, off: false,
+          parent: n.parent, pos: n.position.clone(), rot: n.rotationQuaternion ? n.rotationQuaternion.clone() : null, rotE: n.rotation.clone(), scl: n.scaling.clone() });
+      });
       usingModel = true;
     }).catch(function (e) { console.warn("car model failed", e); });
   }
@@ -964,7 +1174,7 @@
 
   // ---------- Car physics ----------
   const input = { gas: false, brake: false, left: false, right: false, hand: false };
-  const st = { x: W.spawn.x, z: W.spawn.z, y: 0.2, heading: W.spawn.heading, vx: 0, vz: 0, vy: 0, steer: 0, air: false, hp: 100, pitch: 0, roll: 0, vF: 0, vR: 0 };
+  const st = { sink: 0, x: W.spawn.x, z: W.spawn.z, y: 0.2, heading: W.spawn.heading, vx: 0, vz: 0, vy: 0, steer: 0, air: false, hp: 100, pitch: 0, roll: 0, vF: 0, vR: 0 };
   const WB = 2.8, MAX_SPEED = 58, ACCEL = 10, BRAKE = 24;
   const CIRCLES = [-1.55, 0, 1.55], CR = 1.05;
   const near = [];
@@ -987,6 +1197,7 @@
       if (input.brake) {
         if (vF > 0.5) vF -= BRAKE * dt;
         else if (!dead) vF = Math.max(-12, vF - 5 * dt);
+      if (st.sink) vF *= 0.9;
       }
       if (input.hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
       vF -= (0.0022 * vF * Math.abs(vF) + 1.0 * Math.sign(vF)) * dt;
@@ -1038,9 +1249,15 @@
       st.roll += (tr - st.roll) * Math.min(1, dt * 10);
     }
 
-    if (st.y < W.WATER - 0.6 || g < W.WATER - 1.2) {
-      toast("Car paani mein gir gayi! Wapas road par...");
-      respawn(lastSafe);
+    if (st.sink > 0 || g < W.WATER - 0.9) {
+      // car drives into deep water: it floats a moment, then sinks, then we go back to the road
+      if (!st.sink) { st.sink = 0.001; toast("Car paani mein doob rahi hai! 🌊"); splash(); }
+      st.sink += dt;
+      st.vx *= Math.exp(-dt * 2.5); st.vz *= Math.exp(-dt * 2.5);
+      st.air = false; st.vy = 0;
+      st.y = Math.max(g, W.WATER - 0.4 - st.sink * 0.9);
+      st.pitch += (0.25 - st.pitch) * dt;
+      if (st.sink > 3.5) { st.sink = 0; toast("Car wapas road par 🚗"); repairCar(); respawn(lastSafe); }
     } else if (!st.air && Math.random() < 0.02 && g > W.WATER + 1) {
       lastSafe = { x: st.x, z: st.z, heading: st.heading };
     }
@@ -1092,6 +1309,10 @@
           if (d >= rr || d < 1e-4) continue;
           nx = dx / d; nz = dz / d; pen = rr - d;
         }
+        if (c.kind === "prop") {
+          const sp = Math.hypot(st.vx, st.vz);
+          if (sp > 1.5) { knock(c, st.vx, st.vz, sp); st.vx *= 0.96; st.vz *= 0.96; continue; }
+        }
         if (c.kind === "lamp" && Math.hypot(st.vx, st.vz) > 3) {
           breakLamp(c, -nx, -nz); st.vx *= 0.85; st.vz *= 0.85; damage(2);
           continue;
@@ -1121,7 +1342,18 @@
     if (now - lastHit < 150) return;
     lastHit = now;
     damage(impact * 1.6);
-    dent(point, normal, Math.min(0.35, impact * 0.012));
+    dent(point, normal, Math.min(0.5, impact * 0.018));
+    crashSound(Math.min(1, impact / 20));
+    // which side was hit? (in car space)
+    carBody.computeWorldMatrix(true);
+    const lp = BABYLON.Vector3.TransformCoordinates(point, carBody.getWorldMatrix().clone().invert());
+    parts.forEach(function (pt) {
+      if (pt.off) return;
+      const d = BABYLON.Vector3.Distance(lp, pt.local);
+      if (d > 2.2) return;
+      pt.hp -= impact * (2.2 - d) * 1.4;
+      if (pt.hp <= 0) breakPart(pt, normal);
+    });
     camShake = Math.min(1, impact / 25);
   }
 
@@ -1159,7 +1391,42 @@
       if (changed) m.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
     });
   }
+  function breakPart(pt, normal) {
+    pt.off = true;
+    const n = pt.node;
+    n.computeWorldMatrix(true);
+    n.setParent(null);
+    if (!n.rotationQuaternion) n.rotationQuaternion = BABYLON.Quaternion.FromEulerAngles(n.rotation.x, n.rotation.y, n.rotation.z);
+    looseParts.push({ n: n, vx: st.vx * 0.6 - normal.x * 3, vz: st.vz * 0.6 - normal.z * 3, vy: 3, w: 3 + Math.random() * 3,
+      ax: new BABYLON.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).normalize(), rest: false });
+    toast(pt.name.indexOf("door") === 0 ? "Darwaza toot gaya!" : (pt.name.indexOf("bump") === 0 ? "Bumper gir gaya!" : "Car ka hissa toot gaya!"));
+  }
+  function updateParts(dt) {
+    looseParts.forEach(function (lp) {
+      if (lp.rest) return;
+      const n = lp.n;
+      lp.vy -= 14 * dt;
+      n.position.x += lp.vx * dt; n.position.y += lp.vy * dt; n.position.z += lp.vz * dt;
+      n.rotationQuaternion = BABYLON.Quaternion.RotationAxis(lp.ax, lp.w * dt).multiply(n.rotationQuaternion);
+      const gy = W.groundH(n.position.x, n.position.z) + 0.1;
+      if (n.position.y < gy) {
+        n.position.y = gy; lp.vy = -lp.vy * 0.25; lp.vx *= 0.5; lp.vz *= 0.5; lp.w *= 0.5;
+        if (Math.abs(lp.vy) < 0.4 && Math.hypot(lp.vx, lp.vz) < 0.2) lp.rest = true;
+      }
+    });
+  }
   function repairCar() {
+    // put broken parts back on the car
+    parts.forEach(function (pt) {
+      if (pt.off) {
+        const n = pt.node;
+        n.parent = pt.parent;
+        n.position.copyFrom(pt.pos); n.scaling.copyFrom(pt.scl);
+        if (pt.rot) n.rotationQuaternion = pt.rot.clone(); else { n.rotationQuaternion = null; n.rotation.copyFrom(pt.rotE); }
+      }
+      pt.off = false; pt.hp = pt.name.indexOf("door") === 0 ? 70 : 45;
+    });
+    looseParts.length = 0;
     originals.forEach(function (orig, m) { m.updateVerticesData(BABYLON.VertexBuffer.PositionKind, orig.slice()); });
     st.hp = 100;
   }
@@ -1273,7 +1540,7 @@
   function applyQuality() {
     const q = QUALITY[quality];
     engine.setHardwareScalingLevel(q.scale);
-    scene.fogDensity = 1.7 / q.view;
+    scene.fogDensity = q.view > 800 ? 0.00045 : 0.0006;
     if (shadowGen) { shadowGen.dispose(); shadowGen = null; }
     scene.autoClear = false;
     if (q.shadows) {
@@ -1528,8 +1795,59 @@
     else if (/^Car /.test(t)) { const i = document.getElementById("info"); if (i) i.dataset.car = t; }
   }
 
+  // ---------- Sound (engine, skid, crash) made with WebAudio ----------
+  let audio = null;
+  function startAudio() {
+    if (audio) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+      const o1 = ctx.createOscillator(); o1.type = "sawtooth";
+      const o2 = ctx.createOscillator(); o2.type = "square";
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 600;
+      const eg = ctx.createGain(); eg.gain.value = 0.08;
+      o1.connect(lp); o2.connect(lp); lp.connect(eg); eg.connect(master);
+      o1.start(); o2.start();
+      // noise for skids and crashes
+      const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const skid = ctx.createBufferSource(); skid.buffer = nb; skid.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 3;
+      const sg = ctx.createGain(); sg.gain.value = 0;
+      skid.connect(bp); bp.connect(sg); sg.connect(master); skid.start();
+      audio = { ctx: ctx, master: master, o1: o1, o2: o2, lp: lp, eg: eg, sg: sg, nb: nb };
+    } catch (e) { audio = null; }
+  }
+  function updateSound() {
+    if (!audio) return;
+    const sp = Math.abs(st.vF || 0);
+    const gear = Math.min(5, Math.floor(sp / 12));
+    const rpm = 0.25 + (sp - gear * 12) / 12 * 0.75 + (input.gas ? 0.15 : 0);
+    const f = 45 + rpm * 90 + gear * 6;
+    const t = audio.ctx.currentTime;
+    audio.o1.frequency.setTargetAtTime(f, t, 0.05);
+    audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
+    audio.lp.frequency.setTargetAtTime(400 + rpm * 1400, t, 0.05);
+    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink ? 0 : (input.gas ? 0.11 : 0.06), t, 0.1);
+    audio.sg.gain.setTargetAtTime(!st.air && Math.abs(st.vR || 0) > 4 ? 0.12 : 0, t, 0.05);
+  }
+  function crashSound(v) {
+    if (!audio || v < 0.05) return;
+    const ctx = audio.ctx;
+    const src = ctx.createBufferSource(); src.buffer = audio.nb;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900;
+    const g = ctx.createGain(); g.gain.value = 0.6 * v;
+    g.gain.setTargetAtTime(0, ctx.currentTime + 0.05, 0.12);
+    src.connect(lp); lp.connect(g); g.connect(audio.master);
+    src.start(); src.stop(ctx.currentTime + 0.8);
+  }
+  function splash() {
+    crashSound(0.6);
+  }
+
   // ---------- Fullscreen + landscape ----------
   document.getElementById("playbtn").addEventListener("click", function () {
+    startAudio();
     const el = document.documentElement;
     const go = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.resolve();
     Promise.resolve(go).then(function () {
@@ -1578,6 +1896,9 @@
     const steps = Math.ceil(dt / 0.017);
     for (let i = 0; i < steps; i++) updateCar(dt / steps);
     updateFalling(dt);
+    updateFlying(dt);
+    updateParts(dt);
+    updateSound();
     if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();
     updateCamera(dt);

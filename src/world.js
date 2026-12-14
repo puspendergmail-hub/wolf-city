@@ -48,6 +48,8 @@
   W.AIRPORT = { x0: 820, x1: 1380, z0: -320, z1: 560 };
   W.HILLTOP = { x: 150, z: 1180, r: 150 };
   W.LAKE = { x: 760, z: 760, r: 120 };
+  W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
+  W.MILITARY = { x0: 1020, x1: 1300, z0: 620, z1: 830, h: 0.5 };
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
   // desert in the south-west
   W.desertF = function (x, z) { return sstep(-620, -880, x) * sstep(-200, -460, z); };
@@ -103,6 +105,11 @@
     const dl = Math.hypot(x - W.LAKE.x, z - W.LAKE.z);
     const lk = 1 - sstep(W.LAKE.r * 0.55, W.LAKE.r * 1.05, dl);
     h = h * (1 - lk) + (-6) * lk;
+    // villa terrace and military base are flat
+    const fv = 1 - sstep(0, 70, rectDist(x, z, W.VILLA));
+    h = h * (1 - fv) + W.VILLA.h * fv;
+    const fm = 1 - sstep(0, 80, rectDist(x, z, W.MILITARY));
+    h = h * (1 - fm) + W.MILITARY.h * fm;
     // dock basin
     if (x > W.DOCK.x0 && x < W.DOCK.x1 && z > W.DOCK.z0 && z < W.DOCK.z1) h = -9;
     const dh = Math.hypot(x - W.HILLTOP.x, z - W.HILLTOP.z);
@@ -236,7 +243,11 @@
     // south coast road
     [[-W.RING, -W.RING + 60], [-700, -800], [-500, -980], [-100, -1040], [300, -1000], [600, -880], [700, -720]],
     // airport inner road
-    [[860, 150], [860, -250], [1300, -250]]
+    [[860, 150], [860, -250], [1300, -250]],
+    // road up to the villa district
+    [[300, W.RING], [300, 610], [330, 680], [600, 690]],
+    // road from the airport to the military base gate
+    [[860, 150], [900, 420], [1000, 590], [1160, 625]]
   ];
   RURAL.forEach(function (ctrl, i) {
     W.roads.push({ pts: catmull(ctrl, 4), w: i < 3 ? 16 : 11, kind: "rural", linear: i === 0 });
@@ -343,7 +354,8 @@
     school:      { file: "school.glb",      F: 120, size: [155.68, 12.46, 113.12] },
     showroom:    { file: "showroom.glb",    F: 60,  size: [12.36, 3.49, 9.32] },
     apartment:   { file: "apartment.glb",   F: 40,  size: [1128, 1260, 1050] },
-    busstop:     { file: "busstop.glb",     F: 6,   size: [5.73, 3.36, 5.73] }
+    busstop:     { file: "busstop.glb",     F: 6,   size: [5.73, 3.36, 5.73] },
+    military:    { file: "military.glb",    F: 150, size: [53.09, 8.29, 37.03] }
   };
   W.footprint = function (name, rot) {
     const m = W.MODELS[name];
@@ -397,8 +409,26 @@
   B = block(3, 2); edge("bank", B, 0, -1); edge("police", B, 1, 0.6); lot(B.cx - 20, B.cz + 25, 60, 50);
   B = block(2, 3); edge("apartment", B, 3, -0.6); edge("apartment", B, 2, 0.7); edge("gym", B, 1, -0.6);
   // car showroom with a big parking lot in front
-  B = block(1, 2); const sr = edge("showroom", B, 1, 0); lot(B.cx - 20, B.cz, 60, 110);
-  W.showroom = { x: sr.x + sr.hw + 5, z: sr.z };
+  // luxury car showroom (made with code: glass walls, interior, drive-in door on the east side)
+  B = block(1, 2);
+  W.showroom = { x: B.cx + 8, z: B.cz, w: 96, d: 64, h: 12, door: 14 };
+  (function () {
+    const S = W.showroom, t = 0.6;
+    const x0 = S.x - S.w / 2, x1 = S.x + S.w / 2, z0 = S.z - S.d / 2, z1 = S.z + S.d / 2;
+    W.addCollider({ x: S.x, z: z0, hw: S.w / 2, hd: t, kind: "building" });
+    W.addCollider({ x: S.x, z: z1, hw: S.w / 2, hd: t, kind: "building" });
+    W.addCollider({ x: x0, z: S.z, hw: t, hd: S.d / 2, kind: "building" });
+    const seg = (S.d - S.door) / 4;
+    W.addCollider({ x: x1, z: z0 + seg, hw: t, hd: seg, kind: "building" });
+    W.addCollider({ x: x1, z: z1 - seg, hw: t, hd: seg, kind: "building" });
+    W.showroomPods = [];
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) {
+      const px = x0 + 18 + i * 24, pz = S.z + (k ? 17 : -17);
+      W.showroomPods.push({ x: px, z: pz });
+      W.addCollider({ x: px, z: pz, r: 4.2, kind: "building" });
+    }
+    W.addCollider({ x: x0 + 8, z: S.z, hw: 2, hd: 5, kind: "building" });   // reception desk
+  })();
   B = block(4, 3); edge("firestation", B, 3, -0.5); edge("diner", B, 1, 0.5);
   B = block(1, 3); place("school", B.cx, B.cz, 0);
   // shopping mall (made with code) with a parking lot in front
@@ -431,6 +461,56 @@
       W.lamps.push({ x: v + half + 1.2, z: t });
       W.lamps.push({ x: t, z: v - half - 1.2 });
     }
+  });
+
+  // ---------- Villa district ----------
+  W.pools = [];
+  [[380, 735, "Villa 1", 20000], [470, 735, "Villa 2", 22000], [560, 735, "Villa 3", 25000]].forEach(function (v, i) {
+    const p = place("mansion", v[0], v[1], 0, W.VILLA.h + 0.05);
+    W.pools.push({ x: v[0] + 26, z: v[1] - 4, w: 8, d: 16 });
+    W.markers.push({ id: "villa" + i, x: v[0], z: v[1] - p.hd - 5, y: W.VILLA.h, kind: "house", name: v[2], price: v[3] });
+  });
+  for (let i = 0; i < 20; i++) W.trees.push({ x: 280 + rnd() * 320, z: 750 + rnd() * 25, s: 1 + rnd() * 0.4, type: 0 });
+
+  // ---------- Military base (fenced, gate on the south side) ----------
+  (function () {
+    const fp = W.footprint("military", 0);
+    const p = { model: "military", x: 1160, z: 720, rot: 0, y: W.MILITARY.h, hw: fp.hw, hd: fp.hd };
+    W.placements.push(p);
+    W.military = p;
+    const x0 = p.x - fp.hw, x1 = p.x + fp.hw, z0 = p.z - fp.hd, z1 = p.z + fp.hd, gate = 14;
+    W.addCollider({ x: p.x, z: z1, hw: fp.hw, hd: 0.6, kind: "building" });
+    W.addCollider({ x: x0, z: p.z, hw: 0.6, hd: fp.hd, kind: "building" });
+    W.addCollider({ x: x1, z: p.z, hw: 0.6, hd: fp.hd, kind: "building" });
+    const sw = (fp.hw * 2 - gate) / 2;
+    W.addCollider({ x: x0 + sw / 2, z: z0, hw: sw / 2, hd: 0.6, kind: "building" });
+    W.addCollider({ x: x1 - sw / 2, z: z0, hw: sw / 2, hd: 0.6, kind: "building" });
+  })();
+
+  // ---------- Breakable props (cones, bins, barriers, benches) ----------
+  W.props = [];
+  function prop(type, x, z, rot) { W.props.push({ type: type, x: x, z: z, rot: rot || 0 }); }
+  // bins and benches on the sidewalks
+  lines.forEach(function (v) {
+    for (let t = -W.CITY_R + 70; t < W.CITY_R; t += 120) {
+      if (lines.some(function (l) { return Math.abs(l - t) < 16; })) continue;
+      prop("bin", v - half - 1.5, t + 10);
+      prop("bench", t + 30, v + half + 1.8, 0);
+    }
+  });
+  // road works with cones and barriers
+  [[0, -225], [150, 75], [-300, 225]].forEach(function (c) {
+    for (let k = 0; k < 6; k++) prop("cone", c[0] + 4.5, c[1] - 10 + k * 4);
+    prop("barrier", c[0] + 3.5, c[1] - 14, 1); prop("barrier", c[0] + 3.5, c[1] + 14, 1);
+  });
+  // barriers along the quay and at the end of roads
+  for (let x = 800; x <= 1160; x += 24) prop("barrier", x, W.DOCK.z1 + 4, 0);
+  W.props.forEach(function (pr) { pr.r = { cone: 0.3, bin: 0.4, bench: 0.9, barrier: 1.1 }[pr.type]; pr.kind = "prop"; W.addCollider(pr); });
+
+  // ---------- Speed bumps ----------
+  W.bumps = [];
+  [[-150, -40, 0], [-150, -120, 0], [150, -60, 0], [-75, 300, 1], [225, -150, 1], [0, 400, 0]].forEach(function (b) {
+    W.bumps.push({ x: b[0], z: b[1], axis: b[2], len: W.ROAD_W });   // axis 0: bump across a north-south street
   });
 
   // ---------- Gas stations (beside the highways) ----------
@@ -524,6 +604,11 @@
   // ground height including sidewalks (car rides up on them)
   W.groundH = function (x, z) {
     let h = gridH(x, z);
+    for (let b = 0; b < W.bumps.length; b++) {
+      const bp = W.bumps[b];
+      const along = bp.axis === 0 ? z - bp.z : x - bp.x, across = bp.axis === 0 ? x - bp.x : z - bp.z;
+      if (Math.abs(along) < 0.9 && Math.abs(across) < bp.len / 2) return h + 0.13 * Math.cos(along / 0.9 * Math.PI / 2);
+    }
     if (x < -540 && x > -1100) {
       for (let b = 0; b < W.bridges.length; b++) {
         const br = W.bridges[b];
@@ -546,6 +631,6 @@
     return h;
   };
 
-  W.spawn = { x: lines[1] + 3, z: W.showroom.z - 25, heading: 0 };
+  W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;
 })();
