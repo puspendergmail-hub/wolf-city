@@ -2605,7 +2605,11 @@
     hudT += dt;
     if (hudT < 0.2) return;
     hudT = 0;
-    speedEl.innerHTML = Math.round(Math.hypot(st.vx, st.vz) * 3.6) + " <small>km/h</small>";
+    const kmh = Math.round(Math.hypot(st.vx, st.vz) * 3.6);
+    speedEl.textContent = kmh;
+    const g = document.getElementById("gauge"); if (g) g.style.setProperty("--sp", Math.min(270, kmh / 240 * 270) + "deg");
+    const gr = document.getElementById("gear"); if (gr) gr.textContent = st.vF < -0.5 ? "R" : (kmh < 2 ? "N" : "D" + Math.min(6, 1 + Math.floor(kmh / 40)));
+    checkLevel();
     infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · " + (infoEl.dataset.car || "code car")) + (loadingNow ? " · buildings load..." : "");
     document.getElementById("gold").textContent = save.gold.toLocaleString();
     document.getElementById("dia").textContent = save.dia;
@@ -2700,6 +2704,43 @@
     crashSound(0.6);
   }
 
+  // ---------- Free-roam rewards: drift combos and big jumps (keeps players hooked) ----------
+  const comboEl = document.getElementById("combo");
+  let drift = { score: 0, idle: 0, on: false }, airT = 0, comboHide = 0;
+  function showCombo(big, small) { comboEl.innerHTML = big + (small ? "<small>" + small + "</small>" : ""); comboEl.style.display = "block"; comboHide = 1.6; }
+  function updateCombos(dt) {
+    if (comboHide > 0) { comboHide -= dt; if (comboHide <= 0) comboEl.style.display = "none"; }
+    if (inMenu || mission || mode !== "car") return;
+    const drifting = !st.air && Math.abs(st.vR || 0) > 3.2 && Math.abs(st.vF || 0) > 8;
+    if (drifting) {
+      drift.score += Math.abs(st.vR) * Math.abs(st.vF) * dt * 1.2; drift.idle = 0; drift.on = true;
+      const mult = 1 + Math.min(4, Math.floor(drift.score / 600));
+      showCombo("DRIFT " + Math.round(drift.score) + (mult > 1 ? "  x" + mult : ""), "");
+    } else if (drift.on) {
+      drift.idle += dt;
+      if (drift.idle > 0.9) {
+        const mult = 1 + Math.min(4, Math.floor(drift.score / 600));
+        const gold = Math.round(drift.score / 25 * mult);
+        if (gold >= 5) { save.gold += gold; save.xp = (save.xp || 0) + Math.round(gold / 2); writeSave(); showCombo("+🪙 " + gold, "Drift " + Math.round(drift.score) + (mult > 1 ? " · x" + mult : "")); }
+        drift = { score: 0, idle: 0, on: false };
+      }
+    }
+    if (st.air) airT += dt;
+    else if (airT > 0) {
+      if (airT > 0.7) { const gold = Math.round(airT * 60); save.gold += gold; save.xp = (save.xp || 0) + gold; writeSave(); showCombo("+🪙 " + gold, "Jump " + airT.toFixed(1) + "s ✈️"); }
+      airT = 0;
+    }
+  }
+  let lastLevel = 1 + Math.floor((save.xp || 0) / 500);
+  function checkLevel() {
+    const lvl = 1 + Math.floor((save.xp || 0) / 500);
+    if (lvl > lastLevel) { lastLevel = lvl; save.dia += 5; writeSave(); showCombo("LEVEL " + lvl + "!", "+💎 5"); }
+  }
+  function updateBadges() {
+    const ready = Date.now() - (save.lastDaily || 0) > 20 * 3600 * 1000;
+    ["m_daily", "m_dailyI"].forEach(function (id) { const e = document.getElementById(id); if (e) { e.classList.toggle("dot", ready); e.style.position = e.style.position || "relative"; } });
+  }
+
   // ---------- Fullscreen + landscape ----------
   // ---------- Lobby (garage scene) ----------
   let inMenu = true;
@@ -2749,7 +2790,7 @@
     person.position.set(pl.x, pl.y, pl.z); person.rotation.y = Math.PI / 2 + 0.25;
     Object.keys(limbs).forEach(function (k) { if (limbs[k] && limbs[k].rotation) limbs[k].rotation.x = 0; });
     if (limbs.armL) { limbs.armL.rotation.z = 0.08; limbs.armR.rotation.z = -0.08; }
-    updateMoneyUI(); drawAvatar();
+    updateMoneyUI(); drawAvatar(); updateBadges();
     lastStream = -10;
     if (!thumbs.base) setTimeout(makeThumbs, 1500);
   }
@@ -3726,6 +3767,7 @@
     updateJob(dt);
     updateMission(dt);
     updateCarDelivery(dt);
+    updateCombos(dt);
     updateZone();
     updateTraffic(dt);
     if (mode === "car" && !inMenu) collideTraffic();

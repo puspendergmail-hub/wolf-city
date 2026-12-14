@@ -163,6 +163,25 @@
   .card { background: #1c2028; border: 1px solid #333; border-radius: 12px; padding: 10px; font-size: 13px; }
   .card b { display: block; font-size: 15px; margin-bottom: 4px; }
   .card .stars { color: #ffd24a; font-size: 16px; }
+  /* ---- in-game HUD (MadOut style) ---- */
+  #info { display: none; }
+  #mini { top: 10px; left: 10px; right: auto; width: 118px; height: 118px; border-radius: 50%; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 2px 10px rgba(0,0,0,.6); }
+  #money { top: 10px; left: auto; right: 168px; transform: none; background: rgba(0,0,0,.45); border-radius: 6px; font-size: 14px; padding: 5px 10px; }
+  #topbtns { top: 8px; right: 10px; flex-direction: row; gap: 8px; }
+  .tb, #pausebtn, #phonebtn { width: 42px; height: 42px; border-radius: 50%; padding: 0; font-size: 19px; background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.55); color: #fff; display: flex; align-items: center; justify-content: center; }
+  #pausebtn { position: fixed; top: 8px; right: 112px; left: auto; }
+  #phonebtn { position: fixed; top: 136px; left: 48px; }
+  #stars { top: 54px; right: 12px; }
+  #zone { top: 56px; }
+  #dash { bottom: 10px; }
+  #gauge { position: relative; width: 104px; height: 104px; border-radius: 50%; margin: 0 auto; background: radial-gradient(circle, rgba(10,12,16,.85) 58%, transparent 59%), conic-gradient(from 225deg, #ffd24a 0deg, #ffd24a var(--sp, 0deg), rgba(255,255,255,.18) var(--sp, 0deg), rgba(255,255,255,.18) 270deg, transparent 270deg); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #gauge #speed { font-size: 30px; font-weight: 900; line-height: 1; }
+  #gauge small { font-size: 10px; opacity: .75; }
+  #gauge #gear { position: absolute; bottom: 12px; font-size: 12px; color: #ffd24a; }
+  #hp { width: 104px; height: 5px; margin-top: 5px; }
+  #combo { top: 30%; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: 900; color: #ffd24a; text-align: center; display: none; letter-spacing: 1px; }
+  #combo small { display: block; font-size: 15px; color: #fff; }
+  .dot:after { content: ""; position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e33; border: 1px solid #fff; }
 </style>
 </head>
 <body>
@@ -173,13 +192,14 @@
 <div class="ui" id="info"></div>
 <canvas id="mini" width="264" height="264"></canvas>
 <div id="topbtns">
-  <button class="tb" id="qbtn">Quality</button>
-  <button class="tb" id="cbtn">Camera</button>
-  <button class="tb" id="rbtn">Repair</button>
+  <button class="tb" id="qbtn" style="display:none">Quality</button>
+  <button class="tb" id="cbtn" title="Camera">🎥</button>
+  <button class="tb" id="rbtn" title="Repair">🔧</button>
 </div>
 <div class="ui" id="toast"></div>
 <div class="ui" id="buy"><b id="buyname"></b><span id="buytext"></span><br><button id="buybtn">BUY</button></div>
-<div class="ui" id="dash"><div id="speed">0 <small>km/h</small></div><div id="hp"><div id="hpbar"></div></div></div>
+<div class="ui" id="dash"><div id="gauge"><div id="speed">0</div><small>km/h</small><b id="gear">N</b></div><div id="hp"><div id="hpbar"></div></div></div>
+<div class="ui" id="combo"></div>
 
 <div class="pad" id="left">
   <div id="wheelCtl"><svg viewBox="0 0 100 100" id="wheelSvg">
