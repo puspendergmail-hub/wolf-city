@@ -32,6 +32,7 @@
     ultra:  { scale: 0.8, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1200 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
+  let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   if (!QUALITY[quality]) quality = "high";
@@ -465,6 +466,7 @@
   // ---------- Elevated train line ----------
   await stage("Train line...");
   const concreteMat = pbr("concreteMat", new BABYLON.Color3(0.62, 0.6, 0.57), 0.85);
+  usePh(concreteMat, "concrete_wall_008", 1, 1);
   const railMat = pbr("railMat", new BABYLON.Color3(0.5, 0.5, 0.52), 0.35, 0.9);
   const railPts = W.rail;
   const deckParts = [], railParts = [];
@@ -575,6 +577,7 @@
     cab.position.set(T.x + T.w / 2 + 20, 36.5, T.z); cab.material = glassMat;
     W.addCollider({ x: tower.position.x, z: tower.position.z, r: 2.6, kind: "building" });
     const hangMat = pbr("hangMat", new BABYLON.Color3(0.55, 0.57, 0.6), 0.5, 0.6);
+    usePh(hangMat, "corrugated_iron", 8, 4); hangMat.metallic = 0.7;
     W.hangars.forEach(function (h) {
       const hb = BABYLON.MeshBuilder.CreateCylinder("hangar", { height: h.d, diameter: h.w, tessellation: 24, arc: 0.5 }, scene);
       hb.rotation.z = Math.PI / 2; hb.rotation.y = Math.PI / 2;
@@ -624,6 +627,10 @@
       ctx.fillStyle = "#b02a2a"; ctx.fillRect(0, 120, 256, 18);          // red band
     });
     wallMat.metallic = 0.2; wallMat.roughness = 0.5;
+    // upper part of the mall gets a real facade texture
+    const upper = BABYLON.MeshBuilder.CreateBox("mallUpper", { width: W.mall.w + 0.4, height: W.mall.h * 0.45, depth: W.mall.d + 0.4 }, scene);
+    upper.position.set(W.mall.x, W.mall.h * 0.78 + 0.15, W.mall.z);
+    const upM = pbr("mallUpperM", new BABYLON.Color3(1, 1, 1), 0.7); usePh(upM, "concrete_tile_facade", 12, 2); upper.material = upM; upper.receiveShadows = true;
     const fu = function (w) { return new BABYLON.Vector4(0, 0, w / 28, 1); };
     const top = new BABYLON.Vector4(0, 0, 0.02, 0.02);
     const mall = BABYLON.MeshBuilder.CreateBox("mall", { width: M.w, height: M.h, depth: M.d, faceUV: [fu(M.w), fu(M.w), fu(M.d), fu(M.d), top, top] }, scene);
@@ -643,6 +650,7 @@
     const roofMat = pbr("gasRoof", new BABYLON.Color3(0.9, 0.9, 0.92), 0.4, 0.3);
     const redMat = pbr("gasRed", new BABYLON.Color3(0.75, 0.1, 0.1), 0.4);
     const shopMat = pbr("gasShop", new BABYLON.Color3(0.85, 0.83, 0.78), 0.6);
+    usePh(shopMat, "beige_wall_001", 3, 1);
     const lightMat = pbr("gasLight", new BABYLON.Color3(1, 1, 1), 0.3);
     lightMat.emissiveColor = new BABYLON.Color3(1, 1, 0.95);
     W.gas.forEach(function (g) {
@@ -812,8 +820,7 @@
     const G = W.gunshop, H = G.h;
     const x0 = G.x - G.w / 2, x1 = G.x + G.w / 2, z0 = G.z - G.d / 2, z1 = G.z + G.d / 2;
     const brick = pbr("gsBrick", new BABYLON.Color3(0.45, 0.4, 0.36), 0.85);
-    usePh(brick, "concrete_pavement_02", 4, 1);
-    brick.albedoColor = new BABYLON.Color3(0.55, 0.5, 0.45);
+    usePh(brick, "brick_wall_02", 6, 1.5, 0.6);
     const darkG = pbr("gsDark", new BABYLON.Color3(0.08, 0.08, 0.09), 0.4, 0.3);
     const glassG = new BABYLON.PBRMaterial("gsGlass", scene); glassG.albedoColor = new BABYLON.Color3(0.3, 0.4, 0.45); glassG.alpha = 0.3; glassG.roughness = 0.05; glassG.metallic = 0.2;
     const walls = [];
@@ -964,9 +971,9 @@
   await stage("Ped...");
   const barkMat = pbr("bark", new BABYLON.Color3(0.3, 0.22, 0.15), 0.95);
   const leafMat = pbr("leaf", new BABYLON.Color3(1, 1, 1), 0.9);
-  leafMat.albedoTexture = noiseTex("leafTex", 128, [52, 82, 36], 50);
+  usePh(leafMat, "forest_leaves_02", 2, 2); leafMat.albedoColor = new BABYLON.Color3(0.55, 0.85, 0.45);
   const pineMat = pbr("pine", new BABYLON.Color3(1, 1, 1), 0.9);
-  pineMat.albedoTexture = noiseTex("pineTex", 128, [34, 58, 34], 40);
+  usePh(pineMat, "forest_leaves_02", 2, 2); pineMat.albedoColor = new BABYLON.Color3(0.3, 0.55, 0.32);
   function treeTemplate(type) {
     const trunk = BABYLON.MeshBuilder.CreateCylinder("trunk", { height: 4, diameterTop: 0.25, diameterBottom: 0.45, tessellation: 6 }, scene);
     trunk.position.y = 2; trunk.material = barkMat;
@@ -1651,6 +1658,7 @@
   function applyQuality() {
     const q = QUALITY[quality];
     engine.setHardwareScalingLevel(q.scale);
+    dynScale = q.scale;
     scene.fogDensity = q.view > 800 ? 0.00045 : 0.0006;
     if (shadowGen) { shadowGen.dispose(); shadowGen = null; }
     scene.autoClear = false;
@@ -2119,8 +2127,7 @@
   function updatePlayer(dt) {
     if (inMenu) { actBtn.style.display = "none"; return; }
     if (mode !== "foot") {
-      const nearCar = false;
-      actBtn.style.display = Math.hypot(st.vx, st.vz) < 4 ? "block" : "none";
+      actBtn.style.display = "none";   // getting out comes back with the real character
       actBtn.textContent = "EXIT 🚶";
       return;
     }
@@ -2222,7 +2229,7 @@
     nextShot = clock + w.rate;
     gunSound(weapon);
     scarePeds(pl.x, pl.z);
-    if (!wanted && peds.some(function (q) { return Math.hypot(q.x - pl.x, q.z - pl.z) < 40; })) addWanted(1, "goli chalayi");
+
     limbs.flash.isVisible = true;
     setTimeout(function () { limbs.flash.isVisible = false; }, 50);
     camShake = Math.max(camShake, weapon === "shotgun" ? 0.35 : 0.12);
@@ -2353,7 +2360,7 @@
     do { p = pick(W.pickupSpots); } while (Math.hypot(p.x - st.x, p.z - st.z) < 80);
     job = { type: "taxi", stage: 0, from: p, time: 90, reward: 0 };
     setJobMarker(p);
-    passenger.position.set(p.x + 2, 0.15, p.z); passenger.setEnabled(true);
+    passenger.position.set(p.x + 2, 0.15, p.z);
     toast("🚕 Sawari ko uthao (peela gola)");
   }
   function endJob(msg) {
@@ -2636,7 +2643,7 @@
     ["mission", "count"].forEach(function (id) { document.getElementById(id).style.display = "none"; });
     if (mode === "foot") setMode("car");
     respawn({ x: LOBBY.x, z: LOBBY.z, heading: 2.1 });
-    person.setEnabled(true);
+    person.setEnabled(false);   // character comes later (real model from the user)
     pl.x = LOBBY.x + 1.2; pl.z = LOBBY.z + 2.9; pl.y = W.groundH(pl.x, pl.z);
     person.position.set(pl.x, pl.y, pl.z); person.rotation.y = Math.PI / 2 + 0.25;
     Object.keys(limbs).forEach(function (k) { if (limbs[k] && limbs[k].rotation) limbs[k].rotation.x = 0; });
@@ -2654,8 +2661,8 @@
     startAudio();
   }
   function menuCamera(dt) {
-    camera.position.set(LOBBY.x + 7.2, 1.55, LOBBY.z + 0.9);
-    camera.setTarget(new BABYLON.Vector3(LOBBY.x, 0.95, LOBBY.z + 1.6));
+    camera.position.set(LOBBY.x + 6.4, 1.6, LOBBY.z - 1.2);
+    camera.setTarget(new BABYLON.Vector3(LOBBY.x - 0.3, 0.8, LOBBY.z + 0.4));
     camera.fov = 0.72; camera.minZ = 0.1;
   }
   // card pictures: one real screenshot of the garage, tinted per mission type
@@ -3130,7 +3137,7 @@
       const m = BABYLON.Mesh.MergeMeshes([a, l, hd, ar], true, true, undefined, false, true); m.isVisible = false; return m;
     });
     const L = W.cityLines;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 0; i++) {
       // each walks round one block on the sidewalk
       const a = 1 + (i % 4), b = 1 + Math.floor(i / 4) % 4;
       const x0 = L[a] + W.ROAD_W / 2 + 2, x1 = L[a + 1] - W.ROAD_W / 2 - 2, z0 = L[b] + W.ROAD_W / 2 + 2, z1 = L[b + 1] - W.ROAD_W / 2 - 2;
@@ -3571,7 +3578,22 @@
   setTimeout(function () { streamingOn = true; lastStream = -10; }, 30000);
 
   let frame = 0, fpsT = 0, fpsN = 0, fpsSum = 0, autoDone = 0;
+  let dynT = 0, dynN = 0, dynSum = 0;
+  function dynamicResolution(dt) {
+    if (clock < 4) return;
+    const base = QUALITY[quality].scale;
+    if (dynScale === null) dynScale = base;
+    dynT += dt; dynN++; dynSum += engine.getFps();
+    if (dynT < 1.5) return;
+    const fps = dynSum / dynN; dynT = 0; dynN = 0; dynSum = 0;
+    let ns = dynScale;
+    if (fps < 27) ns = Math.min(2.4, dynScale + 0.15);
+    else if (fps > 48) ns = Math.max(base, dynScale - 0.1);
+    if (Math.abs(ns - dynScale) > 0.01) { dynScale = ns; engine.setHardwareScalingLevel(dynScale); }
+  }
   function autoQuality(dt) {
+    dynamicResolution(dt);
+    if (dynScale !== null && dynScale < 2.3) return;   // only drop quality if lower resolution was not enough
     // if the phone is slow, lower the quality automatically (twice at most)
     if (autoDone >= 2 || clock < 6) return;
     fpsT += dt; fpsN++; fpsSum += engine.getFps();
