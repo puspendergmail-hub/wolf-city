@@ -443,7 +443,25 @@
   B = block(2, 1); edge("house", B, 2, -0.7); edge("house", B, 2, 0); edge("house", B, 2, 0.7);
   B = block(3, 4); edge("house", B, 0, -0.7); edge("house", B, 0, 0); edge("house", B, 0, 0.7);
   // parks
-  [[3, 1], [2, 4], [1, 4], [4, 1]].forEach(function (ab) { park(block(ab[0], ab[1])); });
+  [[3, 1], [2, 4], [1, 4]].forEach(function (ab) { park(block(ab[0], ab[1])); });
+  // gun shop (made with code) on the north side of block (4, 1)
+  B = block(4, 1);
+  W.gunshop = { x: B.cx, z: B.z1 - 14, w: 36, d: 24, h: 8 };
+  (function () {
+    const G = W.gunshop, t = 0.5, door = 5;
+    const x0 = G.x - G.w / 2, x1 = G.x + G.w / 2, z0 = G.z - G.d / 2, z1 = G.z + G.d / 2;
+    W.addCollider({ x: G.x, z: z0, hw: G.w / 2, hd: t, kind: "building" });
+    W.addCollider({ x: x0, z: G.z, hw: t, hd: G.d / 2, kind: "building" });
+    W.addCollider({ x: x1, z: G.z, hw: t, hd: G.d / 2, kind: "building" });
+    const sw = (G.w - door) / 2;
+    W.addCollider({ x: x0 + sw / 2, z: z1, hw: sw / 2, hd: t, kind: "building" });
+    W.addCollider({ x: x1 - sw / 2, z: z1, hw: sw / 2, hd: t, kind: "building" });
+    W.addCollider({ x: G.x, z: G.z - 5, hw: 10, hd: 1, kind: "building" });   // counter
+    W.markers.push({ id: "gunshop", x: G.x, z: G.z, y: 0.2, kind: "gunshop", name: "WOLF ARMS - Gun Shop" });
+  })();
+  // shooting targets behind the gun shop
+  W.targets = [];
+  for (let i = 0; i < 5; i++) W.targets.push({ x: W.gunshop.x - 24 + i * 12, z: W.gunshop.z - 40 });
   // outer ring of blocks: open grass with a few trees (keeps the city light)
   for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) {
     if (a > 0 && a < 5 && b > 0 && b < 5) continue;
@@ -512,6 +530,30 @@
   [[-150, -40, 0], [-150, -120, 0], [150, -60, 0], [-75, 300, 1], [225, -150, 1], [0, 400, 0]].forEach(function (b) {
     W.bumps.push({ x: b[0], z: b[1], axis: b[2], len: W.ROAD_W });   // axis 0: bump across a north-south street
   });
+
+  // ---------- Jobs: delivery depots, taxi stand, places for drop-offs, cab destinations ----------
+  W.markers.push({ id: "depot1", x: 790, z: -700 + 14, y: 0.45, kind: "delivery", name: "Delivery Depot (Port)" });
+  W.markers.push({ id: "depot2", x: W.mall.x - 50, z: W.mall.z - W.mall.d / 2 - 30, y: 0.2, kind: "delivery", name: "Delivery Depot (Mall)" });
+  W.markers.push({ id: "taxi", x: lines[2] + half + 3, z: block(2, 2).cz - 40, y: 0.2, kind: "taxi", name: "Taxi Stand" });
+  W.dropSpots = [];
+  W.markers.forEach(function (m) { if (m.kind === "house") W.dropSpots.push({ x: m.x, z: m.z, name: m.name }); });
+  [[960, 300, "Airport Terminal"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Pahaad Chowk"],
+   [880, -700, "Port"], [W.showroom.x + W.showroom.w / 2 + 12, W.showroom.z, "Wolf Motors"], [W.mall.x, W.mall.z - W.mall.d / 2 - 15, "Wolf Mall"]].forEach(function (d) {
+    W.dropSpots.push({ x: d[0], z: d[1], name: d[2] });
+  });
+  // taxi passengers wait on city street corners
+  W.pickupSpots = [];
+  lines.forEach(function (v, i) { if (i > 0 && i < lines.length - 1) [-225, -75, 75, 225].forEach(function (t) { W.pickupSpots.push({ x: v + half + 2, z: t }); }); });
+  W.cabSpots = [
+    { name: "Wolf Motors", x: W.showroom.x + W.showroom.w / 2 + 14, z: W.showroom.z + 12, price: 50 },
+    { name: "Airport", x: 950, z: 270, price: 150 },
+    { name: "Port", x: 850, z: -690, price: 150 },
+    { name: "Villa District", x: 450, z: 700, price: 200 },
+    { name: "Pahaad (Hilltop)", x: 150, z: 1140, price: 300 },
+    { name: "Military Base", x: 1160, z: 610, price: 200 },
+    { name: "Wolf Mall", x: W.mall.x, z: W.mall.z - W.mall.d / 2 - 20, price: 50 },
+    { name: "Gun Shop", x: W.gunshop.x, z: W.gunshop.z + W.gunshop.d / 2 + 8, price: 50 }
+  ];
 
   // ---------- Gas stations (beside the highways) ----------
   W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }];

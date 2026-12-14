@@ -32,6 +32,23 @@
   #buy button { margin-top: 8px; font-size: 17px; font-weight: 800; padding: 8px 30px; border-radius: 20px; border: 0; background: #2c2; color: #fff; }
   #buy button:disabled { background: #666; }
   #toast { top: 42px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: 6px 14px; border-radius: 10px; font-size: 14px; display: none; }
+  #joy { display: none; position: fixed; left: 22px; bottom: 22px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.35); }
+  #knob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  #footpad { display: none; position: fixed; right: 16px; bottom: 16px; gap: 10px; align-items: flex-end; }
+  #fire { background: rgba(230,60,60,.35); width: 84px; height: 84px; font-size: 15px; font-weight: 800; }
+  #actbtn { display: none; position: fixed; right: 110px; bottom: 120px; background: #e8a400; color: #111; border: 0; border-radius: 22px; padding: 10px 18px; font-size: 15px; font-weight: 800; }
+  #phonebtn { position: fixed; left: 10px; top: 54px; font-size: 22px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 4px 8px; }
+  #cross { display: none; position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; pointer-events: none; }
+  #cross:after { content: ""; position: absolute; left: 8px; top: 8px; width: 4px; height: 4px; background: #fff; border-radius: 50%; }
+  #ammo { bottom: 110px; right: 20px; font-size: 15px; font-weight: 700; display: none; }
+  #job { top: 34px; left: 50%; transform: translateX(-50%); background: rgba(40,30,0,.7); border: 1px solid #fc3; padding: 4px 12px; border-radius: 10px; font-size: 13px; display: none; }
+  .panel { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(12,14,18,.95); color: #fff; border: 1px solid #555; border-radius: 16px; padding: 14px; min-width: 280px; max-height: 86%; overflow: auto; z-index: 5; }
+  .panel h3 { margin: 0 0 10px; font-size: 18px; }
+  .panel .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #333; font-size: 14px; }
+  .panel button { background: #2c2; color: #fff; border: 0; border-radius: 12px; padding: 7px 14px; font-weight: 700; font-size: 14px; }
+  .panel button.gray { background: #555; }
+  .panel .close { position: absolute; right: 12px; top: 8px; font-size: 22px; background: none; padding: 0; }
+  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 6; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; }
   #bigmap { display: none; position: fixed; inset: 0; background: rgba(5,10,15,.92); z-index: 4; align-items: center; justify-content: center; }
   #bigmap canvas { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
   #bigmap .close { position: absolute; top: 10px; right: 14px; font-size: 28px; color: #fff; }
@@ -69,6 +86,20 @@
   <div class="btn" id="gas">▲</div>
 </div>
 
+<div id="joy"><div id="knob"></div></div>
+<div class="pad" id="footpad">
+  <div class="btn small" id="wpn">🔫</div>
+  <div class="btn small" id="jump">JUMP</div>
+  <div class="btn" id="fire">FIRE</div>
+</div>
+<button id="actbtn">ENTER</button>
+<button id="phonebtn">📱</button>
+<div id="cross"></div>
+<div class="ui" id="ammo"></div>
+<div class="ui" id="job"></div>
+<div class="panel" id="phone"><button class="close" data-close="phone">✕</button><h3>📱 Phone</h3><div id="phonebody"></div></div>
+<div class="panel" id="shop"><button class="close" data-close="shop">✕</button><h3>🔫 WOLF ARMS</h3><div id="shopbody"></div></div>
+<div id="fade"></div>
 <div id="bigmap"><canvas id="bigc" width="1000" height="1000"></canvas><div class="close" id="mapclose">✕</div></div>
 <div id="start"><b>WOLF CITY</b><button id="playbtn">▶ PLAY</button><span>Landscape (16:9) game</span></div>
 <div id="loading"><b>WOLF CITY</b><span id="loadmsg">Loading...</span></div>
