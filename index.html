@@ -52,13 +52,20 @@
   #bigmap { display: none; position: fixed; inset: 0; background: rgba(5,10,15,.92); z-index: 4; align-items: center; justify-content: center; }
   #bigmap canvas { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
   #bigmap .close { position: absolute; top: 10px; right: 14px; font-size: 28px; color: #fff; }
-  #loading { position: fixed; inset: 0; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; gap: 12px; z-index: 7;
-    background: radial-gradient(ellipse at 30% 20%, #3a2a10 0%, #121418 55%, #050608 100%); }
-  #loading b { font-size: 46px; letter-spacing: 6px; font-weight: 900; background: linear-gradient(#ffe27a, #e88a00); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
-  #loading .sub { font-size: 12px; letter-spacing: 4px; opacity: .7; margin-top: -10px; }
-  #lbar { width: 60%; max-width: 420px; height: 8px; background: #2a2d33; border-radius: 4px; overflow: hidden; }
-  #lfill { width: 3%; height: 100%; background: linear-gradient(90deg, #e88a00, #ffd24a); transition: width .3s; }
-  #lpct { font-size: 18px; font-weight: 800; color: #ffd24a; }
+  #loading { position: fixed; inset: 0; z-index: 7; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #introBox { position: relative; height: 100%; aspect-ratio: 16 / 9; max-width: none; container-type: size; }
+  #introVid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  #introVid::-webkit-media-controls, #introVid::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+  #introName { position: absolute; left: 0; right: 0; top: 79%; text-align: center; opacity: 0; transition: opacity 1.2s ease-out; }
+  #introName.on { opacity: 1; }
+  #introName span { display: inline-block; font-family: Impact, "Arial Black", sans-serif; font-weight: 900; font-size: 8.4vh; font-size: 8.4cqh; letter-spacing: .6cqh; line-height: 1;
+    background: linear-gradient(100deg, #6d7278 0%, #e9edf2 22%, #8a9097 38%, #ffffff 47%, #ffffff 51%, #9aa1a8 58%, #dfe4ea 78%, #6d7278 100%);
+    background-size: 250% 100%; background-position: 100% 0; -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 .3cqh .2cqh rgba(0,0,0,.9)) drop-shadow(0 0 1.2cqh rgba(255,255,255,.25)); animation: wcShine 3.2s ease-in-out infinite; }
+  @keyframes wcShine { 0% { background-position: 100% 0; } 55% { background-position: 0% 0; } 100% { background-position: 0% 0; } }
+  #lbar { position: absolute; left: 30%; right: 30%; bottom: 3.5%; height: 3px; background: rgba(255,255,255,.15); border-radius: 2px; overflow: hidden; }
+  #lfill { width: 0%; height: 100%; background: linear-gradient(90deg, #9aa1a8, #fff); transition: width .4s; }
+  #lpct { position: absolute; right: 3%; bottom: 2.5%; font-size: 14px; font-weight: 700; color: rgba(255,255,255,.75); }
   #ltip { font-size: 12px; opacity: .65; max-width: 70%; text-align: center; }
   #start { position: fixed; inset: 0; z-index: 5; color: #fff; font-family: system-ui, sans-serif; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 72%, rgba(0,0,0,.5) 100%); }
   #start .tl { position: absolute; left: 3%; top: 3%; display: flex; align-items: center; gap: 10px; }
@@ -229,7 +236,13 @@
 <div class="ui" id="stars"></div>
 <div class="pad" id="dronepad"><div class="btn small" id="dup">⬆</div><div class="btn small" id="ddown">⬇</div><div class="btn small" id="dexit">EXIT</div></div>
 <div class="panel" id="menuinfo"><button class="close" data-close="menuinfo">✕</button><h3 id="minfoT"></h3><div id="minfoB"></div></div>
-<div id="loading"><b>WOLF CITY</b><div class="sub">OPEN WORLD</div><div id="lbar"><div id="lfill"></div></div><div id="lpct">0%</div><span id="loadmsg" style="display:none"></span></div>
+<div id="loading">
+  <div id="introBox">
+    <video id="introVid" src="assets/intro.mp4" autoplay muted playsinline preload="auto" disablepictureinpicture></video>
+    <div id="introName"><span>WOLF CITY</span></div>
+  </div>
+  <div id="lbar"><div id="lfill"></div></div><div id="lpct">0%</div><span id="loadmsg" style="display:none"></span>
+</div>
 
 </div>
 <script>
@@ -256,6 +269,18 @@ function wcShowErr(t) {
 }
 window.addEventListener("error", function (e) { wcShowErr(e.message + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")"); });
 window.addEventListener("unhandledrejection", function (e) { var r = e.reason; wcShowErr((r && (r.stack || r.message)) || String(r)); });
+</script>
+<script>
+(function () {
+  var v = document.getElementById("introVid"), n = document.getElementById("introName");
+  if (!v) return;
+  v.controls = false;
+  var p = v.play && v.play(); if (p && p.catch) p.catch(function () {});
+  function tick() { if (v.currentTime >= 4.6 || v.ended) n.className = "on"; else requestAnimationFrame(tick); }
+  tick();
+  setTimeout(function () { n.className = "on"; }, 6000);   // in case the video cannot play
+  v.addEventListener("ended", function () { v.pause(); });  // stays on the last frame until the game is ready
+})();
 </script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>

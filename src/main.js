@@ -3505,8 +3505,16 @@
     if (started) return; started = true;
     const lp = document.getElementById("lpct"); if (lp) lp.textContent = "100%";
     const lf = document.getElementById("lfill"); if (lf) lf.style.width = "100%";
-    setTimeout(function () { const l = document.getElementById("loading"); if (l) l.remove(); }, 300);
     showMenu();
+    // let the intro video finish (8 s) before the lobby appears
+    const v = document.getElementById("introVid");
+    const left = v && !v.ended && v.duration ? Math.max(0, (v.duration - v.currentTime) * 1000) : 0;
+    setTimeout(function () {
+      const l = document.getElementById("loading");
+      if (!l) return;
+      l.style.transition = "opacity .6s"; l.style.opacity = 0;
+      setTimeout(function () { l.remove(); }, 650);
+    }, Math.min(left, 9000) + 600);
   }
   scene.executeWhenReady(hideLoading);
   setTimeout(hideLoading, 15000);
