@@ -1095,7 +1095,7 @@
   ownedMat.emissiveColor = new BABYLON.Color3(0.15, 0.45, 1);
   ownedMat.alpha = 0.55;
   function glowMat(name, c) { const m = pbr(name, c, 0.5); m.emissiveColor = c.scale(0.9); m.alpha = 0.55; return m; }
-  const kindMat = { gunshop: glowMat("mkGun", new BABYLON.Color3(1, 0.2, 0.15)), delivery: glowMat("mkDel", new BABYLON.Color3(1, 0.8, 0.1)), taxi: glowMat("mkTaxi", new BABYLON.Color3(1, 0.85, 0.1)), job: glowMat("mkJob", new BABYLON.Color3(1, 0.85, 0.1)) };
+  const kindMat = { carshop: glowMat("mkCar", new BABYLON.Color3(1, 0.75, 0.2)), garage: glowMat("mkGar", new BABYLON.Color3(0.2, 0.6, 1)), gunshop: glowMat("mkGun", new BABYLON.Color3(1, 0.2, 0.15)), delivery: glowMat("mkDel", new BABYLON.Color3(1, 0.8, 0.1)), taxi: glowMat("mkTaxi", new BABYLON.Color3(1, 0.85, 0.1)), job: glowMat("mkJob", new BABYLON.Color3(1, 0.85, 0.1)) };
   function makeMarker(x, y, z, kind) {
     const ring = BABYLON.MeshBuilder.CreateTorus("ring", { diameter: 4, thickness: 0.25, tessellation: 32 }, scene);
     const disc = BABYLON.MeshBuilder.CreateCylinder("disc", { diameter: 4, height: 0.05, tessellation: 32 }, scene);
@@ -1215,7 +1215,7 @@
           parent: n.parent, pos: n.position.clone(), rot: n.rotationQuaternion ? n.rotationQuaternion.clone() : null, rotE: n.rotation.clone(), scl: n.scaling.clone() });
       });
       usingModel = true;
-      applyMods();
+      applyCar();
     }).catch(function (e) { console.warn("car model failed", e); });
   }
 
@@ -1236,7 +1236,8 @@
   // ---------- Car physics ----------
   const input = { gas: false, brake: false, left: false, right: false, hand: false };
   const st = { sink: 0, x: W.spawn.x, z: W.spawn.z, y: 0.2, heading: W.spawn.heading, vx: 0, vz: 0, vy: 0, steer: 0, air: false, hp: 100, pitch: 0, roll: 0, vF: 0, vR: 0 };
-  const WB = 2.8, MAX_SPEED = 58, ACCEL = 10, BRAKE = 24;
+  const WB = 2.8, BRAKE = 24;
+  let MAX_SPEED = 58, ACCEL = 10, GRIP = 1;
   const CIRCLES = [-1.55, 0, 1.55], CR = 1.05;
   const near = [];
   let lastSafe = { x: st.x, z: st.z, heading: st.heading };
@@ -1266,7 +1267,7 @@
       let yaw = (vF / WB) * Math.tan(st.steer);
       if (input.hand && Math.abs(vF) > 6) yaw *= 1.7;
       st.heading += yaw * dt;
-      const grip = input.hand ? 1.4 : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9);
+      const grip = (input.hand ? 1.4 : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP;
       vR *= Math.exp(-grip * dt);
       const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
       st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
@@ -1754,7 +1755,7 @@
   function drawMarkerIcons(ctx, toScreen, size) {
     markers.forEach(function (o) {
       const p = toScreen(o.data.x, o.data.z);
-      ctx.fillStyle = o.data.kind === "gunshop" ? "#ff4030" : (o.data.kind === "house" ? (save.owned[o.data.id] ? "#3a7bff" : "#2ad84a") : "#ffd400");
+      ctx.fillStyle = o.data.kind === "garage" ? "#3399ff" : o.data.kind === "carshop" ? "#ffb020" : o.data.kind === "gunshop" ? "#ff4030" : (o.data.kind === "house" ? (save.owned[o.data.id] ? "#3a7bff" : "#2ad84a") : "#ffd400");
       ctx.beginPath(); ctx.arc(p[0], p[1], size, 0, 6.283); ctx.fill();
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
     });
@@ -1840,6 +1841,12 @@
     } else if (m.kind === "gunshop") {
       txt.textContent = "Guns aur goliyan yahan milti hain";
       btn.textContent = "SHOP";
+    } else if (m.kind === "carshop") {
+      txt.textContent = "Nayi cars khareedo";
+      btn.textContent = "CARS";
+    } else if (m.kind === "garage") {
+      txt.textContent = "Apni car badlo, modify karo, repair karo";
+      btn.textContent = "GARAGE";
     } else {
       const busy = !!job;
       txt.textContent = busy ? "Pehle abhi wala kaam poora karo" : (mode === "foot" ? "Car mein baith kar aao" : (m.kind === "taxi" ? "Sawari ko le jao, kiraya kamao" : "Saamaan pahunchao, Gold kamao"));
@@ -1858,6 +1865,10 @@
       toast("Badhai ho! " + m.name + " ab aapka hai 🏠");
     } else if (m.kind === "gunshop") {
       openShop();
+    } else if (m.kind === "carshop") {
+      openCarShop();
+    } else if (m.kind === "garage") {
+      openGarage();
     } else if (m.kind === "delivery") startDelivery(m);
     else if (m.kind === "taxi") startTaxi();
     refreshBuy();
@@ -2180,6 +2191,7 @@
     clip--;
     nextShot = clock + w.rate;
     gunSound(weapon);
+    scarePeds(pl.x, pl.z);
     limbs.flash.isVisible = true;
     setTimeout(function () { limbs.flash.isVisible = false; }, 50);
     camShake = Math.max(camShake, weapon === "shotgun" ? 0.35 : 0.12);
@@ -2225,6 +2237,13 @@
             if (c.kind === "target") hitTarget(c);
             return p.clone();
           }
+        }
+      }
+      for (let k = 0; k < traffic.length; k++) {
+        const t = traffic[k];
+        if (Math.abs(p.x - t.x) < 2.4 && Math.abs(p.z - t.z) < 2.4 && p.y < 1.6) {
+          const tf = Math.sin(t.h), tc = Math.cos(t.h), ex = p.x - t.x, ez = p.z - t.z;
+          if (Math.abs(ex * tf + ez * tc) < 2.2 && Math.abs(ex * tc - ez * tf) < 0.95) { t.hp -= dmg; t.hit = 3; return p.clone(); }
         }
       }
       // own car
@@ -2751,6 +2770,298 @@
     if (intro.t > 9) finishIntro();
   }
 
+  // ---------- Car shop + garage (different cars = different performance and paint) ----------
+  const CARS = [
+    { id: "ranger", name: "Wolf Ranger", price: 0, cur: "gold", speed: 1, accel: 1, grip: 1, paint: null, desc: "Shuru wali SUV" },
+    { id: "rangergt", name: "Wolf Ranger GT", price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
+    { id: "rangerrs", name: "Wolf Ranger RS", price: 20000, cur: "gold", speed: 1.25, accel: 1.4, grip: 1.15, paint: "#1b3fa8", desc: "Race tuned" },
+    { id: "black", name: "Ranger Black Edition", price: 50, cur: "dia", speed: 1.32, accel: 1.55, grip: 1.2, paint: "#0b0b0d", desc: "Premium, sabse tez" }
+  ];
+  save.cars = save.cars || ["ranger"];
+  save.car = save.car || "ranger";
+  function applyCar() {
+    const c = CARS.find(function (x) { return x.id === save.car; }) || CARS[0];
+    MAX_SPEED = 58 * c.speed; ACCEL = 10 * c.accel; GRIP = c.grip;
+    if (c.paint && !save.modPaint) { save.mod.paint = c.paint; }
+    applyMods();
+  }
+  function stars(v) { return "<div class='bar'><i style='width:" + Math.round(Math.min(1, (v - 0.8) / 0.6) * 100) + "%'></i></div>"; }
+  function openCarShop() {
+    let h = "";
+    CARS.forEach(function (c) {
+      const own = save.cars.indexOf(c.id) >= 0;
+      h += "<div class='row'><span style='flex:1'><b>" + c.name + "</b> <small>" + c.desc + "</small><br><small>Speed</small>" + stars(c.speed) + "<small>Acceleration</small>" + stars(c.accel) +
+        "</span>" + (own ? "<span>✅</span>" : "<button data-car='" + c.id + "'>" + (c.cur === "dia" ? "💎 " + c.price : money(c.price)) + "</button>") + "</div>";
+    });
+    info("🚗 Wolf Motors", h);
+    document.getElementById("minfoB").querySelectorAll("[data-car]").forEach(function (b) {
+      b.onclick = function () {
+        const c = CARS.find(function (x) { return x.id === b.dataset.car; });
+        if (c.cur === "dia") { if (save.dia < c.price) { toast("Diamond kam hain"); return; } save.dia -= c.price; }
+        else { if (save.gold < c.price) { toast("Gold kam hai"); return; } save.gold -= c.price; }
+        save.cars.push(c.id); save.car = c.id; save.mod.paint = c.paint; writeSave(); applyCar();
+        toast("🎉 " + c.name + " aapki hui!"); openCarShop();
+      };
+    });
+  }
+  function openGarage() {
+    let h = "";
+    save.cars.forEach(function (id) {
+      const c = CARS.find(function (x) { return x.id === id; });
+      h += "<div class='row'><span><b>" + c.name + "</b></span>" + (save.car === id ? "<span>🚗 Chal rahi</span>" : "<button data-use='" + id + "'>CHALAO</button>") + "</div>";
+    });
+    h += "<div class='row'><span><b>🔧 Wolf Customs</b><br><small>Paint, rims, shishe, suspension</small></span><button id='gmod'>MODIFY</button></div>";
+    h += "<div class='row'><span><b>🛠 Repair</b><br><small>Health " + Math.round(st.hp) + "%</small></span><button id='grep'>🪙 100</button></div>";
+    info("🏁 Garage", h);
+    const box = document.getElementById("minfoB");
+    box.querySelectorAll("[data-use]").forEach(function (b) {
+      b.onclick = function () { save.car = b.dataset.use; const c = CARS.find(function (x) { return x.id === save.car; }); if (c.paint) save.mod.paint = c.paint; writeSave(); applyCar(); openGarage(); };
+    });
+    document.getElementById("gmod").onclick = openModify;
+    document.getElementById("grep").onclick = function () { if (save.gold < 100) { toast("Gold kam hai"); return; } save.gold -= 100; writeSave(); repairCar(); openGarage(); };
+  }
+  document.getElementById("m_garage").addEventListener("click", openGarage);
+
+  // ---------- Road details: zebra crossings, stop lines, highway rails ----------
+  (function () {
+    const stripes = [];
+    W.cityLines.forEach(function (x) {
+      W.cityLines.forEach(function (z) {
+        if (Math.abs(x) >= W.CITY_R || Math.abs(z) >= W.CITY_R) return;
+        const h = W.ROAD_W / 2;
+        // four approaches
+        [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(function (d) {
+          for (let k = -2; k <= 2; k++) {
+            const m = BABYLON.MeshBuilder.CreateGround("zebra", { width: d[0] ? 2.6 : 0.9, height: d[0] ? 0.9 : 2.6 }, scene);
+            const off = h + 2;
+            m.position.set(x + d[0] * off + (d[0] ? 0 : k * 2.1), 0.075, z + d[1] * off + (d[1] ? 0 : k * 2.1));
+            stripes.push(m);
+          }
+        });
+      });
+    });
+    if (stripes.length) { const m = BABYLON.Mesh.MergeMeshes(stripes, true, true); m.material = whiteMat; m.freezeWorldMatrix(); }
+    // guard rails
+    const railParts = [];
+    W.rails.forEach(function (r) {
+      const dx = r.x2 - r.x, dz = r.z2 - r.z, len = Math.hypot(dx, dz);
+      if (len < 0.1) return;
+      const b = BABYLON.MeshBuilder.CreateBox("grail", { width: 0.12, height: 0.35, depth: len + 0.05 }, scene);
+      b.position.set((r.x + r.x2) / 2, r.h + 0.75, (r.z + r.z2) / 2); b.rotation.y = Math.atan2(dx, dz);
+      railParts.push(b);
+    });
+    for (let i = 0; i < W.rails.length; i += 2) {
+      const r = W.rails[i];
+      const p = BABYLON.MeshBuilder.CreateBox("gpost", { width: 0.12, height: 0.9, depth: 0.12 }, scene);
+      p.position.set(r.x, r.h + 0.45, r.z); railParts.push(p);
+    }
+    if (railParts.length) {
+      const steelR = pbr("railSteel", new BABYLON.Color3(0.72, 0.74, 0.76), 0.35, 0.9);
+      const m = BABYLON.Mesh.MergeMeshes(railParts, true, true); m.material = steelR; m.freezeWorldMatrix();
+    }
+  })();
+
+  // ---------- Traffic: cars that drive on the city streets and stop at red lights ----------
+  const TRAFFIC_N = 10;
+  const traffic = [];
+  (function () {
+    const colors = ["#d8d8d8", "#1a1a1a", "#8a1010", "#14306e", "#6b6f74", "#c9a227", "#f2f2f2", "#2d5a27"];
+    const glassT = pbr("tGlass", new BABYLON.Color3(0.06, 0.08, 0.1), 0.08, 0.6);
+    const tyre = pbr("tTyre", new BABYLON.Color3(0.03, 0.03, 0.03), 0.9);
+    const head = pbr("tHead", new BABYLON.Color3(1, 1, 1), 0.3); head.emissiveColor = new BABYLON.Color3(1, 0.95, 0.8);
+    const tail = pbr("tTail", new BABYLON.Color3(0.4, 0, 0), 0.3); tail.emissiveColor = new BABYLON.Color3(0.7, 0.03, 0.03);
+    const templates = colors.map(function (c, i) {
+      const paintT = pbr("tPaint" + i, hex(c), 0.3, 0.6);
+      paintT.clearCoat.isEnabled = true;
+      const parts = [];
+      const body = BABYLON.MeshBuilder.CreateBox("tb", { width: 1.8, height: 0.62, depth: 4.4 }, scene); body.position.y = 0.62; body.material = paintT; parts.push(body);
+      const hood = BABYLON.MeshBuilder.CreateBox("th", { width: 1.76, height: 0.12, depth: 1.2 }, scene); hood.position.set(0, 0.97, 1.55); hood.rotation.x = 0.08; hood.material = paintT; parts.push(hood);
+      const cab = BABYLON.MeshBuilder.CreateCylinder("tc", { diameterTop: 1.55, diameterBottom: 2.35, height: 0.58, tessellation: 4 }, scene);
+      cab.rotation.y = Math.PI / 4; cab.scaling.set(0.95, 1, 1.25); cab.position.set(0, 1.22, -0.25); cab.material = glassT; parts.push(cab);
+      const roof = BABYLON.MeshBuilder.CreateBox("tr", { width: 1.42, height: 0.06, depth: 1.5 }, scene); roof.position.set(0, 1.52, -0.25); roof.material = paintT; parts.push(roof);
+      [[-0.82, 1.35], [0.82, 1.35], [-0.82, -1.4], [0.82, -1.4]].forEach(function (w) {
+        const t = BABYLON.MeshBuilder.CreateCylinder("tw", { diameter: 0.68, height: 0.26, tessellation: 14 }, scene); t.rotation.z = Math.PI / 2; t.position.set(w[0], 0.34, w[1]); t.material = tyre; parts.push(t);
+      });
+      [-0.6, 0.6].forEach(function (x) {
+        const hl = BABYLON.MeshBuilder.CreateBox("thl", { width: 0.4, height: 0.12, depth: 0.05 }, scene); hl.position.set(x, 0.78, 2.21); hl.material = head; parts.push(hl);
+        const tl = BABYLON.MeshBuilder.CreateBox("ttl", { width: 0.4, height: 0.12, depth: 0.05 }, scene); tl.position.set(x, 0.8, -2.21); tl.material = tail; parts.push(tl);
+      });
+      const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+      m.isVisible = false;
+      return m;
+    });
+    const L = W.cityLines;
+    for (let i = 0; i < TRAFFIC_N; i++) {
+      const inst = templates[i % templates.length].createInstance("traffic" + i);
+      const t = { m: inst, x: 0, z: 0, h: 0, v: 0, axis: i % 2, line: L[1 + (i % (L.length - 2))], dir: i % 4 < 2 ? 1 : -1, wps: [], hp: 100, hit: 0, ix: 0 };
+      // start somewhere along its street
+      const along = -300 + ((i * 97) % 600);
+      placeTraffic(t, along);
+      traffic.push(t);
+    }
+  })();
+  function laneOff(axis, dir) {
+    // right-hand traffic: lane is 3 m to the right of the centre line
+    return axis === 0 ? 3 * dir : -3 * dir;   // axis 0 = road along z (x fixed), axis 1 = road along x (z fixed)
+  }
+  function placeTraffic(t, along) {
+    if (t.axis === 0) { t.x = t.line + laneOff(0, t.dir); t.z = along; t.h = t.dir > 0 ? 0 : Math.PI; }
+    else { t.z = t.line + laneOff(1, t.dir); t.x = along; t.h = t.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    t.wps = []; planTraffic(t);
+  }
+  function nextCrossing(t) {
+    const L = W.cityLines;
+    const pos = t.axis === 0 ? t.z : t.x;
+    let best = null;
+    L.forEach(function (c) { if ((c - pos) * t.dir > 6 && (best === null || Math.abs(c - pos) < Math.abs(best - pos))) best = c; });
+    return best;
+  }
+  function planTraffic(t) {
+    const L = W.cityLines, lim = W.CITY_R;
+    const c = nextCrossing(t);
+    if (c === null) { t.dir = -t.dir; placeTraffic(t, t.axis === 0 ? t.z : t.x); return; }
+    const cx = t.axis === 0 ? t.line : c, cz = t.axis === 0 ? c : t.line;
+    const fx = t.axis === 0 ? 0 : t.dir, fz = t.axis === 0 ? t.dir : 0;
+    const lo = laneOff(t.axis, t.dir);
+    const lx = t.axis === 0 ? lo : 0, lz = t.axis === 0 ? 0 : lo;
+    t.wps.push({ x: cx + lx - fx * 9, z: cz + lz - fz * 9, stop: true, cx: cx, cz: cz, axis: t.axis });
+    // choose: straight, left or right (stay inside the city grid)
+    const opts = [];
+    const nextAlong = c + t.dir * 150;
+    if (Math.abs(nextAlong) <= lim) opts.push("s", "s");
+    const perpLine = c; // the crossing street
+    [1, -1].forEach(function (nd) {
+      const crossPos = t.line + nd * 150;
+      if (Math.abs(crossPos) <= lim) opts.push(nd);
+    });
+    const ch = opts[Math.floor(Math.random() * opts.length)] || "s";
+    if (ch === "s") {
+      t.wps.push({ x: cx + lx + fx * 9, z: cz + lz + fz * 9 });
+    } else {
+      const nAxis = 1 - t.axis, nDir = ch;
+      const nlo = laneOff(nAxis, nDir);
+      const nfx = nAxis === 0 ? 0 : nDir, nfz = nAxis === 0 ? nDir : 0;
+      const nlx = nAxis === 0 ? nlo : 0, nlz = nAxis === 0 ? 0 : nlo;
+      t.wps.push({ x: cx + lx * 0.5 + nlx * 0.5 + (fx + nfx) * 2, z: cz + lz * 0.5 + nlz * 0.5 + (fz + nfz) * 2 });
+      t.wps.push({ x: cx + nlx + nfx * 9, z: cz + nlz + nfz * 9 });
+      t.axis = nAxis; t.dir = nDir; t.line = perpLine;
+    }
+  }
+  function redFor(axis) {
+    // signal group 0 controls north-south traffic, group 1 east-west
+    if (axis === 0) return !(sigT < 8);
+    return !(sigT >= 10 && sigT < 18);
+  }
+  function updateTraffic(dt) {
+    traffic.forEach(function (t) {
+      if (t.hit > 0) { t.hit -= dt; t.v *= Math.exp(-dt * 3); }
+      if (!t.wps.length) planTraffic(t);
+      const w = t.wps[0];
+      const dx = w.x - t.x, dz = w.z - t.z, d = Math.hypot(dx, dz);
+      let target = 11;
+      if (w.stop && Math.abs(w.cx) < W.CITY_R && Math.abs(w.cz) < W.CITY_R && redFor(w.axis) && d < 25) target = d < 1.5 ? 0 : Math.min(target, d * 0.6);
+      // keep distance to cars ahead (other traffic and the player)
+      const fx = Math.sin(t.h), fz = Math.cos(t.h);
+      const others = traffic.concat([{ x: st.x, z: st.z }, mode === "foot" ? { x: pl.x, z: pl.z } : null]);
+      for (let k = 0; k < others.length; k++) {
+        const o = others[k]; if (!o || o === t) continue;
+        const ox = o.x - t.x, oz = o.z - t.z;
+        const ahead = ox * fx + oz * fz, side = Math.abs(ox * fz - oz * fx);
+        if (ahead > 0 && ahead < 14 && side < 2.2) target = Math.min(target, Math.max(0, (ahead - 6) * 0.9));
+      }
+      if (t.hp <= 0) target = 0;
+      t.v += Math.max(-12 * dt, Math.min(4 * dt, target - t.v));
+      if (d < 2.5 && !(w.stop && target < 0.5)) { t.wps.shift(); return; }
+      const want = Math.atan2(dx, dz);
+      let dh = ((want - t.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      t.h += dh * Math.min(1, dt * 3.5);
+      t.x += Math.sin(t.h) * t.v * dt; t.z += Math.cos(t.h) * t.v * dt;
+      t.m.position.set(t.x, 0.04, t.z);
+      t.m.rotation.y = t.h;
+    });
+  }
+  // the player's car hits traffic
+  function collideTraffic() {
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
+    traffic.forEach(function (t) {
+      const tfx = Math.sin(t.h), tfz = Math.cos(t.h);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const px = st.x + fx * a * 1.55, pz = st.z + fz * a * 1.55;
+        const qx = t.x + tfx * b * 1.5, qz = t.z + tfz * b * 1.5;
+        const dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
+        if (d > 2 || d < 1e-3) continue;
+        const nx = dx / d, nz = dz / d, pen = 2 - d;
+        st.x += nx * pen * 0.6; st.z += nz * pen * 0.6;
+        t.x -= nx * pen * 0.4; t.z -= nz * pen * 0.4;
+        const rel = (st.vx - Math.sin(t.h) * t.v) * nx + (st.vz - Math.cos(t.h) * t.v) * nz;
+        if (rel < 0) {
+          st.vx -= 1.2 * rel * nx * 0.6; st.vz -= 1.2 * rel * nz * 0.6;
+          if (-rel > 4) { hit(-rel * 0.8, new BABYLON.Vector3(nx, 0, nz), new BABYLON.Vector3(px - nx, st.y + 0.7, pz - nz)); t.hp -= -rel * 3; t.hit = 2; t.v = 0; }
+        }
+      }
+    });
+  }
+
+  // ---------- Pedestrians walking on the sidewalks ----------
+  const peds = [];
+  (function () {
+    const shirtCols = ["#b3121a", "#1b3fa8", "#e8b10f", "#2d5a27", "#f2f2f2", "#7a2fd0", "#0b0b0d"];
+    const legsM = pbr("pLegs", new BABYLON.Color3(0.15, 0.17, 0.25), 0.85);
+    const skinM = pbr("pSkin", new BABYLON.Color3(0.65, 0.46, 0.34), 0.7);
+    const tpl = shirtCols.map(function (c, i) {
+      const sm = pbr("pShirt" + i, hex(c), 0.8);
+      const a = BABYLON.MeshBuilder.CreateBox("pa", { width: 0.42, height: 0.62, depth: 0.24 }, scene); a.position.y = 1.32; a.material = sm;
+      const l = BABYLON.MeshBuilder.CreateBox("pl", { width: 0.36, height: 0.98, depth: 0.2 }, scene); l.position.y = 0.5; l.material = legsM;
+      const hd = BABYLON.MeshBuilder.CreateSphere("ph", { diameter: 0.26, segments: 8 }, scene); hd.position.y = 1.8; hd.material = skinM;
+      const ar = BABYLON.MeshBuilder.CreateBox("par", { width: 0.56, height: 0.5, depth: 0.12 }, scene); ar.position.y = 1.3; ar.material = sm;
+      const m = BABYLON.Mesh.MergeMeshes([a, l, hd, ar], true, true, undefined, false, true); m.isVisible = false; return m;
+    });
+    const L = W.cityLines;
+    for (let i = 0; i < 16; i++) {
+      // each walks round one block on the sidewalk
+      const a = 1 + (i % 4), b = 1 + Math.floor(i / 4) % 4;
+      const x0 = L[a] + W.ROAD_W / 2 + 2, x1 = L[a + 1] - W.ROAD_W / 2 - 2, z0 = L[b] + W.ROAD_W / 2 + 2, z1 = L[b + 1] - W.ROAD_W / 2 - 2;
+      const path = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+      if (i % 2) path.reverse();
+      const inst = tpl[i % tpl.length].createInstance("ped" + i);
+      const p = { m: inst, path: path, k: 0, x: path[0][0], z: path[0][1] + (i % 3) * 20, h: 0, down: 0, vx: 0, vz: 0, vy: 0, y: 0.15, speed: 1.2 + (i % 3) * 0.3, flee: 0 };
+      p.m.rotationQuaternion = null;
+      peds.push(p);
+    }
+  })();
+  function updatePeds(dt) {
+    peds.forEach(function (p) {
+      if (p.down > 0) {
+        p.down -= dt;
+        p.vy -= 14 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
+        const g = W.groundH(p.x, p.z);
+        if (p.y < g + 0.15) { p.y = g + 0.15; p.vy = 0; p.vx *= 0.8; p.vz *= 0.8; }
+        p.m.position.set(p.x, p.y, p.z);
+        p.m.rotation.x = Math.min(Math.PI / 2, p.m.rotation.x + dt * 6);
+        if (p.down <= 0) { p.m.rotation.x = 0; p.y = 0.15; }
+        return;
+      }
+      const tg = p.path[p.k];
+      const dx = tg[0] - p.x, dz = tg[1] - p.z, d = Math.hypot(dx, dz);
+      if (d < 1) { p.k = (p.k + 1) % p.path.length; return; }
+      const sp = p.flee > 0 ? 4.5 : p.speed;
+      if (p.flee > 0) p.flee -= dt;
+      p.h = Math.atan2(dx, dz);
+      p.x += dx / d * sp * dt; p.z += dz / d * sp * dt;
+      p.m.position.set(p.x, 0.15 + Math.abs(Math.sin(clock * sp * 3 + p.speed * 9)) * 0.05, p.z);
+      p.m.rotation.y = p.h;
+      // hit by the player's car
+      if (mode === "car") {
+        const sp2 = Math.hypot(st.vx, st.vz);
+        if (sp2 > 3 && Math.hypot(p.x - st.x, p.z - st.z) < 2) {
+          p.down = 8; p.vx = st.vx * 0.5; p.vz = st.vz * 0.5; p.vy = 3; p.y = 0.15;
+          st.vx *= 0.92; st.vz *= 0.92; crashSound(0.3);
+        }
+      }
+    });
+  }
+  function scarePeds(x, z) { peds.forEach(function (p) { if (Math.hypot(p.x - x, p.z - z) < 60) p.flee = 6; }); }
+
   // ---------- Story missions ----------
   const MISSIONS = [
     { id: "m1", name: "Parking Test", type: "park", desc: "Car ko peele gole mein khada karo", time: 60, reward: 300,
@@ -2911,7 +3222,7 @@
       toast("Game smooth chalane ke liye quality: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     clock += dt;
@@ -2927,6 +3238,9 @@
     updateMission(dt);
     updateCarDelivery(dt);
     updateZone();
+    updateTraffic(dt);
+    if (mode === "car" && !inMenu) collideTraffic();
+    updatePeds(dt);
     updateSound();
     if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();

@@ -555,6 +555,30 @@
     { name: "Gun Shop", x: W.gunshop.x, z: W.gunshop.z + W.gunshop.d / 2 + 8, price: 50 }
   ];
 
+  // ---------- Highway guard rails (outer edge of the ring, with gaps for roads) ----------
+  W.rails = [];
+  (function () {
+    const ring = W.roads.find(function (r) { return r.highway; });
+    const others = W.roads.filter(function (r) { return r.kind === "rural" && !r.highway; });
+    const off = ring.w / 2 + 1.2;
+    for (let i = 0; i < ring.pts.length - 1; i += 1) {
+      const a = ring.pts[i], b = ring.pts[i + 1];
+      let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      // outward normal (away from the city centre)
+      let nx = dz, nz = -dx;
+      if (nx * a[0] + nz * a[1] < 0) { nx = -nx; nz = -nz; }
+      const x = a[0] + nx * off, z = a[1] + nz * off;
+      const gap = others.some(function (r) { for (let k = 0; k < Math.min(30, r.pts.length); k++) if (Math.hypot(r.pts[k][0] - x, r.pts[k][1] - z) < 16) return true; return false; });
+      if (gap) continue;
+      W.rails.push({ x: x, z: z, x2: b[0] + nx * off, z2: b[1] + nz * off, h: ring.h[i] });
+    }
+    W.rails.forEach(function (r, i) { if (i % 2 === 0) W.addCollider({ x: r.x, z: r.z, r: 0.5, kind: "pillar" }); });
+  })();
+
+  // ---------- Car shop (inside the showroom) and garage ----------
+  W.markers.push({ id: "carshop", x: W.showroom.x - 6, z: W.showroom.z, y: 0.2, kind: "carshop", name: "Wolf Motors - Car Shop" });
+  W.markers.push({ id: "garage", x: W.showroom.x + W.showroom.w / 2 + 10, z: W.showroom.z + W.showroom.d / 2 + 8, y: 0.2, kind: "garage", name: "Garage & Wolf Customs" });
+
   // ---------- Gas stations (beside the highways) ----------
   W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }];
   W.gas.forEach(function (g) {
