@@ -25,6 +25,15 @@
   #left { left: 16px; }
   #right { right: 16px; }
   .btn { width: 74px; height: 74px; border-radius: 50%; background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; }
+  #wheelCtl { width: 150px; height: 150px; touch-action: none; }
+  #wheelSvg { width: 100%; height: 100%; filter: drop-shadow(0 3px 6px rgba(0,0,0,.6)); transition: transform .05s linear; }
+  .pcol { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: flex-end; }
+  .btn.mini { width: 48px; height: 48px; font-size: 11px; font-weight: 800; }
+  #brake { background: rgba(230,60,60,.35); }
+  .pedal { width: 64px; height: 118px; border-radius: 12px 12px 18px 18px; background: repeating-linear-gradient(180deg, #3a3d42 0 9px, #26282c 9px 14px); border: 2px solid rgba(255,255,255,.35); box-shadow: 0 4px 10px rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; box-sizing: border-box; color: #fff; font-weight: 900; font-size: 18px; transform-origin: 50% 100%; transition: transform .06s; }
+  .pedal.rev { width: 52px; height: 84px; font-size: 15px; }
+  .pedal.gasP { width: 72px; height: 140px; }
+  .pedal.on { transform: perspective(200px) rotateX(18deg); border-color: #ffd24a; }
   .btn.small { width: 58px; height: 58px; font-size: 13px; font-weight: 700; }
   .btn.on { background: rgba(255,255,255,.45); }
   #gas { background: rgba(40,200,90,.3); }
@@ -173,13 +182,25 @@
 <div class="ui" id="dash"><div id="speed">0 <small>km/h</small></div><div id="hp"><div id="hpbar"></div></div></div>
 
 <div class="pad" id="left">
-  <div class="btn" id="steerL">◀</div>
-  <div class="btn" id="steerR">▶</div>
+  <div id="wheelCtl"><svg viewBox="0 0 100 100" id="wheelSvg">
+    <defs><radialGradient id="wg" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#5a5f66"/><stop offset="1" stop-color="#1b1d21"/></radialGradient></defs>
+    <circle cx="50" cy="50" r="44" fill="none" stroke="url(#wg)" stroke-width="10"/>
+    <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/>
+    <path d="M14 52 Q50 42 86 52" stroke="#2a2d32" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M50 54 L50 92" stroke="#2a2d32" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="50" cy="52" r="12" fill="#2f3237" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
+    <rect x="47" y="5" width="6" height="9" rx="2" fill="#ffd24a"/>
+  </svg></div>
 </div>
 <div class="pad" id="right">
-  <div class="btn small" id="hand">DRIFT</div>
-  <div class="btn" id="brake">■</div>
-  <div class="btn" id="gas">▲</div>
+  <div class="pcol">
+    <div class="btn mini" id="hand">DRIFT</div>
+  </div>
+  <div class="pcol">
+    <div class="btn mini" id="brake" title="Brake"><svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="2"/><path d="M5 5 A10 10 0 0 0 5 19 M19 5 A10 10 0 0 1 19 19" fill="none" stroke="#fff" stroke-width="2"/><text x="12" y="16" font-size="9" text-anchor="middle" fill="#fff" font-weight="bold">!</text></svg></div>
+    <div class="pedal rev" id="rev"><span>R</span></div>
+  </div>
+  <div class="pedal gasP" id="gas"><span>▲</span></div>
 </div>
 
 <div id="joy"><div id="knob"></div></div>

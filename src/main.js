@@ -28,7 +28,7 @@
   const QUALITY = {
     low:    { scale: 1.8, shadows: 0,    fxaa: false, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
     medium: { scale: 1.35, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
-    high:   { scale: 1.0, shadows: 1024, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 900 },
+    high:   { scale: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 900 },
     ultra:  { scale: 0.8, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1200 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
@@ -56,6 +56,17 @@
     sky.material = skyMat;
   }
   sky.infiniteDistance = true; sky.isPickable = false;
+  (function () {
+    const url = "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr";
+    try {
+      const hdr = new BABYLON.HDRCubeTexture(url, scene, 512, false, true, false, true, function () {
+        scene.environmentTexture = hdr;
+        const box = scene.createDefaultSkybox(hdr, true, 2800, 0.0, false);
+        if (box) { box.infiniteDistance = true; box.isPickable = false; if (box.material) box.material.fogEnabled = false; sky.setEnabled(false); }
+        scene.fogColor = new BABYLON.Color3(0.74, 0.8, 0.88);
+      }, function () { /* keep the old sky */ });
+    } catch (e) { /* keep the old sky */ }
+  })();
 
   const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5, -1, -0.35), scene);
   sun.intensity = 2.6;
@@ -1080,9 +1091,11 @@
     const meshes = holder.getChildMeshes(false);
     meshes.forEach(function (m) { m.receiveShadows = true; m.isPickable = false; });
     p.inst = { holder: holder, meshes: meshes };
+    if (shadowGen && QUALITY[quality].shadows >= 2048) meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
   }
   function despawnPlacement(p) {
     if (!p.inst) return;
+    if (shadowGen) p.inst.meshes.forEach(function (m) { shadowGen.removeShadowCaster(m, false); });
     p.inst.holder.dispose(false, false);
     p.inst = null;
   }
@@ -1235,7 +1248,7 @@
   })();
 
   // ---------- Car physics ----------
-  const input = { gas: false, brake: false, left: false, right: false, hand: false };
+  const input = { gas: false, brake: false, rev: false, left: false, right: false, hand: false, axis: 0, axisOn: false };
   const st = { sink: 0, x: W.spawn.x, z: W.spawn.z, y: 0.2, heading: W.spawn.heading, vx: 0, vz: 0, vy: 0, steer: 0, air: false, hp: 100, pitch: 0, roll: 0, vF: 0, vR: 0 };
   const WB = 2.8, BRAKE = 24;
   let MAX_SPEED = 58, ACCEL = 10, GRIP = 1;
@@ -1251,20 +1264,21 @@
     let vR = st.vx * rx + st.vz * rz;
     const dead = st.hp <= 0;
 
-    const target = (input.left ? -1 : 0) + (input.right ? 1 : 0);
+    const target = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
     const maxSteer = 0.6 / (1 + Math.abs(vF) * 0.035);
     st.steer += (target * maxSteer - st.steer) * Math.min(1, dt * 7);
 
     if (!st.air) {
       if (input.gas && !dead) vF += ACCEL * (1 - Math.max(0, vF) / MAX_SPEED) * dt * (st.hp < 30 ? 0.5 : 1);
-      if (input.brake) {
+      // brake: stops the car. reverse: brakes when going forward, then drives backwards
+      if (input.brake) vF -= Math.sign(vF) * Math.min(Math.abs(vF), BRAKE * 1.15 * dt);
+      if (input.rev) {
         if (vF > 0.5) vF -= BRAKE * dt;
-        else if (!dead) vF = Math.max(-12, vF - 5 * dt);
-      if (st.sink) vF *= 0.9;
+        else if (!dead) vF = Math.max(-14, vF - 6 * dt);
       }
       if (input.hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
       vF -= (0.0022 * vF * Math.abs(vF) + 1.0 * Math.sign(vF)) * dt;
-      if (!input.gas && !input.brake && Math.abs(vF) < 0.3) vF = 0;
+      if (!input.gas && !input.rev && Math.abs(vF) < 0.3) vF = 0;
       let yaw = (vF / WB) * Math.tan(st.steer);
       if (input.hand && Math.abs(vF) > 6) yaw *= 1.7;
       st.heading += yaw * dt;
@@ -1333,7 +1347,7 @@
 
     const lat = vF * vF / WB * Math.tan(st.steer);
     carBody.rotation.z += (-lat * 0.002 - carBody.rotation.z) * Math.min(1, dt * 5);
-    const acc = input.gas ? -0.012 : (input.brake && vF > 1 ? 0.02 : 0);
+    const acc = input.gas ? -0.012 : ((input.brake || input.rev) && vF > 1 ? 0.025 : 0);
     carBody.rotation.x += (acc - carBody.rotation.x) * Math.min(1, dt * 4);
 
     modelWheels.forEach(function (w) {
@@ -1646,9 +1660,14 @@
       shadowGen.filteringQuality = BABYLON.ShadowGenerator.QUALITY_LOW;
       shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
       sun.autoUpdateExtends = false;
-      sun.orthoLeft = -12; sun.orthoRight = 12; sun.orthoTop = 12; sun.orthoBottom = -12;
+      sun.orthoLeft = -14; sun.orthoRight = 14; sun.orthoTop = 14; sun.orthoBottom = -14;
       sun.shadowMinZ = 1; sun.shadowMaxZ = 400;
       shadowCasters.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
+      if (q.shadows >= 2048) {
+        towerMeshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
+        W.placements.forEach(function (p) { if (p.inst) p.inst.meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); }); });
+        sun.orthoLeft = -70; sun.orthoRight = 70; sun.orthoTop = 70; sun.orthoBottom = -70;
+      }
     }
     if (pipeline) { pipeline.dispose(); pipeline = null; }
     pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
@@ -1657,7 +1676,12 @@
     pipeline.imageProcessingEnabled = true;
     pipeline.imageProcessing.toneMappingEnabled = true;
     pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-    pipeline.imageProcessing.exposure = 1.05; pipeline.imageProcessing.contrast = 1.15;
+    pipeline.imageProcessing.exposure = 1.08; pipeline.imageProcessing.contrast = 1.22;
+    if (q.fx) {
+      const curves = new BABYLON.ColorCurves();
+      curves.globalSaturation = 18; curves.highlightsHue = 40; curves.highlightsDensity = 12; curves.shadowsHue = 220; curves.shadowsDensity = 10;
+      pipeline.imageProcessing.colorCurvesEnabled = true; pipeline.imageProcessing.colorCurves = curves;
+    }
     pipeline.imageProcessing.vignetteEnabled = q.fx; pipeline.imageProcessing.vignetteWeight = 1.6;
     pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = 0.25;
     if (glow) { glow.dispose(); glow = null; }
@@ -2427,8 +2451,29 @@
     el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off);
     el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
   }
-  hold("gas", "gas"); hold("brake", "brake"); hold("steerL", "left"); hold("steerR", "right"); hold("hand", "hand");
-  const KEYS = { ArrowUp: "gas", KeyW: "gas", ArrowDown: "brake", KeyS: "brake", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "hand" };
+  hold("gas", "gas"); hold("brake", "brake"); hold("rev", "rev"); hold("hand", "hand");
+  // steering wheel: turn it with one finger (works the same when the screen is rotated)
+  (function () {
+    const wc = document.getElementById("wheelCtl"), svg = document.getElementById("wheelSvg");
+    let id = null, a0 = 0, rot0 = 0, rot = 0;
+    function ang(e) { const r = wc.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); }
+    wc.addEventListener("pointerdown", function (e) { e.preventDefault(); id = e.pointerId; a0 = ang(e); rot0 = rot; });
+    window.addEventListener("pointermove", function (e) {
+      if (e.pointerId !== id) return;
+      let d = ang(e) - a0; d = Math.atan2(Math.sin(d), Math.cos(d));
+      rot = Math.max(-2.2, Math.min(2.2, rot0 + d));
+      input.axis = rot / 2.2; input.axisOn = true;
+      svg.style.transform = "rotate(" + rot + "rad)";
+    });
+    function up(e) {
+      if (e.pointerId !== id) return;
+      id = null;
+      const back = function () { rot *= 0.7; if (Math.abs(rot) < 0.02) rot = 0; input.axis = rot / 2.2; svg.style.transform = "rotate(" + rot + "rad)"; if (rot && id === null) requestAnimationFrame(back); else if (!rot) input.axisOn = false; };
+      back();
+    }
+    window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+  })();
+  const KEYS = { ArrowUp: "gas", KeyW: "gas", ArrowDown: "rev", KeyS: "rev", KeyB: "brake", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "hand" };
   window.addEventListener("keydown", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = true; if (e.code === "KeyM") openBigMap(); });
   window.addEventListener("keyup", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
   document.getElementById("qbtn").addEventListener("click", function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); });
