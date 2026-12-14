@@ -47,6 +47,33 @@
   W.PORT = { x0: 650, x1: 1300, z0: -1120, z1: -600 };
   W.AIRPORT = { x0: 820, x1: 1380, z0: -320, z1: 560 };
   W.HILLTOP = { x: 150, z: 1180, r: 150 };
+  W.LAKE = { x: 760, z: 760, r: 120 };
+  W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
+  // desert in the south-west
+  W.desertF = function (x, z) { return sstep(-620, -880, x) * sstep(-200, -460, z); };
+  // river from the western mountains down to the sea
+  W.river = [];
+  (function () {
+    const ctrl = [[-640, 1450], [-700, 1150], [-820, 900], [-760, 600], [-880, 300], [-800, 0], [-900, -300], [-820, -650], [-900, -950], [-860, -1300]];
+    for (let i = 0; i < ctrl.length - 1; i++) {
+      const a = ctrl[i], b = ctrl[i + 1];
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8);
+      for (let k = 0; k < n; k++) {
+        const t = k / n, w = Math.sin(t * Math.PI) * 25 * (i % 2 ? 1 : -1);
+        W.river.push([a[0] + (b[0] - a[0]) * t + w, a[1] + (b[1] - a[1]) * t]);
+      }
+    }
+    W.river.push(ctrl[ctrl.length - 1]);
+  })();
+  W.riverDist = function (x, z) {
+    let best = 1e9;
+    for (let i = 0; i < W.river.length; i += 2) {
+      const p = W.river[i];
+      const d = (p[0] - x) * (p[0] - x) + (p[1] - z) * (p[1] - z);
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  };
 
   function rectDist(x, z, r) {
     const dx = Math.max(r.x0 - x, 0, x - r.x1);
@@ -69,6 +96,15 @@
     h = h * (1 - fc);
     h = h * (1 - fp) + 0.4 * fp;
     h = h * (1 - fa) + 0.3 * fa;
+    // desert: low dunes instead of hills
+    const df = W.desertF(x, z);
+    if (df > 0) h = h * (1 - df) + (2 + fbm(x * 0.012, z * 0.012, 3) * 10) * df;
+    // lake
+    const dl = Math.hypot(x - W.LAKE.x, z - W.LAKE.z);
+    const lk = 1 - sstep(W.LAKE.r * 0.55, W.LAKE.r * 1.05, dl);
+    h = h * (1 - lk) + (-6) * lk;
+    // dock basin
+    if (x > W.DOCK.x0 && x < W.DOCK.x1 && z > W.DOCK.z0 && z < W.DOCK.z1) h = -9;
     const dh = Math.hypot(x - W.HILLTOP.x, z - W.HILLTOP.z);
     const ft = 1 - sstep(W.HILLTOP.r, W.HILLTOP.r + 90, dh);
     return { h: h, ft: ft };
@@ -96,6 +132,28 @@
     }
   })();
 
+  // river channel
+  const H0 = H.slice();
+  (function carveRiver() {
+    for (let j = 0; j < NP; j++) {
+      const z = -W.HALF + j * W.CELL;
+      if (z < -1500 || z > 1500) continue;
+      for (let i = 0; i < NP; i++) {
+        const x = -W.HALF + i * W.CELL;
+        if (x > -560 || x < -1060) continue;
+        const d = W.riverDist(x, z);
+        if (d > 45) continue;
+        const k = 1 - sstep(14, 45, d);
+        const bed = Math.min(H[j * NP + i], -4.5);
+        H[j * NP + i] = H[j * NP + i] * (1 - k) + bed * k;
+      }
+    }
+  })();
+  function gridH0(x, z) {
+    const gx = Math.max(0, Math.min(W.N, Math.round((x + W.HALF) / W.CELL)));
+    const gz = Math.max(0, Math.min(W.N, Math.round((z + W.HALF) / W.CELL)));
+    return H0[gz * NP + gx];
+  }
   function gridH(x, z) {
     const gx = (x + W.HALF) / W.CELL, gz = (z + W.HALF) / W.CELL;
     const i = Math.max(0, Math.min(W.N - 1, Math.floor(gx)));
@@ -185,12 +243,14 @@
   });
 
   // carve roads into the height grid so they are smooth
+  W.bridges = [];
   (function carve() {
     W.roads.forEach(function (rd) {
       if (rd.kind === "city") return;
       // sample centre heights and smooth them along the road
       const pts = rd.pts;
-      const raw = pts.map(function (p) { return gridH(p[0], p[1]); });
+      const raw = pts.map(function (p) { return gridH0(p[0], p[1]); });
+      const nearRiver = pts.map(function (p) { return p[0] < -560 && p[0] > -1080 && W.riverDist(p[0], p[1]) < 40; });
       const dist = [0];
       for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       let sm;
@@ -211,6 +271,7 @@
       const inner = rd.w / 2 + 2, outer = rd.w / 2 + 14;
       const best = new Map();
       for (let i = 0; i < pts.length; i++) {
+        if (nearRiver[i]) continue;
         const x = pts[i][0], z = pts[i][1];
         const i0 = Math.floor((x - outer + W.HALF) / W.CELL), i1 = Math.ceil((x + outer + W.HALF) / W.CELL);
         const j0 = Math.floor((z - outer + W.HALF) / W.CELL), j1 = Math.ceil((z + outer + W.HALF) / W.CELL);
@@ -227,7 +288,15 @@
         }
       }
       best.forEach(function (v, key) { H[key] = H[key] * (1 - v.w) + v.h * v.w; });
-      rd.h = pts.map(function (p) { return gridH(p[0], p[1]); });
+      rd.h = pts.map(function (p, i) { return nearRiver[i] ? Math.max(sm[i], W.WATER + 4) : gridH(p[0], p[1]); });
+      // bridges over the river
+      let cur = null;
+      for (let i = 0; i < pts.length; i++) {
+        if (nearRiver[i]) {
+          if (!cur) { cur = { pts: [], h: [], w: rd.w }; W.bridges.push(cur); }
+          cur.pts.push(pts[i]); cur.h.push(rd.h[i]);
+        } else cur = null;
+      }
     });
   })();
 
@@ -332,7 +401,11 @@
   W.showroom = { x: sr.x + sr.hw + 5, z: sr.z };
   B = block(4, 3); edge("firestation", B, 3, -0.5); edge("diner", B, 1, 0.5);
   B = block(1, 3); place("school", B.cx, B.cz, 0);
-  B = block(4, 2); edge("diner", B, 3, 0); lot(B.cx + 25, B.cz, 60, 100);
+  // shopping mall (made with code) with a parking lot in front
+  B = block(4, 2);
+  W.mall = { x: B.cx, z: B.cz + 28, w: 110, d: 60, h: 22 };
+  W.addCollider({ x: W.mall.x, z: W.mall.z, hw: W.mall.w / 2, hd: W.mall.d / 2, kind: "building" });
+  lot(B.cx, B.cz - 38, 120, 44);
   // houses (west-south) and mansions (east-north)
   B = block(1, 1); edge("house", B, 2, -0.7); edge("house", B, 2, 0); edge("house", B, 2, 0.7); edge("house", B, 0, -0.7); edge("house", B, 0, 0.7);
   const cityHouse = W.placements[W.placements.length - 1];
@@ -359,6 +432,28 @@
       W.lamps.push({ x: t, z: v - half - 1.2 });
     }
   });
+
+  // ---------- Gas stations (beside the highways) ----------
+  W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }];
+  W.gas.forEach(function (g) {
+    const sw = g.rot ? [12, 16] : [16, 12];
+    W.addCollider({ x: g.x + (g.rot ? 14 : 0), z: g.z + (g.rot ? 0 : 14), hw: sw[1] / 2, hd: sw[0] / 2, kind: "building" }); // shop
+    [[-7, -4], [7, -4], [-7, 4], [7, 4]].forEach(function (o) {
+      const ox = g.rot ? o[1] : o[0], oz = g.rot ? o[0] : o[1];
+      W.addCollider({ x: g.x + ox, z: g.z + oz, r: 0.35, kind: "pillar" });
+    });
+  });
+
+  // ---------- Traffic signals at the inner crossings ----------
+  W.signals = [];
+  lines.forEach(function (x) {
+    lines.forEach(function (z) {
+      if (Math.abs(x) >= W.CITY_R || Math.abs(z) >= W.CITY_R) return;
+      W.signals.push({ x: x + half + 1.5, z: z - half - 1.5, dir: 0 });   // faces traffic going north
+      W.signals.push({ x: x - half - 1.5, z: z + half + 1.5, dir: 1 });   // faces traffic going east/west
+    });
+  });
+  W.signals.forEach(function (sg) { W.addCollider({ x: sg.x, z: sg.z, r: 0.3, kind: "pillar" }); });
 
   // ---------- Elevated train line (runs beside the highway, not through the centre) ----------
   W.RAIL_R = 505;
@@ -421,6 +516,7 @@
     }
     if (onRoad) continue;
     if (fbm(x * 0.01 + 50, z * 0.01, 2) < 0.42) continue; // forests in patches
+    if (W.desertF(x, z) > 0.3 && rnd() > 0.05) continue;
     W.trees.push({ x: x, z: z, s: 0.7 + rnd() * 0.8, type: h > 70 ? 0 : (rnd() < 0.5 ? 0 : 1) });
   }
   W.trees.forEach(function (t) { W.addCollider({ x: t.x, z: t.z, r: 0.5 * t.s + 0.2, kind: "tree" }); });
@@ -428,6 +524,17 @@
   // ground height including sidewalks (car rides up on them)
   W.groundH = function (x, z) {
     let h = gridH(x, z);
+    if (x < -540 && x > -1100) {
+      for (let b = 0; b < W.bridges.length; b++) {
+        const br = W.bridges[b];
+        for (let i = 0; i < br.pts.length; i++) {
+          const p = br.pts[i];
+          if (Math.abs(p[0] - x) < br.w && Math.abs(p[1] - z) < br.w && Math.hypot(p[0] - x, p[1] - z) < br.w / 2 + 0.5) {
+            return Math.max(h, br.h[i]);
+          }
+        }
+      }
+    }
     if (Math.abs(x) < W.CITY_R && Math.abs(z) < W.CITY_R) {
       // inside the city grid: blocks (sidewalks) are raised 15 cm
       const mx = ((x + W.CITY_R) % W.STREET + W.STREET) % W.STREET;

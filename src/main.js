@@ -94,6 +94,9 @@
     if (h < W.WATER + 2.5) { const t = 1 - W.sstep(W.WATER, W.WATER + 2.5, h); r += (0.76 - r) * t; g += (0.68 - g) * t; b += (0.5 - b) * t; }
     const rk = Math.min(1, W.sstep(0.45, 0.85, slope) + W.sstep(170, 230, h) * 0.6);
     r += (0.42 - r) * rk; g += (0.4 - g) * rk; b += (0.37 - b) * rk;
+    const df = W.desertF(x, z);
+    if (df > 0) { const v = 0.04 * Math.sin(x * 0.05 + z * 0.03); r += (0.8 + v - r) * df; g += (0.64 + v - g) * df; b += (0.42 - b) * df; }
+    if (z < -850 && h < W.WATER + 5) { const t = 1 - W.sstep(W.WATER + 2, W.WATER + 5, h); r += (0.8 - r) * t; g += (0.72 - g) * t; b += (0.54 - b) * t; }
     const snow = W.sstep(270, 320, h);
     r += (0.95 - r) * snow; g += (0.96 - g) * snow; b += (0.98 - b) * snow;
     return [r, g, b];
@@ -307,6 +310,7 @@
     lotMat.albedoTexture.uScale = 6; lotMat.albedoTexture.vScale = 6;
   }
 
+  const sigPoleMat = pbr("sigPole", new BABYLON.Color3(0.2, 0.21, 0.23), 0.4, 0.8);
   // ---------- Elevated train line ----------
   await stage("Train line...");
   const concreteMat = pbr("concreteMat", new BABYLON.Color3(0.62, 0.6, 0.57), 0.85);
@@ -425,6 +429,159 @@
       hb.rotation.z = Math.PI / 2; hb.rotation.y = Math.PI / 2;
       hb.position.set(h.x, 0.3, h.z); hb.material = hangMat;
     });
+  })();
+
+  // ---------- Bridges over the river ----------
+  (function () {
+    const parts = [], pil = [];
+    W.bridges.forEach(function (br) {
+      for (let i = 0; i < br.pts.length - 1; i++) {
+        const a = br.pts[i], b = br.pts[i + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
+        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, h = (br.h[i] + br.h[i + 1]) / 2;
+        const slab = BABYLON.MeshBuilder.CreateBox("bslab", { width: br.w + 1, height: 0.8, depth: len + 0.2 }, scene);
+        slab.position.set(mx, h - 0.3, mz); slab.rotation.y = ang; parts.push(slab);
+        [-1, 1].forEach(function (sd) {
+          const o = br.w / 2 + 0.3;
+          const rl = BABYLON.MeshBuilder.CreateBox("brail", { width: 0.3, height: 1.1, depth: len + 0.2 }, scene);
+          rl.position.set(mx + Math.cos(ang) * o * sd, h + 0.6, mz - Math.sin(ang) * o * sd); rl.rotation.y = ang; parts.push(rl);
+        });
+        if (i % 4 === 0) {
+          const c = BABYLON.MeshBuilder.CreateBox("bpil", { width: br.w * 0.6, height: h + 8, depth: 1.5 }, scene);
+          c.position.set(a[0], (h - 8) / 2 - 0.6, a[1]); c.rotation.y = ang; pil.push(c);
+        }
+      }
+    });
+    if (parts.length) { const m = BABYLON.Mesh.MergeMeshes(parts.concat(pil), true, true); m.material = concreteMat; m.receiveShadows = true; m.freezeWorldMatrix(); }
+    // the bridge railings stop the car
+    W.bridges.forEach(function (br) {
+      br.pts.forEach(function (p, i) {
+        const q = br.pts[Math.min(br.pts.length - 1, i + 1)], q0 = br.pts[Math.max(0, i - 1)];
+        let dx = q[0] - q0[0], dz = q[1] - q0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        [-1, 1].forEach(function (sd) { W.addCollider({ x: p[0] + dz * (br.w / 2 + 0.6) * sd, z: p[1] - dx * (br.w / 2 + 0.6) * sd, r: 0.5, kind: "pillar" }); });
+      });
+    });
+  })();
+
+  // ---------- Shopping mall ----------
+  (function () {
+    const M = W.mall;
+    const wallMat = new BABYLON.PBRMaterial("mallMat", scene);
+    wallMat.albedoTexture = noiseTex("mallTex", 256, [222, 218, 210], 8, function (ctx) {
+      ctx.fillStyle = "#2a3d4d"; ctx.fillRect(0, 150, 256, 90);          // glass shop fronts
+      ctx.fillStyle = "#c9c4b8"; for (let i = 0; i < 8; i++) ctx.fillRect(i * 32, 150, 3, 90);
+      ctx.fillStyle = "#b02a2a"; ctx.fillRect(0, 120, 256, 18);          // red band
+    });
+    wallMat.metallic = 0.2; wallMat.roughness = 0.5;
+    const fu = function (w) { return new BABYLON.Vector4(0, 0, w / 28, 1); };
+    const top = new BABYLON.Vector4(0, 0, 0.02, 0.02);
+    const mall = BABYLON.MeshBuilder.CreateBox("mall", { width: M.w, height: M.h, depth: M.d, faceUV: [fu(M.w), fu(M.w), fu(M.d), fu(M.d), top, top] }, scene);
+    mall.position.set(M.x, M.h / 2 + 0.15, M.z); mall.material = wallMat; mall.receiveShadows = true;
+    const signTex = new BABYLON.DynamicTexture("mallSign", { width: 512, height: 128 }, scene, true);
+    signTex.drawText("WOLF MALL", null, 92, "bold 84px sans-serif", "#ffffff", "#b02a2a", true);
+    const signMat = new BABYLON.StandardMaterial("signMat", scene);
+    signMat.diffuseTexture = signTex; signMat.emissiveColor = new BABYLON.Color3(0.6, 0.6, 0.6);
+    const sign = BABYLON.MeshBuilder.CreatePlane("mallSignP", { width: 36, height: 9 }, scene);
+    sign.position.set(M.x, M.h + 5, M.z - M.d / 2 - 0.5); sign.material = signMat;
+    const canopy = BABYLON.MeshBuilder.CreateBox("mallCanopy", { width: 40, height: 0.6, depth: 10 }, scene);
+    canopy.position.set(M.x, 6, M.z - M.d / 2 - 5); canopy.material = concreteMat;
+  })();
+
+  // ---------- Gas stations ----------
+  (function () {
+    const roofMat = pbr("gasRoof", new BABYLON.Color3(0.9, 0.9, 0.92), 0.4, 0.3);
+    const redMat = pbr("gasRed", new BABYLON.Color3(0.75, 0.1, 0.1), 0.4);
+    const shopMat = pbr("gasShop", new BABYLON.Color3(0.85, 0.83, 0.78), 0.6);
+    const lightMat = pbr("gasLight", new BABYLON.Color3(1, 1, 1), 0.3);
+    lightMat.emissiveColor = new BABYLON.Color3(1, 1, 0.95);
+    W.gas.forEach(function (g) {
+      const node = new BABYLON.TransformNode("gas", scene);
+      node.position.set(g.x, W.terrainH(g.x, g.z) + 0.05, g.z);
+      node.rotation.y = g.rot ? Math.PI / 2 : 0;
+      const slab = BABYLON.MeshBuilder.CreateBox("gslab", { width: 34, height: 0.2, depth: 44 }, scene); slab.position.set(0, 0, 6); slab.material = concreteMat; slab.parent = node;
+      const roof = BABYLON.MeshBuilder.CreateBox("groof", { width: 20, height: 1, depth: 12 }, scene); roof.position.y = 5.5; roof.material = roofMat; roof.parent = node;
+      const band = BABYLON.MeshBuilder.CreateBox("gband", { width: 20.2, height: 0.5, depth: 12.2 }, scene); band.position.y = 5.2; band.material = redMat; band.parent = node;
+      const lights = BABYLON.MeshBuilder.CreateBox("glight", { width: 16, height: 0.05, depth: 8 }, scene); lights.position.y = 4.95; lights.material = lightMat; lights.parent = node;
+      [[-7, -4], [7, -4], [-7, 4], [7, 4]].forEach(function (o) {
+        const c = BABYLON.MeshBuilder.CreateBox("gcol", { width: 0.5, height: 5.5, depth: 0.5 }, scene); c.position.set(o[0], 2.75, o[1]); c.material = roofMat; c.parent = node;
+      });
+      [-3.5, 3.5].forEach(function (x) {
+        const pump = BABYLON.MeshBuilder.CreateBox("pump", { width: 0.9, height: 1.8, depth: 0.6 }, scene); pump.position.set(x, 0.9, 0); pump.material = redMat; pump.parent = node;
+      });
+      const shop = BABYLON.MeshBuilder.CreateBox("gshop", { width: 16, height: 4.5, depth: 12 }, scene); shop.position.set(0, 2.25, 14); shop.material = shopMat; shop.parent = node;
+    });
+  })();
+
+  // ---------- Traffic signals (two groups that switch red / green) ----------
+  const sigGreen = new BABYLON.Color3(0.1, 1, 0.3), sigRed = new BABYLON.Color3(1, 0.08, 0.05), sigAmber = new BABYLON.Color3(1, 0.6, 0);
+  const sigMats = [0, 1].map(function (i) { const m = pbr("sig" + i, new BABYLON.Color3(0.1, 0.1, 0.1), 0.3); m.emissiveColor = sigRed; return m; });
+  (function () {
+    const pole = BABYLON.MeshBuilder.CreateCylinder("spole", { height: 5, diameter: 0.18, tessellation: 8 }, scene);
+    pole.position.y = 2.5; pole.material = poleMatS();
+    const head = BABYLON.MeshBuilder.CreateBox("shead", { width: 0.45, height: 1.2, depth: 0.35 }, scene);
+    head.position.y = 4.6; head.material = poleMatS();
+    const base = BABYLON.Mesh.MergeMeshes([pole, head], true, true);
+    base.isVisible = false;
+    const lamp0 = BABYLON.MeshBuilder.CreateSphere("slamp0", { diameter: 0.32, segments: 6 }, scene); lamp0.material = sigMats[0]; lamp0.isVisible = false;
+    const lamp1 = BABYLON.MeshBuilder.CreateSphere("slamp1", { diameter: 0.32, segments: 6 }, scene); lamp1.material = sigMats[1]; lamp1.isVisible = false;
+    W.signals.forEach(function (sg, i) {
+      const b = base.createInstance("sig" + i); b.position.set(sg.x, 0.15, sg.z);
+      const l = (sg.dir ? lamp1 : lamp0).createInstance("sl" + i);
+      const facing = sg.dir ? [0.3, 0] : [0, -0.3];
+      l.position.set(sg.x + (sg.dir ? -0.2 : 0), 4.75, sg.z + (sg.dir ? 0 : -0.2));
+      chunkOf(sg.x, sg.z).meshes.push(b, l);
+    });
+    function poleMatS() { return sigPoleMat; }
+  })();
+  let sigT = 0;
+  function updateSignals(dt) {
+    sigT = (sigT + dt) % 20;
+    // group 0 green for 8 s, amber 2 s, then group 1 green 8 s, amber 2 s
+    sigMats[0].emissiveColor = sigT < 8 ? sigGreen : (sigT < 10 ? sigAmber : sigRed);
+    sigMats[1].emissiveColor = sigT < 10 ? sigRed : (sigT < 18 ? sigGreen : sigAmber);
+  }
+
+  // ---------- Port: cargo ship and cranes ----------
+  (function () {
+    const D = W.DOCK;
+    const hullMat = pbr("hull", new BABYLON.Color3(0.12, 0.18, 0.3), 0.6, 0.3);
+    const deckMat = pbr("shipDeck", new BABYLON.Color3(0.45, 0.2, 0.15), 0.8);
+    const bridgeMat = pbr("shipBridge", new BABYLON.Color3(0.92, 0.92, 0.9), 0.5);
+    const cx = (D.x0 + D.x1) / 2, cz = (D.z0 + D.z1) / 2 - 10;
+    const hull = BABYLON.MeshBuilder.CreateBox("hullB", { width: 200, height: 14, depth: 32 }, scene);
+    hull.position.set(cx, W.WATER + 4, cz); hull.material = hullMat;
+    const bow = BABYLON.MeshBuilder.CreateCylinder("bow", { height: 14, diameter: 32, tessellation: 3 }, scene);
+    bow.rotation.y = Math.PI / 6; bow.position.set(cx + 100 + 4, W.WATER + 4, cz); bow.scaling.set(0.6, 1, 1); bow.material = hullMat;
+    const deck = BABYLON.MeshBuilder.CreateBox("deckS", { width: 200, height: 0.4, depth: 32 }, scene);
+    deck.position.set(cx, W.WATER + 11.2, cz); deck.material = deckMat;
+    const br = BABYLON.MeshBuilder.CreateBox("shipBr", { width: 14, height: 16, depth: 28 }, scene);
+    br.position.set(cx - 85, W.WATER + 19, cz); br.material = bridgeMat;
+    // containers stacked on deck
+    const cols = [[0.75, 0.15, 0.1], [0.1, 0.35, 0.6], [0.2, 0.5, 0.25], [0.85, 0.55, 0.1], [0.55, 0.55, 0.58]].map(function (c, i) { return pbr("cont" + i, new BABYLON.Color3(c[0], c[1], c[2]), 0.6, 0.3); });
+    const stacks = [[], [], [], [], []];
+    for (let i = 0; i < 12; i++) for (let k = 0; k < 4; k++) for (let lv = 0; lv < 1 + ((i * 7 + k * 3) % 3); lv++) {
+      const c = BABYLON.MeshBuilder.CreateBox("ct", { width: 12.2, height: 2.6, depth: 2.5 }, scene);
+      c.position.set(cx - 65 + i * 13, W.WATER + 12.7 + lv * 2.65, cz - 10 + k * 6.5);
+      stacks[(i + k + lv) % 5].push(c);
+    }
+    stacks.forEach(function (g, i) { if (g.length) { const m = BABYLON.Mesh.MergeMeshes(g, true, true); m.material = cols[i]; m.freezeWorldMatrix(); } });
+    // two gantry cranes on the quay
+    const craneMat = pbr("crane", new BABYLON.Color3(0.85, 0.65, 0.1), 0.5, 0.5);
+    [cx - 40, cx + 40].forEach(function (x) {
+      const parts = [];
+      [[-8, -6], [8, -6], [-8, 6], [8, 6]].forEach(function (o) {
+        const leg = BABYLON.MeshBuilder.CreateBox("leg", { width: 1.2, height: 34, depth: 1.2 }, scene);
+        leg.position.set(x + o[0], 17.4, D.z1 + 10 + o[1]); parts.push(leg);
+        W.addCollider({ x: x + o[0], z: D.z1 + 10 + o[1], r: 0.9, kind: "pillar" });
+      });
+      const beam = BABYLON.MeshBuilder.CreateBox("boom", { width: 3, height: 3, depth: 80 }, scene);
+      beam.position.set(x, 35, D.z1 - 15); parts.push(beam);
+      const cab = BABYLON.MeshBuilder.CreateBox("ccab", { width: 18, height: 6, depth: 14 }, scene);
+      cab.position.set(x, 37, D.z1 + 10); parts.push(cab);
+      const m = BABYLON.Mesh.MergeMeshes(parts, true, true); m.material = craneMat; m.freezeWorldMatrix();
+    });
+    // quay edge stops cars falling into the dock basin
+    for (let x = D.x0; x <= D.x1; x += 2) W.addCollider({ x: x, z: D.z1 + 0.5, r: 0.6, kind: "pillar" });
   })();
 
   // ---------- Code-made towers ----------
@@ -1109,6 +1266,7 @@
         if (h < W.WATER) { r = 40; g = 90; b = 130; }
         else if (h < W.WATER + 2.5) { r = 200; g = 185; b = 140; }
         else if (h > 200) { r = 150; g = 145; b = 135; }
+        else if (W.desertF(x, z) > 0.5) { r = 205; g = 175; b = 120; }
         else { const t = Math.min(1, h / 200); r = 95 + t * 50; g = 125 + t * 15; b = 70 + t * 40; }
         const i = (py * MAP_PX + px) * 4;
         img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
@@ -1122,6 +1280,8 @@
     ctx.fillStyle = "#8a877f";
     W.towers.forEach(function (t) { const a = tp(t.x - t.w / 2, t.z + t.d / 2); ctx.fillRect(a[0], a[1], t.w / MPP, t.d / MPP); });
     W.placements.forEach(function (p) { const a = tp(p.x - p.hw, p.z + p.hd); ctx.fillRect(a[0], a[1], p.hw * 2 / MPP, p.hd * 2 / MPP); });
+    const M = W.mall, ma = tp(M.x - M.w / 2, M.z + M.d / 2);
+    ctx.fillStyle = "#8a877f"; ctx.fillRect(ma[0], ma[1], M.w / MPP, M.d / MPP);
     const R = W.runway, ra = tp(R.x - R.w / 2, R.z + R.len / 2);
     ctx.fillStyle = "#55575c"; ctx.fillRect(ra[0], ra[1], R.w / MPP, R.len / MPP);
     const T = W.terminal, ta = tp(T.x - T.w / 2, T.z + T.d / 2);
@@ -1180,7 +1340,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["CITY", 0, 0], ["PORT", 980, -830], ["AIRPORT", 1100, 600], ["PAHAAD", 150, 1320], ["SAMUNDAR", 0, -1350]].forEach(function (t) {
+    [["CITY", 0, 0], ["PORT", 980, -830], ["REGISTAN", -1150, -800], ["JHEEL", 700, 760], ["NADI", -1000, 100], ["AIRPORT", 1100, 600], ["PAHAAD", 150, 1320], ["SAMUNDAR", 0, -1350]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -1338,6 +1498,7 @@
     updateMarkers(clock);
     updateHud(dt);
     updateTrain(dt);
+    updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     autoQuality(dt);
     scene.render();
