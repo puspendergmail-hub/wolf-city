@@ -9,11 +9,12 @@
 
   // ---------- Quality settings ----------
   const QUALITY = {
-    low:    { scale: 1.6, shadows: 0,    fxaa: false, bloom: false, env: 0.6 },
-    medium: { scale: 1.2, shadows: 1024, fxaa: true,  bloom: false, env: 0.9 },
-    high:   { scale: 0.8, shadows: 2048, fxaa: true,  bloom: true,  env: 1.0 }
+    low:    { scale: 1.6, shadows: 0,    fxaa: false, bloom: false, env: 0.6, glow: false, fx: false, ssao: false },
+    medium: { scale: 1.2, shadows: 1024, fxaa: true,  bloom: false, env: 0.9, glow: true,  fx: false, ssao: false },
+    high:   { scale: 0.9, shadows: 2048, fxaa: true,  bloom: true,  env: 1.0, glow: true,  fx: true,  ssao: false },
+    ultra:  { scale: 0.75, shadows: 2048, fxaa: true, bloom: true,  env: 1.0, glow: true,  fx: true,  ssao: true }
   };
-  const QNAMES = ["low", "medium", "high"];
+  const QNAMES = ["low", "medium", "high", "ultra"];
   let quality = params.get("q");
   if (!QUALITY[quality]) {
     try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; }
@@ -277,11 +278,18 @@
   makeWheel(0.85, -1.4, false);
 
   // Try loading a GLB car from models/car.glb
-  const MODEL_FILE = params.get("car") || "car.glb";
+  const MODEL_FILES = params.get("car") ? [params.get("car")] : ["car.glb", "bmw_e46_m3_nightryder_sports_car.glb"];
   const MODEL_ROT = parseFloat(params.get("rot") || "0") * Math.PI / 180; // turn model if it faces the wrong way
   const MODEL_WHEELS = params.get("wheels") === "1"; // show code wheels on top of the model
 
   function loadModelCar() {
+    let chain = Promise.resolve(false);
+    MODEL_FILES.forEach(function (f) {
+      chain = chain.then(function (ok) { return ok ? true : loadOneModel(f); });
+    });
+    return chain;
+  }
+  function loadOneModel(MODEL_FILE) {
     if (!BABYLON.SceneLoader) return Promise.resolve(false);
     setMsg("Loading car model...");
     return BABYLON.SceneLoader.ImportMeshAsync("", "models/", MODEL_FILE, scene, function (ev) {
@@ -388,12 +396,12 @@
     camera.position.copyFrom(camPos);
     camera.setTarget(new BABYLON.Vector3(st.x + fx * 2, m.look, st.z + fz * 2));
     // wider view at high speed
-    const targetFov = 0.95 + Math.min(0.25, Math.abs(st.speed) / MAX_SPEED * 0.25);
+    const targetFov = 0.8 + Math.min(0.2, Math.abs(st.speed) / MAX_SPEED * 0.25);
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3);
   }
 
   // ---------- Apply quality ----------
-  let pipeline = null;
+  let pipeline = null, glow = null, ssao = null;
   function applyQuality() {
     const q = QUALITY[quality];
     engine.setHardwareScalingLevel(q.scale);
@@ -425,6 +433,24 @@
     pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
     pipeline.imageProcessing.exposure = 1.05;
     pipeline.imageProcessing.contrast = 1.15;
+    pipeline.imageProcessing.vignetteEnabled = q.fx;
+    pipeline.imageProcessing.vignetteWeight = 1.6;
+    pipeline.sharpenEnabled = q.fx;
+    pipeline.sharpen.edgeAmount = 0.25;
+    pipeline.grainEnabled = q.fx;
+    pipeline.grain.intensity = 4;
+    pipeline.grain.animated = true;
+
+    if (glow) { glow.dispose(); glow = null; }
+    if (q.glow) { glow = new BABYLON.GlowLayer("glow", scene, { mainTextureRatio: 0.25 }); glow.intensity = 0.6; }
+
+    if (ssao) { scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline("ssao", camera); ssao.dispose(); ssao = null; }
+    if (q.ssao && BABYLON.SSAO2RenderingPipeline && BABYLON.SSAO2RenderingPipeline.IsSupported) {
+      try {
+        ssao = new BABYLON.SSAO2RenderingPipeline("ssao", scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
+        ssao.radius = 2; ssao.totalStrength = 1.1; ssao.samples = 8; ssao.maxZ = 150;
+      } catch (e) { ssao = null; }
+    }
 
     document.getElementById("qbtn").textContent = "Quality: " + quality;
     try { localStorage.setItem("wc_quality", quality); } catch (e) { /* ignore */ }
@@ -480,6 +506,19 @@
   }
 
   function setMsg(t) { const el = document.getElementById("loadmsg"); if (el) el.textContent = t; }
+
+  // ---------- Fullscreen + landscape ----------
+  document.getElementById("playbtn").addEventListener("click", function () {
+    const el = document.documentElement;
+    const go = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.resolve();
+    Promise.resolve(go).then(function () {
+      if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape");
+    }).catch(function () { /* not supported: player rotates the phone */ }).then(function () {
+      document.getElementById("start").remove();
+      document.getElementById("rotate").classList.add("need");
+      setTimeout(function () { engine.resize(); }, 300);
+    });
+  });
 
   // ---------- Start ----------
   applyQuality();
