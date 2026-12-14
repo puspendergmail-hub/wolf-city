@@ -65,6 +65,8 @@
       const hdr = new BABYLON.HDRCubeTexture(url, scene, 512, false, true, false, true, function () {
         scene.environmentTexture = hdr;
         const box = scene.createDefaultSkybox(hdr, true, 2800, 0.0, false);
+        window.WC_SKYBOX = box;
+        if (waterFancy) waterFancy.addToRenderList(box);
         if (box) { box.infiniteDistance = true; box.isPickable = false; if (box.material) box.material.fogEnabled = false; sky.setEnabled(false); }
         scene.fogColor = new BABYLON.Color3(0.74, 0.8, 0.88);
       }, function () { /* keep the old sky */ });
@@ -106,8 +108,15 @@
     }
     return t;
   }
-  function usePh(mat, id, u, v, bump) {
+  function usePh(mat, id, u, v, bump, rough) {
     const t = ph(id, u, v, bump);
+    if (rough) {
+      const r = new BABYLON.Texture("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/" + id + "/" + id + "_rough_1k.jpg", scene);
+      r.uScale = t.uScale; r.vScale = t.vScale;
+      mat.metallicTexture = r; mat.useRoughnessFromMetallicTextureGreen = true; mat.useMetallnessFromMetallicTextureBlue = false;
+      mat.useRoughnessFromMetallicTextureAlpha = false; mat.metallic = 0; mat.roughness = 1;
+      t._wcRough = r;
+    }
     mat.albedoTexture = t;
     if (t._wcBump && QUALITY[quality].res >= 0.6) mat.bumpTexture = t._wcBump;
     mat.albedoColor = new BABYLON.Color3(1, 1, 1);
@@ -271,6 +280,19 @@
     waterParts.push(m);
   })();
   waterParts.forEach(function (m) { m.material = waterMat; m.isPickable = false; });
+  let waterFancy = null;
+  function setWater(fancy) {
+    if (fancy && BABYLON.WaterMaterial && !waterFancy) {
+      try {
+        const wm = new BABYLON.WaterMaterial("waterFancy", scene, new BABYLON.Vector2(256, 256));
+        wm.bumpTexture = waveTex; wm.windForce = -6; wm.waveHeight = 0.12; wm.bumpHeight = 0.25; wm.waveLength = 0.12;
+        wm.waterColor = new BABYLON.Color3(0.04, 0.2, 0.28); wm.colorBlendFactor = 0.35; wm.backFaceCulling = true;
+        if (window.WC_SKYBOX) wm.addToRenderList(window.WC_SKYBOX);
+        waterFancy = wm;
+      } catch (e) { waterFancy = null; }
+    }
+    waterParts.forEach(function (m) { m.material = fancy && waterFancy ? waterFancy : waterMat; });
+  }
   waterMat.backFaceCulling = false;
 
   // ---------- Roads ----------
@@ -291,9 +313,9 @@
     });
   }
   const cityRoadMat = pbr("cityRoad", new BABYLON.Color3(1, 1, 1), 0.85);
-  usePh(cityRoadMat, "asphalt_02", 2, 1, 0.5);
+  usePh(cityRoadMat, "asphalt_02", 2, 1, 0.5, true);
   const ruralRoadMat = pbr("ruralRoad", new BABYLON.Color3(1, 1, 1), 0.85);
-  usePh(ruralRoadMat, "asphalt_02", 2, 2, 0.5);
+  usePh(ruralRoadMat, "asphalt_02", 2, 2, 0.5, true);
   const crossMat = pbr("cross", new BABYLON.Color3(1, 1, 1), 0.85);
   usePh(crossMat, "asphalt_02", 2, 2, 0.5);
   [cityRoadMat, ruralRoadMat, crossMat].forEach(function (m) { m.zOffset = -2; });
@@ -311,6 +333,7 @@
   const cityRoads = BABYLON.Mesh.MergeMeshes(cityRoadMeshes, true, true);
   cityRoads.material = cityRoadMat; cityRoads.receiveShadows = true;
   cityRoadMat.albedoTexture.vScale = ROAD_LEN / 6;
+  if (cityRoadMat.albedoTexture._wcRough) cityRoadMat.albedoTexture._wcRough.vScale = ROAD_LEN / 6;
   if (cityRoadMat.bumpTexture) cityRoadMat.bumpTexture.vScale = ROAD_LEN / 6;
   // lane markings (separate thin strips so the asphalt texture stays real)
   const yellowMat = pbr("yellowLine", new BABYLON.Color3(0.85, 0.65, 0.12), 0.6);
@@ -1006,9 +1029,9 @@
   await stage("Ped...");
   const barkMat = pbr("bark", new BABYLON.Color3(0.3, 0.22, 0.15), 0.95);
   const leafMat = pbr("leaf", new BABYLON.Color3(1, 1, 1), 0.9);
-  usePh(leafMat, "forest_leaves_02", 2, 2); leafMat.albedoColor = new BABYLON.Color3(0.55, 0.85, 0.45);
+  usePh(leafMat, "aerial_grass_rock", 3, 3); leafMat.albedoColor = new BABYLON.Color3(0.75, 1.0, 0.6);
   const pineMat = pbr("pine", new BABYLON.Color3(1, 1, 1), 0.9);
-  usePh(pineMat, "forest_leaves_02", 2, 2); pineMat.albedoColor = new BABYLON.Color3(0.3, 0.55, 0.32);
+  usePh(pineMat, "aerial_grass_rock", 3, 3); pineMat.albedoColor = new BABYLON.Color3(0.45, 0.7, 0.45);
   function treeTemplate(type) {
     const trunk = BABYLON.MeshBuilder.CreateCylinder("trunk", { height: 4, diameterTop: 0.25, diameterBottom: 0.45, tessellation: 6 }, scene);
     trunk.position.y = 2; trunk.material = barkMat;
@@ -1689,7 +1712,26 @@
   }
 
   // ---------- Quality / effects ----------
-  let shadowGen = null, pipeline = null, glow = null, ssao = null;
+  let shadowGen = null, pipeline = null, glow = null, ssao = null, flare = null;
+  const flareEmitter = new BABYLON.Mesh("flareE", scene);
+  (function () {
+    if (!BABYLON.LensFlareSystem) return;
+    function img(r, g, b, a, ring) {
+      const c = document.createElement("canvas"); c.width = c.height = 128;
+      const x = c.getContext("2d"); const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      if (ring) { gr.addColorStop(0.6, "rgba(0,0,0,0)"); gr.addColorStop(0.8, "rgba(" + r + "," + g + "," + b + "," + a + ")"); gr.addColorStop(1, "rgba(0,0,0,0)"); }
+      else { gr.addColorStop(0, "rgba(" + r + "," + g + "," + b + "," + a + ")"); gr.addColorStop(1, "rgba(0,0,0,0)"); }
+      x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+      return c.toDataURL();
+    }
+    try {
+      flare = new BABYLON.LensFlareSystem("flare", flareEmitter, scene);
+      new BABYLON.LensFlare(0.5, 0, new BABYLON.Color3(1, 0.95, 0.85), img(255, 250, 230, 0.9), flare);
+      new BABYLON.LensFlare(0.08, 0.35, new BABYLON.Color3(1, 0.8, 0.5), img(255, 200, 120, 0.5), flare);
+      new BABYLON.LensFlare(0.14, 0.6, new BABYLON.Color3(0.6, 0.8, 1), img(150, 200, 255, 0.35, true), flare);
+      new BABYLON.LensFlare(0.05, 0.85, new BABYLON.Color3(1, 1, 1), img(255, 255, 255, 0.4), flare);
+    } catch (e) { flare = null; }
+  })();
   let lastStream = -10, clock = 0;
   function applyQuality() {
     const q = QUALITY[quality];
@@ -1728,6 +1770,8 @@
     }
     pipeline.imageProcessing.vignetteEnabled = q.fx; pipeline.imageProcessing.vignetteWeight = 1.6;
     pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = 0.25;
+    setWater(!!q.fx);
+    if (flare) flare.isEnabled = !!q.fx;
     if (glow) { glow.dispose(); glow = null; }
     blob.setEnabled(!q.shadows);
     if (q.glow) { glow = new BABYLON.GlowLayer("glow", scene, { mainTextureRatio: 0.25 }); glow.intensity = 0.5; }
@@ -1744,6 +1788,7 @@
   }
   function updateSun() {
     const d = sun.direction;
+    flareEmitter.position.set(camera.position.x - d.x * 1500, camera.position.y - d.y * 1500, camera.position.z - d.z * 1500);
     sun.position.set(st.x - d.x * 200, st.y - d.y * 200, st.z - d.z * 200);
   }
 
