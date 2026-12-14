@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><body><pre id="o"></pre><script>
+const o=document.getElementById("o");
+["asphalt_02_rough","asphalt_02_arm","concrete_pavement_02_rough","rock_06_nor_gl","aerial_grass_rock_nor_gl","coast_sand_01_nor_gl","brick_wall_02_nor_gl","forest_leaves_02_diff","concrete_tile_facade_diff","corrugated_iron_diff","beige_wall_001_diff","concrete_wall_008_diff","brick_wall_02_diff"].forEach(n=>{
+const id=n.replace(/_(rough|arm|nor_gl|diff)$/,"");
+const u="https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/"+id+"/"+n+"_1k.jpg";
+fetch(u,{mode:"cors"}).then(r=>{o.textContent+=n+" "+r.status+"\n"}).catch(e=>{o.textContent+=n+" FAIL\n"})});
+</script></body></html>

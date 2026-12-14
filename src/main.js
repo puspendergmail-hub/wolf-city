@@ -152,9 +152,9 @@
     mix.update(true);
     terrainMat.mixTexture = mix;
     const rep = W.SIZE / 10;
-    terrainMat.diffuseTexture1 = ph("aerial_grass_rock", rep, rep);
-    terrainMat.diffuseTexture2 = ph("rock_06", rep / 1.5, rep / 1.5);
-    terrainMat.diffuseTexture3 = ph("coast_sand_01", rep, rep);
+    const t1 = ph("aerial_grass_rock", rep, rep, 1), t2 = ph("rock_06", rep / 1.5, rep / 1.5, 1), t3 = ph("coast_sand_01", rep, rep, 1);
+    terrainMat.diffuseTexture1 = t1; terrainMat.diffuseTexture2 = t2; terrainMat.diffuseTexture3 = t3;
+    if (QUALITY[quality].res >= 0.6) { terrainMat.bumpTexture1 = t1._wcBump; terrainMat.bumpTexture2 = t2._wcBump; terrainMat.bumpTexture3 = t3._wcBump; }
     terrainMat.specularColor = new BABYLON.Color3(0.03, 0.03, 0.03);
     terrainMat.diffuseColor = new BABYLON.Color3(0.5, 0.5, 0.5);   // standard lighting is brighter than PBR
   } else {
@@ -745,6 +745,39 @@
     for (let x = D.x0; x <= D.x1; x += 2) W.addCollider({ x: x, z: D.z1 + 0.5, r: 0.6, kind: "pillar" });
   })();
 
+  // ---------- Flyover structure: deck, parapets, pillars ----------
+  (function () {
+    const E = W.elevated;
+    const deck = [], walls = [];
+    for (let i = 0; i < E.pts.length - 1; i++) {
+      const a = E.pts[i], b = E.pts[i + 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
+      const h = (E.h[i] + E.h[i + 1]) / 2, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      const pitch = -Math.atan2(E.h[i + 1] - E.h[i], len);
+      if (h > 1.2) {
+        const sl = BABYLON.MeshBuilder.CreateBox("fdeck", { width: E.w + 1.6, height: 1.4, depth: len + 0.3 }, scene);
+        sl.position.set(mx, h - 0.62, mz); sl.rotation.set(pitch, ang, 0); deck.push(sl);
+        [-1, 1].forEach(function (sd) {
+          const o = E.w / 2 + 0.5;
+          const w = BABYLON.MeshBuilder.CreateBox("fwall", { width: 0.35, height: 1.05, depth: len + 0.3 }, scene);
+          w.position.set(mx + Math.cos(ang) * o * sd, h + 0.62, mz - Math.sin(ang) * o * sd); w.rotation.set(pitch, ang, 0); walls.push(w);
+        });
+      }
+    }
+    W.flyPillars.forEach(function (p) {
+      const c = BABYLON.MeshBuilder.CreateCylinder("fpil", { height: p.h - 1.3, diameter: 2.2, tessellation: 14 }, scene);
+      c.position.set(p.x, W.terrainH(p.x, p.z) + (p.h - 1.3) / 2 - 0.5, p.z); deck.push(c);
+      const cap = BABYLON.MeshBuilder.CreateBox("fcap", { width: 9, height: 1.2, depth: 2.6 }, scene);
+      cap.position.set(p.x, p.h - 1.9, p.z);
+      const i = E.pts.findIndex(function (q) { return q[0] === p.x && q[1] === p.z; });
+      const q = E.pts[Math.min(E.pts.length - 1, i + 1)];
+      cap.rotation.y = Math.atan2(q[0] - p.x, q[1] - p.z) + Math.PI / 2;
+      deck.push(cap);
+    });
+    if (deck.length) { const m = BABYLON.Mesh.MergeMeshes(deck, true, true); m.material = concreteMat; m.receiveShadows = true; m.freezeWorldMatrix(); }
+    if (walls.length) { const m = BABYLON.Mesh.MergeMeshes(walls, true, true); m.material = concreteMat; m.receiveShadows = true; m.freezeWorldMatrix(); }
+  })();
+
   // ---------- Luxury car showroom (glass, steel, interior) ----------
   await stage("Showroom...");
   (function () {
@@ -1309,10 +1342,10 @@
 
     // ground / air
     const cf = Math.sin(st.heading), cz2 = Math.cos(st.heading);
-    const hf = W.groundH(st.x + cf * 1.4, st.z + cz2 * 1.4);
-    const hb = W.groundH(st.x - cf * 1.4, st.z - cz2 * 1.4);
-    const hl = W.groundH(st.x - cz2 * 0.8, st.z + cf * 0.8);
-    const hr = W.groundH(st.x + cz2 * 0.8, st.z - cf * 0.8);
+    const hf = W.groundH(st.x + cf * 1.4, st.z + cz2 * 1.4, st.y);
+    const hb = W.groundH(st.x - cf * 1.4, st.z - cz2 * 1.4, st.y);
+    const hl = W.groundH(st.x - cz2 * 0.8, st.z + cf * 0.8, st.y);
+    const hr = W.groundH(st.x + cz2 * 0.8, st.z - cf * 0.8, st.y);
     const g = (hf + hb + hl + hr) / 4;
     if (st.air) {
       st.vy -= 9.81 * 1.5 * dt;
@@ -1350,7 +1383,7 @@
 
     car.position.set(st.x, st.y, st.z);
     car.rotation.set(st.pitch, st.heading, st.roll);
-    blob.position.set(st.x, W.groundH(st.x, st.z) + 0.06, st.z);
+    blob.position.set(st.x, W.groundH(st.x, st.z, st.y) + 0.06, st.z);
     blob.rotation.set(st.pitch, st.heading, st.roll);
     blob.visibility = st.air ? 0.4 : 1;
 
@@ -1376,6 +1409,7 @@
       const px = st.x + fx * CIRCLES[ci], pz = st.z + fz * CIRCLES[ci];
       for (let k = 0; k < near.length; k++) {
         const c = near[k];
+        if ((c.top !== undefined && st.y > c.top) || (c.bot !== undefined && st.y < c.bot)) continue;   // flyover: pillars below, railings above
         let nx, nz, pen;
         if (c.hw !== undefined) {
           const qx = Math.max(c.x - c.hw, Math.min(c.x + c.hw, px));

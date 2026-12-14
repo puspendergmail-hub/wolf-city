@@ -254,10 +254,24 @@
   });
 
   // carve roads into the height grid so they are smooth
+  // ---------- Flyover expressway (elevated road on pillars) ----------
+  (function () {
+    const pts = catmull([[556, -180], [640, -182], [760, -232], [880, -332], [960, -470], [990, -610]], 4);
+    const dist = [0];
+    for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = dist[dist.length - 1];
+    const h0 = gridH(pts[0][0], pts[0][1]) + 0.05, h1 = 0.45, TOP = 14;
+    const h = dist.map(function (d) {
+      const up = sstep(0, 170, d), down = sstep(L, L - 170, d);
+      return h0 * (1 - up) + h1 * (1 - down) * up + TOP * Math.min(up, down);
+    });
+    W.roads.push({ pts: pts, w: 12, kind: "rural", elevated: true, h: h, fixedH: true });
+    W.elevated = W.roads[W.roads.length - 1];
+  })();
   W.bridges = [];
   (function carve() {
     W.roads.forEach(function (rd) {
-      if (rd.kind === "city") return;
+      if (rd.kind === "city" || rd.fixedH) return;
       // sample centre heights and smooth them along the road
       const pts = rd.pts;
       const raw = pts.map(function (p) { return gridH0(p[0], p[1]); });
@@ -575,6 +589,32 @@
     W.rails.forEach(function (r, i) { if (i % 2 === 0) W.addCollider({ x: r.x, z: r.z, r: 0.5, kind: "pillar" }); });
   })();
 
+  // ---------- Flyover pillars and railings ----------
+  (function () {
+    const E = W.elevated, others = W.roads.filter(function (r) { return r !== E; });
+    function nearRoad(x, z, d) {
+      return others.some(function (r) {
+        if (r.kind === "city") { const a = r.pts[0], b = r.pts[1]; if (a[0] === b[0]) return Math.abs(x - a[0]) < d + r.w / 2 && z > Math.min(a[1], b[1]) - d && z < Math.max(a[1], b[1]) + d; return Math.abs(z - a[1]) < d + r.w / 2 && x > Math.min(a[0], b[0]) - d && x < Math.max(a[0], b[0]) + d; }
+        for (let k = 0; k < r.pts.length; k += 2) if (Math.hypot(r.pts[k][0] - x, r.pts[k][1] - z) < d + r.w / 2) return true;
+        return false;
+      });
+    }
+    W.flyPillars = [];
+    for (let i = 0; i < E.pts.length; i += 7) {
+      if (E.h[i] < 4) continue;
+      const p = E.pts[i];
+      if (nearRoad(p[0], p[1], 3)) continue;
+      W.flyPillars.push({ x: p[0], z: p[1], h: E.h[i] });
+      W.addCollider({ x: p[0], z: p[1], r: 1.2, kind: "pillar", top: E.h[i] - 1.6 });
+    }
+    for (let i = 0; i < E.pts.length - 1; i += 1) {
+      if (E.h[i] < 1.5) continue;
+      const a = E.pts[i], b = E.pts[i + 1];
+      let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      [-1, 1].forEach(function (sd) { W.addCollider({ x: a[0] + dz * (E.w / 2 + 0.4) * sd, z: a[1] - dx * (E.w / 2 + 0.4) * sd, r: 0.45, kind: "pillar", bot: E.h[i] - 1.2 }); });
+    }
+  })();
+
   // ---------- Car shop (inside the showroom) and garage ----------
   W.markers.push({ id: "carshop", x: W.showroom.x - 6, z: W.showroom.z, y: 0.2, kind: "carshop", name: "Wolf Motors - Car Shop" });
   W.markers.push({ id: "garage", x: W.showroom.x + W.showroom.w / 2 + 10, z: W.showroom.z + W.showroom.d / 2 + 8, y: 0.2, kind: "garage", name: "Garage & Wolf Customs" });
@@ -672,8 +712,16 @@
   W.trees.forEach(function (t) { W.addCollider({ x: t.x, z: t.z, r: 0.5 * t.s + 0.2, kind: "tree" }); });
 
   // ground height including sidewalks (car rides up on them)
-  W.groundH = function (x, z) {
+  W.groundH = function (x, z, yRef) {
     let h = gridH(x, z);
+    if (yRef !== undefined && W.elevated && x > 540 && x < 1010 && z < -160 && z > -630) {
+      const E = W.elevated, hw = E.w / 2 + 0.3;
+      for (let i = 0; i < E.pts.length; i += 1) {
+        const p = E.pts[i];
+        if (Math.abs(p[0] - x) > 7 || Math.abs(p[1] - z) > 7) continue;
+        if (Math.hypot(p[0] - x, p[1] - z) < hw && Math.abs(yRef - E.h[i]) < 3.2) return Math.max(h, E.h[i] + 0.12);
+      }
+    }
     for (let b = 0; b < W.bumps.length; b++) {
       const bp = W.bumps[b];
       const along = bp.axis === 0 ? z - bp.z : x - bp.x, across = bp.axis === 0 ? x - bp.x : z - bp.z;
