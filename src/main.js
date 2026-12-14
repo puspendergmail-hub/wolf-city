@@ -70,6 +70,25 @@
     t.anisotropicFilteringLevel = 8;
     return t;
   }
+  // real photo textures from Poly Haven (CC0, free to use)
+  function ph(id, u, v, bump) {
+    const base = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/" + id + "/" + id;
+    const t = new BABYLON.Texture(base + "_diff_1k.jpg", scene);
+    t.uScale = u || 1; t.vScale = v || 1; t.anisotropicFilteringLevel = 8;
+    if (bump) {
+      const n = new BABYLON.Texture(base + "_nor_gl_1k.jpg", scene);
+      n.uScale = t.uScale; n.vScale = t.vScale; n.level = bump;
+      t._wcBump = n;
+    }
+    return t;
+  }
+  function usePh(mat, id, u, v, bump) {
+    const t = ph(id, u, v, bump);
+    mat.albedoTexture = t;
+    if (t._wcBump && QUALITY[quality].scale <= 1.35) mat.bumpTexture = t._wcBump;
+    mat.albedoColor = new BABYLON.Color3(1, 1, 1);
+    return t;
+  }
   function pbr(name, color, rough, metal) {
     const m = new BABYLON.PBRMaterial(name, scene);
     m.albedoColor = color; m.roughness = rough; m.metallic = metal || 0;
@@ -82,9 +101,43 @@
   const CHN = W.SIZE / CH;                // chunks per side
   const CELLS = CH / W.CELL;              // grid cells per chunk
   const chunks = [];
-  const terrainMat = new BABYLON.PBRMaterial("terrain", scene);
-  terrainMat.albedoTexture = noiseTex("detail", 256, [200, 200, 200], 60);
-  terrainMat.roughness = 1; terrainMat.metallic = 0;
+  let terrainMat;
+  const useSplat = !!BABYLON.TerrainMaterial;
+  if (useSplat) {
+    terrainMat = new BABYLON.TerrainMaterial("terrain", scene);
+    const MIX = 1024;
+    const mix = new BABYLON.DynamicTexture("mix", { width: MIX, height: MIX }, scene, false);
+    const mctx0 = mix.getContext();
+    const img = mctx0.createImageData(MIX, MIX);
+    for (let py = 0; py < MIX; py++) {
+      for (let px = 0; px < MIX; px++) {
+        const x = -W.HALF + (px + 0.5) / MIX * W.SIZE, z = W.HALF - (py + 0.5) / MIX * W.SIZE;
+        const h = W.terrainH(x, z);
+        const e = 4;
+        const slope = Math.hypot(W.terrainH(x + e, z) - W.terrainH(x - e, z), W.terrainH(x, z + e) - W.terrainH(x, z - e)) / (2 * e);
+        let sand = Math.max(W.desertF(x, z), 1 - W.sstep(W.WATER + 1, W.WATER + (z < -850 ? 5 : 2.5), h));
+        let rock = Math.min(1, W.sstep(0.4, 0.8, slope) + W.sstep(160, 230, h));
+        rock *= 1 - sand * 0.7;
+        let grass = Math.max(0, 1 - sand - rock);
+        const sum = grass + rock + sand || 1;
+        const i = (py * MIX + px) * 4;
+        img.data[i] = grass / sum * 255; img.data[i + 1] = rock / sum * 255; img.data[i + 2] = sand / sum * 255; img.data[i + 3] = 255;
+      }
+    }
+    mctx0.putImageData(img, 0, 0);
+    mix.update(true);
+    terrainMat.mixTexture = mix;
+    const rep = W.SIZE / 10;
+    terrainMat.diffuseTexture1 = ph("aerial_grass_rock", rep, rep);
+    terrainMat.diffuseTexture2 = ph("rock_06", rep / 1.5, rep / 1.5);
+    terrainMat.diffuseTexture3 = ph("coast_sand_01", rep, rep);
+    terrainMat.specularColor = new BABYLON.Color3(0.03, 0.03, 0.03);
+    terrainMat.diffuseColor = new BABYLON.Color3(0.5, 0.5, 0.5);   // standard lighting is brighter than PBR
+  } else {
+    terrainMat = new BABYLON.PBRMaterial("terrain", scene);
+    terrainMat.albedoTexture = noiseTex("detail", 256, [200, 200, 200], 60);
+    terrainMat.roughness = 1; terrainMat.metallic = 0;
+  }
 
   function terrainColor(h, slope, x, z) {
     // sand near water, grass, dry grass, rock on steep slopes, snow on peaks
@@ -116,7 +169,7 @@
           const hz = W.H[Math.min(W.N, gj + 1) * W.NP + gi] - W.H[Math.max(0, gj - 1) * W.NP + gi];
           const c = terrainColor(h, Math.hypot(hx, hz) / (2 * W.CELL), x, z);
           col.push(c[0], c[1], c[2], 1);
-          uv.push(x / 9, z / 9);
+          if (useSplat) uv.push((x + W.HALF) / W.SIZE, (z + W.HALF) / W.SIZE); else uv.push(x / 9, z / 9);
         }
       }
       for (let j = 0; j < CELLS; j++) {
@@ -127,7 +180,8 @@
       }
       const m = new BABYLON.Mesh("chunk", scene);
       const vd = new BABYLON.VertexData();
-      vd.positions = pos; vd.indices = idx; vd.colors = col; vd.uvs = uv;
+      vd.positions = pos; vd.indices = idx; vd.uvs = uv;
+      if (!useSplat) vd.colors = col;
       const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
       vd.applyToMesh(m);
       m.material = terrainMat;
@@ -169,11 +223,11 @@
     });
   }
   const cityRoadMat = pbr("cityRoad", new BABYLON.Color3(1, 1, 1), 0.85);
-  cityRoadMat.albedoTexture = roadTex("cityRoadTex", true);
+  usePh(cityRoadMat, "asphalt_02", 2, 1, 0.5);
   const ruralRoadMat = pbr("ruralRoad", new BABYLON.Color3(1, 1, 1), 0.85);
-  ruralRoadMat.albedoTexture = roadTex("ruralRoadTex", false);
+  usePh(ruralRoadMat, "asphalt_02", 2, 2, 0.5);
   const crossMat = pbr("cross", new BABYLON.Color3(1, 1, 1), 0.85);
-  crossMat.albedoTexture = noiseTex("crossTex", 256, [56, 56, 58], 24);
+  usePh(crossMat, "asphalt_02", 2, 2, 0.5);
   [cityRoadMat, ruralRoadMat, crossMat].forEach(function (m) { m.zOffset = -2; });
 
   // city roads: straight strips (texture runs along the road) + plain crossings
@@ -188,7 +242,38 @@
   });
   const cityRoads = BABYLON.Mesh.MergeMeshes(cityRoadMeshes, true, true);
   cityRoads.material = cityRoadMat; cityRoads.receiveShadows = true;
-  cityRoadMat.albedoTexture.vScale = ROAD_LEN / 12;
+  cityRoadMat.albedoTexture.vScale = ROAD_LEN / 6;
+  if (cityRoadMat.bumpTexture) cityRoadMat.bumpTexture.vScale = ROAD_LEN / 6;
+  // lane markings (separate thin strips so the asphalt texture stays real)
+  const yellowMat = pbr("yellowLine", new BABYLON.Color3(0.85, 0.65, 0.12), 0.6);
+  const whiteMat = pbr("whiteLine", new BABYLON.Color3(0.92, 0.92, 0.9), 0.6);
+  [yellowMat, whiteMat].forEach(function (m) { m.zOffset = -6; });
+  const yl = [], wl = [];
+  W.cityLines.forEach(function (v) {
+    [[v, 0, 0], [0, v, 1]].forEach(function (o) {
+      [-0.18, 0.18].forEach(function (d) {
+        const m = BABYLON.MeshBuilder.CreateGround("yl", { width: 0.14, height: ROAD_LEN }, scene);
+        m.position.set(o[0] + (o[2] ? 0 : d), 0.07, o[1] + (o[2] ? d : 0)); if (o[2]) m.rotation.y = Math.PI / 2; yl.push(m);
+      });
+      [-W.ROAD_W / 2 + 0.5, W.ROAD_W / 2 - 0.5].forEach(function (d) {
+        const m = BABYLON.MeshBuilder.CreateGround("wl", { width: 0.15, height: ROAD_LEN }, scene);
+        m.position.set(o[0] + (o[2] ? 0 : d), 0.07, o[1] + (o[2] ? d : 0)); if (o[2]) m.rotation.y = Math.PI / 2; wl.push(m);
+      });
+    });
+  });
+  // dashed centre line on the country roads and highways
+  W.roads.forEach(function (rd) {
+    if (rd.kind === "city") return;
+    for (let i = 0; i < rd.pts.length - 2; i += 3) {
+      const a = rd.pts[i], b = rd.pts[i + 1];
+      const ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      const m = BABYLON.MeshBuilder.CreateGround("dash", { width: 0.16, height: 3.2 }, scene);
+      m.position.set(a[0], rd.h[i] + 0.16, a[1]); m.rotation.y = ang;
+      (rd.highway ? yl : wl).push(m);
+    }
+  });
+  const ylAll = BABYLON.Mesh.MergeMeshes(yl, true, true); ylAll.material = yellowMat; ylAll.freezeWorldMatrix();
+  const wlAll = BABYLON.Mesh.MergeMeshes(wl, true, true); wlAll.material = whiteMat; wlAll.freezeWorldMatrix();
   const crossings = [];
   W.cityLines.forEach(function (x) {
     W.cityLines.forEach(function (z) {
@@ -236,11 +321,12 @@
   // ---------- Sidewalks / blocks ----------
   await stage("Footpath...");
   const walkMat = pbr("walk", new BABYLON.Color3(1, 1, 1), 0.9);
-  walkMat.albedoTexture = noiseTex("concrete", 256, [150, 147, 140], 20, function (ctx, s) {
+  usePh(walkMat, "concrete_pavement_02", 1, 1);
+  if (false) noiseTex("concrete", 256, [150, 147, 140], 20, function (ctx, s) {
     ctx.strokeStyle = "rgba(70,70,70,.45)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, s, s);
   });
   const lawnMat = pbr("lawn", new BABYLON.Color3(1, 1, 1), 1);
-  lawnMat.albedoTexture = noiseTex("lawnTex", 256, [72, 104, 46], 36);
+  usePh(lawnMat, "aerial_grass_rock", 1, 1);
   const blocks = [], lawns = [];
   const L = W.cityLines;
   for (let a = 0; a < L.length - 1; a++) {
@@ -268,23 +354,23 @@
   if (lawns.length) {
     const lawnAll = BABYLON.Mesh.MergeMeshes(lawns, true, true);
     lawnAll.material = lawnMat; lawnAll.receiveShadows = true;
-    lawnMat.albedoTexture.uScale = lawnMat.albedoTexture.vScale = 30;
+    lawnMat.albedoTexture.uScale = lawnMat.albedoTexture.vScale = 12;
   }
   // port ground (concrete)
   const portMat = pbr("portMat", new BABYLON.Color3(1, 1, 1), 0.9);
-  portMat.albedoTexture = noiseTex("portTex", 256, [120, 118, 112], 26, function (ctx, s) {
+  usePh(portMat, "concrete_pavement_02", 1, 1);
+  if (false) noiseTex("portTex", 256, [120, 118, 112], 26, function (ctx, s) {
     ctx.strokeStyle = "rgba(40,40,40,.4)"; ctx.lineWidth = 2; ctx.strokeRect(0, 0, s, s);
   });
   const PW = W.PORT.x1 - W.PORT.x0, PD = W.PORT.z1 - W.PORT.z0;
   const portGround = BABYLON.MeshBuilder.CreateGround("port", { width: PW, height: PD }, scene);
   portGround.position.set((W.PORT.x0 + W.PORT.x1) / 2, 0.44, (W.PORT.z0 + W.PORT.z1) / 2);
-  portMat.albedoTexture.uScale = PW / 8; portMat.albedoTexture.vScale = PD / 8;
+  portMat.albedoTexture.uScale = PW / 5; portMat.albedoTexture.vScale = PD / 5;
   portMat.zOffset = -1;
   portGround.material = portMat; portGround.receiveShadows = true;
   // hilltop plaza
   const plazaMat = pbr("plazaMat", new BABYLON.Color3(1, 1, 1), 0.9);
-  plazaMat.albedoTexture = walkMat.albedoTexture.clone();
-  plazaMat.albedoTexture.uScale = plazaMat.albedoTexture.vScale = 40;
+  usePh(plazaMat, "concrete_pavement_02", 40, 40);
   plazaMat.zOffset = -1;
   const plaza = BABYLON.MeshBuilder.CreateDisc("plaza", { radius: W.HILLTOP.r * 0.75, tessellation: 48 }, scene);
   plaza.rotation.x = Math.PI / 2;
