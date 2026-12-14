@@ -4,7 +4,16 @@
 (async function () {
   "use strict";
   const W = window.WC_WORLD;
-  function stage(msg) { setMsg(msg); return new Promise(function (r) { setTimeout(r, 30); }); }
+  let stageN = 0;
+  const TIPS = ["Tip: DRIFT button dabakar mod par car ghumaiye", "Tip: Hare gole par ghar khareed sakte hain", "Tip: Phone se apni car turant bula sakte hain",
+    "Tip: Laal gola = Gun Shop", "Tip: Peele gole par Delivery aur Taxi ka kaam milta hai", "Tip: Screen ko ungli se kheench kar camera ghumaiye"];
+  function stage(msg) {
+    setMsg(msg);
+    stageN++;
+    const f = document.getElementById("lfill"); if (f) f.style.width = Math.min(95, stageN / 22 * 100) + "%";
+    const tp = document.getElementById("ltip"); if (tp && stageN % 4 === 0) tp.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+    return new Promise(function (r) { setTimeout(r, 30); });
+  }
   await stage("Engine start...");
   const params = new URLSearchParams(location.search);
 
@@ -1556,6 +1565,7 @@
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
   function updateCamera(dt) {
+    if (inMenu) { menuCamera(dt); return; }
     if (mode === "foot") { footCamera(dt); return; }
     const m = CAM_MODES[camMode];
     const sp = Math.hypot(st.vx, st.vz);
@@ -2003,6 +2013,7 @@
   let footYaw = 0;
   const near2 = [];
   function updatePlayer(dt) {
+    if (inMenu) { actBtn.style.display = "none"; return; }
     if (mode !== "foot") {
       const nearCar = false;
       actBtn.style.display = Math.hypot(st.vx, st.vz) < 4 ? "block" : "none";
@@ -2266,7 +2277,10 @@
       const b = document.createElement("button"); b.textContent = btnText; if (disabled) { b.disabled = true; b.className = "gray"; }
       b.addEventListener("click", fn); r.appendChild(b); body.appendChild(r);
     }
-    row("🚗 Meri car bulao", mode === "foot" ? "Car aapke paas aa jayegi" : "Aap car mein hi ho", "BULAO", function () { callCar(); closeP(); }, mode !== "foot");
+    const hc = document.createElement("div"); hc.innerHTML = "<b>🚚 Meri car mangwao</b>" + (mode === "foot" ? "" : "<br><small>(pehle car se utriye)</small>"); body.appendChild(hc);
+    [[5, 1000, "⚡ Premium · 5 second"], [30, 500, "Fast · 30 second"], [60, 100, "Normal · 1 minute"]].forEach(function (o) {
+      row(o[2], "", money(o[1]), function () { orderCar(o[0], o[1]); closeP(); }, mode !== "foot" || save.gold < o[1] || !!carDelivery);
+    });
     const h = document.createElement("div"); h.innerHTML = "<br><b>🚕 Cab book karo</b>"; body.appendChild(h);
     W.cabSpots.forEach(function (c) {
       const dist = Math.round(Math.hypot(c.x - me().x, c.z - me().z));
@@ -2422,17 +2436,199 @@
   }
 
   // ---------- Fullscreen + landscape ----------
-  document.getElementById("playbtn").addEventListener("click", function () {
-    startAudio();
+  // ---------- Main menu (garage scene), story, settings ----------
+  let inMenu = true;
+  const startEl = document.getElementById("start");
+  function goFull() {
     const el = document.documentElement;
     const go = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.resolve();
     Promise.resolve(go).then(function () {
       if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape");
     }).catch(function () { /* not supported */ }).then(function () {
-      document.getElementById("start").remove();
       setTimeout(function () { if (window.wcLayout) window.wcLayout(); engine.resize(); }, 300);
     });
+  }
+  function showMenu() {
+    inMenu = true;
+    startEl.style.display = "block";
+    document.getElementById("mmoney").textContent = "🪙 " + save.gold.toLocaleString() + "   💎 " + save.dia;
+    const lvl = 1 + Math.floor((save.xp || 0) / 500);
+    document.getElementById("mprof").textContent = "Player · Level " + lvl + " · " + Object.keys(save.owned).length + " ghar · " + Object.keys(save.story || {}).length + " missions";
+    if (mode === "foot") setMode("car");
+    // park the car in the showroom with the player standing next to it
+    respawn({ x: W.spawn.x, z: W.spawn.z, heading: W.spawn.heading });
+    person.setEnabled(true);
+    pl.x = st.x + 0.5; pl.z = st.z + 2.3; pl.y = W.groundH(pl.x, pl.z); pl.heading = Math.PI;
+    person.position.set(pl.x, pl.y, pl.z); person.rotation.y = -0.4;
+    Object.keys(limbs).forEach(function (k) { if (limbs[k] && limbs[k].rotation) limbs[k].rotation.x = 0; });
+    lastStream = -10;
+  }
+  function hideMenu() {
+    inMenu = false;
+    startEl.style.display = "none";
+    person.setEnabled(mode === "foot");
+    startAudio();
+  }
+  document.getElementById("playbtn").addEventListener("click", function () { goFull(); hideMenu(); });
+  document.getElementById("storybtn2").addEventListener("click", function () { goFull(); openStory(); });
+  document.getElementById("pausebtn").addEventListener("click", function () { if (mission) endMission(false, "Mission chhod diya"); showMenu(); });
+  document.getElementById("m_story").addEventListener("click", openStory);
+  document.getElementById("m_shop").addEventListener("click", openShop);
+  function info(title, html) {
+    document.getElementById("minfoT").textContent = title;
+    document.getElementById("minfoB").innerHTML = html;
+    document.getElementById("menuinfo").style.display = "block";
+  }
+  document.getElementById("m_garage").addEventListener("click", function () {
+    info("🚗 Garage", "<div class='row'><span><b>Test Car (SUV)</b><br><small>Health " + Math.round(st.hp) + "%</small></span><span>✅ Aapki</span></div>" +
+      "<div class='row'><span><b>Aur cars</b><br><small>Aapke bheje models yahan aayenge, phir Modify section bhi</small></span><span>🔒</span></div>");
   });
+  document.getElementById("m_estate").addEventListener("click", function () {
+    let h = "";
+    W.markers.filter(function (m) { return m.kind === "house"; }).forEach(function (m) {
+      h += "<div class='row'><span><b>" + m.name + "</b><br><small>🪙 " + m.price.toLocaleString() + "</small></span><span>" + (save.owned[m.id] ? "✅ Aapka" : "Map par hara gola") + "</span></div>";
+    });
+    info("🏠 Real Estate", h);
+  });
+  document.getElementById("m_settings").addEventListener("click", function () {
+    info("⚙️ Settings", "<div class='row'><span>Graphics</span><button id='setQ'>" + quality + "</button></div>" +
+      "<div class='row'><span>Awaaz</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
+      "<div class='row'><span>Progress mitao</span><button class='gray' id='setR'>RESET</button></div>");
+    document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
+    document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
+    document.getElementById("setR").onclick = function () { if (confirm("Saara progress mit jayega. Pakka?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
+  });
+  let soundOn = true;
+  let menuT = 0;
+  function menuCamera(dt) {
+    menuT += dt * 0.18;
+    const r = 7.5;
+    camera.position.set(st.x + Math.sin(menuT) * r, st.y + 2.1, st.z + Math.cos(menuT) * r);
+    camera.setTarget(new BABYLON.Vector3(st.x, st.y + 0.9, st.z + 0.8));
+    camera.fov = 0.75;
+  }
+
+  // ---------- Story missions ----------
+  const MISSIONS = [
+    { id: "m1", name: "Parking Test", type: "park", desc: "Car ko peele gole mein khada karo", time: 60, reward: 300,
+      start: { x: W.spawn.x + 30, z: W.spawn.z, heading: Math.PI / 2 }, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
+    { id: "m2", name: "Sprint Race", type: "race", desc: "Saare checkpoint time mein paar karo", time: 80, reward: 600,
+      start: { x: -147, z: -140, heading: 0 }, cps: [[-150, 150], [-150, 300], [150, 300], [300, 150], [300, -150], [150, -300], [-150, -300], [-150, -160]] },
+    { id: "m3", name: "Airport Dash", type: "race", desc: "Airport terminal tak jaldi pahuncho", time: 70, reward: 700,
+      start: { x: -147, z: 0, heading: Math.PI / 2 }, cps: [[300, 150], [545, 150], [860, 150], [960, 300]] },
+    { id: "m4", name: "Drift King", type: "drift", desc: "60 second mein 4000 drift points banao", time: 60, reward: 800, goal: 4000,
+      start: { x: 1180, z: -200, heading: 0 } },
+    { id: "m5", name: "Pahaad Climb", type: "race", desc: "Pahaad ki choti tak pahuncho", time: 150, reward: 1200,
+      start: { x: 3, z: 500, heading: 0 }, cps: [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]] },
+    { id: "m6", name: "Port Rush", type: "race", desc: "Port tak pahuncho, car kam se kam todo", time: 75, reward: 900, maxDamage: 40,
+      start: { x: 147, z: -300, heading: Math.PI / 2 }, cps: [[545, -300], [820, -420], [900, -600], [880, -700]] }
+  ];
+  save.story = save.story || {};
+  let mission = null;
+  const cpMarker = makeMarker(0, -500, 0, "job");
+  const missionEl = document.getElementById("mission"), countEl = document.getElementById("count");
+  function openStory() {
+    const body = document.getElementById("storybody"); body.innerHTML = "";
+    MISSIONS.forEach(function (m, i) {
+      const stars = save.story[m.id] || 0;
+      const locked = i > 0 && !save.story[MISSIONS[i - 1].id];
+      const c = document.createElement("div"); c.className = "card";
+      c.innerHTML = "<b>" + (i + 1) + ". " + m.name + "</b>" + m.desc + "<br><span class='stars'>" + "★★★".slice(0, stars) + "<span style='opacity:.3'>" + "★★★".slice(stars) + "</span></span><br><small>Inaam: 🪙" + m.reward + "</small><br>";
+      const b = document.createElement("button"); b.textContent = locked ? "🔒" : "START"; if (locked) { b.disabled = true; b.className = "gray"; }
+      b.onclick = function () { document.getElementById("story").style.display = "none"; startMission(m); };
+      c.appendChild(b); body.appendChild(c);
+    });
+    document.getElementById("story").style.display = "block";
+  }
+  function startMission(m) {
+    if (job) endJob();
+    if (mode === "foot") setMode("car");
+    hideMenu();
+    repairCar();
+    respawn(m.start);
+    mission = { def: m, t: m.time, cp: 0, score: 0, hp0: 100, count: 3 };
+    showCp();
+    countEl.style.display = "block";
+  }
+  function showCp() {
+    const m = mission.def;
+    let p = null;
+    if (m.type === "race") p = { x: m.cps[mission.cp][0], z: m.cps[mission.cp][1] };
+    if (m.type === "park") p = m.target;
+    if (p) cpMarker.node.position.set(p.x, W.groundH(p.x, p.z) + 0.1, p.z); else cpMarker.node.position.y = -500;
+    mission.target = p;
+  }
+  function endMission(win, msg) {
+    const m = mission.def;
+    if (win) {
+      const frac = mission.t / m.time;
+      const stars = frac > 0.45 ? 3 : (frac > 0.2 ? 2 : 1);
+      save.story[m.id] = Math.max(save.story[m.id] || 0, stars);
+      const reward = Math.round(m.reward * (0.6 + stars * 0.2));
+      save.gold += reward; save.xp = (save.xp || 0) + 100 * stars; writeSave();
+      toast("🏆 " + m.name + " poora! " + "★".repeat(stars) + "  +🪙" + reward);
+    } else toast(msg || "Mission fail");
+    mission = null;
+    cpMarker.node.position.y = -500;
+    missionEl.style.display = "none"; countEl.style.display = "none";
+  }
+  function updateMission(dt) {
+    if (!mission) return;
+    const m = mission.def;
+    if (mission.count > 0) {
+      // countdown: hold the car still
+      mission.count -= dt;
+      st.vx = st.vz = 0;
+      countEl.textContent = mission.count > 0 ? Math.ceil(mission.count) : "GO!";
+      if (mission.count <= 0) setTimeout(function () { countEl.style.display = "none"; }, 600);
+      return;
+    }
+    mission.t -= dt;
+    let line = "🎬 " + m.name + " · ⏱ " + Math.max(0, Math.ceil(mission.t)) + "s";
+    if (m.type === "race") {
+      const c = m.cps[mission.cp];
+      const d = Math.hypot(c[0] - st.x, c[1] - st.z);
+      line += " · Checkpoint " + (mission.cp + 1) + "/" + m.cps.length + " · " + Math.round(d) + "m";
+      if (d < 9) {
+        mission.cp++;
+        crashSound(0.15);
+        if (mission.cp >= m.cps.length) {
+          if (m.maxDamage && 100 - st.hp > m.maxDamage) { endMission(false, "Car zyada toot gayi! Fail"); return; }
+          endMission(true); return;
+        }
+        showCp();
+      }
+    } else if (m.type === "park") {
+      const d = Math.hypot(m.target.x - st.x, m.target.z - st.z);
+      line += " · " + Math.round(d) + "m";
+      if (d < 2 && Math.hypot(st.vx, st.vz) < 0.4) { endMission(true); return; }
+    } else if (m.type === "drift") {
+      if (!st.air && Math.abs(st.vR) > 3 && Math.abs(st.vF) > 8) mission.score += Math.abs(st.vR) * Math.abs(st.vF) * dt * 1.5;
+      line += " · Drift: " + Math.round(mission.score) + " / " + m.goal;
+      if (mission.score >= m.goal) { endMission(true); return; }
+    }
+    missionEl.style.display = "block"; missionEl.textContent = line;
+    if (mission.t <= 0) endMission(false, "⏰ Samay khatam! Phir se koshish karo");
+  }
+
+  // ---------- Premium car delivery (phone) ----------
+  let carDelivery = null;
+  function orderCar(sec, price) {
+    if (save.gold < price) { toast("Gold kam hai"); return; }
+    save.gold -= price; writeSave();
+    carDelivery = { t: sec };
+    toast(sec <= 5 ? "⚡ Premium delivery! Car " + sec + " second mein aayegi" : "🚗 Car " + sec + " second mein aayegi");
+  }
+  function updateCarDelivery(dt) {
+    if (!carDelivery) return;
+    carDelivery.t -= dt;
+    missionEl.style.display = "block";
+    missionEl.textContent = "🚚 Car aa rahi hai: " + Math.max(0, Math.ceil(carDelivery.t)) + "s";
+    if (carDelivery.t <= 0) {
+      carDelivery = null; missionEl.style.display = "none";
+      if (mode === "foot") callCar(); else toast("Car aa gayi");
+    }
+  }
 
   // ---------- Start ----------
   await stage("Shuru...");
@@ -2441,7 +2637,7 @@
   stream();
   setMsg("Graphics taiyaar ho rahe hain...");
   let started = false;
-  function hideLoading() { if (started) return; started = true; const l = document.getElementById("loading"); if (l) l.remove(); }
+  function hideLoading() { if (started) return; started = true; const l = document.getElementById("loading"); if (l) l.remove(); showMenu(); }
   scene.executeWhenReady(hideLoading);
   setTimeout(hideLoading, 15000);
   // car model loads in the background (code car until then), then buildings start streaming
@@ -2466,7 +2662,7 @@
       toast("Game smooth chalane ke liye quality: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     clock += dt;
@@ -2479,6 +2675,8 @@
     updateTracers(dt);
     updateTargets(dt);
     updateJob(dt);
+    updateMission(dt);
+    updateCarDelivery(dt);
     updateSound();
     if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();
