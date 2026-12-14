@@ -409,16 +409,27 @@
   const LOAD_DIST = 520, UNLOAD_DIST = 720;
   const containers = {};
   W.placements.forEach(function (p) { p.inst = null; });
+  // load building models one at a time (nearest first) so the phone is not overloaded
+  const loadQueue = [];
+  let loadingNow = false, streamingOn = false;
   function getContainer(name) {
     let c = containers[name];
     if (c) return c;
-    c = containers[name] = { state: "loading", container: null, fit: null };
-    BABYLON.SceneLoader.LoadAssetContainerAsync("models/city/", W.MODELS[name].file, scene).then(function (cont) {
+    c = containers[name] = { state: "queued", container: null, fit: null, name: name };
+    loadQueue.push(c);
+    pumpQueue();
+    return c;
+  }
+  function pumpQueue() {
+    if (loadingNow || !loadQueue.length) return;
+    const c = loadQueue.shift();
+    loadingNow = true;
+    c.state = "loading";
+    BABYLON.SceneLoader.LoadAssetContainerAsync("models/city/", W.MODELS[c.name].file, scene).then(function (cont) {
       c.container = cont;
       c.state = "ready";
-      lastStream = -10;
-    }).catch(function (e) { c.state = "error"; console.warn("model failed", name, e); });
-    return c;
+    }).catch(function (e) { c.state = "error"; console.warn("model failed", c.name, e); })
+      .then(function () { loadingNow = false; lastStream = -10; pumpQueue(); });
   }
   function spawnPlacement(p) {
     const c = getContainer(p.model);
@@ -503,7 +514,7 @@
   function loadCar() {
     setMsg("Car load ho rahi hai...");
     return BABYLON.SceneLoader.ImportMeshAsync("", "models/", params.get("car") || "car.glb", scene, function (ev) {
-      if (ev.lengthComputable) setMsg("Car " + Math.round(ev.loaded / ev.total * 100) + "%");
+      setMsg(ev.lengthComputable ? "Car " + Math.round(ev.loaded / ev.total * 100) + "%" : "Car " + (ev.loaded / 1048576).toFixed(1) + " MB");
     }).then(function (res) {
       const holder = new BABYLON.TransformNode("modelHolder", scene);
       const root = res.meshes[0];
@@ -895,10 +906,16 @@
       const on = d < view;
       if (c.on !== on) { c.on = on; c.meshes.forEach(function (m) { m.setEnabled(on); }); }
     });
-    W.placements.forEach(function (p) {
-      const d = Math.hypot(p.x - st.x, p.z - st.z);
-      if (!p.inst && d < LOAD_DIST) spawnPlacement(p);
-      else if (p.inst && d > UNLOAD_DIST) despawnPlacement(p);
+    if (!streamingOn) return;
+    const list = W.placements.map(function (p) { return { p: p, d: Math.hypot(p.x - st.x, p.z - st.z) }; });
+    list.sort(function (a, b) { return a.d - b.d; });
+    let spawned = 0;
+    list.forEach(function (o) {
+      const p = o.p;
+      if (!p.inst && o.d < LOAD_DIST) {
+        const c = getContainer(p.model);
+        if (c.state === "ready" && spawned < 25) { spawnPlacement(p); spawned++; }
+      } else if (p.inst && o.d > UNLOAD_DIST) despawnPlacement(p);
     });
   }
 
@@ -1059,7 +1076,7 @@
     if (hudT < 0.2) return;
     hudT = 0;
     speedEl.innerHTML = Math.round(Math.hypot(st.vx, st.vz) * 3.6) + " <small>km/h</small>";
-    infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · code car");
+    infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · " + (infoEl.dataset.car || "code car")) + (loadingNow ? " · buildings load..." : "");
     document.getElementById("gold").textContent = save.gold.toLocaleString();
     document.getElementById("dia").textContent = save.dia;
     hpbar.style.width = st.hp + "%";
@@ -1074,7 +1091,11 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.style.display = "none"; }, 2600);
   }
-  function setMsg(t) { const el = document.getElementById("loadmsg"); if (el) el.textContent = t; }
+  function setMsg(t) {
+    const el = document.getElementById("loadmsg");
+    if (el) el.textContent = t;
+    else if (/^Car /.test(t)) { const i = document.getElementById("info"); if (i) i.dataset.car = t; }
+  }
 
   // ---------- Fullscreen + landscape ----------
   document.getElementById("playbtn").addEventListener("click", function () {
@@ -1094,14 +1115,17 @@
   st.y = W.groundH(st.x, st.z);
   applyQuality();
   stream();
-  await stage("Car model...");
-  await loadCar();
-  applyQuality();
   setMsg("Graphics taiyaar ho rahe hain...");
   let started = false;
   function hideLoading() { if (started) return; started = true; const l = document.getElementById("loading"); if (l) l.remove(); }
   scene.executeWhenReady(hideLoading);
-  setTimeout(hideLoading, 20000);
+  setTimeout(hideLoading, 15000);
+  // car model loads in the background (code car until then), then buildings start streaming
+  loadCar().then(function () {
+    applyQuality();
+    streamingOn = true; lastStream = -10;
+  });
+  setTimeout(function () { streamingOn = true; lastStream = -10; }, 30000);
 
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
