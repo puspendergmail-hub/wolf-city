@@ -437,7 +437,7 @@
   W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }];
   W.gas.forEach(function (g) {
     const sw = g.rot ? [12, 16] : [16, 12];
-    W.addCollider({ x: g.x + (g.rot ? 14 : 0), z: g.z + (g.rot ? 0 : 14), hw: sw[1] / 2, hd: sw[0] / 2, kind: "building" }); // shop
+    W.addCollider({ x: g.x + (g.rot ? 14 : 0), z: g.z + (g.rot ? 0 : 14), hw: sw[0] / 2, hd: sw[1] / 2, kind: "building" }); // shop
     [[-7, -4], [7, -4], [-7, 4], [7, 4]].forEach(function (o) {
       const ox = g.rot ? o[1] : o[0], oz = g.rot ? o[0] : o[1];
       W.addCollider({ x: g.x + ox, z: g.z + oz, r: 0.35, kind: "pillar" });
