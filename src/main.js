@@ -1277,7 +1277,9 @@
       car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
-      const wheelNodes = res.transformNodes.filter(function (n) { return /^(roda|wheel)(\.\d+|_[lr][fr])?$/i.test(n.name); });
+      const wDummy = res.transformNodes.find(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
+      const wheelNodes = (wDummy && wDummy.getChildren().length >= 2) ? wDummy.getChildren().filter(function (n) { return n.getChildMeshes; })
+        : res.transformNodes.filter(function (n) { return /^(roda|wheel)(\.\d+|_[lr][fr])?$/i.test(n.name); });
       const wheelMeshSet = new Set();
       wheelNodes.forEach(function (n) {
         const bb = n.getHierarchyBoundingVectors(true);
@@ -1305,7 +1307,7 @@
       // body parts that can break off (GTA style): bumpers, bonnet, boot, doors
       res.transformNodes.forEach(function (n) {
         const nm = n.name.toLowerCase();
-        if (!/^(bump_front|bump_rear|bonnet|boot|door_lf|door_rf|door_lr|door_rr)_ok$/.test(nm)) return;
+        if (!/^(bump_front|bump_rear|bonnet|boot|door_lf|door_rf|door_lr|door_rr)_(ok|dummy)$/.test(nm)) return;
         const bb = n.getHierarchyBoundingVectors(true);
         if (!isFinite(bb.min.x)) return;
         const c = BABYLON.Vector3.TransformCoordinates(bb.min.add(bb.max).scale(0.5), inv);
@@ -3037,6 +3039,12 @@
     { id: "hatch", name: "Wolf Hatch", file: "cars/wagonr.glb", len: 3.6, price: 3000, cur: "gold", speed: 0.92, accel: 1.05, grip: 1.05, paint: null, desc: "Chhoti city car" },
     { id: "sedan", name: "Wolf Sedan", file: "cars/superb.glb", len: 4.86, price: 12000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.1, paint: null, desc: "Luxury sedan" },
     { id: "rsport", name: "Wolf R-Sport", file: "cars/supra.glb", len: 4.5, price: 25000, cur: "gold", speed: 1.32, accel: 1.5, grip: 1.22, paint: null, desc: "Sports car, sabse tez" },
+    { id: "mini", name: "Wolf Mini 800", file: "cars/mini800.glb", len: 3.34, price: 1500, cur: "gold", speed: 0.85, accel: 0.95, grip: 1.0, paint: null, desc: "Purani yaadon wali chhoti car" },
+    { id: "brezo", name: "Wolf Brezo", file: "cars/brezo.glb", len: 4.0, price: 9000, cur: "gold", speed: 1.05, accel: 1.1, grip: 1.08, paint: null, desc: "Compact SUV" },
+    { id: "family", name: "Wolf Family 7", file: "cars/family7.glb", len: 4.4, price: 10000, cur: "gold", speed: 1.02, accel: 1.02, grip: 1.04, paint: null, desc: "7-seater family car" },
+    { id: "gt", name: "Wolf GT Sedan", file: "cars/gtsedan.glb", len: 4.56, price: 15000, cur: "gold", speed: 1.2, accel: 1.25, grip: 1.12, paint: null, desc: "Sporty sedan" },
+    { id: "scorp", name: "Wolf Scorp-N", file: "cars/scorpn.glb", len: 4.66, price: 20000, cur: "gold", speed: 1.15, accel: 1.2, grip: 1.1, paint: null, desc: "Badi taqatwar SUV" },
+    { id: "royal", name: "Wolf Royal Van", file: "cars/royalvan.glb", len: 4.94, price: 100, cur: "dia", speed: 1.1, accel: 1.1, grip: 1.08, paint: null, desc: "Luxury VIP van" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
