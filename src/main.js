@@ -1,552 +1,1067 @@
-// Wolf City - Test 1: one road, one car, driving camera.
-// Engine: Babylon.js (loaded from CDN in index.html).
-// Car model: put a GLB at models/car.glb. If it is missing, a car made with code is used.
-
+// Wolf City - open world test (map v2)
+// Big map with mountains, sea, roads, buildings, collisions, breakable lamps,
+// car damage (dents + smoke), drift, minimap and houses to buy.
 (function () {
   "use strict";
-
+  const W = window.WC_WORLD;
   const params = new URLSearchParams(location.search);
 
-  // ---------- Quality settings ----------
+  // ---------- Save ----------
+  const SAVE_KEY = "wc_save_v1";
+  let save = { gold: 5000, dia: 20, owned: {} };
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = Object.assign(save, s); } catch (e) { /* ignore */ }
+  function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
+
+  // ---------- Quality ----------
   const QUALITY = {
-    low:    { scale: 1.6, shadows: 0,    fxaa: false, bloom: false, env: 0.6, glow: false, fx: false, ssao: false },
-    medium: { scale: 1.2, shadows: 1024, fxaa: true,  bloom: false, env: 0.9, glow: true,  fx: false, ssao: false },
-    high:   { scale: 0.9, shadows: 2048, fxaa: true,  bloom: true,  env: 1.0, glow: true,  fx: true,  ssao: false },
-    ultra:  { scale: 0.75, shadows: 2048, fxaa: true, bloom: true,  env: 1.0, glow: true,  fx: true,  ssao: true }
+    low:    { scale: 1.6, shadows: 0,    fxaa: false, bloom: false, glow: false, fx: false, ssao: false, view: 550 },
+    medium: { scale: 1.2, shadows: 1024, fxaa: true,  bloom: false, glow: true,  fx: false, ssao: false, view: 800 },
+    high:   { scale: 0.9, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 1100 },
+    ultra:  { scale: 0.75, shadows: 2048, fxaa: true, bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1400 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
   let quality = params.get("q");
-  if (!QUALITY[quality]) {
-    try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; }
-  }
+  if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   if (!QUALITY[quality]) quality = "medium";
 
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
-  const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: false });
+  const engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: false });
   const scene = new BABYLON.Scene(engine);
-  scene.clearColor = new BABYLON.Color4(0.62, 0.75, 0.9, 1);
+  scene.clearColor = new BABYLON.Color4(0.65, 0.76, 0.9, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.0018;
-  scene.fogColor = new BABYLON.Color3(0.72, 0.8, 0.9);
+  scene.fogColor = new BABYLON.Color3(0.7, 0.78, 0.88);
   scene.skipPointerMovePicking = true;
-
-  // Image based lighting (reflections on car paint)
-  const envTex = BABYLON.CubeTexture.CreateFromPrefilteredData(
+  scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData(
     "https://assets.babylonjs.com/environments/environmentSpecular.env", scene);
-  scene.environmentTexture = envTex;
 
-  // Sky
-  const sky = BABYLON.MeshBuilder.CreateBox("sky", { size: 4000 }, scene);
+  const sky = BABYLON.MeshBuilder.CreateBox("sky", { size: 3000 }, scene);
   if (BABYLON.SkyMaterial) {
     const skyMat = new BABYLON.SkyMaterial("skyMat", scene);
     skyMat.backFaceCulling = false;
-    skyMat.luminance = 1.0;
-    skyMat.turbidity = 6;
-    skyMat.rayleigh = 2;
-    skyMat.inclination = 0.12;
-    skyMat.azimuth = 0.3;
-    skyMat.fogEnabled = false;
+    skyMat.turbidity = 6; skyMat.rayleigh = 2; skyMat.luminance = 1;
+    skyMat.inclination = 0.12; skyMat.azimuth = 0.3; skyMat.fogEnabled = false;
     sky.material = skyMat;
   }
-  sky.infiniteDistance = true;
-  sky.isPickable = false;
+  sky.infiniteDistance = true; sky.isPickable = false;
 
-  // Sun + fill light
   const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5, -1, -0.35), scene);
-  sun.position = new BABYLON.Vector3(60, 120, 50);
   sun.intensity = 2.6;
   sun.diffuse = new BABYLON.Color3(1, 0.96, 0.88);
   const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.25;
-
-  let shadowGen = null;
-  const shadowCasters = [];
+  hemi.intensity = 0.3;
+  hemi.groundColor = new BABYLON.Color3(0.25, 0.25, 0.22);
 
   // ---------- Procedural textures ----------
-  function noiseCanvasTexture(name, size, base, variance, drawExtra) {
+  function noiseTex(name, size, base, variance, extra) {
     const t = new BABYLON.DynamicTexture(name, { width: size, height: size }, scene, true);
     const ctx = t.getContext();
     const img = ctx.createImageData(size, size);
     for (let i = 0; i < size * size; i++) {
       const n = (Math.random() - 0.5) * variance;
-      img.data[i * 4] = Math.max(0, Math.min(255, base[0] + n));
-      img.data[i * 4 + 1] = Math.max(0, Math.min(255, base[1] + n));
-      img.data[i * 4 + 2] = Math.max(0, Math.min(255, base[2] + n));
-      img.data[i * 4 + 3] = 255;
+      img.data[i * 4] = base[0] + n; img.data[i * 4 + 1] = base[1] + n; img.data[i * 4 + 2] = base[2] + n; img.data[i * 4 + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-    if (drawExtra) drawExtra(ctx, size);
+    if (extra) extra(ctx, size);
     t.update(true);
     t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
     t.anisotropicFilteringLevel = 8;
     return t;
   }
-
-  // ---------- Ground ----------
-  const ground = BABYLON.MeshBuilder.CreateGround("ground", { width: 3000, height: 3000 }, scene);
-  const groundMat = new BABYLON.PBRMaterial("groundMat", scene);
-  const grassTex = noiseCanvasTexture("grass", 256, [78, 102, 52], 40);
-  grassTex.uScale = grassTex.vScale = 600;
-  groundMat.albedoTexture = grassTex;
-  groundMat.metallic = 0;
-  groundMat.roughness = 1;
-  ground.material = groundMat;
-  ground.receiveShadows = true;
-  ground.position.y = -0.02;
-
-  // ---------- Road (straight, 2 km, 4 lanes) ----------
-  const ROAD_LEN = 2000, ROAD_W = 16;
-  const road = BABYLON.MeshBuilder.CreateGround("road", { width: ROAD_W, height: ROAD_LEN }, scene);
-  const roadMat = new BABYLON.PBRMaterial("roadMat", scene);
-  const roadTex = noiseCanvasTexture("asphalt", 512, [58, 58, 60], 26, function (ctx, s) {
-    // edge lines (white) and centre double line (yellow), dashed lane lines
-    ctx.fillStyle = "#e8e8e8";
-    ctx.fillRect(s * 0.03, 0, s * 0.012, s);
-    ctx.fillRect(s * 0.958, 0, s * 0.012, s);
-    ctx.fillStyle = "#e0b020";
-    ctx.fillRect(s * 0.488, 0, s * 0.01, s);
-    ctx.fillRect(s * 0.502, 0, s * 0.01, s);
-    ctx.fillStyle = "#dcdcdc";
-    ctx.fillRect(s * 0.262, 0, s * 0.01, s * 0.45);
-    ctx.fillRect(s * 0.728, 0, s * 0.01, s * 0.45);
-  });
-  roadTex.vScale = ROAD_LEN / 12;
-  roadMat.albedoTexture = roadTex;
-  roadMat.metallic = 0;
-  roadMat.roughness = 0.82;
-  road.material = roadMat;
-  road.receiveShadows = true;
-
-  // Sidewalks
-  const walkMat = new BABYLON.PBRMaterial("walkMat", scene);
-  const walkTex = noiseCanvasTexture("concrete", 256, [150, 148, 142], 22, function (ctx, s) {
-    ctx.strokeStyle = "rgba(60,60,60,.5)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, s, s);
-  });
-  walkTex.vScale = ROAD_LEN / 3;
-  walkMat.albedoTexture = walkTex;
-  walkMat.metallic = 0;
-  walkMat.roughness = 0.9;
-  [-1, 1].forEach(function (side) {
-    const w = BABYLON.MeshBuilder.CreateBox("walk", { width: 4, height: 0.18, depth: ROAD_LEN }, scene);
-    w.position.set(side * (ROAD_W / 2 + 2), 0.09, 0);
-    w.material = walkMat;
-    w.receiveShadows = true;
-  });
-
-  // ---------- Simple buildings and street lamps (for scale and look) ----------
-  const bColors = [[0.55, 0.52, 0.48], [0.42, 0.45, 0.5], [0.62, 0.58, 0.5], [0.35, 0.33, 0.32], [0.7, 0.68, 0.64]];
-  const bMats = bColors.map(function (c, i) {
-    const m = new BABYLON.PBRMaterial("bMat" + i, scene);
-    const tex = noiseCanvasTexture("win" + i, 256, [c[0] * 255, c[1] * 255, c[2] * 255], 14, function (ctx, s) {
-      // windows grid
-      for (let y = 0; y < 8; y++) {
-        for (let x = 0; x < 4; x++) {
-          ctx.fillStyle = Math.random() < 0.2 ? "#d9c58a" : "#2c3a48";
-          ctx.fillRect(x * 64 + 14, y * 32 + 8, 36, 18);
-        }
-      }
-    });
-    m.albedoTexture = tex;
-    m.metallic = 0.1;
-    m.roughness = 0.6;
+  function pbr(name, color, rough, metal) {
+    const m = new BABYLON.PBRMaterial(name, scene);
+    m.albedoColor = color; m.roughness = rough; m.metallic = metal || 0;
     return m;
-  });
-  let seed = 7;
-  function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-  const buildings = [];
-  for (let z = -950; z < 950; z += 30 + rand() * 25) {
-    [-1, 1].forEach(function (side) {
-      if (rand() < 0.15) return;
-      const h = 10 + rand() * 50;
-      const w = 14 + rand() * 12;
-      const d = 14 + rand() * 12;
-      const b = BABYLON.MeshBuilder.CreateBox("b", { width: w, height: h, depth: d }, scene);
-      b.position.set(side * (ROAD_W / 2 + 6 + w / 2 + rand() * 6), h / 2, z);
-      const mat = bMats[Math.floor(rand() * bMats.length)];
-      b.material = mat;
-      mat.albedoTexture.uScale = 1;
-      b.receiveShadows = true;
-      b.freezeWorldMatrix();
-      buildings.push(b);
-    });
   }
 
-  const poleMat = new BABYLON.PBRMaterial("poleMat", scene);
-  poleMat.albedoColor = new BABYLON.Color3(0.25, 0.26, 0.28);
-  poleMat.metallic = 0.8;
-  poleMat.roughness = 0.4;
-  const lampBase = BABYLON.MeshBuilder.CreateCylinder("lamp", { height: 8, diameter: 0.25, tessellation: 8 }, scene);
-  lampBase.material = poleMat;
-  lampBase.isVisible = false;
-  for (let z = -980; z < 980; z += 40) {
-    [-1, 1].forEach(function (side) {
-      const l = lampBase.createInstance("lampI");
-      l.position.set(side * (ROAD_W / 2 + 0.8), 4, z + (side > 0 ? 20 : 0));
-      l.freezeWorldMatrix();
+  // ---------- Terrain (chunks) ----------
+  const CH = 300;                         // chunk size in metres
+  const CHN = W.SIZE / CH;                // chunks per side
+  const CELLS = CH / W.CELL;              // grid cells per chunk
+  const chunks = [];
+  const terrainMat = new BABYLON.PBRMaterial("terrain", scene);
+  terrainMat.albedoTexture = noiseTex("detail", 256, [200, 200, 200], 60);
+  terrainMat.roughness = 1; terrainMat.metallic = 0;
+
+  function terrainColor(h, slope, x, z) {
+    // sand near water, grass, dry grass, rock on steep slopes, snow on peaks
+    let r = 0.33, g = 0.42, b = 0.2;
+    const dry = W.sstep(0.35, 0.75, (Math.sin(x * 0.01) + Math.cos(z * 0.013)) * 0.25 + 0.5);
+    r += dry * 0.18; g += dry * 0.08; b += dry * 0.04;
+    if (h < W.WATER + 2.5) { const t = 1 - W.sstep(W.WATER, W.WATER + 2.5, h); r += (0.76 - r) * t; g += (0.68 - g) * t; b += (0.5 - b) * t; }
+    const rk = Math.min(1, W.sstep(0.45, 0.85, slope) + W.sstep(170, 230, h) * 0.6);
+    r += (0.42 - r) * rk; g += (0.4 - g) * rk; b += (0.37 - b) * rk;
+    const snow = W.sstep(270, 320, h);
+    r += (0.95 - r) * snow; g += (0.96 - g) * snow; b += (0.98 - b) * snow;
+    return [r, g, b];
+  }
+
+  for (let cj = 0; cj < CHN; cj++) {
+    for (let ci = 0; ci < CHN; ci++) {
+      const pos = [], col = [], uv = [], idx = [];
+      const n1 = CELLS + 1;
+      for (let j = 0; j <= CELLS; j++) {
+        for (let i = 0; i <= CELLS; i++) {
+          const gi = ci * CELLS + i, gj = cj * CELLS + j;
+          const x = -W.HALF + gi * W.CELL, z = -W.HALF + gj * W.CELL;
+          const h = W.H[gj * W.NP + gi];
+          pos.push(x, h, z);
+          const hx = W.H[gj * W.NP + Math.min(W.N, gi + 1)] - W.H[gj * W.NP + Math.max(0, gi - 1)];
+          const hz = W.H[Math.min(W.N, gj + 1) * W.NP + gi] - W.H[Math.max(0, gj - 1) * W.NP + gi];
+          const c = terrainColor(h, Math.hypot(hx, hz) / (2 * W.CELL), x, z);
+          col.push(c[0], c[1], c[2], 1);
+          uv.push(x / 9, z / 9);
+        }
+      }
+      for (let j = 0; j < CELLS; j++) {
+        for (let i = 0; i < CELLS; i++) {
+          const a = j * n1 + i, b = a + 1, c = a + n1, d = c + 1;
+          idx.push(a, c, b, d, b, c);
+        }
+      }
+      const m = new BABYLON.Mesh("chunk", scene);
+      const vd = new BABYLON.VertexData();
+      vd.positions = pos; vd.indices = idx; vd.colors = col; vd.uvs = uv;
+      const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
+      vd.applyToMesh(m);
+      m.material = terrainMat;
+      m.receiveShadows = true;
+      m.freezeWorldMatrix();
+      m.isPickable = false;
+      chunks.push({ cx: -W.HALF + (ci + 0.5) * CH, cz: -W.HALF + (cj + 0.5) * CH, meshes: [m] });
+    }
+  }
+  function chunkOf(x, z) {
+    const ci = Math.max(0, Math.min(CHN - 1, Math.floor((x + W.HALF) / CH)));
+    const cj = Math.max(0, Math.min(CHN - 1, Math.floor((z + W.HALF) / CH)));
+    return chunks[cj * CHN + ci];
+  }
+
+  // ---------- Water ----------
+  const water = BABYLON.MeshBuilder.CreateGround("water", { width: 6000, height: 6000 }, scene);
+  water.position.y = W.WATER;
+  const waterMat = pbr("waterMat", new BABYLON.Color3(0.05, 0.18, 0.25), 0.08, 0.0);
+  waterMat.alpha = 0.88;
+  water.material = waterMat;
+
+  // ---------- Roads ----------
+  function roadTex(name, centreYellow) {
+    return noiseTex(name, 512, [56, 56, 58], 24, function (ctx, s) {
+      ctx.fillStyle = "#e6e6e6";
+      ctx.fillRect(s * 0.04, 0, s * 0.014, s);
+      ctx.fillRect(s * 0.946, 0, s * 0.014, s);
+      if (centreYellow) {
+        ctx.fillStyle = "#d8a820";
+        ctx.fillRect(s * 0.486, 0, s * 0.012, s);
+        ctx.fillRect(s * 0.504, 0, s * 0.012, s);
+      } else {
+        ctx.fillStyle = "#dddddd";
+        ctx.fillRect(s * 0.494, 0, s * 0.014, s * 0.5);
+      }
     });
+  }
+  const cityRoadMat = pbr("cityRoad", new BABYLON.Color3(1, 1, 1), 0.85);
+  cityRoadMat.albedoTexture = roadTex("cityRoadTex", true);
+  const ruralRoadMat = pbr("ruralRoad", new BABYLON.Color3(1, 1, 1), 0.85);
+  ruralRoadMat.albedoTexture = roadTex("ruralRoadTex", false);
+  const crossMat = pbr("cross", new BABYLON.Color3(1, 1, 1), 0.85);
+  crossMat.albedoTexture = noiseTex("crossTex", 256, [56, 56, 58], 24);
+  [cityRoadMat, ruralRoadMat, crossMat].forEach(function (m) { m.zOffset = -2; });
+
+  // city roads: straight strips (texture runs along the road) + plain crossings
+  const cityRoadMeshes = [];
+  const ROAD_LEN = 1200 + W.ROAD_W;
+  W.cityLines.forEach(function (v) {
+    const a = BABYLON.MeshBuilder.CreateGround("rv", { width: W.ROAD_W, height: ROAD_LEN }, scene);
+    a.position.set(v, 0.04, 0);
+    const b = BABYLON.MeshBuilder.CreateGround("rh", { width: W.ROAD_W, height: ROAD_LEN }, scene);
+    b.rotation.y = Math.PI / 2; b.position.set(0, 0.045, v);
+    cityRoadMeshes.push(a, b);
+  });
+  const cityRoads = BABYLON.Mesh.MergeMeshes(cityRoadMeshes, true, true);
+  cityRoads.material = cityRoadMat; cityRoads.receiveShadows = true;
+  cityRoadMat.albedoTexture.vScale = ROAD_LEN / 12;
+  const crossings = [];
+  W.cityLines.forEach(function (x) {
+    W.cityLines.forEach(function (z) {
+      const c = BABYLON.MeshBuilder.CreateGround("x", { width: W.ROAD_W, height: W.ROAD_W }, scene);
+      c.position.set(x, 0.05, z);
+      crossings.push(c);
+    });
+  });
+  const crossAll = BABYLON.Mesh.MergeMeshes(crossings, true, true);
+  crossAll.material = crossMat; crossAll.receiveShadows = true;
+
+  // rural roads: ribbons following the terrain, split into pieces for culling
+  W.roads.forEach(function (rd) {
+    if (rd.kind === "city") return;
+    const pts = rd.pts, hw = rd.w / 2, PIECE = 60;
+    for (let start = 0; start < pts.length - 1; start += PIECE) {
+      const end = Math.min(pts.length - 1, start + PIECE);
+      const pos = [], uv = [], idx = [];
+      let dist = 0;
+      for (let i = start; i <= end; i++) {
+        const p = pts[i];
+        const q0 = pts[Math.max(0, i - 1)], q1 = pts[Math.min(pts.length - 1, i + 1)];
+        let dx = q1[0] - q0[0], dz = q1[1] - q0[1];
+        const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const nx = dz, nz = -dx;
+        if (i > start) dist += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+        const h = rd.h[i] + 0.12;
+        pos.push(p[0] - nx * hw, h, p[1] - nz * hw, p[0] + nx * hw, h, p[1] + nz * hw);
+        uv.push(0, dist / 12, 1, dist / 12);
+        if (i > start) { const k = (i - start) * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+      }
+      const m = new BABYLON.Mesh("rural", scene);
+      const vd = new BABYLON.VertexData();
+      vd.positions = pos; vd.uvs = uv; vd.indices = idx;
+      const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
+      vd.applyToMesh(m);
+      m.material = ruralRoadMat;
+      m.receiveShadows = true;
+      m.freezeWorldMatrix();
+      const mid = pts[Math.floor((start + end) / 2)];
+      chunkOf(mid[0], mid[1]).meshes.push(m);
+    }
+  });
+
+  // ---------- Sidewalks / blocks ----------
+  const walkMat = pbr("walk", new BABYLON.Color3(1, 1, 1), 0.9);
+  walkMat.albedoTexture = noiseTex("concrete", 256, [150, 147, 140], 20, function (ctx, s) {
+    ctx.strokeStyle = "rgba(70,70,70,.45)"; ctx.lineWidth = 3; ctx.strokeRect(0, 0, s, s);
+  });
+  const lawnMat = pbr("lawn", new BABYLON.Color3(1, 1, 1), 1);
+  lawnMat.albedoTexture = noiseTex("lawnTex", 256, [72, 104, 46], 36);
+  const blocks = [], lawns = [];
+  const L = W.cityLines;
+  for (let a = 0; a < L.length - 1; a++) {
+    for (let b = 0; b < L.length - 1; b++) {
+      const x0 = L[a] + W.ROAD_W / 2, x1 = L[a + 1] - W.ROAD_W / 2;
+      const z0 = L[b] + W.ROAD_W / 2, z1 = L[b + 1] - W.ROAD_W / 2;
+      const w = x1 - x0, d = z1 - z0;
+      const fu = [];
+      for (let f = 0; f < 6; f++) fu.push(new BABYLON.Vector4(0, 0, w / 4, d / 4));
+      const bx = BABYLON.MeshBuilder.CreateBox("blk", { width: w, height: 0.3, depth: d, faceUV: fu }, scene);
+      bx.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      blocks.push(bx);
+      const centre = Math.max(Math.abs(a - 3.5), Math.abs(b - 3.5));
+      const isPark = W.parks.some(function (p) { return Math.abs(p.x - (x0 + x1) / 2) < 6 && Math.abs(p.z - (z0 + z1) / 2) < 6; });
+      if (centre > 2.5 || isPark) {
+        const g = BABYLON.MeshBuilder.CreateGround("lawn", { width: w - 8, height: d - 8 }, scene);
+        g.position.set((x0 + x1) / 2, 0.16, (z0 + z1) / 2);
+        lawns.push(g);
+      }
+    }
+  }
+  const blockAll = BABYLON.Mesh.MergeMeshes(blocks, true, true);
+  blockAll.material = walkMat; blockAll.receiveShadows = true;
+  if (lawns.length) {
+    const lawnAll = BABYLON.Mesh.MergeMeshes(lawns, true, true);
+    lawnAll.material = lawnMat; lawnAll.receiveShadows = true;
+    lawnMat.albedoTexture.uScale = lawnMat.albedoTexture.vScale = 30;
+  }
+  // port ground (concrete)
+  const portMat = pbr("portMat", new BABYLON.Color3(1, 1, 1), 0.9);
+  portMat.albedoTexture = noiseTex("portTex", 256, [120, 118, 112], 26, function (ctx, s) {
+    ctx.strokeStyle = "rgba(40,40,40,.4)"; ctx.lineWidth = 2; ctx.strokeRect(0, 0, s, s);
+  });
+  const PW = W.PORT.x1 - W.PORT.x0, PD = W.PORT.z1 - W.PORT.z0;
+  const portGround = BABYLON.MeshBuilder.CreateGround("port", { width: PW, height: PD }, scene);
+  portGround.position.set((W.PORT.x0 + W.PORT.x1) / 2, 0.44, (W.PORT.z0 + W.PORT.z1) / 2);
+  portMat.albedoTexture.uScale = PW / 8; portMat.albedoTexture.vScale = PD / 8;
+  portMat.zOffset = -1;
+  portGround.material = portMat; portGround.receiveShadows = true;
+  // hilltop plaza
+  const plazaMat = pbr("plazaMat", new BABYLON.Color3(1, 1, 1), 0.9);
+  plazaMat.albedoTexture = walkMat.albedoTexture.clone();
+  plazaMat.albedoTexture.uScale = plazaMat.albedoTexture.vScale = 40;
+  plazaMat.zOffset = -1;
+  const plaza = BABYLON.MeshBuilder.CreateDisc("plaza", { radius: W.HILLTOP.r * 0.75, tessellation: 48 }, scene);
+  plaza.rotation.x = Math.PI / 2;
+  plaza.position.set(W.HILLTOP.x, W.HILLTOP.h + 0.06, W.HILLTOP.z);
+  plaza.material = plazaMat; plaza.receiveShadows = true;
+  chunkOf(W.HILLTOP.x, W.HILLTOP.z).meshes.push(plaza);
+
+  // ---------- Code-made towers ----------
+  const towerStyles = [
+    { base: [70, 95, 120], win: "#9ec4e0", lit: 0.1, metal: 0.6, rough: 0.2 },
+    { base: [180, 170, 150], win: "#2b3644", lit: 0.15, metal: 0.1, rough: 0.6 },
+    { base: [40, 45, 55], win: "#5d7d99", lit: 0.05, metal: 0.7, rough: 0.15 },
+    { base: [150, 80, 60], win: "#26303a", lit: 0.2, metal: 0.05, rough: 0.7 }
+  ];
+  const towerMats = towerStyles.map(function (st, i) {
+    const m = new BABYLON.PBRMaterial("tower" + i, scene);
+    m.albedoTexture = noiseTex("towerTex" + i, 256, st.base, 10, function (ctx) {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) {
+        ctx.fillStyle = Math.random() < st.lit ? "#e8d9a0" : st.win;
+        ctx.fillRect(x * 64 + 8, y * 32 + 6, 48, 22);
+      }
+    });
+    m.metallic = st.metal; m.roughness = st.rough;
+    return m;
+  });
+  const towerGroups = [[], [], [], []];
+  W.towers.forEach(function (t) {
+    const fu = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 6); };
+    const roof = new BABYLON.Vector4(0, 0, 0.05, 0.05);
+    const box = BABYLON.MeshBuilder.CreateBox("tw", { width: t.w, height: t.h, depth: t.d,
+      faceUV: [fu(t.w, t.h), fu(t.w, t.h), fu(t.d, t.h), fu(t.d, t.h), roof, roof] }, scene);
+    box.position.set(t.x, t.h / 2 + 0.15, t.z);
+    towerGroups[t.style].push(box);
+  });
+  const towerMeshes = [];
+  towerGroups.forEach(function (g, i) {
+    if (!g.length) return;
+    const m = BABYLON.Mesh.MergeMeshes(g, true, true);
+    m.material = towerMats[i]; m.receiveShadows = true; m.freezeWorldMatrix();
+    towerMeshes.push(m);
+  });
+
+  // ---------- Trees (thin instances per chunk) ----------
+  const barkMat = pbr("bark", new BABYLON.Color3(0.3, 0.22, 0.15), 0.95);
+  const leafMat = pbr("leaf", new BABYLON.Color3(1, 1, 1), 0.9);
+  leafMat.albedoTexture = noiseTex("leafTex", 128, [52, 82, 36], 50);
+  const pineMat = pbr("pine", new BABYLON.Color3(1, 1, 1), 0.9);
+  pineMat.albedoTexture = noiseTex("pineTex", 128, [34, 58, 34], 40);
+  function treeTemplate(type) {
+    const trunk = BABYLON.MeshBuilder.CreateCylinder("trunk", { height: 4, diameterTop: 0.25, diameterBottom: 0.45, tessellation: 6 }, scene);
+    trunk.position.y = 2; trunk.material = barkMat;
+    const parts = [trunk];
+    if (type === 0) {
+      for (let k = 0; k < 3; k++) {
+        const c = BABYLON.MeshBuilder.CreateCylinder("cone", { height: 4.5 - k, diameterTop: 0, diameterBottom: 4.2 - k * 1.1, tessellation: 8 }, scene);
+        c.position.y = 3.2 + k * 2.1; c.material = pineMat; parts.push(c);
+      }
+    } else {
+      const s1 = BABYLON.MeshBuilder.CreateIcoSphere("crown", { radius: 2.6, subdivisions: 2 }, scene);
+      s1.position.y = 5.2; s1.scaling.y = 0.85; s1.material = leafMat; parts.push(s1);
+      const s2 = BABYLON.MeshBuilder.CreateIcoSphere("crown2", { radius: 1.8, subdivisions: 1 }, scene);
+      s2.position.set(1.2, 4.4, 0.6); s2.material = leafMat; parts.push(s2);
+    }
+    const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+    m.isVisible = false;
+    return m;
+  }
+  const treeT = [treeTemplate(0), treeTemplate(1)];
+  const treeBuckets = new Map();
+  W.trees.forEach(function (t) {
+    const ch = chunkOf(t.x, t.z);
+    const key = chunks.indexOf(ch) * 2 + t.type;
+    if (!treeBuckets.has(key)) treeBuckets.set(key, { ch: ch, type: t.type, list: [] });
+    treeBuckets.get(key).list.push(t);
+  });
+  treeBuckets.forEach(function (bk) {
+    const m = treeT[bk.type].clone("trees");
+    m.makeGeometryUnique();
+    m.isVisible = true;
+    const buf = new Float32Array(bk.list.length * 16);
+    bk.list.forEach(function (t, i) {
+      const y = W.groundH(t.x, t.z);
+      const mat = BABYLON.Matrix.Compose(new BABYLON.Vector3(t.s, t.s * (0.9 + (i % 5) * 0.06), t.s),
+        BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, (i * 2.4) % 6.28), new BABYLON.Vector3(t.x, y, t.z));
+      mat.copyToArray(buf, i * 16);
+    });
+    m.thinInstanceSetBuffer("matrix", buf, 16, true);
+    m.thinInstanceRefreshBoundingInfo(false);
+    m.receiveShadows = true;
+    bk.ch.meshes.push(m);
+    bk.mesh = m;
+  });
+
+  // ---------- Street lamps (breakable) ----------
+  const poleMat = pbr("pole", new BABYLON.Color3(0.22, 0.23, 0.25), 0.4, 0.8);
+  const bulbMat = pbr("bulb", new BABYLON.Color3(1, 1, 1), 0.3);
+  bulbMat.emissiveColor = new BABYLON.Color3(1, 0.9, 0.65);
+  const lampParts = [];
+  (function () {
+    const p = BABYLON.MeshBuilder.CreateCylinder("p", { height: 8, diameterTop: 0.14, diameterBottom: 0.24, tessellation: 8 }, scene);
+    p.position.y = 4; p.material = poleMat; lampParts.push(p);
+    const arm = BABYLON.MeshBuilder.CreateBox("arm", { width: 0.1, height: 0.1, depth: 2 }, scene);
+    arm.position.set(0, 7.9, 0.9); arm.material = poleMat; lampParts.push(arm);
+    const head = BABYLON.MeshBuilder.CreateBox("head", { width: 0.4, height: 0.15, depth: 0.7 }, scene);
+    head.position.set(0, 7.8, 1.8); head.material = bulbMat; lampParts.push(head);
+  })();
+  const lampMesh = BABYLON.Mesh.MergeMeshes(lampParts, true, true, undefined, false, true);
+  lampMesh.isVisible = false;
+  const lamps = W.lamps.map(function (l, i) {
+    const inst = lampMesh.createInstance("lamp" + i);
+    inst.position.set(l.x, 0.15, l.z);
+    // arm (local +z) points to the nearest road
+    const onX = W.cityLines.some(function (v) { return Math.abs(l.x - (v + W.ROAD_W / 2 + 1.2)) < 0.5; });
+    inst.rotation.y = onX ? -Math.PI / 2 : 0;
+    const lamp = { inst: inst, x: l.x, z: l.z, broken: false, fall: 0, axis: null, r: 0.25, kind: "lamp" };
+    W.addCollider(lamp);
+    chunkOf(l.x, l.z).meshes.push(inst);
+    return lamp;
+  });
+  const falling = [];
+
+  // ---------- Buildings from GLB models (streamed by distance) ----------
+  const LOAD_DIST = 520, UNLOAD_DIST = 720;
+  const containers = {};
+  W.placements.forEach(function (p) { p.inst = null; });
+  function getContainer(name) {
+    let c = containers[name];
+    if (c) return c;
+    c = containers[name] = { state: "loading", container: null, fit: null };
+    BABYLON.SceneLoader.LoadAssetContainerAsync("models/city/", W.MODELS[name].file, scene).then(function (cont) {
+      c.container = cont;
+      c.state = "ready";
+      lastStream = -10;
+    }).catch(function (e) { c.state = "error"; console.warn("model failed", name, e); });
+    return c;
+  }
+  function spawnPlacement(p) {
+    const c = getContainer(p.model);
+    if (c.state !== "ready") return;
+    const res = c.container.instantiateModelsToScene(function (n) { return n; }, false);
+    const root = res.rootNodes[0];
+    const holder = new BABYLON.TransformNode("bld", scene);
+    const fitNode = new BABYLON.TransformNode("fit", scene);
+    fitNode.parent = holder;
+    root.parent = fitNode;
+    if (!c.fit) {
+      holder.computeWorldMatrix(true); fitNode.computeWorldMatrix(true);
+      const bb = root.getHierarchyBoundingVectors(true);
+      const size = bb.max.subtract(bb.min);
+      const s = W.MODELS[p.model].F / Math.max(size.x, size.z, 0.001);
+      const center = bb.min.add(bb.max).scale(0.5);
+      c.fit = { s: s, ox: -center.x * s, oy: -bb.min.y * s, oz: -center.z * s };
+    }
+    fitNode.scaling.setAll(c.fit.s);
+    fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz);
+    holder.position.set(p.x, p.y, p.z);
+    holder.rotation.y = p.rot * Math.PI / 2;
+    const meshes = holder.getChildMeshes(false);
+    meshes.forEach(function (m) { m.receiveShadows = true; m.isPickable = false; });
+    p.inst = { holder: holder, meshes: meshes };
+    if (shadowGen) meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
+  }
+  function despawnPlacement(p) {
+    if (!p.inst) return;
+    if (shadowGen) p.inst.meshes.forEach(function (m) { shadowGen.removeShadowCaster(m, false); });
+    p.inst.holder.dispose(false, false);
+    p.inst = null;
+  }
+
+  // ---------- Markers (green circles) ----------
+  const markerMat = pbr("markerMat", new BABYLON.Color3(0.1, 1, 0.2), 0.5);
+  markerMat.emissiveColor = new BABYLON.Color3(0.1, 0.9, 0.2);
+  markerMat.alpha = 0.55;
+  const ownedMat = pbr("ownedMat", new BABYLON.Color3(0.2, 0.5, 1), 0.5);
+  ownedMat.emissiveColor = new BABYLON.Color3(0.15, 0.45, 1);
+  ownedMat.alpha = 0.55;
+  const markers = W.markers.map(function (mk) {
+    const ring = BABYLON.MeshBuilder.CreateTorus("ring", { diameter: 4, thickness: 0.25, tessellation: 32 }, scene);
+    const disc = BABYLON.MeshBuilder.CreateCylinder("disc", { diameter: 4, height: 0.05, tessellation: 32 }, scene);
+    const beam = BABYLON.MeshBuilder.CreateCylinder("beam", { diameter: 3.6, height: 3, tessellation: 24, cap: BABYLON.Mesh.NO_CAP }, scene);
+    beam.position.y = 1.5;
+    const g = new BABYLON.TransformNode("marker", scene);
+    [ring, disc, beam].forEach(function (m) { m.parent = g; m.isPickable = false; });
+    ring.position.y = 0.15; disc.position.y = 0.08;
+    g.position.set(mk.x, mk.y + 0.1, mk.z);
+    const o = { data: mk, node: g, parts: [ring, disc, beam], beam: beam };
+    setMarkerLook(o);
+    return o;
+  });
+  function setMarkerLook(o) {
+    const own = !!save.owned[o.data.id];
+    o.parts.forEach(function (m) { m.material = own ? ownedMat : markerMat; });
   }
 
   // ---------- Car ----------
   const car = new BABYLON.TransformNode("car", scene);
   const carBody = new BABYLON.TransformNode("carBody", scene);
   carBody.parent = car;
+  const shadowCasters = [];
+  const carMeshes = [];            // meshes that can be dented
+  const modelWheels = [];
+  let usingModel = false;
 
-  const paint = new BABYLON.PBRMaterial("paint", scene);
-  paint.albedoColor = new BABYLON.Color3(0.55, 0.03, 0.03);
-  paint.metallic = 0.6;
-  paint.roughness = 0.3;
-  paint.clearCoat.isEnabled = true;
-  paint.clearCoat.intensity = 1;
-  paint.clearCoat.roughness = 0.05;
-
-  const glass = new BABYLON.PBRMaterial("glass", scene);
-  glass.albedoColor = new BABYLON.Color3(0.05, 0.07, 0.09);
-  glass.metallic = 0.2;
-  glass.roughness = 0.05;
-  glass.alpha = 0.75;
-
-  const tireMat = new BABYLON.PBRMaterial("tire", scene);
-  tireMat.albedoColor = new BABYLON.Color3(0.04, 0.04, 0.04);
-  tireMat.metallic = 0;
-  tireMat.roughness = 0.9;
-
-  const rimMat = new BABYLON.PBRMaterial("rim", scene);
-  rimMat.albedoColor = new BABYLON.Color3(0.75, 0.75, 0.78);
-  rimMat.metallic = 1;
-  rimMat.roughness = 0.25;
-
-  const lightMat = new BABYLON.PBRMaterial("headlight", scene);
-  lightMat.emissiveColor = new BABYLON.Color3(1, 0.95, 0.8);
-  lightMat.albedoColor = new BABYLON.Color3(1, 1, 1);
-  const tailMat = new BABYLON.PBRMaterial("taillight", scene);
-  tailMat.emissiveColor = new BABYLON.Color3(0.6, 0.02, 0.02);
-  tailMat.albedoColor = new BABYLON.Color3(0.3, 0, 0);
-
-  // Car made with code (used when models/car.glb is missing)
-  const codeCarParts = [];
-  (function buildCodeCar() {
+  const paint = pbr("paint", new BABYLON.Color3(0.55, 0.03, 0.03), 0.3, 0.6);
+  paint.clearCoat.isEnabled = true; paint.clearCoat.roughness = 0.05;
+  const codeCar = [];
+  (function () {
     const lower = BABYLON.MeshBuilder.CreateBox("lower", { width: 1.85, height: 0.6, depth: 4.5 }, scene);
     lower.position.y = 0.62;
     const cabin = BABYLON.MeshBuilder.CreateBox("cabin", { width: 1.6, height: 0.55, depth: 2.3 }, scene);
     cabin.position.set(0, 1.19, -0.25);
-    const wind = BABYLON.MeshBuilder.CreateBox("wind", { width: 1.55, height: 0.5, depth: 2.36 }, scene);
-    wind.position.set(0, 1.19, -0.25);
-    wind.scaling.x = 1.02;
-    [lower, cabin].forEach(function (m) { m.material = paint; });
-    wind.material = glass;
-    const hl1 = BABYLON.MeshBuilder.CreateBox("hl", { width: 0.4, height: 0.12, depth: 0.05 }, scene);
-    hl1.position.set(-0.6, 0.75, 2.26);
-    const hl2 = hl1.clone("hl2"); hl2.position.x = 0.6;
-    hl1.material = hl2.material = lightMat;
-    const tl1 = BABYLON.MeshBuilder.CreateBox("tl", { width: 0.4, height: 0.12, depth: 0.05 }, scene);
-    tl1.position.set(-0.6, 0.78, -2.26);
-    const tl2 = tl1.clone("tl2"); tl2.position.x = 0.6;
-    tl1.material = tl2.material = tailMat;
-    [lower, cabin, wind, hl1, hl2, tl1, tl2].forEach(function (m) {
-      m.parent = carBody;
-      codeCarParts.push(m);
-      shadowCasters.push(m);
-    });
+    [lower, cabin].forEach(function (m) { m.material = paint; m.parent = carBody; codeCar.push(m); shadowCasters.push(m); });
   })();
 
-  // Wheels made with code (cylinders that spin and steer)
-  const WHEEL_R = 0.36;
-  const wheels = [];
-  function makeWheel(x, z, front) {
-    const pivot = new BABYLON.TransformNode("wheelPivot", scene);
-    pivot.parent = car;
-    pivot.position.set(x, WHEEL_R, z);
-    const spin = new BABYLON.TransformNode("wheelSpin", scene);
-    spin.parent = pivot;
-    const tire = BABYLON.MeshBuilder.CreateCylinder("tireM", { height: 0.26, diameter: WHEEL_R * 2, tessellation: 24 }, scene);
-    tire.rotation.z = Math.PI / 2;
-    tire.material = tireMat;
-    tire.parent = spin;
-    const rim = BABYLON.MeshBuilder.CreateCylinder("rimM", { height: 0.27, diameter: WHEEL_R * 1.25, tessellation: 10 }, scene);
-    rim.rotation.z = Math.PI / 2;
-    rim.material = rimMat;
-    rim.parent = spin;
-    shadowCasters.push(tire);
-    wheels.push({ pivot: pivot, spin: spin, front: front, meshes: [tire, rim] });
-  }
-  makeWheel(-0.85, 1.4, true);
-  makeWheel(0.85, 1.4, true);
-  makeWheel(-0.85, -1.4, false);
-  makeWheel(0.85, -1.4, false);
-
-  // Try loading a GLB car from models/car.glb
-  const MODEL_FILES = params.get("car") ? [params.get("car")] : ["car.glb", "bmw_e46_m3_nightryder_sports_car.glb"];
-  const MODEL_ROT = parseFloat(params.get("rot") || "0") * Math.PI / 180; // turn model if it faces the wrong way
-  const MODEL_WHEELS = params.get("wheels") === "1"; // show code wheels on top of the model
-
-  function loadModelCar() {
-    let chain = Promise.resolve(false);
-    MODEL_FILES.forEach(function (f) {
-      chain = chain.then(function (ok) { return ok ? true : loadOneModel(f); });
-    });
-    return chain;
-  }
-  function loadOneModel(MODEL_FILE) {
-    if (!BABYLON.SceneLoader) return Promise.resolve(false);
-    setMsg("Loading car model...");
-    return BABYLON.SceneLoader.ImportMeshAsync("", "models/", MODEL_FILE, scene, function (ev) {
-      if (ev.lengthComputable) setMsg("Loading car " + Math.round(ev.loaded / ev.total * 100) + "%");
+  function loadCar() {
+    setMsg("Car load ho rahi hai...");
+    return BABYLON.SceneLoader.ImportMeshAsync("", "models/", params.get("car") || "car.glb", scene, function (ev) {
+      if (ev.lengthComputable) setMsg("Car " + Math.round(ev.loaded / ev.total * 100) + "%");
     }).then(function (res) {
       const holder = new BABYLON.TransformNode("modelHolder", scene);
       const root = res.meshes[0];
       root.parent = holder;
-      holder.rotation.y = MODEL_ROT;
-      holder.computeWorldMatrix(true);
-      // Fit the model to about 4.7 m long, centred, standing on the ground
       function fit() {
-        holder.position.setAll(0);
-        holder.scaling.setAll(1);
-        holder.computeWorldMatrix(true);
+        holder.position.setAll(0); holder.scaling.setAll(1); holder.computeWorldMatrix(true);
         const bb = root.getHierarchyBoundingVectors(true);
         const size = bb.max.subtract(bb.min);
-        const len = Math.max(size.x, size.z) || 1;
-        holder.scaling.setAll(4.7 / len);
+        holder.scaling.setAll(4.8 / (Math.max(size.x, size.z) || 1));
         holder.computeWorldMatrix(true);
         const bb2 = root.getHierarchyBoundingVectors(true);
-        const center = bb2.min.add(bb2.max).scale(0.5);
-        holder.position.set(-center.x, -bb2.min.y, -center.z);
+        const c = bb2.min.add(bb2.max).scale(0.5);
+        holder.position.set(-c.x, -bb2.min.y, -c.z);
         holder.computeWorldMatrix(true);
       }
       fit();
-      // Make the car face forward (+z): look for the front bumper / bonnet
-      if (!params.get("rot")) {
-        const front = res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
-        if (front) {
-          const all = root.getHierarchyBoundingVectors(true);
-          const c = front.getBoundingInfo().boundingBox.centerWorld;
-          if (c.z < (all.min.z + all.max.z) / 2) { holder.rotation.y += Math.PI; fit(); }
-        }
+      const front = res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
+      if (front) {
+        const all = root.getHierarchyBoundingVectors(true);
+        const c = front.getBoundingInfo().boundingBox.centerWorld;
+        if (c.z < (all.min.z + all.max.z) / 2) { holder.rotation.y += Math.PI; fit(); }
       }
       holder.parent = carBody;
-      res.meshes.forEach(function (m) {
-        if (m.getTotalVertices && m.getTotalVertices() > 0) {
-          shadowCasters.push(m);
-          m.receiveShadows = false;
-        }
-      });
-      codeCarParts.forEach(function (m) { m.setEnabled(false); });
-      // Use the model's own wheels if it has separate wheel parts
-      car.computeWorldMatrix(true);
-      carBody.computeWorldMatrix(true);
-      holder.computeWorldMatrix(true);
+      car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
       const wheelNodes = res.transformNodes.filter(function (n) { return /^(roda|wheel)(\.\d+|_[lr][fr])?$/i.test(n.name); });
+      const wheelMeshSet = new Set();
       wheelNodes.forEach(function (n) {
         const bb = n.getHierarchyBoundingVectors(true);
         if (!isFinite(bb.min.x)) return;
         const cw = bb.min.add(bb.max).scale(0.5);
         const cl = BABYLON.Vector3.TransformCoordinates(cw, inv);
         const pivot = new BABYLON.TransformNode("mwPivot", scene);
-        pivot.parent = carBody;
-        pivot.position.copyFrom(cl);
+        pivot.parent = carBody; pivot.position.copyFrom(cl);
         const spin = new BABYLON.TransformNode("mwSpin", scene);
         spin.parent = pivot;
-        pivot.computeWorldMatrix(true);
-        spin.computeWorldMatrix(true);
+        pivot.computeWorldMatrix(true); spin.computeWorldMatrix(true);
         n.setParent(spin);
+        n.getChildMeshes(false).forEach(function (m) { wheelMeshSet.add(m); });
         modelWheels.push({ pivot: pivot, spin: spin, front: cl.z > 0, r: Math.max(0.2, (bb.max.y - bb.min.y) / 2) });
       });
-      if (!MODEL_WHEELS) wheels.forEach(function (w) { w.meshes.forEach(function (m) { m.setEnabled(false); }); });
+      res.meshes.forEach(function (m) {
+        if (m.getTotalVertices() > 0) {
+          shadowCasters.push(m);
+          if (!wheelMeshSet.has(m)) carMeshes.push(m);
+        }
+      });
+      codeCar.forEach(function (m) { m.setEnabled(false); });
       usingModel = true;
-      return true;
-    }).catch(function () { return false; });
+    }).catch(function (e) { console.warn("car model failed", e); });
   }
-  let usingModel = false;
-  const modelWheels = [];
 
-  // ---------- Driving (simple arcade physics for test 1) ----------
-  const input = { gas: false, brake: false, left: false, right: false };
-  const st = { x: 3.5, z: -900, heading: 0, speed: 0, steer: 0 };
-  const WHEELBASE = 2.8;
-  const MAX_SPEED = 55;     // m/s  (~200 km/h)
-  const MAX_REVERSE = 10;
-  const ACCEL = 9;
-  const BRAKE = 22;
-  const DRAG = 0.0022;
-  const ROLL = 1.2;
+  // ---------- Car physics ----------
+  const input = { gas: false, brake: false, left: false, right: false, hand: false };
+  const st = { x: W.spawn.x, z: W.spawn.z, y: 0.2, heading: W.spawn.heading, vx: 0, vz: 0, vy: 0, steer: 0, air: false, hp: 100, pitch: 0, roll: 0, vF: 0, vR: 0 };
+  const WB = 2.8, MAX_SPEED = 58, ACCEL = 10, BRAKE = 24;
+  const CIRCLES = [-1.55, 0, 1.55], CR = 1.05;
+  const near = [];
+  let lastSafe = { x: st.x, z: st.z, heading: st.heading };
+  let camShake = 0;
 
   function updateCar(dt) {
-    // steering
-    const steerTarget = (input.left ? -1 : 0) + (input.right ? 1 : 0);
-    const maxSteer = 0.55 / (1 + Math.abs(st.speed) * 0.04);
-    st.steer += (steerTarget * maxSteer - st.steer) * Math.min(1, dt * 6);
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
+    const rx = fz, rz = -fx;
+    let vF = st.vx * fx + st.vz * fz;
+    let vR = st.vx * rx + st.vz * rz;
+    const dead = st.hp <= 0;
 
-    // throttle / brake / reverse
-    if (input.gas) {
-      st.speed += ACCEL * (1 - Math.max(0, st.speed) / MAX_SPEED) * dt;
+    const target = (input.left ? -1 : 0) + (input.right ? 1 : 0);
+    const maxSteer = 0.6 / (1 + Math.abs(vF) * 0.035);
+    st.steer += (target * maxSteer - st.steer) * Math.min(1, dt * 7);
+
+    if (!st.air) {
+      if (input.gas && !dead) vF += ACCEL * (1 - Math.max(0, vF) / MAX_SPEED) * dt * (st.hp < 30 ? 0.5 : 1);
+      if (input.brake) {
+        if (vF > 0.5) vF -= BRAKE * dt;
+        else if (!dead) vF = Math.max(-12, vF - 5 * dt);
+      }
+      if (input.hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
+      vF -= (0.0022 * vF * Math.abs(vF) + 1.0 * Math.sign(vF)) * dt;
+      if (!input.gas && !input.brake && Math.abs(vF) < 0.3) vF = 0;
+      let yaw = (vF / WB) * Math.tan(st.steer);
+      if (input.hand && Math.abs(vF) > 6) yaw *= 1.7;
+      st.heading += yaw * dt;
+      const grip = input.hand ? 1.4 : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9);
+      vR *= Math.exp(-grip * dt);
+      const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
+      st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
     }
-    if (input.brake) {
-      if (st.speed > 0.5) st.speed -= BRAKE * dt;
-      else st.speed = Math.max(-MAX_REVERSE, st.speed - 4 * dt);
+
+    st.x += st.vx * dt;
+    st.z += st.vz * dt;
+    const lim = W.HALF - 20;
+    if (Math.abs(st.x) > lim || Math.abs(st.z) > lim) {
+      st.x = Math.max(-lim, Math.min(lim, st.x)); st.z = Math.max(-lim, Math.min(lim, st.z));
+      st.vx *= -0.3; st.vz *= -0.3;
     }
-    // drag and rolling resistance
-    const drag = DRAG * st.speed * Math.abs(st.speed) + ROLL * Math.sign(st.speed);
-    if (!input.gas && !input.brake && Math.abs(st.speed) < 0.3) st.speed = 0;
-    else st.speed -= drag * dt;
 
-    // movement
-    st.heading += (st.speed / WHEELBASE) * Math.tan(st.steer) * dt;
-    st.x += Math.sin(st.heading) * st.speed * dt;
-    st.z += Math.cos(st.heading) * st.speed * dt;
-    st.x = Math.max(-1400, Math.min(1400, st.x));
-    st.z = Math.max(-1400, Math.min(1400, st.z));
+    collide();
 
-    car.position.set(st.x, 0, st.z);
-    car.rotation.y = st.heading;
+    // ground / air
+    const cf = Math.sin(st.heading), cz2 = Math.cos(st.heading);
+    const hf = W.groundH(st.x + cf * 1.4, st.z + cz2 * 1.4);
+    const hb = W.groundH(st.x - cf * 1.4, st.z - cz2 * 1.4);
+    const hl = W.groundH(st.x - cz2 * 0.8, st.z + cf * 0.8);
+    const hr = W.groundH(st.x + cz2 * 0.8, st.z - cf * 0.8);
+    const g = (hf + hb + hl + hr) / 4;
+    if (st.air) {
+      st.vy -= 9.81 * 1.5 * dt;
+      st.y += st.vy * dt;
+      if (st.y <= g) {
+        if (st.vy < -10) hit(Math.abs(st.vy) * 0.6, new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(st.x, st.y + 0.2, st.z));
+        st.y = g; st.vy = 0; st.air = false;
+      }
+    } else {
+      const prevY = st.y;
+      // leave the ground over crests when going fast
+      if (g < prevY - 0.05 && st.vy > -0.5 && Math.hypot(st.vx, st.vz) > 12) {
+        st.air = true;
+      } else {
+        st.vy = Math.max(-2, Math.min(15, (g - prevY) / Math.max(dt, 0.001)));
+        st.y = g;
+      }
+      const tp = Math.atan2(hb - hf, 2.8), tr = Math.atan2(hl - hr, 1.6);
+      st.pitch += (tp - st.pitch) * Math.min(1, dt * 10);
+      st.roll += (tr - st.roll) * Math.min(1, dt * 10);
+    }
 
-    // body lean (gives a feeling of weight)
-    const lat = st.speed * st.speed / WHEELBASE * Math.tan(st.steer);
-    carBody.rotation.z += (-lat * 0.0025 - carBody.rotation.z) * Math.min(1, dt * 5);
-    const acc = input.gas ? -0.012 : (input.brake && st.speed > 1 ? 0.02 : 0);
+    if (st.y < W.WATER - 0.6 || g < W.WATER - 1.2) {
+      toast("Car paani mein gir gayi! Wapas road par...");
+      respawn(lastSafe);
+    } else if (!st.air && Math.random() < 0.02 && g > W.WATER + 1) {
+      lastSafe = { x: st.x, z: st.z, heading: st.heading };
+    }
+
+    car.position.set(st.x, st.y, st.z);
+    car.rotation.set(st.pitch, st.heading, st.roll);
+
+    const lat = vF * vF / WB * Math.tan(st.steer);
+    carBody.rotation.z += (-lat * 0.002 - carBody.rotation.z) * Math.min(1, dt * 5);
+    const acc = input.gas ? -0.012 : (input.brake && vF > 1 ? 0.02 : 0);
     carBody.rotation.x += (acc - carBody.rotation.x) * Math.min(1, dt * 4);
 
-    // wheels
-    const spinStep = st.speed * dt / WHEEL_R;
-    wheels.forEach(function (w) {
-      w.spin.rotation.x += spinStep;
-      if (w.front) w.pivot.rotation.y = st.steer;
-    });
     modelWheels.forEach(function (w) {
-      w.spin.rotation.x += st.speed * dt / w.r;
+      w.spin.rotation.x += vF * dt / w.r;
       if (w.front) w.pivot.rotation.y = st.steer;
     });
+
+    driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 : 0;
+    st.vF = vF; st.vR = vR;
   }
 
+  const tmpN = new BABYLON.Vector3();
+  function collide() {
+    W.nearColliders(st.x, st.z, near);
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
+    for (let ci = 0; ci < CIRCLES.length; ci++) {
+      const px = st.x + fx * CIRCLES[ci], pz = st.z + fz * CIRCLES[ci];
+      for (let k = 0; k < near.length; k++) {
+        const c = near[k];
+        let nx, nz, pen;
+        if (c.hw !== undefined) {
+          const qx = Math.max(c.x - c.hw, Math.min(c.x + c.hw, px));
+          const qz = Math.max(c.z - c.hd, Math.min(c.z + c.hd, pz));
+          const dx = px - qx, dz = pz - qz;
+          const d = Math.hypot(dx, dz);
+          if (d >= CR) continue;
+          if (d < 1e-4) {
+            const ex = c.hw - Math.abs(px - c.x), ez = c.hd - Math.abs(pz - c.z);
+            if (ex < ez) { nx = Math.sign(px - c.x) || 1; nz = 0; pen = ex + CR; } else { nx = 0; nz = Math.sign(pz - c.z) || 1; pen = ez + CR; }
+          } else { nx = dx / d; nz = dz / d; pen = CR - d; }
+        } else {
+          if (c.broken) continue;
+          const dx = px - c.x, dz = pz - c.z;
+          const d = Math.hypot(dx, dz);
+          const rr = CR + c.r;
+          if (d >= rr || d < 1e-4) continue;
+          nx = dx / d; nz = dz / d; pen = rr - d;
+        }
+        if (c.kind === "lamp" && Math.hypot(st.vx, st.vz) > 3) {
+          breakLamp(c, -nx, -nz); st.vx *= 0.85; st.vz *= 0.85; damage(2);
+          continue;
+        }
+        const vn = st.vx * nx + st.vz * nz;
+        st.x += nx * pen; st.z += nz * pen;
+        if (vn < 0) {
+          st.vx -= 1.25 * vn * nx; st.vz -= 1.25 * vn * nz;
+          st.vx *= 0.8; st.vz *= 0.8;
+          if (-vn > 4) {
+            tmpN.set(nx, 0, nz);
+            hit(-vn, tmpN, new BABYLON.Vector3(px - nx * CR, st.y + 0.7, pz - nz * CR));
+          }
+        }
+      }
+    }
+  }
+
+  function damage(v) {
+    const before = st.hp;
+    st.hp = Math.max(0, st.hp - v);
+    if (before > 0 && st.hp <= 0) toast("Car toot gayi! Repair dabaiye.");
+  }
+  let lastHit = 0;
+  function hit(impact, normal, point) {
+    const now = performance.now();
+    if (now - lastHit < 150) return;
+    lastHit = now;
+    damage(impact * 1.6);
+    dent(point, normal, Math.min(0.35, impact * 0.012));
+    camShake = Math.min(1, impact / 25);
+  }
+
+  // ---------- Dents (real mesh deformation) ----------
+  const originals = new Map();
+  const unitX = new BABYLON.Vector3(1, 0, 0);
+  function dent(worldPoint, normal, depth) {
+    if (!carMeshes.length || depth < 0.02) return;
+    const radius = 0.9;
+    carMeshes.forEach(function (m) {
+      if (!m.isEnabled()) return;
+      const bs = m.getBoundingInfo().boundingSphere;
+      if (BABYLON.Vector3.Distance(bs.centerWorld, worldPoint) > bs.radiusWorld + radius) return;
+      const pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+      if (!pos) return;
+      if (!originals.has(m)) {
+        originals.set(m, pos.slice());
+        m.setVerticesData(BABYLON.VertexBuffer.PositionKind, pos, true);
+      }
+      const wm = m.getWorldMatrix();
+      const inv = wm.clone().invert();
+      const lp = BABYLON.Vector3.TransformCoordinates(worldPoint, inv);
+      const ln = BABYLON.Vector3.TransformNormal(normal, inv).normalize();
+      const scale = BABYLON.Vector3.TransformNormal(unitX, wm).length() || 1;
+      const r = radius / scale, dd = depth / scale;
+      let changed = false;
+      for (let i = 0; i < pos.length; i += 3) {
+        const dx = pos[i] - lp.x, dy = pos[i + 1] - lp.y, dz = pos[i + 2] - lp.z;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d >= r) continue;
+        const f = 1 - d / r, k = f * f * dd;
+        pos[i] += ln.x * k; pos[i + 1] += ln.y * k; pos[i + 2] += ln.z * k;
+        changed = true;
+      }
+      if (changed) m.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
+    });
+  }
+  function repairCar() {
+    originals.forEach(function (orig, m) { m.updateVerticesData(BABYLON.VertexBuffer.PositionKind, orig.slice()); });
+    st.hp = 100;
+  }
+
+  // ---------- Lamps falling ----------
+  function breakLamp(l, dx, dz) {
+    if (l.broken) return;
+    l.broken = true;
+    l.fall = 0;
+    l.axis = new BABYLON.Vector3(dz, 0, -dx).normalize();
+    l.baseRot = l.inst.rotation.y;
+    l.inst.rotation.set(0, 0, 0);
+    l.inst.rotationQuaternion = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, l.baseRot);
+    falling.push(l);
+  }
+  function updateFalling(dt) {
+    for (let i = falling.length - 1; i >= 0; i--) {
+      const l = falling[i];
+      l.fall = Math.min(Math.PI / 2 - 0.05, l.fall + dt * (1.5 + l.fall * 3));
+      l.inst.rotationQuaternion = BABYLON.Quaternion.RotationAxis(l.axis, l.fall).multiply(BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, l.baseRot));
+      if (l.fall >= Math.PI / 2 - 0.06) falling.splice(i, 1);
+    }
+  }
+
+  // ---------- Particles ----------
+  const sTex = (function () {
+    const t = new BABYLON.DynamicTexture("smokeTex", { width: 64, height: 64 }, scene, false);
+    const ctx = t.getContext();
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); t.hasAlpha = true; t.update();
+    return t;
+  })();
+  function makeSmoke(emitter, c1, c2, size) {
+    const ps = new BABYLON.ParticleSystem("smoke", 300, scene);
+    ps.particleTexture = sTex;
+    ps.emitter = emitter;
+    ps.minEmitBox = new BABYLON.Vector3(-0.5, 0, -0.3); ps.maxEmitBox = new BABYLON.Vector3(0.5, 0.2, 0.3);
+    ps.color1 = c1; ps.color2 = c2; ps.colorDead = new BABYLON.Color4(c2.r, c2.g, c2.b, 0);
+    ps.minSize = size * 0.6; ps.maxSize = size * 1.4;
+    ps.minLifeTime = 0.6; ps.maxLifeTime = 1.6;
+    ps.emitRate = 0;
+    ps.gravity = new BABYLON.Vector3(0, 1.2, 0);
+    ps.direction1 = new BABYLON.Vector3(-0.5, 1, -0.5); ps.direction2 = new BABYLON.Vector3(0.5, 2, 0.5);
+    ps.minEmitPower = 0.3; ps.maxEmitPower = 1.2;
+    ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
+    return ps;
+  }
+  const rearEmitter = new BABYLON.Mesh("rearE", scene); rearEmitter.parent = car; rearEmitter.position.set(0, 0.2, -1.6);
+  const frontEmitter = new BABYLON.Mesh("frontE", scene); frontEmitter.parent = car; frontEmitter.position.set(0, 1.0, 1.7);
+  const driftSmoke = makeSmoke(rearEmitter, new BABYLON.Color4(0.9, 0.9, 0.9, 0.5), new BABYLON.Color4(0.8, 0.8, 0.8, 0.3), 1.6);
+  const engineSmoke = makeSmoke(frontEmitter, new BABYLON.Color4(0.5, 0.5, 0.5, 0.5), new BABYLON.Color4(0.3, 0.3, 0.3, 0.4), 1.0);
+  const fire = makeSmoke(frontEmitter, new BABYLON.Color4(1, 0.6, 0.1, 0.9), new BABYLON.Color4(1, 0.2, 0, 0.6), 0.6);
+  fire.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
+  fire.minLifeTime = 0.2; fire.maxLifeTime = 0.5;
+
   // ---------- Camera ----------
-  const camera = new BABYLON.UniversalCamera("cam", new BABYLON.Vector3(0, 4, -910), scene);
-  camera.fov = 1.0;
-  camera.minZ = 0.1;
-  camera.maxZ = 2500;
+  const camera = new BABYLON.UniversalCamera("cam", new BABYLON.Vector3(st.x, 4, st.z - 8), scene);
+  camera.minZ = 0.3; camera.maxZ = 3000; camera.fov = 0.85;
   const CAM_MODES = [{ dist: 7.5, h: 2.6, look: 1.0 }, { dist: 12, h: 4.5, look: 1.2 }, { dist: 4.6, h: 1.6, look: 1.1 }];
   let camMode = 0;
   const camPos = new BABYLON.Vector3(st.x, 3, st.z - 8);
+  const camTarget = new BABYLON.Vector3();
   function updateCamera(dt) {
     const m = CAM_MODES[camMode];
-    const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
-    const dir = st.speed < -1 ? -1 : 1;
-    const target = new BABYLON.Vector3(st.x - fx * m.dist * dir, m.h, st.z - fz * m.dist * dir);
-    BABYLON.Vector3.LerpToRef(camPos, target, Math.min(1, dt * 5), camPos);
+    const sp = Math.hypot(st.vx, st.vz);
+    let dirH = st.heading;
+    if (st.vF < -2) dirH += Math.PI;
+    const fx = Math.sin(dirH), fz = Math.cos(dirH);
+    const tx = st.x - fx * m.dist, tz = st.z - fz * m.dist;
+    const ty = Math.max(st.y + m.h, W.groundH(tx, tz) + 1.2);
+    camTarget.set(tx, ty, tz);
+    BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * 5), camPos);
     camera.position.copyFrom(camPos);
-    camera.setTarget(new BABYLON.Vector3(st.x + fx * 2, m.look, st.z + fz * 2));
-    // wider view at high speed
-    const targetFov = 0.8 + Math.min(0.2, Math.abs(st.speed) / MAX_SPEED * 0.25);
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3);
+    if (camShake > 0) {
+      camera.position.x += (Math.random() - 0.5) * camShake * 0.4;
+      camera.position.y += (Math.random() - 0.5) * camShake * 0.4;
+      camShake = Math.max(0, camShake - dt * 2.5);
+    }
+    camera.setTarget(new BABYLON.Vector3(st.x + Math.sin(st.heading) * 2, st.y + m.look, st.z + Math.cos(st.heading) * 2));
+    const tf = 0.82 + Math.min(0.22, sp / MAX_SPEED * 0.22);
+    camera.fov += (tf - camera.fov) * Math.min(1, dt * 3);
   }
 
-  // ---------- Apply quality ----------
-  let pipeline = null, glow = null, ssao = null;
+  // ---------- Quality / effects ----------
+  let shadowGen = null, pipeline = null, glow = null, ssao = null;
+  let lastStream = -10, clock = 0;
   function applyQuality() {
     const q = QUALITY[quality];
     engine.setHardwareScalingLevel(q.scale);
-    scene.environmentIntensity = q.env;
-
+    scene.fogDensity = 1.7 / q.view;
     if (shadowGen) { shadowGen.dispose(); shadowGen = null; }
     if (q.shadows) {
       shadowGen = new BABYLON.ShadowGenerator(q.shadows, sun);
       shadowGen.usePercentageCloserFiltering = true;
-      shadowGen.filteringQuality = quality === "high" ? BABYLON.ShadowGenerator.QUALITY_MEDIUM : BABYLON.ShadowGenerator.QUALITY_LOW;
-      shadowGen.bias = 0.002;
-      shadowGen.normalBias = 0.02;
-      sun.shadowMinZ = 1;
-      sun.shadowMaxZ = 250;
+      shadowGen.filteringQuality = BABYLON.ShadowGenerator.QUALITY_LOW;
+      shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
       sun.autoUpdateExtends = false;
-      sun.orthoLeft = -30; sun.orthoRight = 30; sun.orthoTop = 30; sun.orthoBottom = -30;
+      sun.orthoLeft = -45; sun.orthoRight = 45; sun.orthoTop = 45; sun.orthoBottom = -45;
+      sun.shadowMinZ = 1; sun.shadowMaxZ = 400;
       shadowCasters.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
-      buildings.forEach(function (b) { shadowGen.addShadowCaster(b, false); });
+      towerMeshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
+      W.placements.forEach(function (p) { if (p.inst) p.inst.meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); }); });
+      treeBuckets.forEach(function (b) { shadowGen.addShadowCaster(b.mesh, false); });
+      lamps.forEach(function (l) { shadowGen.addShadowCaster(l.inst, false); });
     }
-
     if (pipeline) { pipeline.dispose(); pipeline = null; }
     pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
     pipeline.fxaaEnabled = q.fxaa;
-    pipeline.bloomEnabled = q.bloom;
-    pipeline.bloomThreshold = 0.85;
-    pipeline.bloomWeight = 0.25;
+    pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.25;
     pipeline.imageProcessingEnabled = true;
     pipeline.imageProcessing.toneMappingEnabled = true;
     pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-    pipeline.imageProcessing.exposure = 1.05;
-    pipeline.imageProcessing.contrast = 1.15;
-    pipeline.imageProcessing.vignetteEnabled = q.fx;
-    pipeline.imageProcessing.vignetteWeight = 1.6;
-    pipeline.sharpenEnabled = q.fx;
-    pipeline.sharpen.edgeAmount = 0.25;
-    pipeline.grainEnabled = q.fx;
-    pipeline.grain.intensity = 4;
-    pipeline.grain.animated = true;
-
+    pipeline.imageProcessing.exposure = 1.05; pipeline.imageProcessing.contrast = 1.15;
+    pipeline.imageProcessing.vignetteEnabled = q.fx; pipeline.imageProcessing.vignetteWeight = 1.6;
+    pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = 0.25;
     if (glow) { glow.dispose(); glow = null; }
-    if (q.glow) { glow = new BABYLON.GlowLayer("glow", scene, { mainTextureRatio: 0.25 }); glow.intensity = 0.6; }
-
-    if (ssao) { scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline("ssao", camera); ssao.dispose(); ssao = null; }
+    if (q.glow) { glow = new BABYLON.GlowLayer("glow", scene, { mainTextureRatio: 0.25 }); glow.intensity = 0.5; }
+    if (ssao) { ssao.dispose(); ssao = null; }
     if (q.ssao && BABYLON.SSAO2RenderingPipeline && BABYLON.SSAO2RenderingPipeline.IsSupported) {
       try {
         ssao = new BABYLON.SSAO2RenderingPipeline("ssao", scene, { ssaoRatio: 0.5, blurRatio: 0.5 }, [camera]);
         ssao.radius = 2; ssao.totalStrength = 1.1; ssao.samples = 8; ssao.maxZ = 150;
       } catch (e) { ssao = null; }
     }
-
     document.getElementById("qbtn").textContent = "Quality: " + quality;
     try { localStorage.setItem("wc_quality", quality); } catch (e) { /* ignore */ }
+    lastStream = -10;
+  }
+  function updateSun() {
+    const d = sun.direction;
+    sun.position.set(st.x - d.x * 200, st.y - d.y * 200, st.z - d.z * 200);
   }
 
-  // keep the sun shadow box around the car
-  function updateSun() {
-    if (!shadowGen) return;
-    const d = sun.direction;
-    sun.position.set(st.x - d.x * 100, -d.y * 100, st.z - d.z * 100);
+  // ---------- Streaming (chunks + buildings) ----------
+  function stream() {
+    const view = QUALITY[quality].view;
+    chunks.forEach(function (c) {
+      const d = Math.max(Math.abs(c.cx - st.x), Math.abs(c.cz - st.z)) - CH / 2;
+      const on = d < view;
+      if (c.on !== on) { c.on = on; c.meshes.forEach(function (m) { m.setEnabled(on); }); }
+    });
+    W.placements.forEach(function (p) {
+      const d = Math.hypot(p.x - st.x, p.z - st.z);
+      if (!p.inst && d < LOAD_DIST) spawnPlacement(p);
+      else if (p.inst && d > UNLOAD_DIST) despawnPlacement(p);
+    });
   }
+
+  // ---------- Minimap ----------
+  const MAP_PX = 1500, MPP = W.SIZE / MAP_PX;
+  const mapCanvas = document.createElement("canvas");
+  mapCanvas.width = mapCanvas.height = MAP_PX;
+  (function drawMap() {
+    const ctx = mapCanvas.getContext("2d");
+    const img = ctx.createImageData(MAP_PX, MAP_PX);
+    for (let py = 0; py < MAP_PX; py++) {
+      for (let px = 0; px < MAP_PX; px++) {
+        const x = -W.HALF + px * MPP, z = W.HALF - py * MPP;
+        const h = W.terrainH(x, z);
+        let r, g, b;
+        if (h < W.WATER) { r = 40; g = 90; b = 130; }
+        else if (h < W.WATER + 2.5) { r = 200; g = 185; b = 140; }
+        else if (h > 200) { r = 150; g = 145; b = 135; }
+        else { const t = Math.min(1, h / 200); r = 95 + t * 50; g = 125 + t * 15; b = 70 + t * 40; }
+        const i = (py * MAP_PX + px) * 4;
+        img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    function tp(x, z) { return [(x + W.HALF) / MPP, (W.HALF - z) / MPP]; }
+    ctx.fillStyle = "#c9c4b8";
+    const c0 = tp(-606, 606), c1 = tp(606, -606);
+    ctx.fillRect(c0[0], c0[1], c1[0] - c0[0], c1[1] - c0[1]);
+    ctx.fillStyle = "#8a877f";
+    W.towers.forEach(function (t) { const a = tp(t.x - t.w / 2, t.z + t.d / 2); ctx.fillRect(a[0], a[1], t.w / MPP, t.d / MPP); });
+    W.placements.forEach(function (p) { const a = tp(p.x - p.hw, p.z + p.hd); ctx.fillRect(a[0], a[1], p.hw * 2 / MPP, p.hd * 2 / MPP); });
+    ctx.strokeStyle = "#f4f1ea"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    W.roads.forEach(function (rd) {
+      ctx.lineWidth = rd.w / MPP + 1;
+      ctx.beginPath();
+      rd.pts.forEach(function (p, i) { const q = tp(p[0], p[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+      ctx.stroke();
+    });
+  })();
+  const mini = document.getElementById("mini");
+  const mctx = mini.getContext("2d");
+  function drawMarkerIcons(ctx, toScreen, size) {
+    markers.forEach(function (o) {
+      const p = toScreen(o.data.x, o.data.z);
+      ctx.fillStyle = save.owned[o.data.id] ? "#3a7bff" : "#2ad84a";
+      ctx.beginPath(); ctx.arc(p[0], p[1], size, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
+    });
+  }
+  function drawMini() {
+    const S = mini.width, zoom = 2.2;
+    mctx.save();
+    mctx.clearRect(0, 0, S, S);
+    mctx.translate(S / 2, S / 2);
+    mctx.rotate(st.heading);
+    mctx.scale(zoom, zoom);
+    mctx.drawImage(mapCanvas, -(st.x + W.HALF) / MPP, -(W.HALF - st.z) / MPP);
+    mctx.restore();
+    const rot = st.heading;
+    drawMarkerIcons(mctx, function (x, z) {
+      const dx = (x - st.x) / MPP * zoom, dy = -(z - st.z) / MPP * zoom;
+      const sx = dx * Math.cos(rot) - dy * Math.sin(rot), sy = dx * Math.sin(rot) + dy * Math.cos(rot);
+      const r = S / 2 - 10, d = Math.hypot(sx, sy);
+      const k = d > r ? r / d : 1;
+      return [S / 2 + sx * k, S / 2 + sy * k];
+    }, 7);
+    mctx.fillStyle = "#ffcc00"; mctx.strokeStyle = "#000"; mctx.lineWidth = 2;
+    mctx.beginPath(); mctx.moveTo(S / 2, S / 2 - 14); mctx.lineTo(S / 2 + 9, S / 2 + 10); mctx.lineTo(S / 2, S / 2 + 5); mctx.lineTo(S / 2 - 9, S / 2 + 10); mctx.closePath();
+    mctx.fill(); mctx.stroke();
+  }
+  const bigmap = document.getElementById("bigmap"), bigc = document.getElementById("bigc");
+  function openBigMap() {
+    const ctx = bigc.getContext("2d");
+    const S = bigc.width, k = S / MAP_PX;
+    ctx.drawImage(mapCanvas, 0, 0, S, S);
+    function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
+    drawMarkerIcons(ctx, ts, 10);
+    ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
+    [["CITY", 0, 0], ["PORT", 980, -830], ["PAHAAD", 150, 1320], ["SAMUNDAR", 0, -1350]].forEach(function (t) {
+      const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
+    });
+    const p = ts(st.x, st.z);
+    ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(st.heading);
+    ctx.fillStyle = "#ffcc00"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(11, 12); ctx.lineTo(0, 6); ctx.lineTo(-11, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    bigmap.style.display = "flex";
+  }
+  mini.addEventListener("click", openBigMap);
+  document.getElementById("mapclose").addEventListener("click", function () { bigmap.style.display = "none"; });
+
+  // ---------- Buy system ----------
+  const buyBox = document.getElementById("buy");
+  let nearMarker = null, shownMarker = undefined;
+  function updateMarkers(t) {
+    nearMarker = null;
+    markers.forEach(function (o) {
+      o.beam.scaling.y = 0.8 + Math.sin(t * 3) * 0.2;
+      if (Math.hypot(o.data.x - st.x, o.data.z - st.z) < 3.5 && Math.abs(st.vF) < 3) nearMarker = o;
+    });
+    if (nearMarker === shownMarker) return;
+    shownMarker = nearMarker;
+    refreshBuy();
+  }
+  function refreshBuy() {
+    if (!nearMarker) { buyBox.style.display = "none"; return; }
+    const m = nearMarker.data, own = !!save.owned[m.id];
+    document.getElementById("buyname").textContent = m.name;
+    document.getElementById("buytext").textContent = own ? "Ye ghar aapka hai ✓" : ("Keemat: 🪙 " + m.price.toLocaleString());
+    const btn = document.getElementById("buybtn");
+    btn.style.display = own ? "none" : "inline-block";
+    btn.disabled = save.gold < m.price;
+    btn.textContent = save.gold < m.price ? "Gold kam hai" : "BUY";
+    buyBox.style.display = "block";
+  }
+  document.getElementById("buybtn").addEventListener("click", function () {
+    if (!nearMarker) return;
+    const m = nearMarker.data;
+    if (save.owned[m.id] || save.gold < m.price) return;
+    save.gold -= m.price; save.owned[m.id] = true; writeSave();
+    setMarkerLook(nearMarker);
+    refreshBuy();
+    toast("Badhai ho! " + m.name + " ab aapka hai 🏠");
+  });
 
   // ---------- Controls ----------
   function hold(id, key) {
     const el = document.getElementById(id);
     const on = function (e) { e.preventDefault(); input[key] = true; el.classList.add("on"); };
     const off = function (e) { e.preventDefault(); input[key] = false; el.classList.remove("on"); };
-    el.addEventListener("pointerdown", on);
-    el.addEventListener("pointerup", off);
-    el.addEventListener("pointercancel", off);
-    el.addEventListener("pointerleave", off);
+    el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off);
+    el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
   }
-  hold("gas", "gas");
-  hold("brake", "brake");
-  hold("steerL", "left");
-  hold("steerR", "right");
-
-  const KEYS = { ArrowUp: "gas", KeyW: "gas", ArrowDown: "brake", KeyS: "brake", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
-  window.addEventListener("keydown", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = true; });
+  hold("gas", "gas"); hold("brake", "brake"); hold("steerL", "left"); hold("steerR", "right"); hold("hand", "hand");
+  const KEYS = { ArrowUp: "gas", KeyW: "gas", ArrowDown: "brake", KeyS: "brake", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "hand" };
+  window.addEventListener("keydown", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = true; if (e.code === "KeyM") openBigMap(); });
   window.addEventListener("keyup", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
-
-  document.getElementById("qbtn").addEventListener("click", function () {
-    quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length];
-    applyQuality();
-  });
-  document.getElementById("cbtn").addEventListener("click", function () {
-    camMode = (camMode + 1) % CAM_MODES.length;
-  });
+  document.getElementById("qbtn").addEventListener("click", function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); });
+  document.getElementById("cbtn").addEventListener("click", function () { camMode = (camMode + 1) % CAM_MODES.length; });
   document.getElementById("rbtn").addEventListener("click", function () {
-    st.x = 3.5; st.z = -900; st.heading = 0; st.speed = 0; st.steer = 0;
+    repairCar();
+    if (Math.hypot(st.vx, st.vz) < 2) respawn({ x: st.x, z: st.z, heading: st.heading });
+    toast("Car repair ho gayi 🔧");
   });
+  function respawn(p) {
+    st.x = p.x; st.z = p.z; st.heading = p.heading;
+    st.vx = st.vz = st.vy = 0; st.air = false;
+    st.y = W.groundH(st.x, st.z);
+  }
 
   // ---------- HUD ----------
-  const speedEl = document.getElementById("speed");
-  const infoEl = document.getElementById("info");
-  let hudTimer = 0;
+  const speedEl = document.getElementById("speed"), infoEl = document.getElementById("info");
+  const hpbar = document.getElementById("hpbar");
+  let hudT = 0;
   function updateHud(dt) {
-    hudTimer += dt;
-    if (hudTimer < 0.2) return;
-    hudTimer = 0;
-    speedEl.innerHTML = Math.round(Math.abs(st.speed) * 3.6) + " <small>km/h</small>";
-    infoEl.innerHTML = "FPS: " + Math.round(engine.getFps()) + "<br>Car: " + (usingModel ? "GLB model" : "code car");
+    hudT += dt;
+    if (hudT < 0.2) return;
+    hudT = 0;
+    speedEl.innerHTML = Math.round(Math.hypot(st.vx, st.vz) * 3.6) + " <small>km/h</small>";
+    infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · code car");
+    document.getElementById("gold").textContent = save.gold.toLocaleString();
+    document.getElementById("dia").textContent = save.dia;
+    hpbar.style.width = st.hp + "%";
+    hpbar.style.background = st.hp > 60 ? "#3c3" : (st.hp > 25 ? "#ec3" : "#e33");
+    engineSmoke.emitRate = st.hp < 60 ? (st.hp < 25 ? 60 : 25) : 0;
+    fire.emitRate = st.hp <= 10 ? 80 : 0;
   }
-
+  let toastTimer = null;
+  function toast(t) {
+    const el = document.getElementById("toast");
+    el.textContent = t; el.style.display = "block";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.style.display = "none"; }, 2600);
+  }
   function setMsg(t) { const el = document.getElementById("loadmsg"); if (el) el.textContent = t; }
 
   // ---------- Fullscreen + landscape ----------
@@ -555,7 +1070,7 @@
     const go = el.requestFullscreen ? el.requestFullscreen({ navigationUI: "hide" }) : Promise.resolve();
     Promise.resolve(go).then(function () {
       if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape");
-    }).catch(function () { /* not supported: player rotates the phone */ }).then(function () {
+    }).catch(function () { /* not supported */ }).then(function () {
       document.getElementById("start").remove();
       document.getElementById("rotate").classList.add("need");
       setTimeout(function () { engine.resize(); }, 300);
@@ -563,21 +1078,26 @@
   });
 
   // ---------- Start ----------
+  st.y = W.groundH(st.x, st.z);
   applyQuality();
-  loadModelCar().then(function () {
+  stream();
+  loadCar().then(function () {
     applyQuality();
-    scene.executeWhenReady(function () {
-      const l = document.getElementById("loading");
-      if (l) l.remove();
-    });
+    scene.executeWhenReady(function () { const l = document.getElementById("loading"); if (l) l.remove(); });
   });
 
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-    updateCar(dt);
+    clock += dt;
+    const steps = Math.ceil(dt / 0.017);
+    for (let i = 0; i < steps; i++) updateCar(dt / steps);
+    updateFalling(dt);
+    if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();
     updateCamera(dt);
+    updateMarkers(clock);
     updateHud(dt);
+    drawMini();
     scene.render();
   });
   window.addEventListener("resize", function () { engine.resize(); });

@@ -3,24 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Wolf City - Test 1</title>
+<title>Wolf City: Open World Game</title>
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
   #game { width: 100%; height: 100%; display: block; outline: none; }
-  #hud { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; color: #fff; text-shadow: 0 1px 3px #000; }
-  #speed { font-size: 28px; font-weight: 700; }
-  #speed small { font-size: 13px; font-weight: 400; }
-  #info { font-size: 12px; opacity: .85; text-align: right; line-height: 1.5; }
-  #topbtns { position: fixed; top: 52px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
-  .tb { background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
-  .pad { position: fixed; bottom: 18px; display: flex; gap: 14px; }
+  .ui { position: fixed; color: #fff; text-shadow: 0 1px 3px #000; }
+  #money { top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; font-size: 15px; font-weight: 700; background: rgba(0,0,0,.35); padding: 4px 12px; border-radius: 14px; }
+  #info { top: 8px; left: 10px; font-size: 11px; opacity: .8; line-height: 1.4; }
+  #mini { position: fixed; top: 8px; right: 8px; width: 132px; height: 132px; border-radius: 12px; border: 2px solid rgba(255,255,255,.6); background: #223; }
+  #topbtns { position: fixed; top: 148px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .tb { background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 5px 8px; font-size: 12px; }
+  #dash { bottom: 14px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #speed { font-size: 30px; font-weight: 800; }
+  #speed small { font-size: 12px; font-weight: 400; }
+  #hp { width: 120px; height: 7px; background: rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; margin: 4px auto 0; border: 1px solid rgba(255,255,255,.4); }
+  #hpbar { height: 100%; width: 100%; background: #3c3; }
+  .pad { position: fixed; bottom: 16px; display: flex; gap: 12px; align-items: flex-end; }
   #left { left: 16px; }
   #right { right: 16px; }
-  .btn { width: 76px; height: 76px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; }
+  .btn { width: 74px; height: 74px; border-radius: 50%; background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; }
+  .btn.small { width: 58px; height: 58px; font-size: 13px; font-weight: 700; }
   .btn.on { background: rgba(255,255,255,.45); }
   #gas { background: rgba(40,200,90,.3); }
   #brake { background: rgba(230,60,60,.3); }
-  #loading { position: fixed; inset: 0; background: #111; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; gap: 10px; }
+  #buy { display: none; bottom: 110px; left: 50%; transform: translateX(-50%); background: rgba(10,20,10,.85); border: 2px solid #3d3; border-radius: 14px; padding: 10px 16px; text-align: center; min-width: 220px; }
+  #buy b { font-size: 17px; display: block; margin-bottom: 4px; }
+  #buy button { margin-top: 8px; font-size: 17px; font-weight: 800; padding: 8px 30px; border-radius: 20px; border: 0; background: #2c2; color: #fff; }
+  #buy button:disabled { background: #666; }
+  #toast { top: 42px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); padding: 6px 14px; border-radius: 10px; font-size: 14px; display: none; }
+  #bigmap { display: none; position: fixed; inset: 0; background: rgba(5,10,15,.92); z-index: 4; align-items: center; justify-content: center; }
+  #bigmap canvas { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
+  #bigmap .close { position: absolute; top: 10px; right: 14px; font-size: 28px; color: #fff; }
+  #loading { position: fixed; inset: 0; background: #111; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; gap: 10px; z-index: 7; }
   #loading b { font-size: 26px; letter-spacing: 1px; }
   #start { position: fixed; inset: 0; background: rgba(0,0,0,.75); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 5; }
   #start b { font-size: 30px; letter-spacing: 2px; }
@@ -34,25 +48,29 @@
 <body>
 <canvas id="game"></canvas>
 
-<div id="hud">
-  <div id="speed">0 <small>km/h</small></div>
-  <div id="info"></div>
-</div>
+<div class="ui" id="money"><span>🪙 <span id="gold">0</span></span><span>💎 <span id="dia">0</span></span></div>
+<div class="ui" id="info"></div>
+<canvas id="mini" width="264" height="264"></canvas>
 <div id="topbtns">
   <button class="tb" id="qbtn">Quality</button>
   <button class="tb" id="cbtn">Camera</button>
-  <button class="tb" id="rbtn">Reset</button>
+  <button class="tb" id="rbtn">Repair</button>
 </div>
+<div class="ui" id="toast"></div>
+<div class="ui" id="buy"><b id="buyname"></b><span id="buytext"></span><br><button id="buybtn">BUY</button></div>
+<div class="ui" id="dash"><div id="speed">0 <small>km/h</small></div><div id="hp"><div id="hpbar"></div></div></div>
 
 <div class="pad" id="left">
   <div class="btn" id="steerL">◀</div>
   <div class="btn" id="steerR">▶</div>
 </div>
 <div class="pad" id="right">
+  <div class="btn small" id="hand">DRIFT</div>
   <div class="btn" id="brake">■</div>
   <div class="btn" id="gas">▲</div>
 </div>
 
+<div id="bigmap"><canvas id="bigc" width="1000" height="1000"></canvas><div class="close" id="mapclose">✕</div></div>
 <div id="start"><b>WOLF CITY</b><button id="playbtn">▶ PLAY</button><span>Phone ko tircha (landscape) kijiye</span></div>
 <div id="rotate"><div>⟳</div>Phone ko tircha (landscape) kijiye</div>
 <div id="loading"><b>WOLF CITY</b><span id="loadmsg">Loading...</span></div>
@@ -60,6 +78,7 @@
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
 <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+<script src="src/world.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

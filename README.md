@@ -2,9 +2,17 @@
 
 By Wolf Studio. Built with Babylon.js, runs in the phone browser.
 
-## Test 1
-One road, one car, driving camera.
+Play: https://puspendergmail-hub.github.io/wolf-city/
 
-- Controls: left/right buttons (steer), green (gas), red (brake / reverse).
-- Top right: Quality (low / medium / high), Camera (3 views), Reset.
-- Put a car at `models/car.glb` to test a real model. Add `?rot=180` to the link if it faces backwards.
+## Map v2
+- 3 km x 3 km world: city, mountains (north), sea (south), port (south-east), countryside.
+- Mountain road up to hilltop houses. Green circles = houses for sale (Gold).
+- Buildings can't be driven through. Street lamps break. Trees stop the car.
+- Car takes damage: dents, smoke, fire. Repair button fixes it.
+- DRIFT button = handbrake. Tap the minimap for the big map.
+
+## Files
+- `src/world.js` – map data (height, roads, buildings, colliders)
+- `src/main.js` – graphics, car, controls, minimap, buying
+- `models/city/` – building models (textures shrunk to 1024 px)
+- `models/car.glb` – test car (real brand: replace before publishing)
