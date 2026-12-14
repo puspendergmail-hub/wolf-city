@@ -86,9 +86,9 @@ function wcShowErr(t) {
 window.addEventListener("error", function (e) { wcShowErr(e.message + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")"); });
 window.addEventListener("unhandledrejection", function (e) { var r = e.reason; wcShowErr((r && (r.stack || r.message)) || String(r)); });
 </script>
-<script src="https://cdn.babylonjs.com/babylon.js"></script>
-<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
-<script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.babylonjs.com/babylon.js"></script>
+<script crossorigin="anonymous" src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
 <script src="src/world.js"></script>
 <script src="src/main.js"></script>
 </body>
