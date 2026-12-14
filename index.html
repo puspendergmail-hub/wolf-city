@@ -12,7 +12,7 @@
   #money { top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; font-size: 15px; font-weight: 700; background: rgba(0,0,0,.35); padding: 4px 12px; border-radius: 14px; }
   #info { top: 8px; left: 10px; font-size: 11px; opacity: .8; line-height: 1.4; }
   #mini { position: fixed; top: 8px; right: 8px; width: 132px; height: 132px; border-radius: 12px; border: 2px solid rgba(255,255,255,.6); background: #223; }
-  #topbtns { position: fixed; top: 148px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
+  #topbtns { position: fixed; top: 176px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
   .tb { background: rgba(0,0,0,.45); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 5px 8px; font-size: 12px; }
   #dash { bottom: 14px; left: 50%; transform: translateX(-50%); text-align: center; }
   #speed { font-size: 30px; font-weight: 800; }
@@ -84,6 +84,8 @@
   .bar { height: 6px; background: #333; border-radius: 3px; overflow: hidden; margin-top: 3px; } .bar i { display: block; height: 100%; background: #ffd24a; }
   .swatch { display: inline-block; width: 30px; height: 30px; border-radius: 50%; margin: 3px; border: 2px solid #555; }
   .swatch.on { border-color: #fff; }
+  #stars { top: 146px; right: 10px; font-size: 20px; color: #ffd24a; letter-spacing: 1px; }
+  #stars.flash { animation: fl .5s infinite; } @keyframes fl { 50% { opacity: .3; } }
   #zone { top: 86px; left: 50%; transform: translateX(-50%); font-size: 13px; background: rgba(0,60,20,.6); padding: 3px 10px; border-radius: 8px; display: none; }
   #dronepad { display: none; position: fixed; right: 16px; bottom: 16px; gap: 10px; }
   .chap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -157,6 +159,7 @@
 <div id="wheel"></div>
 <div id="intro"><div class="bars"></div><div class="t1" id="it1">WOLF STUDIO PRESENTS</div><div class="t2" id="it2">WOLF CITY</div><div class="skip">Tap karke skip karein ▶</div></div>
 <div class="ui" id="zone">🛡 Safe zone</div>
+<div class="ui" id="stars"></div>
 <div class="pad" id="dronepad"><div class="btn small" id="dup">⬆</div><div class="btn small" id="ddown">⬇</div><div class="btn small" id="dexit">EXIT</div></div>
 <div class="panel" id="story"><button class="close" data-close="story">✕</button><h3>🎬 Story · Chapter 1: Naya Shehar</h3><div class="chap" id="storybody"></div></div>
 <div class="panel" id="menuinfo"><button class="close" data-close="menuinfo">✕</button><h3 id="minfoT"></h3><div id="minfoB"></div></div>

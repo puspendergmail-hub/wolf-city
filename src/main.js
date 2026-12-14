@@ -1095,7 +1095,7 @@
   ownedMat.emissiveColor = new BABYLON.Color3(0.15, 0.45, 1);
   ownedMat.alpha = 0.55;
   function glowMat(name, c) { const m = pbr(name, c, 0.5); m.emissiveColor = c.scale(0.9); m.alpha = 0.55; return m; }
-  const kindMat = { carshop: glowMat("mkCar", new BABYLON.Color3(1, 0.75, 0.2)), garage: glowMat("mkGar", new BABYLON.Color3(0.2, 0.6, 1)), gunshop: glowMat("mkGun", new BABYLON.Color3(1, 0.2, 0.15)), delivery: glowMat("mkDel", new BABYLON.Color3(1, 0.8, 0.1)), taxi: glowMat("mkTaxi", new BABYLON.Color3(1, 0.85, 0.1)), job: glowMat("mkJob", new BABYLON.Color3(1, 0.85, 0.1)) };
+  const kindMat = { clothes: glowMat("mkClo", new BABYLON.Color3(0.9, 0.3, 0.9)), carshop: glowMat("mkCar", new BABYLON.Color3(1, 0.75, 0.2)), garage: glowMat("mkGar", new BABYLON.Color3(0.2, 0.6, 1)), gunshop: glowMat("mkGun", new BABYLON.Color3(1, 0.2, 0.15)), delivery: glowMat("mkDel", new BABYLON.Color3(1, 0.8, 0.1)), taxi: glowMat("mkTaxi", new BABYLON.Color3(1, 0.85, 0.1)), job: glowMat("mkJob", new BABYLON.Color3(1, 0.85, 0.1)) };
   function makeMarker(x, y, z, kind) {
     const ring = BABYLON.MeshBuilder.CreateTorus("ring", { diameter: 4, thickness: 0.25, tessellation: 32 }, scene);
     const disc = BABYLON.MeshBuilder.CreateCylinder("disc", { diameter: 4, height: 0.05, tessellation: 32 }, scene);
@@ -1755,7 +1755,7 @@
   function drawMarkerIcons(ctx, toScreen, size) {
     markers.forEach(function (o) {
       const p = toScreen(o.data.x, o.data.z);
-      ctx.fillStyle = o.data.kind === "garage" ? "#3399ff" : o.data.kind === "carshop" ? "#ffb020" : o.data.kind === "gunshop" ? "#ff4030" : (o.data.kind === "house" ? (save.owned[o.data.id] ? "#3a7bff" : "#2ad84a") : "#ffd400");
+      ctx.fillStyle = o.data.kind === "clothes" ? "#e040e0" : o.data.kind === "garage" ? "#3399ff" : o.data.kind === "carshop" ? "#ffb020" : o.data.kind === "gunshop" ? "#ff4030" : (o.data.kind === "house" ? (save.owned[o.data.id] ? "#3a7bff" : "#2ad84a") : "#ffd400");
       ctx.beginPath(); ctx.arc(p[0], p[1], size, 0, 6.283); ctx.fill();
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
     });
@@ -1841,6 +1841,9 @@
     } else if (m.kind === "gunshop") {
       txt.textContent = "Guns aur goliyan yahan milti hain";
       btn.textContent = "SHOP";
+    } else if (m.kind === "clothes") {
+      txt.textContent = "Naye kapde, ladka ya ladki look";
+      btn.textContent = "KAPDE";
     } else if (m.kind === "carshop") {
       txt.textContent = "Nayi cars khareedo";
       btn.textContent = "CARS";
@@ -1865,6 +1868,8 @@
       toast("Badhai ho! " + m.name + " ab aapka hai 🏠");
     } else if (m.kind === "gunshop") {
       openShop();
+    } else if (m.kind === "clothes") {
+      openWardrobe();
     } else if (m.kind === "carshop") {
       openCarShop();
     } else if (m.kind === "garage") {
@@ -2192,6 +2197,7 @@
     nextShot = clock + w.rate;
     gunSound(weapon);
     scarePeds(pl.x, pl.z);
+    if (!wanted && peds.some(function (q) { return Math.hypot(q.x - pl.x, q.z - pl.z) < 40; })) addWanted(1, "goli chalayi");
     limbs.flash.isVisible = true;
     setTimeout(function () { limbs.flash.isVisible = false; }, 50);
     camShake = Math.max(camShake, weapon === "shotgun" ? 0.35 : 0.12);
@@ -2243,7 +2249,14 @@
         const t = traffic[k];
         if (Math.abs(p.x - t.x) < 2.4 && Math.abs(p.z - t.z) < 2.4 && p.y < 1.6) {
           const tf = Math.sin(t.h), tc = Math.cos(t.h), ex = p.x - t.x, ez = p.z - t.z;
-          if (Math.abs(ex * tf + ez * tc) < 2.2 && Math.abs(ex * tc - ez * tf) < 0.95) { t.hp -= dmg; t.hit = 3; return p.clone(); }
+          if (Math.abs(ex * tf + ez * tc) < 2.2 && Math.abs(ex * tc - ez * tf) < 0.95) { t.hp -= dmg; t.hit = 3; if (t.hp < 50 && t.hp + dmg >= 50) addWanted(1, "gaadi todi"); return p.clone(); }
+        }
+      }
+      for (let k = 0; k < cops.length; k++) {
+        const c = cops[k];
+        if (Math.abs(p.x - c.x) < 2.4 && Math.abs(p.z - c.z) < 2.4 && p.y < 1.7) {
+          c.hp -= dmg; if (wanted < 3) addWanted(3 - wanted, "police par goli"); else if (c.hp <= 0 && c.hp + dmg > 0) addWanted(1, "police car tabaah");
+          return p.clone();
         }
       }
       // own car
@@ -2516,6 +2529,19 @@
     src.connect(hp); hp.connect(g); g.connect(audio.master);
     src.start(); src.stop(ctx.currentTime + 0.4);
   }
+  let siren = null;
+  function updateSiren() {
+    if (!audio) return;
+    const near = wanted && cops.some(function (c) { return Math.hypot(c.x - me().x, c.z - me().z) < 150; });
+    if (near && !siren) {
+      const o = audio.ctx.createOscillator(); o.type = "triangle";
+      const g = audio.ctx.createGain(); g.gain.value = 0.05;
+      o.connect(g); g.connect(audio.master); o.start();
+      siren = { o: o, g: g };
+    }
+    if (!near && siren) { siren.o.stop(); siren = null; }
+    if (siren) siren.o.frequency.setTargetAtTime(Math.floor(clock * 1.6) % 2 ? 950 : 650, audio.ctx.currentTime, 0.02);
+  }
   function splash() {
     crashSound(0.6);
   }
@@ -2534,6 +2560,7 @@
     });
   }
   function showMenu() {
+    clearWanted();
     inMenu = true;
     startEl.style.display = "block";
     document.getElementById("mmoney").textContent = "🪙 " + save.gold.toLocaleString() + "   💎 " + save.dia;
@@ -2954,6 +2981,7 @@
   }
   function updateTraffic(dt) {
     traffic.forEach(function (t) {
+      if (t.path) { updatePathCar(t, dt); return; }
       if (t.hit > 0) { t.hit -= dt; t.v *= Math.exp(-dt * 3); }
       if (!t.wps.length) planTraffic(t);
       const w = t.wps[0];
@@ -3055,12 +3083,167 @@
         const sp2 = Math.hypot(st.vx, st.vz);
         if (sp2 > 3 && Math.hypot(p.x - st.x, p.z - st.z) < 2) {
           p.down = 8; p.vx = st.vx * 0.5; p.vz = st.vz * 0.5; p.vy = 3; p.y = 0.15;
+          addWanted(1, "logon ko maara");
           st.vx *= 0.92; st.vz *= 0.92; crashSound(0.3);
         }
       }
     });
   }
   function scarePeds(x, z) { peds.forEach(function (p) { if (Math.hypot(p.x - x, p.z - z) < 60) p.flee = 6; }); }
+
+  // ---------- Highway + mountain traffic (follow the road path, no traffic lights) ----------
+  (function () {
+    const ring = W.roads.find(function (r) { return r.highway; });
+    const mtn = W.roads.find(function (r) { return r.linear; });
+    function pathCar(rd, s0, dir, lane, tplIndex) {
+      const L = [0];
+      for (let i = 1; i < rd.pts.length; i++) L.push(L[i - 1] + Math.hypot(rd.pts[i][0] - rd.pts[i - 1][0], rd.pts[i][1] - rd.pts[i - 1][1]));
+      const inst = traffic[tplIndex % traffic.length].m.sourceMesh.createInstance("hwy" + traffic.length);
+      const t = { m: inst, x: 0, z: 0, h: 0, v: 14, hp: 100, hit: 0, path: rd, L: L, s: s0, dir: dir, lane: lane, loop: !!rd.highway, wps: [] };
+      traffic.push(t);
+    }
+    for (let i = 0; i < 6; i++) pathCar(ring, i * 700, i % 2 ? 1 : -1, 5.5, i);
+    pathCar(mtn, 200, 1, 2.8, 2); pathCar(mtn, 1600, -1, 2.8, 5);
+  })();
+  function updatePathCar(t, dt) {
+    if (t.hit > 0) { t.hit -= dt; t.v *= Math.exp(-dt * 3); }
+    let target = t.hp <= 0 ? 0 : (t.loop ? 20 : 12);
+    const fx = Math.sin(t.h), fz = Math.cos(t.h);
+    const ox = st.x - t.x, oz = st.z - t.z, ahead = ox * fx + oz * fz, side = Math.abs(ox * fz - oz * fx);
+    if (ahead > 0 && ahead < 16 && side < 2.4) target = Math.min(target, Math.max(0, (ahead - 7)));
+    t.v += Math.max(-12 * dt, Math.min(4 * dt, target - t.v));
+    const total = t.L[t.L.length - 1];
+    t.s += t.dir * t.v * dt;
+    if (t.loop) t.s = ((t.s % total) + total) % total;
+    else if (t.s > total - 5 || t.s < 5) { t.dir = -t.dir; t.s = Math.max(5, Math.min(total - 5, t.s)); }
+    let lo = 0, hi = t.L.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t.L[mid] <= t.s) lo = mid; else hi = mid; }
+    const a = t.path.pts[lo], b = t.path.pts[hi], f = (t.s - t.L[lo]) / Math.max(0.01, t.L[hi] - t.L[lo]);
+    let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    if (t.dir < 0) { dx = -dx; dz = -dz; }
+    const rx = dz, rz = -dx;  // right side
+    t.x = a[0] + (b[0] - a[0]) * f + rx * t.lane; t.z = a[1] + (b[1] - a[1]) * f + rz * t.lane;
+    t.h = Math.atan2(dx, dz);
+    const y = t.path.h[lo] + (t.path.h[hi] - t.path.h[lo]) * f;
+    t.m.position.set(t.x, y + 0.1, t.z); t.m.rotation.y = t.h;
+  }
+
+  // ---------- Police and wanted level ----------
+  let wanted = 0, wantedCool = 0, bustedT = 0;
+  const cops = [];
+  const starsEl = document.getElementById("stars");
+  const copTpl = (function () {
+    const white = pbr("copW", new BABYLON.Color3(0.92, 0.92, 0.92), 0.3, 0.5);
+    const black = pbr("copB", new BABYLON.Color3(0.05, 0.05, 0.06), 0.3, 0.5);
+    const glassC = pbr("copG", new BABYLON.Color3(0.05, 0.07, 0.09), 0.08, 0.6);
+    const tyre = pbr("copT", new BABYLON.Color3(0.03, 0.03, 0.03), 0.9);
+    const parts = [];
+    const body = BABYLON.MeshBuilder.CreateBox("cb", { width: 1.85, height: 0.62, depth: 4.6 }, scene); body.position.y = 0.62; body.material = black; parts.push(body);
+    const doors = BABYLON.MeshBuilder.CreateBox("cd", { width: 1.87, height: 0.5, depth: 2.2 }, scene); doors.position.set(0, 0.66, -0.1); doors.material = white; parts.push(doors);
+    const cab = BABYLON.MeshBuilder.CreateCylinder("cc", { diameterTop: 1.55, diameterBottom: 2.35, height: 0.58, tessellation: 4 }, scene);
+    cab.rotation.y = Math.PI / 4; cab.scaling.set(0.95, 1, 1.3); cab.position.set(0, 1.22, -0.25); cab.material = glassC; parts.push(cab);
+    const roof = BABYLON.MeshBuilder.CreateBox("cr", { width: 1.42, height: 0.06, depth: 1.55 }, scene); roof.position.set(0, 1.52, -0.25); roof.material = white; parts.push(roof);
+    [[-0.84, 1.4], [0.84, 1.4], [-0.84, -1.45], [0.84, -1.45]].forEach(function (w) {
+      const t = BABYLON.MeshBuilder.CreateCylinder("cw", { diameter: 0.7, height: 0.27, tessellation: 14 }, scene); t.rotation.z = Math.PI / 2; t.position.set(w[0], 0.35, w[1]); t.material = tyre; parts.push(t);
+    });
+    const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); m.isVisible = false;
+    return m;
+  })();
+  const sirenR = pbr("sirR", new BABYLON.Color3(1, 0, 0), 0.3), sirenB = pbr("sirB", new BABYLON.Color3(0, 0.2, 1), 0.3);
+  function addCop() {
+    const p = me();
+    // appear on a street behind the player, out of sight
+    const ang = (mode === "foot" ? footYaw : st.heading) + Math.PI + (Math.random() - 0.5);
+    let x = p.x + Math.sin(ang) * 140, z = p.z + Math.cos(ang) * 140;
+    const L = W.cityLines;
+    if (Math.abs(x) < W.CITY_R && Math.abs(z) < W.CITY_R) { x = L.reduce(function (a, b) { return Math.abs(b - x) < Math.abs(a - x) ? b : a; }); }
+    const inst = copTpl.createInstance("cop" + cops.length);
+    const r = BABYLON.MeshBuilder.CreateBox("sr", { width: 0.45, height: 0.15, depth: 0.3 }, scene); r.material = sirenR; r.parent = inst; r.position.set(-0.3, 1.62, -0.25);
+    const b = BABYLON.MeshBuilder.CreateBox("sb", { width: 0.45, height: 0.15, depth: 0.3 }, scene); b.material = sirenB; b.parent = inst; b.position.set(0.3, 1.62, -0.25);
+    cops.push({ m: inst, x: x, z: z, h: Math.atan2(p.x - x, p.z - z), v: 0, hp: 100, stuck: 0, lights: [r, b] });
+  }
+  function addWanted(n, why) {
+    if (inMenu || mission) return;
+    const before = wanted;
+    wanted = Math.min(5, wanted + n);
+    wantedCool = 0;
+    if (wanted > before) toast("🚨 Police! " + "★".repeat(wanted) + (why ? " (" + why + ")" : ""));
+  }
+  function clearWanted() {
+    wanted = 0;
+    cops.forEach(function (c) { c.m.dispose(); });
+    cops.length = 0;
+  }
+  function updatePolice(dt) {
+    starsEl.textContent = wanted ? "★".repeat(wanted) + "☆".repeat(5 - wanted) : "";
+    starsEl.className = "ui" + (wanted && cops.some(function (c) { return Math.hypot(c.x - me().x, c.z - me().z) < 120; }) ? " flash" : "");
+    if (!wanted) return;
+    const want = Math.min(4, wanted);
+    if (cops.length < want && Math.random() < dt) addCop();
+    const p = me();
+    let nearest = 1e9;
+    const flash = Math.floor(clock * 6) % 2;
+    cops.forEach(function (c) {
+      c.lights[0].material.emissiveColor = flash ? new BABYLON.Color3(1, 0, 0) : new BABYLON.Color3(0.15, 0, 0);
+      c.lights[1].material.emissiveColor = flash ? new BABYLON.Color3(0, 0.05, 0.15) : new BABYLON.Color3(0, 0.3, 1);
+      const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz);
+      nearest = Math.min(nearest, d);
+      if (c.hp <= 0) { c.v *= Math.exp(-dt * 2); }
+      else {
+        // pursuit: aim a bit ahead of the player
+        const lead = mode === "car" ? Math.min(1.5, d / 30) : 0;
+        const tx = p.x + (mode === "car" ? st.vx * lead : 0), tz = p.z + (mode === "car" ? st.vz * lead : 0);
+        const want2 = Math.atan2(tx - c.x, tz - c.z);
+        let dh = ((want2 - c.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+        c.h += dh * Math.min(1, dt * 2.6);
+        const top = MAX_SPEED * (0.75 + wanted * 0.06);
+        const tgt = d < 7 ? Math.max(0, d - 4) : top;
+        c.v += Math.max(-15 * dt, Math.min(9 * dt, tgt - c.v));
+      }
+      c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt;
+      // buildings push police cars out; if stuck, they jump back onto the road behind you
+      W.nearColliders(c.x, c.z, near2);
+      near2.forEach(function (o) {
+        if (o.broken) return;
+        if (o.hw !== undefined) {
+          const qx = Math.max(o.x - o.hw, Math.min(o.x + o.hw, c.x)), qz = Math.max(o.z - o.hd, Math.min(o.z + o.hd, c.z));
+          const ex = c.x - qx, ez = c.z - qz, ed = Math.hypot(ex, ez);
+          if (ed < 1.4 && ed > 1e-3) { c.x += ex / ed * (1.4 - ed); c.z += ez / ed * (1.4 - ed); c.v *= 0.7; }
+        } else if (o.kind === "prop" && c.v > 3) knock(o, Math.sin(c.h) * c.v, Math.cos(c.h) * c.v, c.v);
+        else if (o.kind === "lamp" && c.v > 3) breakLamp(o, Math.sin(c.h), Math.cos(c.h));
+      });
+      if (c.v < 2 && d > 25 && c.hp > 0) { c.stuck += dt; if (c.stuck > 3) { c.m.dispose(); c.dead = true; } } else c.stuck = 0;
+      // ram the player's car
+      if (mode === "car" && d < 3.2) {
+        const nx = dx / (d || 1), nz = dz / (d || 1);
+        st.x += nx * (3.2 - d) * 0.5; st.z += nz * (3.2 - d) * 0.5;
+        c.x -= nx * (3.2 - d) * 0.5; c.z -= nz * (3.2 - d) * 0.5;
+        const rel = c.v - (st.vx * Math.sin(c.h) + st.vz * Math.cos(c.h));
+        if (rel > 5) { hit(rel * 0.5, new BABYLON.Vector3(nx, 0, nz), new BABYLON.Vector3(st.x - nx * 2, st.y + 0.7, st.z - nz * 2)); c.v *= 0.5; }
+      }
+      c.m.position.set(c.x, W.groundH(c.x, c.z) + 0.04, c.z); c.m.rotation.y = c.h;
+    });
+    for (let i = cops.length - 1; i >= 0; i--) if (cops[i].dead) cops.splice(i, 1);
+    // busted: slow and surrounded
+    const slow = mode === "foot" ? true : Math.hypot(st.vx, st.vz) < 2;
+    if (nearest < 6 && slow) bustedT += dt; else bustedT = Math.max(0, bustedT - dt);
+    if (bustedT > 3.5) {
+      bustedT = 0;
+      const fine = Math.round(save.gold * 0.1);
+      save.gold -= fine; writeSave();
+      clearWanted();
+      const fade = document.getElementById("fade"); fade.textContent = "🚔 BUSTED! Jurmana: 🪙" + fine; fade.style.opacity = 1;
+      setTimeout(function () {
+        if (mode === "foot") setMode("car");
+        repairCar(); respawn({ x: W.policeHQ.x, z: W.policeHQ.z, heading: 0 });
+        setTimeout(function () { fade.style.opacity = 0; }, 1200);
+      }, 900);
+      return;
+    }
+    // escape: stay far from police for a while
+    if (nearest > 220) { wantedCool += dt; if (wantedCool > 14) { wanted--; wantedCool = 0; toast(wanted ? "Police door hai... " + "★".repeat(wanted) : "😎 Aap bach gaye!"); if (!wanted) clearWanted(); } }
+    else wantedCool = 0;
+  }
 
   // ---------- Story missions ----------
   const MISSIONS = [
@@ -3222,7 +3405,7 @@
       toast("Game smooth chalane ke liye quality: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     clock += dt;
@@ -3241,6 +3424,8 @@
     updateTraffic(dt);
     if (mode === "car" && !inMenu) collideTraffic();
     updatePeds(dt);
+    updatePolice(dt);
+    updateSiren();
     updateSound();
     if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();

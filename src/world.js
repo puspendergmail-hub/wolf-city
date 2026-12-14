@@ -579,6 +579,10 @@
   W.markers.push({ id: "carshop", x: W.showroom.x - 6, z: W.showroom.z, y: 0.2, kind: "carshop", name: "Wolf Motors - Car Shop" });
   W.markers.push({ id: "garage", x: W.showroom.x + W.showroom.w / 2 + 10, z: W.showroom.z + W.showroom.d / 2 + 8, y: 0.2, kind: "garage", name: "Garage & Wolf Customs" });
 
+  // clothes shop inside the mall entrance, police station spot for "busted"
+  W.markers.push({ id: "clothes", x: W.mall.x + 30, z: W.mall.z - W.mall.d / 2 - 6, y: 0.2, kind: "clothes", name: "WOLF STYLE - Kapde" });
+  W.policeHQ = (function () { const p = W.placements.find(function (q) { return q.model === "police"; }); return p ? { x: p.x, z: p.z - p.hd - 10 } : { x: 0, z: 0 }; })();
+
   // ---------- Gas stations (beside the highways) ----------
   W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }];
   W.gas.forEach(function (g) {
