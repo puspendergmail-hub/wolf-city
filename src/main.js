@@ -300,16 +300,31 @@
       root.parent = holder;
       holder.rotation.y = MODEL_ROT;
       holder.computeWorldMatrix(true);
-      // Fit the model to about 4.5 m long, centred, standing on the ground
-      const bb = root.getHierarchyBoundingVectors(true);
-      const size = bb.max.subtract(bb.min);
-      const len = Math.max(size.x, size.z) || 1;
-      const s = 4.5 / len;
-      holder.scaling.setAll(s);
-      holder.computeWorldMatrix(true);
-      const bb2 = root.getHierarchyBoundingVectors(true);
-      const center = bb2.min.add(bb2.max).scale(0.5);
-      holder.position.set(-center.x, -bb2.min.y, -center.z);
+      // Fit the model to about 4.7 m long, centred, standing on the ground
+      function fit() {
+        holder.position.setAll(0);
+        holder.scaling.setAll(1);
+        holder.computeWorldMatrix(true);
+        const bb = root.getHierarchyBoundingVectors(true);
+        const size = bb.max.subtract(bb.min);
+        const len = Math.max(size.x, size.z) || 1;
+        holder.scaling.setAll(4.7 / len);
+        holder.computeWorldMatrix(true);
+        const bb2 = root.getHierarchyBoundingVectors(true);
+        const center = bb2.min.add(bb2.max).scale(0.5);
+        holder.position.set(-center.x, -bb2.min.y, -center.z);
+        holder.computeWorldMatrix(true);
+      }
+      fit();
+      // Make the car face forward (+z): look for the front bumper / bonnet
+      if (!params.get("rot")) {
+        const front = res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
+        if (front) {
+          const all = root.getHierarchyBoundingVectors(true);
+          const c = front.getBoundingInfo().boundingBox.centerWorld;
+          if (c.z < (all.min.z + all.max.z) / 2) { holder.rotation.y += Math.PI; fit(); }
+        }
+      }
       holder.parent = carBody;
       res.meshes.forEach(function (m) {
         if (m.getTotalVertices && m.getTotalVertices() > 0) {
@@ -318,12 +333,35 @@
         }
       });
       codeCarParts.forEach(function (m) { m.setEnabled(false); });
+      // Use the model's own wheels if it has separate wheel parts
+      car.computeWorldMatrix(true);
+      carBody.computeWorldMatrix(true);
+      holder.computeWorldMatrix(true);
+      root.getHierarchyBoundingVectors(true);
+      const inv = carBody.getWorldMatrix().clone().invert();
+      const wheelNodes = res.transformNodes.filter(function (n) { return /^(roda|wheel)(\.\d+|_[lr][fr])?$/i.test(n.name); });
+      wheelNodes.forEach(function (n) {
+        const bb = n.getHierarchyBoundingVectors(true);
+        if (!isFinite(bb.min.x)) return;
+        const cw = bb.min.add(bb.max).scale(0.5);
+        const cl = BABYLON.Vector3.TransformCoordinates(cw, inv);
+        const pivot = new BABYLON.TransformNode("mwPivot", scene);
+        pivot.parent = carBody;
+        pivot.position.copyFrom(cl);
+        const spin = new BABYLON.TransformNode("mwSpin", scene);
+        spin.parent = pivot;
+        pivot.computeWorldMatrix(true);
+        spin.computeWorldMatrix(true);
+        n.setParent(spin);
+        modelWheels.push({ pivot: pivot, spin: spin, front: cl.z > 0, r: Math.max(0.2, (bb.max.y - bb.min.y) / 2) });
+      });
       if (!MODEL_WHEELS) wheels.forEach(function (w) { w.meshes.forEach(function (m) { m.setEnabled(false); }); });
       usingModel = true;
       return true;
     }).catch(function () { return false; });
   }
   let usingModel = false;
+  const modelWheels = [];
 
   // ---------- Driving (simple arcade physics for test 1) ----------
   const input = { gas: false, brake: false, left: false, right: false };
@@ -375,6 +413,10 @@
     const spinStep = st.speed * dt / WHEEL_R;
     wheels.forEach(function (w) {
       w.spin.rotation.x += spinStep;
+      if (w.front) w.pivot.rotation.y = st.steer;
+    });
+    modelWheels.forEach(function (w) {
+      w.spin.rotation.x += st.speed * dt / w.r;
       if (w.front) w.pivot.rotation.y = st.steer;
     });
   }
