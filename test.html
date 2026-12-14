@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><body><pre id="o">testing...</pre><script>
+const ids=["asphalt_02","aerial_grass_rock","concrete_pavement_02","coast_sand_01","rock_06","forest_ground_04"];
+const o=document.getElementById("o");o.textContent="";
+ids.forEach(id=>{const u="https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/"+id+"/"+id+"_diff_1k.jpg";
+fetch(u,{mode:"cors"}).then(r=>r.blob().then(b=>{o.textContent+=id+" OK "+r.status+" "+b.size+"\n"})).catch(e=>{o.textContent+=id+" FAIL "+e+"\n"})});
+</script></body></html>
