@@ -75,6 +75,12 @@
 <div id="rotate"><div>⟳</div>Phone ko tircha (landscape) kijiye</div>
 <div id="loading"><b>WOLF CITY</b><span id="loadmsg">Loading...</span></div>
 
+<script>
+window.addEventListener("error", function (e) {
+  var el = document.getElementById("loadmsg");
+  if (el) el.textContent = "Error: " + e.message + " (" + (e.filename || "").split("/").pop() + ":" + e.lineno + ")";
+});
+</script>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
 <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
