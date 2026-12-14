@@ -6,6 +6,7 @@
 <title>Wolf City: Open World Game</title>
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #wrap { position: fixed; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 0; overflow: hidden; }
   #game { width: 100%; height: 100%; display: block; outline: none; }
   .ui { position: fixed; color: #fff; text-shadow: 0 1px 3px #000; }
   #money { top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; font-size: 15px; font-weight: 700; background: rgba(0,0,0,.35); padding: 4px 12px; border-radius: 14px; }
@@ -40,12 +41,10 @@
   #start b { font-size: 30px; letter-spacing: 2px; }
   #start button { font-size: 20px; padding: 14px 34px; border-radius: 30px; border: 0; background: #e8a400; color: #111; font-weight: 700; }
   #start span { font-size: 13px; opacity: .8; }
-  #rotate { display: none; position: fixed; inset: 0; background: #111; color: #fff; z-index: 6; align-items: center; justify-content: center; flex-direction: column; gap: 10px; font-size: 18px; text-align: center; }
-  #rotate div { font-size: 50px; }
-  @media (orientation: portrait) { #rotate.need { display: flex; } }
 </style>
 </head>
 <body>
+<div id="wrap">
 <canvas id="game"></canvas>
 
 <div class="ui" id="money"><span>🪙 <span id="gold">0</span></span><span>💎 <span id="dia">0</span></span></div>
@@ -71,11 +70,25 @@
 </div>
 
 <div id="bigmap"><canvas id="bigc" width="1000" height="1000"></canvas><div class="close" id="mapclose">✕</div></div>
-<div id="start"><b>WOLF CITY</b><button id="playbtn">▶ PLAY</button><span>Phone ko tircha (landscape) kijiye</span></div>
-<div id="rotate"><div>⟳</div>Phone ko tircha (landscape) kijiye</div>
+<div id="start"><b>WOLF CITY</b><button id="playbtn">▶ PLAY</button><span>Landscape (16:9) game</span></div>
 <div id="loading"><b>WOLF CITY</b><span id="loadmsg">Loading...</span></div>
 
+</div>
 <script>
+// Always landscape: if the phone is held upright, turn the whole game 90 degrees.
+function wcLayout() {
+  var w = window.innerWidth, h = window.innerHeight, el = document.getElementById("wrap");
+  if (h > w) {
+    el.style.width = h + "px"; el.style.height = w + "px";
+    el.style.left = w + "px"; el.style.transform = "rotate(90deg)";
+  } else {
+    el.style.width = w + "px"; el.style.height = h + "px";
+    el.style.left = "0px"; el.style.transform = "none";
+  }
+}
+wcLayout();
+window.addEventListener("resize", wcLayout);
+window.addEventListener("orientationchange", function () { setTimeout(wcLayout, 200); });
 function wcShowErr(t) {
   var el = document.getElementById("loadmsg");
   if (el) el.textContent = "Error: " + t;

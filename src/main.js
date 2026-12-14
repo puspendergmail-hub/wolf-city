@@ -1105,8 +1105,7 @@
       if (screen.orientation && screen.orientation.lock) return screen.orientation.lock("landscape");
     }).catch(function () { /* not supported */ }).then(function () {
       document.getElementById("start").remove();
-      document.getElementById("rotate").classList.add("need");
-      setTimeout(function () { engine.resize(); }, 300);
+      setTimeout(function () { if (window.wcLayout) window.wcLayout(); engine.resize(); }, 300);
     });
   });
 
