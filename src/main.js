@@ -10,8 +10,9 @@
   function stage(msg) {
     setMsg(msg);
     stageN++;
-    const f = document.getElementById("lfill"); if (f) f.style.width = Math.min(95, stageN / 22 * 100) + "%";
-    const tp = document.getElementById("ltip"); if (tp && stageN % 4 === 0) tp.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+    const pc = Math.min(95, Math.round(stageN / 22 * 100));
+    const f = document.getElementById("lfill"); if (f) f.style.width = pc + "%";
+    const lp = document.getElementById("lpct"); if (lp) lp.textContent = pc + "%";
     return new Promise(function (r) { setTimeout(r, 30); });
   }
   await stage("Engine start...");
@@ -33,7 +34,7 @@
   const QNAMES = ["low", "medium", "high", "ultra"];
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
-  if (!QUALITY[quality]) quality = "medium";
+  if (!QUALITY[quality]) quality = "high";
 
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
@@ -2547,7 +2548,7 @@
   }
 
   // ---------- Fullscreen + landscape ----------
-  // ---------- Main menu (garage scene), story, settings ----------
+  // ---------- Lobby (garage scene) ----------
   let inMenu = true;
   const startEl = document.getElementById("start");
   function goFull() {
@@ -2559,49 +2560,97 @@
       setTimeout(function () { if (window.wcLayout) window.wcLayout(); engine.resize(); }, 300);
     });
   }
+  function updateMoneyUI() {
+    ["mgold", "cgold"].forEach(function (id) { const e = document.getElementById(id); if (e) e.textContent = save.gold.toLocaleString(); });
+    ["mdia", "cdia"].forEach(function (id) { const e = document.getElementById(id); if (e) e.textContent = save.dia; });
+    const lvl = 1 + Math.floor((save.xp || 0) / 500);
+    document.getElementById("lvl").textContent = lvl;
+    document.getElementById("seasonLv").textContent = "Lv. " + lvl;
+    const done = MISSIONS.filter(function (m) { return m.cat === "story" && save.story[m.id]; }).length;
+    document.getElementById("evprog").textContent = done + "/" + MISSIONS.filter(function (m) { return m.cat === "story"; }).length;
+  }
+  function drawAvatar() {
+    const c = document.getElementById("avc"); if (!c || !c.getContext) return;
+    const x = c.getContext("2d"), L = save.look;
+    x.fillStyle = "#2b3340"; x.fillRect(0, 0, 96, 96);
+    x.fillStyle = L.shirt; x.beginPath(); x.ellipse(48, 100, 40, 26, 0, 0, 6.3); x.fill();
+    x.fillStyle = L.skin; x.beginPath(); x.ellipse(48, 48, 22, 26, 0, 0, 6.3); x.fill();
+    x.fillStyle = L.hair; x.beginPath(); x.ellipse(48, 30, 24, 14, 0, Math.PI, 0); x.fill();
+    if (L.girl) { x.fillRect(24, 30, 9, 36); x.fillRect(63, 30, 9, 36); }
+    x.fillStyle = "#111"; x.fillRect(36, 44, 9, 4); x.fillRect(52, 44, 9, 4);
+  }
+  // lobby pose: car at an angle, character standing beside it
+  const LOBBY = { x: W.showroom.x - 8, z: W.showroom.z + 4 };
   function showMenu() {
     clearWanted();
+    if (mission) mission = null;
     inMenu = true;
     startEl.style.display = "block";
-    document.getElementById("mmoney").textContent = "🪙 " + save.gold.toLocaleString() + "   💎 " + save.dia;
-    const lvl = 1 + Math.floor((save.xp || 0) / 500);
-    document.getElementById("mprof").textContent = "Player · Level " + lvl + " · " + Object.keys(save.owned).length + " ghar · " + Object.keys(save.story || {}).length + " missions";
+    document.getElementById("chapters").style.display = "none";
+    document.getElementById("result").style.display = "none";
+    ["mission", "count"].forEach(function (id) { document.getElementById(id).style.display = "none"; });
     if (mode === "foot") setMode("car");
-    // park the car in the showroom with the player standing next to it
-    respawn({ x: W.spawn.x, z: W.spawn.z, heading: W.spawn.heading });
+    respawn({ x: LOBBY.x, z: LOBBY.z, heading: 2.1 });
     person.setEnabled(true);
-    pl.x = st.x + 0.5; pl.z = st.z + 2.3; pl.y = W.groundH(pl.x, pl.z); pl.heading = Math.PI;
-    person.position.set(pl.x, pl.y, pl.z); person.rotation.y = -0.4;
+    pl.x = LOBBY.x + 1.2; pl.z = LOBBY.z + 2.9; pl.y = W.groundH(pl.x, pl.z);
+    person.position.set(pl.x, pl.y, pl.z); person.rotation.y = Math.PI / 2 + 0.25;
     Object.keys(limbs).forEach(function (k) { if (limbs[k] && limbs[k].rotation) limbs[k].rotation.x = 0; });
+    if (limbs.armL) { limbs.armL.rotation.z = 0.08; limbs.armR.rotation.z = -0.08; }
+    updateMoneyUI(); drawAvatar();
     lastStream = -10;
+    if (!thumbs.base) setTimeout(makeThumbs, 1500);
   }
   function hideMenu() {
     inMenu = false;
     startEl.style.display = "none";
+    document.getElementById("chapters").style.display = "none";
     person.setEnabled(mode === "foot");
+    if (limbs.armL) { limbs.armL.rotation.z = 0; limbs.armR.rotation.z = 0; }
     startAudio();
   }
-  document.getElementById("playbtn").addEventListener("click", function () { goFull(); hideMenu(); });
-  document.getElementById("storybtn2").addEventListener("click", function () { goFull(); openStory(); });
-  document.getElementById("pausebtn").addEventListener("click", function () { if (mission) endMission(false, "Mission chhod diya"); showMenu(); });
-  document.getElementById("m_story").addEventListener("click", openStory);
+  function menuCamera(dt) {
+    camera.position.set(LOBBY.x + 7.2, 1.55, LOBBY.z + 0.9);
+    camera.setTarget(new BABYLON.Vector3(LOBBY.x, 0.95, LOBBY.z + 1.6));
+    camera.fov = 0.72; camera.minZ = 0.1;
+  }
+  // card pictures: one real screenshot of the garage, tinted per mission type
+  const thumbs = {};
+  function makeThumbs() {
+    try {
+      BABYLON.Tools.CreateScreenshotUsingRenderTarget(engine, camera, { width: 400, height: 225 }, function (data) { thumbs.base = data; if (document.getElementById("chapters").style.display === "block") renderChapters(); });
+    } catch (e) { /* ignore */ }
+  }
+  const TYPE_STYLE = {
+    race: { title: "Sprint Race", f: "hue-rotate(190deg) saturate(1.4)" }, time: { title: "Time Race", f: "hue-rotate(320deg) saturate(1.6)" },
+    park: { title: "Parking", f: "grayscale(.4) brightness(1.1)" }, drift: { title: "Drift", f: "hue-rotate(30deg) saturate(2) contrast(1.2)" },
+    speed: { title: "Top Speed", f: "hue-rotate(100deg) saturate(1.6)" }, free: { title: "Free Ride", f: "saturate(1.3) brightness(1.1)" }
+  };
+  document.getElementById("playbtn").addEventListener("click", function () { goFull(); openChapters(curCat === "free" ? "story" : curCat); });
+  document.getElementById("shopbtn").addEventListener("click", function () {
+    info("🛒 Shop", "<div class='row'><span><b>🚗 Cars</b></span><button id='s1'>OPEN</button></div><div class='row'><span><b>🔫 Guns</b></span><button id='s2'>OPEN</button></div>" +
+      "<div class='row'><span><b>👕 Kapde</b></span><button id='s3'>OPEN</button></div><div class='row'><span><b>🎁 Crates</b></span><button id='s4'>OPEN</button></div><div class='row'><span><b>🏠 Real Estate</b></span><button id='s5'>OPEN</button></div>");
+    document.getElementById("s1").onclick = openCarShop; document.getElementById("s2").onclick = openShop;
+    document.getElementById("s3").onclick = openWardrobe; document.getElementById("s4").onclick = openCrates; document.getElementById("s5").onclick = openEstate;
+  });
+  document.getElementById("pausebtn").addEventListener("click", function () { showMenu(); });
   document.getElementById("m_shop").addEventListener("click", openShop);
+  document.getElementById("m_eventStory").addEventListener("click", function () { goFull(); openChapters("story"); });
+  document.getElementById("m_carpromo").addEventListener("click", function () { openCarShop(); });
+  document.getElementById("m_plus").addEventListener("click", function () { openCrates(); });
+  document.getElementById("m_dailyI").addEventListener("click", function () { openDaily(); });
   function info(title, html) {
     document.getElementById("minfoT").textContent = title;
     document.getElementById("minfoB").innerHTML = html;
     document.getElementById("menuinfo").style.display = "block";
   }
-  document.getElementById("m_garage").addEventListener("click", function () {
-    info("🚗 Garage", "<div class='row'><span><b>Test Car (SUV)</b><br><small>Health " + Math.round(st.hp) + "%</small></span><span>✅ Aapki</span></div>" +
-      "<div class='row'><span><b>Aur cars</b><br><small>Aapke bheje models yahan aayenge, phir Modify section bhi</small></span><span>🔒</span></div>");
-  });
-  document.getElementById("m_estate").addEventListener("click", function () {
+  function openEstate() {
     let h = "";
     W.markers.filter(function (m) { return m.kind === "house"; }).forEach(function (m) {
       h += "<div class='row'><span><b>" + m.name + "</b><br><small>🪙 " + m.price.toLocaleString() + "</small></span><span>" + (save.owned[m.id] ? "✅ Aapka" : "Map par hara gola") + "</span></div>";
     });
     info("🏠 Real Estate", h);
-  });
+  }
+  document.getElementById("m_estate").addEventListener("click", openEstate);
   document.getElementById("m_settings").addEventListener("click", function () {
     info("⚙️ Settings", "<div class='row'><span>Graphics</span><button id='setQ'>" + quality + "</button></div>" +
       "<div class='row'><span>Awaaz</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
@@ -2611,14 +2660,6 @@
     document.getElementById("setR").onclick = function () { if (confirm("Saara progress mit jayega. Pakka?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
   });
   let soundOn = true;
-  let menuT = 0;
-  function menuCamera(dt) {
-    menuT += dt * 0.18;
-    const r = 7.5;
-    camera.position.set(st.x + Math.sin(menuT) * r, st.y + 2.1, st.z + Math.cos(menuT) * r);
-    camera.setTarget(new BABYLON.Vector3(st.x, st.y + 0.9, st.z + 0.8));
-    camera.fov = 0.75;
-  }
 
   // ---------- Modify car (paint, rims, window tint, height) ----------
   save.mod = save.mod || { paint: null, rim: null, tint: 0, low: 0 };
@@ -2657,7 +2698,6 @@
     box.querySelectorAll("[data-t]").forEach(function (e) { e.onclick = function () { if (!pay(200)) return; M.tint = +e.dataset.t; writeSave(); applyMods(); }; });
     box.querySelectorAll("[data-l]").forEach(function (e) { e.onclick = function () { if (!pay(250)) return; M.low = +e.dataset.l; writeSave(); applyMods(); }; });
   }
-  document.getElementById("m_modify").addEventListener("click", openModify);
 
   // ---------- Wardrobe ----------
   function openWardrobe() {
@@ -2702,7 +2742,7 @@
     let n = 0;
     const spin = ["🎁", "✨", "🎁", "💫"];
     const iv = setInterval(function () { res.textContent = spin[n++ % 4]; if (n > 8) { clearInterval(iv); res.textContent = msg; crashSound(0.1); } }, 120);
-    document.getElementById("mmoney").textContent = "🪙 " + save.gold.toLocaleString() + "   💎 " + save.dia;
+    updateMoneyUI();
   }
   document.getElementById("m_crates").addEventListener("click", openCrates);
 
@@ -2720,7 +2760,7 @@
       if (day === 7) save.dia += 10; else save.gold += day * 200;
       save.dailyDay = day; save.lastDaily = Date.now(); writeSave();
       toast("Din " + day + " ka inaam mila! 🎁"); openDaily();
-      document.getElementById("mmoney").textContent = "🪙 " + save.gold.toLocaleString() + "   💎 " + save.dia;
+      updateMoneyUI();
     };
   }
   document.getElementById("m_daily").addEventListener("click", openDaily);
@@ -3245,75 +3285,155 @@
     else wantedCool = 0;
   }
 
-  // ---------- Story missions ----------
+  // ---------- Missions: Story, Parking, Skill Tests, Races ----------
+  const SR = { x: W.showroom.x + W.showroom.w / 2 + 14, z: W.showroom.z, heading: Math.PI / 2 };
+  function R(id, cat, name, type, start, cps, time, reward) { return { id: id, cat: cat, name: name, type: type, start: start, cps: cps, time: time, reward: reward }; }
   const MISSIONS = [
-    { id: "m1", name: "Parking Test", type: "park", desc: "Car ko peele gole mein khada karo", time: 60, reward: 300,
-      start: { x: W.spawn.x + 30, z: W.spawn.z, heading: Math.PI / 2 }, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
-    { id: "m2", name: "Sprint Race", type: "race", desc: "Saare checkpoint time mein paar karo", time: 80, reward: 600,
-      start: { x: -147, z: -140, heading: 0 }, cps: [[-150, 150], [-150, 300], [150, 300], [300, 150], [300, -150], [150, -300], [-150, -300], [-150, -160]] },
-    { id: "m3", name: "Airport Dash", type: "race", desc: "Airport terminal tak jaldi pahuncho", time: 70, reward: 700,
-      start: { x: -147, z: 0, heading: Math.PI / 2 }, cps: [[300, 150], [545, 150], [860, 150], [960, 300]] },
-    { id: "m4", name: "Drift King", type: "drift", desc: "60 second mein 4000 drift points banao", time: 60, reward: 800, goal: 4000,
-      start: { x: 1180, z: -200, heading: 0 } },
-    { id: "m5", name: "Pahaad Climb", type: "race", desc: "Pahaad ki choti tak pahuncho", time: 150, reward: 1200,
-      start: { x: 3, z: 500, heading: 0 }, cps: [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]] },
-    { id: "m6", name: "Port Rush", type: "race", desc: "Port tak pahuncho, car kam se kam todo", time: 75, reward: 900, maxDamage: 40,
-      start: { x: 147, z: -300, heading: Math.PI / 2 }, cps: [[545, -300], [820, -420], [900, -600], [880, -700]] }
+    // story chapter
+    { id: "m1", cat: "story", name: "Parking Test", type: "park", time: 60, reward: 300, start: SR, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
+    R("m2", "story", "Sprint Race", "race", { x: -147, z: -140, heading: 0 }, [[-150, 150], [-150, 300], [150, 300], [300, 150], [300, -150], [150, -300], [-150, -300], [-150, -160]], 80, 600),
+    R("m3", "story", "Airport Dash", "time", { x: -147, z: 0, heading: Math.PI / 2 }, [[300, 150], [545, 150], [860, 150], [960, 300]], 70, 700),
+    { id: "m4", cat: "story", name: "Drift King", type: "drift", time: 60, reward: 800, goal: 2500, start: { x: 1180, z: -200, heading: 0 } },
+    R("m5", "story", "Pahaad Climb", "time", { x: 3, z: 500, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 150, 1200),
+    Object.assign(R("m6", "story", "Port Rush", "time", { x: 147, z: -300, heading: Math.PI / 2 }, [[545, -300], [820, -420], [900, -600], [880, -700]], 75, 900), { maxDamage: 40 }),
+    R("m7", "story", "Highway Lap", "race", { x: 545, z: 0, heading: 0 }, [[540, 480], [0, 545], [-540, 480], [-545, 0], [-480, -545], [480, -545], [545, -60]], 110, 1300),
+    R("m8", "story", "Villa Run", "time", { x: 297, z: 400, heading: 0 }, [[300, 545], [300, 610], [330, 680], [560, 690]], 45, 1000),
+    R("m9", "story", "Military Rush", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [300, 150], [545, 150], [860, 150], [900, 420], [1000, 590], [1160, 625]], 120, 1600),
+    // parking
+    { id: "p1", cat: "park", name: "Mall Parking", type: "park", time: 50, reward: 250, start: SR, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
+    { id: "p2", cat: "park", name: "Bank Parking", type: "park", time: 50, reward: 250, start: { x: 147, z: 100, heading: Math.PI }, target: { x: W.lots[0].x, z: W.lots[0].z } },
+    { id: "p3", cat: "park", name: "Airport Apron", type: "park", time: 70, reward: 350, start: { x: 700, z: 145, heading: Math.PI / 2 }, target: { x: 1010, z: 120 } },
+    { id: "p4", cat: "park", name: "Port Yard", type: "park", time: 70, reward: 350, start: { x: 700, z: -716, heading: Math.PI / 2 }, target: { x: 1150, z: -760 } },
+    { id: "p5", cat: "park", name: "Pahaad Chowk", type: "park", time: 80, reward: 450, start: { x: 200, z: 1060, heading: 0 }, target: { x: 150, z: 1170 } },
+    { id: "p6", cat: "park", name: "Showroom Door", type: "park", time: 60, reward: 300, start: { x: -147, z: 150, heading: Math.PI }, target: { x: SR.x - 4, z: SR.z } },
+    // skill tests
+    { id: "k1", cat: "skill", name: "Drift 1500", type: "drift", time: 50, reward: 300, goal: 1500, start: { x: 1180, z: -200, heading: 0 } },
+    { id: "k2", cat: "skill", name: "Drift 3500", type: "drift", time: 60, reward: 600, goal: 3500, start: { x: 1180, z: -200, heading: 0 } },
+    { id: "k3", cat: "skill", name: "Drift 6000", type: "drift", time: 70, reward: 1000, goal: 6000, start: { x: 1180, z: -200, heading: 0 } },
+    { id: "k4", cat: "skill", name: "150 km/h", type: "speed", time: 25, reward: 300, goal: 150, start: { x: 1180, z: -260, heading: 0 } },
+    { id: "k5", cat: "skill", name: "180 km/h", type: "speed", time: 25, reward: 600, goal: 180, start: { x: 1180, z: -260, heading: 0 } },
+    { id: "k6", cat: "skill", name: "200 km/h", type: "speed", time: 25, reward: 1000, goal: 200, start: { x: 1180, z: -260, heading: 0 } },
+    // races
+    R("r1", "race", "Downtown", "race", { x: -3, z: -140, heading: 0 }, [[0, 150], [150, 150], [150, -150], [-150, -150], [-150, 150], [0, 140]], 60, 500),
+    R("r2", "race", "Long Avenue", "race", { x: -297, z: -440, heading: 0 }, [[-300, 450], [300, 450], [300, -450], [-290, -450]], 85, 700),
+    R("r3", "race", "Airport Run", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [300, 150], [860, 150], [1180, 400], [1180, -150]], 90, 900),
+    R("r4", "race", "Coast Road", "time", { x: -545, z: -400, heading: Math.PI }, [[-700, -800], [-500, -980], [-100, -1040], [300, -1000], [600, -880], [700, -720]], 110, 1100),
+    R("r5", "race", "West Hills", "time", { x: -545, z: 290, heading: -Math.PI / 2 }, [[-750, 360], [-900, 300], [-1050, 380], [-1250, 300]], 70, 900),
+    R("r6", "race", "Ring Sprint", "race", { x: 0, z: -545, heading: Math.PI / 2 }, [[480, -545], [545, 0], [480, 545], [0, 545], [-480, 545], [-545, 0], [-480, -545], [-60, -545]], 120, 1400),
+    R("r7", "race", "Hill Climb Pro", "time", { x: 3, z: 500, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 120, 1800),
+    R("r8", "race", "Port Express", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [150, -300], [545, -300], [900, -600], [900, -1000]], 100, 1300),
+    R("r9", "race", "Grand Tour", "race", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [300, 450], [300, 690], [545, 150], [860, 150], [545, -300], [-545, -400], [-150, -150]], 220, 3000)
+  ];
+  const CATS = [
+    { id: "free", name: "Free Ride", type: "free" }, { id: "story", name: "Story", type: "race" },
+    { id: "park", name: "Parking", type: "park" }, { id: "skill", name: "Skill Tests", type: "drift" }, { id: "race", name: "Races", type: "time" }
   ];
   save.story = save.story || {};
-  let mission = null;
+  let mission = null, curCat = "story", page = 0;
   const cpMarker = makeMarker(0, -500, 0, "job");
   const missionEl = document.getElementById("mission"), countEl = document.getElementById("count");
-  function openStory() {
-    const body = document.getElementById("storybody"); body.innerHTML = "";
-    MISSIONS.forEach(function (m, i) {
-      const stars = save.story[m.id] || 0;
-      const locked = i > 0 && !save.story[MISSIONS[i - 1].id];
-      const c = document.createElement("div"); c.className = "card";
-      c.innerHTML = "<b>" + (i + 1) + ". " + m.name + "</b>" + m.desc + "<br><span class='stars'>" + "★★★".slice(0, stars) + "<span style='opacity:.3'>" + "★★★".slice(stars) + "</span></span><br><small>Inaam: 🪙" + m.reward + "</small><br>";
-      const b = document.createElement("button"); b.textContent = locked ? "🔒" : "START"; if (locked) { b.disabled = true; b.className = "gray"; }
-      b.onclick = function () { document.getElementById("story").style.display = "none"; startMission(m); };
-      c.appendChild(b); body.appendChild(c);
-    });
-    document.getElementById("story").style.display = "block";
+  function catList(c) { return MISSIONS.filter(function (m) { return m.cat === c; }); }
+  function openChapters(cat) {
+    curCat = cat || curCat; page = 0;
+    document.getElementById("chapters").style.display = "block";
+    renderChapters();
   }
+  function thumbStyle(type) {
+    const ts = TYPE_STYLE[type] || TYPE_STYLE.race;
+    return (thumbs.base ? "background-image:url(" + thumbs.base + ");" : "background:linear-gradient(135deg,#2a3340,#11151b);") + "filter:" + ts.f;
+  }
+  function renderChapters() {
+    updateMoneyUI();
+    const left = document.getElementById("chleft"); left.innerHTML = "";
+    CATS.forEach(function (c) {
+      const list = catList(c.id), done = list.filter(function (m) { return save.story[m.id]; }).length;
+      const d = document.createElement("div"); d.className = "cat" + (c.id === curCat ? " on" : "");
+      d.innerHTML = "<b>" + c.name + "</b>" + (c.id === "free" ? "" : "<span>" + done + "/" + list.length + "</span>") + "<div class='th' style='" + thumbStyle(c.type) + "'></div>";
+      d.onclick = function () { curCat = c.id; page = 0; renderChapters(); };
+      left.appendChild(d);
+    });
+    const grid = document.getElementById("chgrid"); grid.innerHTML = "";
+    const list = curCat === "free" ? [{ id: "free", name: "Free Ride", type: "free" }] : catList(curCat);
+    const pages = Math.max(1, Math.ceil(list.length / 9));
+    page = Math.min(page, pages - 1);
+    document.getElementById("chtitle").textContent = (CATS.find(function (c) { return c.id === curCat; }).name.toUpperCase()) + ": " + (page + 1) + "/" + pages;
+    const dots = document.getElementById("chdots"); dots.innerHTML = "";
+    for (let i = 0; i < pages; i++) { const e = document.createElement("i"); if (i === page) e.className = "on"; dots.appendChild(e); }
+    list.slice(page * 9, page * 9 + 9).forEach(function (m, i) {
+      const idx = page * 9 + i;
+      const locked = curCat !== "free" && idx > 0 && !save.story[list[idx - 1].id];
+      const stars = save.story[m.id] || 0;
+      const c = document.createElement("div"); c.className = "mcard";
+      c.innerHTML = "<div style='position:absolute;inset:0;" + thumbStyle(m.type) + ";background-size:cover;background-position:center'></div>" +
+        "<div class='ttl'>" + (m.type === "free" ? "Free Ride" : m.name) + "</div>" +
+        (stars ? "<span class='chk'>✔</span><span class='st'>" + "★".repeat(stars) + "</span>" : "") +
+        (m.type === "free" ? "" : "<span class='num'>" + (idx + 1) + "</span>") + (locked ? "<div class='lock'>🔒</div>" : "");
+      c.onclick = function () {
+        if (locked) return;
+        if (m.type === "free") { hideMenu(); respawn(SR); return; }
+        startMission(m);
+      };
+      grid.appendChild(c);
+    });
+    document.getElementById("chprev").style.visibility = page > 0 ? "visible" : "hidden";
+    document.getElementById("chnext").style.visibility = page < pages - 1 ? "visible" : "hidden";
+  }
+  document.getElementById("chback").addEventListener("click", function () { document.getElementById("chapters").style.display = "none"; });
+  document.getElementById("chprev").addEventListener("click", function () { page--; renderChapters(); });
+  document.getElementById("chnext").addEventListener("click", function () { page++; renderChapters(); });
+
   function startMission(m) {
     if (job) endJob();
     if (mode === "foot") setMode("car");
     hideMenu();
+    document.getElementById("result").style.display = "none";
+    clearWanted();
     repairCar();
     respawn(m.start);
-    mission = { def: m, t: m.time, cp: 0, score: 0, hp0: 100, count: 3 };
+    mission = { def: m, t: m.time, cp: 0, score: 0, count: 3, top: 0 };
     showCp();
     countEl.style.display = "block";
   }
   function showCp() {
     const m = mission.def;
     let p = null;
-    if (m.type === "race") p = { x: m.cps[mission.cp][0], z: m.cps[mission.cp][1] };
+    if (m.cps) p = { x: m.cps[mission.cp][0], z: m.cps[mission.cp][1] };
     if (m.type === "park") p = m.target;
     if (p) cpMarker.node.position.set(p.x, W.groundH(p.x, p.z) + 0.1, p.z); else cpMarker.node.position.y = -500;
     mission.target = p;
   }
   function endMission(win, msg) {
     const m = mission.def;
+    let stars = 0, reward = 0;
     if (win) {
       const frac = mission.t / m.time;
-      const stars = frac > 0.45 ? 3 : (frac > 0.2 ? 2 : 1);
+      stars = frac > 0.45 ? 3 : (frac > 0.2 ? 2 : 1);
       save.story[m.id] = Math.max(save.story[m.id] || 0, stars);
-      const reward = Math.round(m.reward * (0.6 + stars * 0.2));
-      save.gold += reward; save.xp = (save.xp || 0) + 100 * stars; writeSave();
-      toast("🏆 " + m.name + " poora! " + "★".repeat(stars) + "  +🪙" + reward);
-    } else toast(msg || "Mission fail");
+      reward = Math.round(m.reward * (0.6 + stars * 0.2));
+      save.gold += reward; save.xp = (save.xp || 0) + 100 * stars;
+      if (stars === 3) save.dia += 2;
+      writeSave();
+    }
+    const last = m;
     mission = null;
     cpMarker.node.position.y = -500;
     missionEl.style.display = "none"; countEl.style.display = "none";
+    st.vx = st.vz = 0;
+    document.getElementById("rtitle").textContent = win ? "MISSION PASSED" : "MISSION FAILED";
+    document.getElementById("rtitle").style.color = win ? "#7ee35a" : "#ff5a4a";
+    document.getElementById("rstars").innerHTML = win ? "★".repeat(stars) + "<span style='opacity:.25'>" + "★".repeat(3 - stars) + "</span>" : "";
+    document.getElementById("rreward").textContent = win ? "+🪙 " + reward + (stars === 3 ? "   +💎 2" : "") : (msg || "");
+    const list = catList(last.cat), next = list[list.indexOf(last) + 1];
+    document.getElementById("rnext").style.display = win && next ? "inline-block" : "none";
+    document.getElementById("rretry").onclick = function () { startMission(last); };
+    document.getElementById("rnext").onclick = function () { startMission(next); };
+    document.getElementById("rmenu").onclick = function () { showMenu(); };
+    document.getElementById("result").style.display = "flex";
   }
   function updateMission(dt) {
     if (!mission) return;
     const m = mission.def;
     if (mission.count > 0) {
-      // countdown: hold the car still
       mission.count -= dt;
       st.vx = st.vz = 0;
       countEl.textContent = mission.count > 0 ? Math.ceil(mission.count) : "GO!";
@@ -3321,31 +3441,38 @@
       return;
     }
     mission.t -= dt;
-    let line = "🎬 " + m.name + " · ⏱ " + Math.max(0, Math.ceil(mission.t)) + "s";
-    if (m.type === "race") {
+    const tt = Math.max(0, mission.t), mm = Math.floor(tt / 60), ss = Math.floor(tt % 60);
+    let sub = m.name;
+    if (m.cps) {
       const c = m.cps[mission.cp];
       const d = Math.hypot(c[0] - st.x, c[1] - st.z);
-      line += " · Checkpoint " + (mission.cp + 1) + "/" + m.cps.length + " · " + Math.round(d) + "m";
-      if (d < 9) {
+      sub += " · " + (mission.cp + 1) + "/" + m.cps.length + " · " + Math.round(d) + "m";
+      if (d < 10) {
         mission.cp++;
         crashSound(0.15);
         if (mission.cp >= m.cps.length) {
-          if (m.maxDamage && 100 - st.hp > m.maxDamage) { endMission(false, "Car zyada toot gayi! Fail"); return; }
+          if (m.maxDamage && 100 - st.hp > m.maxDamage) { endMission(false, "Car zyada toot gayi"); return; }
           endMission(true); return;
         }
         showCp();
       }
     } else if (m.type === "park") {
       const d = Math.hypot(m.target.x - st.x, m.target.z - st.z);
-      line += " · " + Math.round(d) + "m";
+      sub += " · " + Math.round(d) + "m";
       if (d < 2 && Math.hypot(st.vx, st.vz) < 0.4) { endMission(true); return; }
     } else if (m.type === "drift") {
       if (!st.air && Math.abs(st.vR) > 3 && Math.abs(st.vF) > 8) mission.score += Math.abs(st.vR) * Math.abs(st.vF) * dt * 1.5;
-      line += " · Drift: " + Math.round(mission.score) + " / " + m.goal;
+      sub += " · " + Math.round(mission.score) + " / " + m.goal;
       if (mission.score >= m.goal) { endMission(true); return; }
+    } else if (m.type === "speed") {
+      const kmh = Math.hypot(st.vx, st.vz) * 3.6;
+      mission.top = Math.max(mission.top, kmh);
+      sub += " · " + Math.round(mission.top) + " / " + m.goal + " km/h";
+      if (mission.top >= m.goal) { endMission(true); return; }
     }
-    missionEl.style.display = "block"; missionEl.textContent = line;
-    if (mission.t <= 0) endMission(false, "⏰ Samay khatam! Phir se koshish karo");
+    missionEl.style.display = "block";
+    missionEl.innerHTML = "<span class='mt'>" + mm + ":" + (ss < 10 ? "0" : "") + ss + "</span>" + sub;
+    if (mission.t <= 0) endMission(false, "Samay khatam");
   }
 
   // ---------- Premium car delivery (phone) ----------
@@ -3376,10 +3503,10 @@
   let started = false;
   function hideLoading() {
     if (started) return; started = true;
-    const l = document.getElementById("loading"); if (l) l.remove();
+    const lp = document.getElementById("lpct"); if (lp) lp.textContent = "100%";
+    const lf = document.getElementById("lfill"); if (lf) lf.style.width = "100%";
+    setTimeout(function () { const l = document.getElementById("loading"); if (l) l.remove(); }, 300);
     showMenu();
-    startEl.style.display = "none";
-    playIntro(function () { showMenu(); });
   }
   scene.executeWhenReady(hideLoading);
   setTimeout(hideLoading, 15000);
@@ -3405,7 +3532,7 @@
       toast("Game smooth chalane ke liye quality: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     clock += dt;
