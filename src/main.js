@@ -26,13 +26,15 @@
 
   // ---------- Quality ----------
   const QUALITY = {
-    low:    { scale: 1.8, shadows: 0,    fxaa: false, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
-    medium: { scale: 1.35, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
-    high:   { scale: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 900 },
-    ultra:  { scale: 0.8, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1200 }
+    low:    { res: 0.45, shadows: 0,    fxaa: false, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
+    medium: { res: 0.6, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
+    high:   { res: 0.78, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 900 },
+    ultra:  { res: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1200 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
+  const DPR = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  function levelFor(res) { return 1 / (DPR * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   if (!QUALITY[quality]) quality = "high";
@@ -107,7 +109,7 @@
   function usePh(mat, id, u, v, bump) {
     const t = ph(id, u, v, bump);
     mat.albedoTexture = t;
-    if (t._wcBump && QUALITY[quality].scale <= 1.35) mat.bumpTexture = t._wcBump;
+    if (t._wcBump && QUALITY[quality].res >= 0.6) mat.bumpTexture = t._wcBump;
     mat.albedoColor = new BABYLON.Color3(1, 1, 1);
     return t;
   }
@@ -1657,8 +1659,8 @@
   let lastStream = -10, clock = 0;
   function applyQuality() {
     const q = QUALITY[quality];
-    engine.setHardwareScalingLevel(q.scale);
-    dynScale = q.scale;
+    engine.setHardwareScalingLevel(levelFor(q.res));
+    dynScale = levelFor(q.res);
     scene.fogDensity = q.view > 800 ? 0.00045 : 0.0006;
     if (shadowGen) { shadowGen.dispose(); shadowGen = null; }
     scene.autoClear = false;
@@ -3581,19 +3583,19 @@
   let dynT = 0, dynN = 0, dynSum = 0;
   function dynamicResolution(dt) {
     if (clock < 4) return;
-    const base = QUALITY[quality].scale;
+    const base = levelFor(QUALITY[quality].res), worst = levelFor(0.42);
     if (dynScale === null) dynScale = base;
     dynT += dt; dynN++; dynSum += engine.getFps();
     if (dynT < 1.5) return;
     const fps = dynSum / dynN; dynT = 0; dynN = 0; dynSum = 0;
     let ns = dynScale;
-    if (fps < 27) ns = Math.min(2.4, dynScale + 0.15);
-    else if (fps > 48) ns = Math.max(base, dynScale - 0.1);
+    if (fps < 27) ns = Math.min(worst, dynScale * 1.12);
+    else if (fps > 48) ns = Math.max(base, dynScale / 1.08);
     if (Math.abs(ns - dynScale) > 0.01) { dynScale = ns; engine.setHardwareScalingLevel(dynScale); }
   }
   function autoQuality(dt) {
     dynamicResolution(dt);
-    if (dynScale !== null && dynScale < 2.3) return;   // only drop quality if lower resolution was not enough
+    if (dynScale !== null && dynScale < levelFor(0.42) * 0.98) return;   // only drop quality if lower resolution was not enough
     // if the phone is slow, lower the quality automatically (twice at most)
     if (autoDone >= 2 || clock < 6) return;
     fpsT += dt; fpsN++; fpsSum += engine.getFps();
