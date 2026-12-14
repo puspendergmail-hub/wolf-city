@@ -1228,19 +1228,38 @@
     [lower, cabin].forEach(function (m) { m.material = paint; m.parent = carBody; codeCar.push(m); shadowCasters.push(m); });
   })();
 
-  function loadCar() {
+  let carModel = null, loadingCarFile = null;
+  function curCarDef() { return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
+  function unloadCarModel() {
+    if (!carModel) return;
+    repairCar();
+    carModel.holder.dispose(false, false);
+    modelWheels.forEach(function (w) { w.pivot.dispose(false, false); });
+    modelWheels.length = 0;
+    carModel.meshes.forEach(function (m) { const i = shadowCasters.indexOf(m); if (i >= 0) shadowCasters.splice(i, 1); if (shadowGen) shadowGen.removeShadowCaster(m, false); });
+    carMeshes.length = 0; parts.length = 0; looseParts.length = 0; originals.clear();
+    Object.keys(carMats).forEach(function (k) { delete carMats[k]; });
+    carModel = null;
+  }
+  function loadCar(file, len) {
+    const def = curCarDef();
+    file = file || params.get("car") || def.file; len = len || def.len || 4.8;
+    loadingCarFile = file;
     setMsg("Car load ho rahi hai...");
-    return BABYLON.SceneLoader.ImportMeshAsync("", "models/", params.get("car") || "car.glb", scene, function (ev) {
+    return BABYLON.SceneLoader.ImportMeshAsync("", "models/", file, scene, function (ev) {
       setMsg(ev.lengthComputable ? "Car " + Math.round(ev.loaded / ev.total * 100) + "%" : "Car " + (ev.loaded / 1048576).toFixed(1) + " MB");
     }).then(function (res) {
+      if (loadingCarFile !== file) { res.meshes.forEach(function (m) { m.dispose(); }); return; }   // a newer car was chosen meanwhile
+      unloadCarModel();
       const holder = new BABYLON.TransformNode("modelHolder", scene);
+      carModel = { holder: holder, meshes: res.meshes, file: file };
       const root = res.meshes[0];
       root.parent = holder;
       function fit() {
         holder.position.setAll(0); holder.scaling.setAll(1); holder.computeWorldMatrix(true);
         const bb = root.getHierarchyBoundingVectors(true);
         const size = bb.max.subtract(bb.min);
-        holder.scaling.setAll(4.8 / (Math.max(size.x, size.z) || 1));
+        holder.scaling.setAll(len / (Math.max(size.x, size.z) || 1));
         holder.computeWorldMatrix(true);
         const bb2 = root.getHierarchyBoundingVectors(true);
         const c = bb2.min.add(bb2.max).scale(0.5);
@@ -1294,7 +1313,8 @@
           parent: n.parent, pos: n.position.clone(), rot: n.rotationQuaternion ? n.rotationQuaternion.clone() : null, rotE: n.rotation.clone(), scl: n.scaling.clone() });
       });
       usingModel = true;
-      applyCar();
+      applyCar(true);
+      if (shadowGen) res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) shadowGen.addShadowCaster(m, false); });
     }).catch(function (e) { console.warn("car model failed", e); });
   }
 
@@ -2799,7 +2819,7 @@
   const PAINTS = ["#0b0b0d", "#f2f2f2", "#b3121a", "#1b3fa8", "#e8b10f", "#1e7a3a", "#ff6a00", "#7a2fd0", "#8c9196", "#d9a5b3"];
   function applyMods() {
     const M = save.mod;
-    const prim = carMats.primary;
+    const prim = carMats.primary || carMats.wigeon || carMats.body || carMats.paint;
     if (prim && M.paint) {
       prim.albedoTexture = null;
       prim.albedoColor = hex(M.paint);
@@ -2972,17 +2992,20 @@
 
   // ---------- Car shop + garage (different cars = different performance and paint) ----------
   const CARS = [
-    { id: "ranger", name: "Wolf Ranger", price: 0, cur: "gold", speed: 1, accel: 1, grip: 1, paint: null, desc: "Shuru wali SUV" },
-    { id: "rangergt", name: "Wolf Ranger GT", price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
-    { id: "rangerrs", name: "Wolf Ranger RS", price: 20000, cur: "gold", speed: 1.25, accel: 1.4, grip: 1.15, paint: "#1b3fa8", desc: "Race tuned" },
-    { id: "black", name: "Ranger Black Edition", price: 50, cur: "dia", speed: 1.32, accel: 1.55, grip: 1.2, paint: "#0b0b0d", desc: "Premium, sabse tez" }
+    { id: "ranger", name: "Wolf Ranger", file: "car.glb", len: 4.8, price: 0, cur: "gold", speed: 1, accel: 1, grip: 1, paint: null, desc: "Shuru wali SUV" },
+    { id: "hatch", name: "Wolf Hatch", file: "cars/wagonr.glb", len: 3.6, price: 3000, cur: "gold", speed: 0.92, accel: 1.05, grip: 1.05, paint: null, desc: "Chhoti city car" },
+    { id: "sedan", name: "Wolf Sedan", file: "cars/superb.glb", len: 4.86, price: 12000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.1, paint: null, desc: "Luxury sedan" },
+    { id: "rsport", name: "Wolf R-Sport", file: "cars/supra.glb", len: 4.5, price: 25000, cur: "gold", speed: 1.32, accel: 1.5, grip: 1.22, paint: null, desc: "Sports car, sabse tez" },
+    { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
+    { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
+  if (save.car === "rangerrs") save.car = "rangergt";
   save.cars = save.cars || ["ranger"];
   save.car = save.car || "ranger";
-  function applyCar() {
+  function applyCar(fromLoad) {
     const c = CARS.find(function (x) { return x.id === save.car; }) || CARS[0];
     MAX_SPEED = 58 * c.speed; ACCEL = 10 * c.accel; GRIP = c.grip;
-    if (c.paint && !save.modPaint) { save.mod.paint = c.paint; }
+    if (!fromLoad && (!carModel || carModel.file !== c.file)) { loadCar(c.file, c.len); return; }
     applyMods();
   }
   function stars(v) { return "<div class='bar'><i style='width:" + Math.round(Math.min(1, (v - 0.8) / 0.6) * 100) + "%'></i></div>"; }
@@ -2999,7 +3022,7 @@
         const c = CARS.find(function (x) { return x.id === b.dataset.car; });
         if (c.cur === "dia") { if (save.dia < c.price) { toast("Diamond kam hain"); return; } save.dia -= c.price; }
         else { if (save.gold < c.price) { toast("Gold kam hai"); return; } save.gold -= c.price; }
-        save.cars.push(c.id); save.car = c.id; save.mod.paint = c.paint; writeSave(); applyCar();
+        save.cars.push(c.id); save.car = c.id; save.mod = { paint: c.paint, rim: null, tint: 0, low: 0 }; writeSave(); applyCar();
         toast("🎉 " + c.name + " aapki hui!"); openCarShop();
       };
     });
@@ -3015,7 +3038,7 @@
     info("🏁 Garage", h);
     const box = document.getElementById("minfoB");
     box.querySelectorAll("[data-use]").forEach(function (b) {
-      b.onclick = function () { save.car = b.dataset.use; const c = CARS.find(function (x) { return x.id === save.car; }); if (c.paint) save.mod.paint = c.paint; writeSave(); applyCar(); openGarage(); };
+      b.onclick = function () { save.car = b.dataset.use; const c = CARS.find(function (x) { return x.id === save.car; }); save.mod = { paint: c.paint, rim: null, tint: 0, low: 0 }; writeSave(); applyCar(); openGarage(); toast(c.name + " aa rahi hai..."); };
     });
     document.getElementById("gmod").onclick = openModify;
     document.getElementById("grep").onclick = function () { if (save.gold < 100) { toast("Gold kam hai"); return; } save.gold -= 100; writeSave(); repairCar(); openGarage(); };
