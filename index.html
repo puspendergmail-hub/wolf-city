@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Wolf City: Open World Game</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&display=block" rel="stylesheet">
@@ -183,6 +188,7 @@
   #combo small { display: block; font-size: 15px; color: #fff; }
   .dot:after { content: ""; position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e33; border: 1px solid #fff; }
 </style>
+<script>if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });</script>
 </head>
 <body>
 <div id="wrap">
@@ -328,7 +334,7 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/world.js?v=35"></script>
-<script src="src/main.js?v=35"></script>
+<script src="src/world.js?v=36"></script>
+<script src="src/main.js?v=36"></script>
 </body>
 </html>

@@ -72,6 +72,7 @@
     { name: "East Town", x0: 900, x1: 1330, z0: -230, z1: 400 }
   ];
   W.STATION = { x0: 960, x1: 1240, z0: 440, z1: 520 };         // railway station
+  W.NAGAR = { x0: -380, x1: 360, z0: -830, z1: -640 };          // Wolf Nagar: panel apartment blocks (east-European style)
   // canals (nahar) through the farmland: polylines
   W.CANAL_HALF = 7;
   W.canals = [
@@ -167,7 +168,7 @@
 
   // pads are flattened to the average height of the land under them
   const PADS = [];
-  W.TOWNS.concat([W.STUNT, W.MARINA, W.STATION]).forEach(function (r) {
+  W.TOWNS.concat([W.STUNT, W.MARINA, W.STATION, W.NAGAR]).forEach(function (r) {
     let sum = 0, c = 0;
     for (let i = 0; i <= 4; i++) for (let k = 0; k <= 4; k++) { sum += baseHeight(r.x0 + (r.x1 - r.x0) * i / 4, r.z0 + (r.z1 - r.z0) * k / 4).h; c++; }
     r.h = Math.max(W.WATER + 2.2, sum / c);
@@ -345,6 +346,10 @@
     W.roads.push({ pts: sp([P.cx + P.R, P.cz], [170, P.cz]), w: 12, kind: "rural", cityRoad: true });
     W.roads.push({ pts: sp([P.cx, P.cz - P.R], [P.cx, -170]), w: 12, kind: "rural", cityRoad: true });
   })();
+  // Wolf Nagar streets: two avenues from the ring road and a main street across
+  W.roads.push({ pts: catmull([[-170, -555], [-170, -640], [-170, -735]], 4), w: 12, kind: "rural" });
+  W.roads.push({ pts: catmull([[170, -555], [170, -640], [170, -735]], 4), w: 12, kind: "rural" });
+  W.roads.push({ pts: catmull([[-390, -735], [-170, -735], [170, -735], [370, -735]], 4), w: 12, kind: "rural" });
   // roads to the new towns
   W.roads.push({ pts: catmull([[100, -880], [100, -930], [140, -990]], 4), w: 11, kind: "rural" });
   W.roads.push({ pts: catmull([[-600, 160], [-560, 200], [-545, 230]], 4), w: 9, kind: "rural" });
@@ -1013,6 +1018,8 @@
     add(-1200, -540, Math.PI, 10, 6, 1.4);             // two ramps facing each other (gap jump)
     // a few ramps on roads elsewhere
     add(-160, -1010, Math.PI / 2, 12, 8, 2);
+    add(1700, -120, 0, 16, 9, 3.2, true); add(1640, 300, Math.PI, 20, 10, 4.5, true);    // airport apron
+    add(560, -1000, Math.PI / 2, 14, 8, 2.6, true);                                    // beach road
   })();
   W.ramps.forEach(function (R) { R.y = Math.max(R.y, gridH(R.x, R.z) + 0.02); });
 
@@ -1033,6 +1040,38 @@
     for (let i = 0; i < 3; i++) W.boats.push({ path: "lake", t: i / 3, len: 7, kind: "speed" });
   })();
 
+  // ---------- Wolf Nagar: long panel apartment blocks with balconies, garages, kiosks, a playground ----------
+  W.panels = []; W.garages = []; W.kiosks = [];
+  (function () {
+    const N = W.NAGAR, y = N.h;
+    const free = function (x, z, hw, hd) { return roadClear(x, z, Math.max(hw, hd) * 0.2 + 4) && !W.roads.some(function (rd) { if (rd.kind === "city") return false; return rd.pts.some(function (p) { return Math.abs(p[0] - x) < hw + rd.w / 2 + 3 && Math.abs(p[1] - z) < hd + rd.w / 2 + 3; }); }) &&
+      !W.panels.some(function (q) { return Math.abs(q.x - x) < q.w / 2 + hw + 14 && Math.abs(q.z - z) < q.d / 2 + hd + 14; }) &&
+      !W.placements.some(function (q) { return Math.abs(q.x - x) < q.hw + hw + 6 && Math.abs(q.z - z) < q.hd + hd + 6; }); };
+    const cols = ["#d9d2c1", "#c9d3d9", "#e2d6bf", "#cfc9bd", "#d6c3b0"];
+    let n = 0;
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 9; i++) {
+      const longX = (i + row) % 3 !== 2;
+      const w = longX ? 64 + (i % 2) * 18 : 13, d = longX ? 13 : 56;
+      const x = N.x0 + 50 + i * 80 + (row ? 30 : 0), z = row ? -790 : -680;
+      if (x + w / 2 > N.x1 - 10) continue;
+      if (!free(x, z, w / 2, d / 2)) continue;
+      const floors = (i + row) % 2 ? 9 : 5;
+      W.panels.push({ x: x, z: z, w: w, d: d, h: floors * 3, floors: floors, y: y, col: cols[n % cols.length] });
+      W.addCollider({ x: x, z: z, hw: w / 2, hd: d / 2, kind: "building" });
+      n++;
+    }
+    // rows of small garages and street kiosks
+    [[-300, -715], [60, -715], [240, -757]].forEach(function (g) {
+      if (!free(g[0], g[1], 30, 4)) return;
+      W.garages.push({ x: g[0], z: g[1], n: 10, y: y });
+      W.addCollider({ x: g[0], z: g[1], hw: 30, hd: 3.5, kind: "building" });
+    });
+    [[-185, -715, "GAZETA"], [-155, -757, "SHAWARMA"], [185, -715, "CHAI"], [155, -757, "MOBILE"]].forEach(function (k) {
+      W.kiosks.push({ x: k[0], z: k[1], name: k[2], y: y });
+      W.addCollider({ x: k[0], z: k[1], hw: 2, hd: 1.6, kind: "building" });
+    });
+    sell("biz_nagar", -170 + 12, -700, "Ghar: Wolf Nagar Flat", 6000);
+  })();
   // ---------- Concrete pads under every building outside the city, parking next to businesses ----------
   W.pads = [];
   W.placements.forEach(function (p) {

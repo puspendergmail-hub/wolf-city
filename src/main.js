@@ -1130,6 +1130,67 @@
       W.addCollider({ x: G.x, z: G.z, hw: G.w / 2, hd: G.d / 2, kind: "building" });
     });
   })();
+  // Wolf Nagar: panel apartment blocks with balconies, entrances, roof units; garages and kiosks
+  (function () {
+    const panelCache = {};
+    function panelMat(col) {
+      if (panelCache[col]) return panelCache[col];
+      const m = new BABYLON.PBRMaterial("panel_" + col, scene);
+      const t = new BABYLON.DynamicTexture("panelT_" + col, { width: 256, height: 256 }, scene, true);
+      const c = t.getContext(); c.fillStyle = col; c.fillRect(0, 0, 256, 256);
+      for (let f = 0; f < 4; f++) {
+        c.fillStyle = "rgba(0,0,0,0.10)"; c.fillRect(0, f * 64 + 60, 256, 4);                        // panel joints
+        for (let k = 0; k < 4; k++) {
+          c.fillStyle = "rgba(0,0,0,0.08)"; c.fillRect(k * 64 + 62, f * 64, 2, 64);
+          const lit = Math.random() < 0.15;
+          c.fillStyle = lit ? "#f0d890" : (Math.random() < 0.5 ? "#2f3d48" : "#3b4a55"); c.fillRect(k * 64 + 14, f * 64 + 16, 34, 30);
+          c.fillStyle = "#f4f1ea"; c.fillRect(k * 64 + 30, f * 64 + 16, 2, 30); c.fillRect(k * 64 + 12, f * 64 + 46, 38, 3);
+        }
+      }
+      t.update(); m.albedoTexture = t; m.roughness = 0.85; m.metallic = 0;
+      return (panelCache[col] = m);
+    }
+    const balM = pbr("balcony", new BABYLON.Color3(0.82, 0.8, 0.76), 0.8);
+    const roofP = pbr("panelRoof", new BABYLON.Color3(0.35, 0.35, 0.37), 0.9);
+    const doorP = pbr("podDoor", new BABYLON.Color3(0.32, 0.18, 0.1), 0.6);
+    (W.panels || []).forEach(function (P2) {
+      const along = P2.w > P2.d, L2 = along ? P2.w : P2.d, D2 = along ? P2.d : P2.w, y = P2.y;
+      const b = BABYLON.MeshBuilder.CreateBox("panel", { width: P2.w, height: P2.h, depth: P2.d,
+        faceUV: [new BABYLON.Vector4(0, 0, P2.w / 12, P2.floors / 4), new BABYLON.Vector4(0, 0, P2.w / 12, P2.floors / 4), new BABYLON.Vector4(0, 0, P2.d / 12, P2.floors / 4), new BABYLON.Vector4(0, 0, P2.d / 12, P2.floors / 4), new BABYLON.Vector4(0, 0, 0.1, 0.1), new BABYLON.Vector4(0, 0, 0.1, 0.1)] }, scene);
+      b.position.set(P2.x, y + P2.h / 2, P2.z); put(panelMat(P2.col), b);
+      bx(roofP, P2.w + 0.4, 0.9, P2.d + 0.4, P2.x, y + P2.h + 0.45, P2.z);
+      bx(roofP, 4, 2.6, 4, P2.x + (along ? L2 / 4 : 0), y + P2.h + 1.3, P2.z + (along ? 0 : L2 / 4));
+      bx(balM, P2.w + 0.6, 1.0, P2.d + 0.6, P2.x, y + 0.5, P2.z);                                  // base band
+      // balconies on both long sides, every other window bay, from the 2nd floor
+      for (let f = 1; f < P2.floors; f++) for (let k = -L2 / 2 + 4.5; k < L2 / 2 - 3; k += 6) {
+        if (((k + L2) / 6 + f) % 2 < 1) continue;
+        [-1, 1].forEach(function (sd) {
+          const bxp = along ? P2.x + k : P2.x + sd * (D2 / 2 + 0.55), bzp = along ? P2.z + sd * (D2 / 2 + 0.55) : P2.z + k;
+          bx(balM, along ? 2.8 : 1.1, 1.0, along ? 1.1 : 2.8, bxp, y + f * 3 + 0.5, bzp);
+        });
+      }
+      // entrances (podezd) with a small canopy and door on one long side
+      for (let k = -L2 / 2 + 9; k < L2 / 2 - 4; k += 18) {
+        const ex = along ? P2.x + k : P2.x - (D2 / 2 + 0.05), ez = along ? P2.z - (D2 / 2 + 0.05) : P2.z + k;
+        bx(doorP, along ? 1.6 : 0.1, 2.3, along ? 0.1 : 1.6, ex, y + 1.15, ez);
+        bx(balM, along ? 3 : 1.6, 0.2, along ? 1.6 : 3, along ? ex : ex - 0.75, y + 2.7, along ? ez - 0.75 : ez);
+      }
+    });
+    const garM = pbr("garage", new BABYLON.Color3(0.55, 0.53, 0.5), 0.85); usePh(garM, "concrete_wall_008", 1, 1);
+    const garDoors = ["#4a6b3a", "#6b4a3a", "#3a4a6b", "#7a7a7a", "#8a6a2a"].map(function (c2, i) { return pbr("garDoor" + i, BABYLON.Color3.FromHexString(c2), 0.6, 0.4); });
+    (W.garages || []).forEach(function (G) {
+      bx(garM, 60, 2.8, 7, G.x, G.y + 1.4, G.z); bx(roofP, 60.6, 0.25, 7.6, G.x, G.y + 2.9, G.z);
+      for (let k = 0; k < G.n; k++) bx(garDoors[k % garDoors.length], 4.6, 2.3, 0.1, G.x - 27 + k * 6, G.y + 1.15, G.z - 3.55);
+    });
+    (W.kiosks || []).forEach(function (K, i) {
+      bx(pbr("kiosk" + i, BABYLON.Color3.FromHexString(["#2a7a4a", "#b03030", "#2a4a9a", "#c08020"][i % 4]), 0.5), 4, 2.6, 3.2, K.x, K.y + 1.3, K.z);
+      bx(shopGlassM, 3.4, 1.1, 0.1, K.x, K.y + 1.5, K.z - 1.62); bx(trimM, 4.4, 0.25, 3.6, K.x, K.y + 2.7, K.z);
+      const t = new BABYLON.DynamicTexture("kioskT" + i, { width: 256, height: 64 }, scene, true);
+      const c = t.getContext(); c.fillStyle = "#111"; c.fillRect(0, 0, 256, 64); c.fillStyle = "#ffd23a"; c.font = "bold 40px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(K.name, 128, 34); t.update();
+      const sm = new BABYLON.StandardMaterial("kioskS" + i, scene); sm.diffuseTexture = t; sm.emissiveColor = new BABYLON.Color3(0.7, 0.7, 0.7);
+      const sg = BABYLON.MeshBuilder.CreatePlane("kioskSign", { width: 3.6, height: 0.8 }, scene); sg.position.set(K.x, K.y + 3.2, K.z - 1.65); sg.material = sm;
+    });
+  })();
   flushD();
 
   // ---------- Dock yard: stacks of colourful containers ----------
@@ -2555,6 +2616,8 @@
     ctx.fillStyle = "#8a877f";
     W.towers.forEach(function (t) { const a = tp(t.x - t.w / 2, t.z + t.d / 2); ctx.fillRect(a[0], a[1], t.w / MPP, t.d / MPP); });
     W.placements.forEach(function (p) { const a = tp(p.x - p.hw, p.z + p.hd); ctx.fillRect(a[0], a[1], p.hw * 2 / MPP, p.hd * 2 / MPP); });
+    (W.panels || []).forEach(function (p) { const a = tp(p.x - p.w / 2, p.z + p.d / 2); ctx.fillRect(a[0], a[1], p.w / MPP, p.d / MPP); });
+    (W.shops || []).forEach(function (p) { const a = tp(p.x - p.w / 2, p.z + p.d / 2); ctx.fillRect(a[0], a[1], p.w / MPP, p.d / MPP); });
     const M = W.mall, ma = tp(M.x - M.w / 2, M.z + M.d / 2);
     ctx.fillStyle = "#8a877f"; ctx.fillRect(ma[0], ma[1], M.w / MPP, M.d / MPP);
     const R = W.runway, ra = tp(R.x - R.w / 2, R.z + R.len / 2);
@@ -2820,6 +2883,45 @@
     limbs.flash = flash;
   })();
   person.setEnabled(false);
+  // ---------- Real 3D character (rigged, with idle / walk / run animations) ----------
+  const hero = { ready: false, groups: {}, cur: null, hand: null };
+  (function () {
+    const oldParts = person.getChildMeshes(false).filter(function (m) { return !/^g[pshr]\d|flash/.test(m.name); });
+    BABYLON.SceneLoader.ImportMeshAsync("", "models/char/", "soldier.glb", scene).then(function (res) {
+      const fit = new BABYLON.TransformNode("heroFit", scene);
+      fit.parent = person; fit.position.set(0, 0, 0);
+      const top = res.meshes[0];
+      top.parent = fit;
+      person.computeWorldMatrix(true); fit.computeWorldMatrix(true);
+      res.animationGroups.forEach(function (g) { g.stop(); hero.groups[g.name] = g; });
+      if (hero.groups.Idle) hero.groups.Idle.start(true);
+      const bb = top.getHierarchyBoundingVectors(true);
+      const hgt = Math.max(0.1, bb.max.y - bb.min.y), k = 1.78 / hgt;
+      fit.scaling.setAll(k);
+      fit.position.y = -(bb.min.y - person.getAbsolutePosition().y) * k;
+      // turn the model so it looks along the character's forward (+z)
+      const toe = res.transformNodes.find(function (n) { return /LeftToeBase$/.test(n.name); });
+      const foot = res.transformNodes.find(function (n) { return /LeftFoot$/.test(n.name); });
+      if (toe && foot) {
+        fit.computeWorldMatrix(true); toe.computeWorldMatrix(true); foot.computeWorldMatrix(true);
+        const a = toe.getAbsolutePosition(), b = foot.getAbsolutePosition();
+        const ang = Math.atan2(a.x - b.x, a.z - b.z) - person.rotation.y;
+        fit.rotation.y = -ang;
+      }
+      hero.hand = res.transformNodes.find(function (n) { return /RightHand$/.test(n.name); }) || null;
+      res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) { shadowCasters.push(m); m.receiveShadows = true; } });
+      oldParts.forEach(function (m) { m.isVisible = false; });
+      // the gun follows the hand but always points where the player looks
+      limbs.gun.parent = null;
+      hero.ready = true;
+    }).catch(function (e) { console.warn("character failed", e); });
+  })();
+  function heroAnim(name, ratio) {
+    if (!hero.ready || !hero.groups[name]) return;
+    const g = hero.groups[name];
+    if (hero.cur !== name) { Object.keys(hero.groups).forEach(function (k) { if (k !== name) hero.groups[k].stop(); }); g.start(true, ratio || 1); hero.cur = name; }
+    else g.speedRatio = ratio || 1;
+  }
   // ---------- Wardrobe (character look) ----------
   save.look = save.look || { girl: false, shirt: "#14474f", jeans: "#1f294d", hair: "#100c0a", skin: "#b8856a" };
   function hex(c) { return BABYLON.Color3.FromHexString(c); }
@@ -2921,8 +3023,9 @@
   function updatePlayer(dt) {
     if (inMenu) { actBtn.style.display = "none"; return; }
     if (mode !== "foot") {
-      actBtn.style.display = "none";   // getting out comes back with the real character
+      actBtn.style.display = hero.ready && !mission && Math.hypot(st.vx, st.vz) < 4 ? "block" : "none";
       actBtn.textContent = "EXIT 🚶";
+      if (hero.ready) limbs.gun.setEnabled(false);
       return;
     }
     // movement relative to the camera
@@ -2981,6 +3084,19 @@
     if (weapon) { limbs.armR.rotation.x = -Math.PI / 2 + 0.05; limbs.armL.rotation.x = firing ? -1.2 : -sw * 0.8; }
     else limbs.armR.rotation.x = sw * 0.8;
     if (pl.air) { limbs.legL.rotation.x = -0.5; limbs.legR.rotation.x = 0.3; }
+    if (hero.ready) {
+      heroAnim(pl.air ? "Idle" : speed > 4 ? "Run" : speed > 0.3 ? "Walk" : "Idle", speed > 4 ? Math.min(1.4, speed / 5.5) : speed > 0.3 ? Math.max(0.7, speed / 2.2) : 1);
+      const g2 = limbs.gun;
+      if (weapon) {
+        const hp = hero.hand ? hero.hand.getAbsolutePosition() : new BABYLON.Vector3(pl.x + Math.cos(pl.heading) * 0.3, pl.y + 1.3, pl.z - Math.sin(pl.heading) * 0.3);
+        // when standing and aiming, hold the gun at chest height in front of the body
+        const aim = speed < 0.3 || firing;
+        if (aim) g2.position.set(pl.x + Math.sin(pl.heading) * 0.45 + Math.cos(pl.heading) * 0.18, pl.y + 1.38, pl.z + Math.cos(pl.heading) * 0.45 - Math.sin(pl.heading) * 0.18);
+        else g2.position.copyFrom(hp);
+        g2.rotation.set(0, pl.heading, 0);
+        g2.setEnabled(true);
+      } else g2.setEnabled(false);
+    }
     // enter car button
     const dCar = Math.hypot(pl.x - st.x, pl.z - st.z);
     actBtn.style.display = dCar < 4.5 ? "block" : "none";
@@ -3825,7 +3941,63 @@
   })();
 
   // ---------- Traffic: cars that drive on the city streets and stop at red lights ----------
-  const TRAFFIC_N = 10;
+  // ---------- NPC car shapes (traffic, taxi, police): layered body, glass cabin, bumpers, rims, lights ----------
+  const npcMats = {
+    trimN: pbr("npcTrim", new BABYLON.Color3(0.06, 0.06, 0.07), 0.5, 0.3),
+    chrome: pbr("npcChrome", new BABYLON.Color3(0.8, 0.8, 0.82), 0.15, 1.0),
+    plate: pbr("npcPlate", new BABYLON.Color3(0.95, 0.95, 0.9), 0.5),
+    yellowN: pbr("npcTaxi", new BABYLON.Color3(1, 0.75, 0.05), 0.4),
+    red: pbr("npcRedL", new BABYLON.Color3(1, 0.05, 0.05), 0.3), blue: pbr("npcBlueL", new BABYLON.Color3(0.05, 0.25, 1), 0.3)
+  };
+  npcMats.red.emissiveColor = new BABYLON.Color3(0.9, 0.05, 0.05); npcMats.blue.emissiveColor = new BABYLON.Color3(0.05, 0.2, 1);
+  function buildNpcCar(kind, paint, glass, tyreM, headM, tailM, extra, paint2) {
+    const P = [];
+    const box = function (w, h, d, x, y, z, mat, rx) { const b = BABYLON.MeshBuilder.CreateBox("nc", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); if (rx) b.rotation.x = rx; b.material = mat; P.push(b); return b; };
+    const dims = { sedan: [1.82, 4.6, 0.6, 1.45], hatch: [1.74, 3.9, 0.62, 1.5], suv: [1.95, 4.7, 0.78, 1.75], van: [1.95, 4.9, 0.9, 2.05] }[kind];
+    const W2 = dims[0], L2 = dims[1], BH = dims[2], TOP = dims[3];
+    const y0 = 0.32;
+    box(W2, BH, L2 - 0.3, 0, y0 + BH / 2, 0, paint);                                        // main body
+    box(W2 - 0.06, 0.22, L2 - 0.5, 0, y0 + BH + 0.08, kind === "van" ? 0.1 : 0, paint);        // shoulder line
+    box(W2 + 0.02, 0.3, 0.3, 0, y0 + 0.2, L2 / 2 - 0.12, npcMats.trimN);                    // front bumper
+    box(W2 + 0.02, 0.3, 0.3, 0, y0 + 0.2, -L2 / 2 + 0.12, npcMats.trimN);                   // rear bumper
+    box(W2 - 0.5, 0.22, 0.06, 0, y0 + 0.45, L2 / 2 - 0.12, npcMats.trimN);                  // grille
+    box(0.5, 0.12, 0.04, 0, y0 + 0.28, -L2 / 2 - 0.02, npcMats.plate); box(0.5, 0.12, 0.04, 0, y0 + 0.28, L2 / 2 + 0.03, npcMats.plate);
+    [-1, 1].forEach(function (sd) {
+      box(0.05, 0.12, L2 - 1.6, sd * (W2 / 2 + 0.01), y0 + 0.12, 0, npcMats.trimN);         // side skirt
+      box(0.04, 0.5, 0.03, sd * (W2 / 2 + 0.005), y0 + BH * 0.7, -0.15, npcMats.trimN);     // door line
+      box(0.22, 0.12, 0.1, sd * (W2 / 2 + 0.1), y0 + BH + 0.35, L2 * 0.17, paint);         // mirror
+      box(0.42, 0.13, 0.05, sd * (W2 / 2 - 0.35), y0 + BH - 0.08, L2 / 2 - 0.13, headM);    // headlight
+      box(0.42, 0.14, 0.05, sd * (W2 / 2 - 0.35), y0 + BH - 0.05, -L2 / 2 + 0.13, tailM);  // tail light
+    });
+    // glass cabin: sedans and hatches have sloped glass, SUV and van a taller box
+    if (kind === "sedan" || kind === "hatch") {
+      const cab = BABYLON.MeshBuilder.CreateCylinder("ncab", { diameterTop: 1.5, diameterBottom: 2.4, height: TOP - BH - 0.1, tessellation: 4 }, scene);
+      cab.rotation.y = Math.PI / 4; cab.scaling.set(W2 / 1.9, 1, kind === "sedan" ? 1.3 : 1.15); cab.position.set(0, y0 + BH + (TOP - BH) / 2 + 0.12, kind === "sedan" ? -0.25 : -0.45); cab.material = glass; P.push(cab);
+      box(W2 * 0.76, 0.07, kind === "sedan" ? 1.5 : 1.7, 0, y0 + TOP + 0.08, kind === "sedan" ? -0.25 : -0.5, paint2 || paint);
+    } else {
+      box(W2 - 0.12, TOP - BH - 0.05, L2 * (kind === "van" ? 0.78 : 0.62), 0, y0 + BH + (TOP - BH) / 2 + 0.1, kind === "van" ? -0.3 : -0.35, glass);
+      [-1, 1].forEach(function (sd) { box(0.06, TOP - BH - 0.1, 0.12, sd * (W2 / 2 - 0.06), y0 + BH + (TOP - BH) / 2 + 0.1, 0.15, paint); });
+      box(W2 - 0.1, 0.09, L2 * (kind === "van" ? 0.8 : 0.64), 0, y0 + TOP + 0.12, kind === "van" ? -0.3 : -0.35, paint2 || paint);
+      if (kind === "suv") [-1, 1].forEach(function (sd) { box(0.06, 0.06, L2 * 0.55, sd * (W2 / 2 - 0.2), y0 + TOP + 0.22, -0.35, npcMats.chrome); });
+      const hood = box(W2 - 0.1, 0.1, 1.1, 0, y0 + BH + 0.2, L2 / 2 - 0.75, paint); hood.rotation.x = 0.06;
+    }
+    // wheels with arches and rims
+    const wz = L2 / 2 - 0.85;
+    [[-1, wz], [1, wz], [-1, -wz], [1, -wz]].forEach(function (w) {
+      const arch = BABYLON.MeshBuilder.CreateCylinder("narch", { diameter: 0.86, height: 0.1, tessellation: 16 }, scene); arch.rotation.z = Math.PI / 2; arch.position.set(w[0] * (W2 / 2 + 0.005), y0 + 0.05, w[1]); arch.material = npcMats.trimN; P.push(arch);
+      const t = BABYLON.MeshBuilder.CreateCylinder("ntyre", { diameter: 0.7, height: 0.26, tessellation: 16 }, scene); t.rotation.z = Math.PI / 2; t.position.set(w[0] * (W2 / 2 - 0.1), 0.35, w[1]); t.material = tyreM; P.push(t);
+      const r = BABYLON.MeshBuilder.CreateCylinder("nrim", { diameter: 0.42, height: 0.03, tessellation: 12 }, scene); r.rotation.z = Math.PI / 2; r.position.set(w[0] * (W2 / 2 + 0.035), 0.35, w[1]); r.material = npcMats.chrome; P.push(r);
+    });
+    if (extra === "taxi") { box(0.7, 0.22, 0.3, 0, y0 + TOP + 0.25, -0.25, npcMats.yellowN); }
+    if (extra === "police") {
+      [-1, 1].forEach(function (sd) { box(0.06, BH * 0.7, 2.2, sd * (W2 / 2 + 0.02), y0 + BH * 0.55, -0.1, paint2); });     // white doors
+      box(0.55, 0.14, 0.32, -0.32, y0 + TOP + 0.2, -0.25, npcMats.red); box(0.55, 0.14, 0.32, 0.32, y0 + TOP + 0.2, -0.25, npcMats.blue);
+      box(1.25, 0.06, 0.36, 0, y0 + TOP + 0.12, -0.25, npcMats.trimN);
+      box(W2 + 0.06, 0.18, 0.3, 0, y0 + 0.42, L2 / 2 + 0.05, npcMats.trimN);               // push bar
+    }
+    return BABYLON.Mesh.MergeMeshes(P, true, true, undefined, false, true);
+  }
+  const TRAFFIC_N = 16;
   const traffic = [];
   (function () {
     const colors = ["#d8d8d8", "#1a1a1a", "#8a1010", "#14306e", "#6b6f74", "#c9a227", "#f2f2f2", "#2d5a27"];
@@ -3836,20 +4008,7 @@
     const templates = colors.map(function (c, i) {
       const paintT = pbr("tPaint" + i, hex(c), 0.3, 0.6);
       paintT.clearCoat.isEnabled = true;
-      const parts = [];
-      const body = BABYLON.MeshBuilder.CreateBox("tb", { width: 1.8, height: 0.62, depth: 4.4 }, scene); body.position.y = 0.62; body.material = paintT; parts.push(body);
-      const hood = BABYLON.MeshBuilder.CreateBox("th", { width: 1.76, height: 0.12, depth: 1.2 }, scene); hood.position.set(0, 0.97, 1.55); hood.rotation.x = 0.08; hood.material = paintT; parts.push(hood);
-      const cab = BABYLON.MeshBuilder.CreateCylinder("tc", { diameterTop: 1.55, diameterBottom: 2.35, height: 0.58, tessellation: 4 }, scene);
-      cab.rotation.y = Math.PI / 4; cab.scaling.set(0.95, 1, 1.25); cab.position.set(0, 1.22, -0.25); cab.material = glassT; parts.push(cab);
-      const roof = BABYLON.MeshBuilder.CreateBox("tr", { width: 1.42, height: 0.06, depth: 1.5 }, scene); roof.position.set(0, 1.52, -0.25); roof.material = paintT; parts.push(roof);
-      [[-0.82, 1.35], [0.82, 1.35], [-0.82, -1.4], [0.82, -1.4]].forEach(function (w) {
-        const t = BABYLON.MeshBuilder.CreateCylinder("tw", { diameter: 0.68, height: 0.26, tessellation: 14 }, scene); t.rotation.z = Math.PI / 2; t.position.set(w[0], 0.34, w[1]); t.material = tyre; parts.push(t);
-      });
-      [-0.6, 0.6].forEach(function (x) {
-        const hl = BABYLON.MeshBuilder.CreateBox("thl", { width: 0.4, height: 0.12, depth: 0.05 }, scene); hl.position.set(x, 0.78, 2.21); hl.material = head; parts.push(hl);
-        const tl = BABYLON.MeshBuilder.CreateBox("ttl", { width: 0.4, height: 0.12, depth: 0.05 }, scene); tl.position.set(x, 0.8, -2.21); tl.material = tail; parts.push(tl);
-      });
-      const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+      const m = buildNpcCar(["sedan", "hatch", "suv", "sedan", "van", "hatch", "suv", "sedan"][i % 8], paintT, glassT, tyre, head, tail, i === 5 ? "taxi" : null);
       m.isVisible = false;
       return m;
     });
@@ -4072,16 +4231,10 @@
     const black = pbr("copB", new BABYLON.Color3(0.05, 0.05, 0.06), 0.3, 0.5);
     const glassC = pbr("copG", new BABYLON.Color3(0.05, 0.07, 0.09), 0.08, 0.6);
     const tyre = pbr("copT", new BABYLON.Color3(0.03, 0.03, 0.03), 0.9);
-    const parts = [];
-    const body = BABYLON.MeshBuilder.CreateBox("cb", { width: 1.85, height: 0.62, depth: 4.6 }, scene); body.position.y = 0.62; body.material = black; parts.push(body);
-    const doors = BABYLON.MeshBuilder.CreateBox("cd", { width: 1.87, height: 0.5, depth: 2.2 }, scene); doors.position.set(0, 0.66, -0.1); doors.material = white; parts.push(doors);
-    const cab = BABYLON.MeshBuilder.CreateCylinder("cc", { diameterTop: 1.55, diameterBottom: 2.35, height: 0.58, tessellation: 4 }, scene);
-    cab.rotation.y = Math.PI / 4; cab.scaling.set(0.95, 1, 1.3); cab.position.set(0, 1.22, -0.25); cab.material = glassC; parts.push(cab);
-    const roof = BABYLON.MeshBuilder.CreateBox("cr", { width: 1.42, height: 0.06, depth: 1.55 }, scene); roof.position.set(0, 1.52, -0.25); roof.material = white; parts.push(roof);
-    [[-0.84, 1.4], [0.84, 1.4], [-0.84, -1.45], [0.84, -1.45]].forEach(function (w) {
-      const t = BABYLON.MeshBuilder.CreateCylinder("cw", { diameter: 0.7, height: 0.27, tessellation: 14 }, scene); t.rotation.z = Math.PI / 2; t.position.set(w[0], 0.35, w[1]); t.material = tyre; parts.push(t);
-    });
-    const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); m.isVisible = false;
+    const headC = pbr("copH", new BABYLON.Color3(1, 1, 0.9), 0.3); headC.emissiveColor = new BABYLON.Color3(0.9, 0.9, 0.8);
+    const tailC = pbr("copTl", new BABYLON.Color3(0.6, 0, 0), 0.3); tailC.emissiveColor = new BABYLON.Color3(0.6, 0.02, 0.02);
+    const m = buildNpcCar("sedan", black, glassC, tyre, headC, tailC, "police", white);
+    m.isVisible = false;
     return m;
   })();
   const sirenR = pbr("sirR", new BABYLON.Color3(1, 0, 0), 0.3), sirenB = pbr("sirB", new BABYLON.Color3(0, 0.2, 1), 0.3);
@@ -4213,6 +4366,7 @@
     (function () { const T = W.track.pts, n = T.length, cps = [];
       for (let k = 1; k <= 8; k++) { const p = T[Math.floor(k * (n - 1) / 8)]; cps.push([p[0], p[1]]); }
       return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 75, 1200); })(),
+    R("k9", "skill", "Drag Race", "time", { x: W.runway.x, z: W.runway.z - 380, heading: 0 }, [[W.runway.x, W.runway.z - 180], [W.runway.x, W.runway.z + 20], [W.runway.x, W.runway.z + 220]], 16, 900),
     // races
     R("r1", "race", "Downtown", "race", { x: -3, z: -150, heading: 0 }, [[-36, -40], [-170, -40], [-170, 170], [170, 170], [170, -170], [0, -170], [0, -110]], 70, 500),
     R("r2", "race", "Long Avenue", "race", { x: -447, z: -440, heading: 0 }, [[-450, 450], [450, 450], [450, -450], [-440, -450]], 95, 700),
