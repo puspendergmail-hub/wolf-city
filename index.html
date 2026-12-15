@@ -31,6 +31,9 @@
   #right { right: 16px; }
   .btn { width: 74px; height: 74px; border-radius: 50%; background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.45); color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; }
   #wheelCtl { width: 150px; height: 150px; touch-action: none; }
+  .arrow { width: 96px; height: 96px; border-radius: 22px; background: rgba(20,22,28,.45); border: 2px solid rgba(255,255,255,.4); display: flex; align-items: center; justify-content: center; touch-action: none; box-shadow: 0 4px 10px rgba(0,0,0,.45); }
+  .arrow.on { background: rgba(255,210,74,.45); border-color: #ffd24a; transform: scale(.95); }
+  #left { gap: 18px; }
   #wheelSvg { width: 100%; height: 100%; filter: drop-shadow(0 3px 6px rgba(0,0,0,.6)); transition: transform .05s linear; }
   .pcol { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: flex-end; }
   .btn.mini { width: 48px; height: 48px; font-size: 11px; font-weight: 800; }
@@ -208,15 +211,8 @@
 <div class="ui" id="combo"></div>
 
 <div class="pad" id="left">
-  <div id="wheelCtl"><svg viewBox="0 0 100 100" id="wheelSvg">
-    <defs><radialGradient id="wg" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#5a5f66"/><stop offset="1" stop-color="#1b1d21"/></radialGradient></defs>
-    <circle cx="50" cy="50" r="44" fill="none" stroke="url(#wg)" stroke-width="10"/>
-    <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/>
-    <path d="M14 52 Q50 42 86 52" stroke="#2a2d32" stroke-width="9" fill="none" stroke-linecap="round"/>
-    <path d="M50 54 L50 92" stroke="#2a2d32" stroke-width="9" stroke-linecap="round"/>
-    <circle cx="50" cy="52" r="12" fill="#2f3237" stroke="rgba(255,255,255,.3)" stroke-width="1"/>
-    <rect x="47" y="5" width="6" height="9" rx="2" fill="#ffd24a"/>
-  </svg></div>
+  <div class="arrow" id="sLeft"><svg viewBox="0 0 24 24" width="46" height="46"><path d="M15.5 3.5 L6.5 12 L15.5 20.5 Z" fill="#fff" stroke="rgba(0,0,0,.35)" stroke-width="1"/></svg></div>
+  <div class="arrow" id="sRight"><svg viewBox="0 0 24 24" width="46" height="46"><path d="M8.5 3.5 L17.5 12 L8.5 20.5 Z" fill="#fff" stroke="rgba(0,0,0,.35)" stroke-width="1"/></svg></div>
 </div>
 <div class="pad" id="right">
   <div class="pcol">
@@ -334,8 +330,8 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=42"></script>
-<script src="src/world.js?v=42"></script>
-<script src="src/main.js?v=42"></script>
+<script src="src/motegi.js?v=43"></script>
+<script src="src/world.js?v=43"></script>
+<script src="src/main.js?v=43"></script>
 </body>
 </html>

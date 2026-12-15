@@ -26,7 +26,7 @@
 
   // ---------- Quality ----------
   const QUALITY = {
-    low:    { res: 0.45, shadows: 0,    fxaa: false, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
+    low:    { res: 0.5, shadows: 0,    fxaa: true, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
     medium: { res: 0.6, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
     high:   { res: 0.78, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 900 },
     ultra:  { res: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1200 }
@@ -42,6 +42,8 @@
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
   const engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: false });
+  // reverse depth: far more depth precision, removes the flickering (z-fighting) of far roads and buildings
+  try { if (engine.webGLVersion >= 2) engine.useReverseDepthBuffer = true; } catch (e) { /* old phones */ }
   const scene = new BABYLON.Scene(engine);
   scene.clearColor = new BABYLON.Color4(0.65, 0.76, 0.9, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
@@ -690,6 +692,146 @@
     });
   })();
 
+  // ---------- Wolf Army Base (GTA 5 Fort Zancudo style) ----------
+  (function () {
+    const A = W.ARMY; if (!A) return;
+    const y = A.h;
+    const B = function (w, h, d, x, yy, z, list, ry) { const b = BABYLON.MeshBuilder.CreateBox("ab", { width: w, height: h, depth: d }, scene); b.position.set(x, yy, z); if (ry) b.rotation.y = ry; list.push(b); return b; };
+    const merge = function (list, mat, name) { if (!list.length) return null; const m = BABYLON.Mesh.MergeMeshes(list, true, true); m.name = name || "army"; m.material = mat; m.receiveShadows = true; m.freezeWorldMatrix(); chunkOf(m.position.x || A.x0 + 300, m.position.z || A.z0 + 200).meshes.push(m); return m; };
+    const armyGreen = pbr("armyGreen", new BABYLON.Color3(0.24, 0.29, 0.2), 0.75, 0.15);
+    const armyTan = pbr("armyTan", new BABYLON.Color3(0.62, 0.56, 0.42), 0.85);
+    const metal = pbr("armyMetal", new BABYLON.Color3(0.5, 0.53, 0.55), 0.45, 0.75);
+    usePh(metal, "corrugated_iron", 6, 3);
+    const dark = pbr("armyDark", new BABYLON.Color3(0.08, 0.09, 0.1), 0.6, 0.4);
+    const glass = pbr("armyGlass", new BABYLON.Color3(0.2, 0.32, 0.4), 0.05, 0.9);
+    const white = pbr("armyWhite", new BABYLON.Color3(0.9, 0.9, 0.88), 0.6);
+    const yel = pbr("armyYel", new BABYLON.Color3(0.9, 0.7, 0.1), 0.6);
+    // runway and taxiway with markings
+    const R = A.runway;
+    const rwM = pbr("armyRw", new BABYLON.Color3(1, 1, 1), 0.85);
+    rwM.albedoTexture = noiseTex("armyRwTex", 512, [48, 49, 52], 18, function (ctx, s2) {
+      ctx.fillStyle = "#eeeeee"; ctx.fillRect(s2 * 0.48, 0, s2 * 0.04, s2 * 0.5);
+      ctx.fillRect(s2 * 0.03, 0, s2 * 0.015, s2); ctx.fillRect(s2 * 0.955, 0, s2 * 0.015, s2);
+    });
+    rwM.albedoTexture.vScale = R.len / 60; rwM.zOffset = -2;
+    const rw = BABYLON.MeshBuilder.CreateGround("armyRunway", { width: R.w, height: R.len }, scene);
+    rw.rotation.y = Math.PI / 2; rw.position.set(R.x, y + 0.07, R.z); rw.material = rwM; rw.receiveShadows = true;
+    const T = A.taxi;
+    const tx = BABYLON.MeshBuilder.CreateGround("armyTaxi", { width: T.w, height: T.len }, scene);
+    tx.rotation.y = Math.PI / 2; tx.position.set(T.x, y + 0.06, T.z); tx.material = portMat; tx.receiveShadows = true;
+    const thr = [];
+    [-1, 1].forEach(function (sd) {
+      for (let k = 0; k < 8; k++) B(10, 0.05, 1.6, R.x + sd * (R.len / 2 - 12), y + 0.1, R.z - R.w / 2 + 4 + k * 5.2, thr);   // threshold bars
+      B(T.w, 0.05, 30, R.x + sd * (T.len / 2 - 10), y + 0.07, (R.z + T.z) / 2, thr);                                         // links
+    });
+    merge(thr, white, "armyMarks");
+    // hangars: curved metal roof, back wall, big open front with a yellow line
+    const hm = [], hw2 = [], hl = [];
+    A.hangars.forEach(function (h) {
+      const c = BABYLON.MeshBuilder.CreateCylinder("armyHangar", { height: h.d, diameter: h.w, tessellation: 28, arc: 0.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      c.rotation.z = Math.PI / 2; c.rotation.y = Math.PI / 2; c.position.set(h.x, y, h.z); hm.push(c);
+      for (let k = 0; k < 6; k++) { const yy = (k + 0.5) / 6 * h.w / 2; B(2 * Math.sqrt(Math.max(0, (h.w / 2) * (h.w / 2) - yy * yy)), h.w / 12, 0.4, h.x, y + yy, h.z - h.d / 2, hw2); }
+      B(h.w, 0.04, 0.5, h.x, y + 0.09, h.z + h.d / 2 - 1, hl);
+      B(6, 2.2, 0.3, h.x, y + h.w / 2 - 4, h.z + h.d / 2 - 0.5, hl);
+    });
+    merge(hm, metal, "armyHangars"); merge(hw2, armyGreen, "armyHangarWall"); merge(hl, yel, "armyLines");
+    // barracks: long low buildings with windows and a flat roof
+    const bw = [], br = [], bg = [];
+    A.barracks.forEach(function (b) {
+      B(b.w, b.h, b.d, b.x, y + b.h / 2, b.z, bw);
+      B(b.w + 1.2, 0.5, b.d + 1.2, b.x, y + b.h + 0.25, b.z, br);
+      for (let k = 0; k < 9; k++) { B(3, 1.4, 0.2, b.x - b.w / 2 + 6 + k * 7.8, y + 4.4, b.z + b.d / 2 + 0.05, bg); B(3, 1.4, 0.2, b.x - b.w / 2 + 6 + k * 7.8, y + 4.4, b.z - b.d / 2 - 0.05, bg); }
+      B(2.4, 3, 0.25, b.x, y + 1.5, b.z + b.d / 2 + 0.1, br);
+    });
+    merge(bw, armyTan, "armyBarracks"); merge(br, armyGreen, "armyRoofs"); merge(bg, glass, "armyWin");
+    // control tower
+    const tw = [], tg = [];
+    B(8, 22, 8, A.tower.x, y + 11, A.tower.z, tw);
+    B(12, 0.8, 12, A.tower.x, y + 22.4, A.tower.z, tw);
+    B(11, 4, 11, A.tower.x, y + 24.8, A.tower.z, tg);
+    B(13, 0.8, 13, A.tower.x, y + 27.2, A.tower.z, tw);
+    B(0.4, 6, 0.4, A.tower.x, y + 30.6, A.tower.z, tw);
+    merge(tw, armyTan, "armyTower"); merge(tg, glass, "armyTowerGlass");
+    // helipads
+    const hp = [];
+    A.helipads.forEach(function (p) {
+      const d = BABYLON.MeshBuilder.CreateCylinder("pad", { height: 0.2, diameter: 26, tessellation: 32 }, scene); d.position.set(p[0], y + 0.1, p[1]); hp.push(d);
+    });
+    merge(hp, concreteMat, "armyPads");
+    const hpl = [];
+    A.helipads.forEach(function (p) {
+      B(1.4, 0.05, 9, p[0] - 3, y + 0.23, p[1], hpl); B(1.4, 0.05, 9, p[0] + 3, y + 0.23, p[1], hpl); B(4.6, 0.05, 1.4, p[0], y + 0.23, p[1], hpl);
+      const ring = BABYLON.MeshBuilder.CreateTorus("hring", { diameter: 20, thickness: 0.8, tessellation: 40 }, scene); ring.scaling.y = 0.05; ring.position.set(p[0], y + 0.22, p[1]); hpl.push(ring);
+    });
+    merge(hpl, yel, "armyPadMarks");
+    // fuel tanks and radar
+    const ft = [], rd = [];
+    A.tanks.forEach(function (t) { const c = BABYLON.MeshBuilder.CreateCylinder("fuel", { height: 9, diameter: 12, tessellation: 24 }, scene); c.position.set(t[0], y + 4.5, t[1]); ft.push(c); });
+    merge(ft, white, "armyFuel");
+    B(1.2, 10, 1.2, A.radar[0], y + 5, A.radar[1], rd);
+    merge(rd, white, "armyRadarMast");
+    const radar = new BABYLON.TransformNode("armyRadar", scene); radar.position.set(A.radar[0], y + 11, A.radar[1]);
+    const dish = BABYLON.MeshBuilder.CreateSphere("dish", { diameter: 9, slice: 0.4, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    dish.rotation.x = -Math.PI / 2.6; dish.parent = radar; dish.material = white;
+    // watch towers
+    const wt = [], wr = [];
+    A.towers.forEach(function (t) {
+      [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(function (o) { B(0.35, 9, 0.35, t[0] + o[0], y + 4.5, t[1] + o[1], wt); });
+      B(5, 0.4, 5, t[0], y + 9, t[1], wt);
+      B(5, 1.1, 0.15, t[0], y + 9.7, t[1] - 2.45, wt); B(5, 1.1, 0.15, t[0], y + 9.7, t[1] + 2.45, wt);
+      B(0.15, 1.1, 5, t[0] - 2.45, y + 9.7, t[1], wt); B(0.15, 1.1, 5, t[0] + 2.45, y + 9.7, t[1], wt);
+      [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]].forEach(function (o) { B(0.2, 2.4, 0.2, t[0] + o[0], y + 10.6, t[1] + o[1], wt); });
+      B(6, 0.35, 6, t[0], y + 12, t[1], wr);
+    });
+    merge(wt, armyGreen, "armyWatch"); merge(wr, dark, "armyWatchRoof");
+    // perimeter fence: posts, chain-link mesh and barbed wire on top
+    const posts = [], wires = [];
+    const linkTex = new BABYLON.DynamicTexture("chainTex", { width: 128, height: 128 }, scene, true);
+    (function () { const c = linkTex.getContext(); c.clearRect(0, 0, 128, 128); c.strokeStyle = "rgba(190,195,200,0.95)"; c.lineWidth = 3;
+      for (let k = -128; k < 256; k += 16) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 128, 128); c.stroke(); c.beginPath(); c.moveTo(k, 128); c.lineTo(k + 128, 0); c.stroke(); }
+      linkTex.hasAlpha = true; linkTex.update(); })();
+    const linkMat = new BABYLON.StandardMaterial("chainMat", scene);
+    linkMat.diffuseTexture = linkTex; linkMat.useAlphaFromDiffuseTexture = true; linkMat.backFaceCulling = false; linkMat.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+    const g0 = A.gateX - 10, g1 = A.gateX + 10, FH = 4;
+    const sides = [[A.x0, A.z0, g0, A.z0], [g1, A.z0, A.x1, A.z0], [A.x1, A.z0, A.x1, A.z1], [A.x1, A.z1, A.x0, A.z1], [A.x0, A.z1, A.x0, A.z0]];
+    sides.forEach(function (sd, i) {
+      const len = Math.hypot(sd[2] - sd[0], sd[3] - sd[1]), ang = Math.atan2(sd[2] - sd[0], sd[3] - sd[1]);
+      const n = Math.max(1, Math.round(len / 4));
+      for (let k = 0; k <= n; k++) B(0.15, FH + 0.6, 0.15, sd[0] + (sd[2] - sd[0]) * k / n, y + (FH + 0.6) / 2, sd[1] + (sd[3] - sd[1]) * k / n, posts);
+      const pl2 = BABYLON.MeshBuilder.CreatePlane("chain" + i, { width: len, height: FH }, scene);
+      pl2.position.set((sd[0] + sd[2]) / 2, y + FH / 2, (sd[1] + sd[3]) / 2); pl2.rotation.y = ang + Math.PI / 2; pl2.material = linkMat;
+      if (i === 0) { linkTex.uScale = 1; }
+      pl2.scaling.x = 1; pl2.freezeWorldMatrix();
+      chunkOf(pl2.position.x, pl2.position.z).meshes.push(pl2);
+      // the chain texture repeats every 2 m
+      const uv = pl2.getVerticesData(BABYLON.VertexBuffer.UVKind); if (uv) { for (let q = 0; q < uv.length; q += 2) { uv[q] *= len / 2; uv[q + 1] *= FH / 2; } pl2.setVerticesData(BABYLON.VertexBuffer.UVKind, uv); }
+      [0.2, 0.55].forEach(function (o) { const wv = B(0.06, 0.06, len, (sd[0] + sd[2]) / 2, y + FH + o, (sd[1] + sd[3]) / 2, wires); wv.rotation.y = ang; });
+    });
+    merge(posts, metal, "armyPosts"); merge(wires, dark, "armyWire");
+    // gate: guard booth, boom barrier, sign
+    const gb = [], gs = [];
+    B(4, 3, 4, A.gateX + 13, y + 1.5, A.z0 - 3, gb); B(5, 0.4, 5, A.gateX + 13, y + 3.2, A.z0 - 3, gs);
+    B(0.6, 1.2, 0.6, A.gateX - 9, y + 0.6, A.z0 - 2, gs);
+    const boom = BABYLON.MeshBuilder.CreateBox("boom", { width: 17, height: 0.25, depth: 0.25 }, scene);
+    boom.position.set(A.gateX - 0.5, y + 1.15, A.z0 - 2);
+    const boomM = pbr("boomM", new BABYLON.Color3(0.85, 0.1, 0.1), 0.6); boom.material = boomM;
+    merge(gb, armyTan, "armyBooth"); merge(gs, armyGreen, "armyBoothRoof");
+    const tex = new BABYLON.DynamicTexture("armySignTex", { width: 1024, height: 192 }, scene, true);
+    const cx = tex.getContext(); cx.fillStyle = "#2d3a24"; cx.fillRect(0, 0, 1024, 192); cx.fillStyle = "#e8d9a0"; cx.font = "bold 84px Arial"; cx.textAlign = "center"; cx.textBaseline = "middle";
+    cx.fillText("WOLF ARMY BASE", 512, 72); cx.font = "bold 40px Arial"; cx.fillStyle = "#ff5040"; cx.fillText("RESTRICTED AREA - NO ENTRY", 512, 148); tex.update();
+    const sm = new BABYLON.StandardMaterial("armySign", scene); sm.diffuseTexture = tex; sm.emissiveTexture = tex; sm.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4); sm.specularColor = new BABYLON.Color3(0, 0, 0);
+    const sp = BABYLON.MeshBuilder.CreatePlane("armySign", { width: 14, height: 2.6 }, scene);
+    sp.material = sm; sp.position.set(A.gateX - 22, y + 4.2, A.z0 - 1.2); sp.rotation.y = Math.PI;
+    const sl = []; B(0.3, 5.5, 0.3, A.gateX - 28.5, y + 2.75, A.z0 - 1, sl); B(0.3, 5.5, 0.3, A.gateX - 15.5, y + 2.75, A.z0 - 1, sl); merge(sl, metal, "armySignPosts");
+    // sandbag walls near the gate and the towers
+    const sb = [];
+    [[A.gateX - 14, A.z0 + 6, 0], [A.gateX + 14, A.z0 + 6, 0], [A.tower.x + 10, A.tower.z, Math.PI / 2]].forEach(function (p) {
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const b = BABYLON.MeshBuilder.CreateSphere("sb", { diameter: 1, segments: 4 }, scene); b.scaling.set(1.1, 0.45, 0.6); b.position.set(p[0] + (k - 2.5) * 1.0 + (r % 2) * 0.5, y + 0.25 + r * 0.42, p[1]); if (p[2]) { const dx = b.position.x - p[0]; b.position.x = p[0]; b.position.z = p[1] + dx; b.rotation.y = p[2]; } sb.push(b); }
+    });
+    merge(sb, armyTan, "armySandbags");
+    W.armyBoom = boom; W.armyRadar = radar;
+  })();
+
   // ---------- Bridges over the river ----------
   (function () {
     const parts = [], pil = [];
@@ -944,6 +1086,19 @@
       pl2.position.set(g[0] + s2 * 0.55 * q[0], y + 8.6, g[1] + c * 0.55 * q[0]);
     });
   })();
+  // army base: radar turns, the gate opens for you, and staying inside brings the army (wanted stars)
+  let armyT = 0, armyWarned = false;
+  function updateArmy(dt) {
+    const A = W.ARMY; if (!A) return;
+    if (W.armyRadar) W.armyRadar.rotation.y += dt * 0.6;
+    const x = mode === "foot" ? pl.x : st.x, z = mode === "foot" ? pl.z : st.z;
+    if (W.armyBoom) { const near = Math.hypot(x - A.gateX, z - A.z0) < 25; const r = W.armyBoom.rotation.z; W.armyBoom.rotation.z = r + ((near ? 1.4 : 0) - r) * Math.min(1, dt * 3); W.armyBoom.position.x = A.gateX - 0.5 - 8.5 * (1 - Math.cos(W.armyBoom.rotation.z)); W.armyBoom.position.y = A.h + 1.15 + 8.5 * Math.sin(W.armyBoom.rotation.z); }
+    const inside = x > A.x0 && x < A.x1 && z > A.z0 && z < A.z1;
+    if (!inside) { armyT = 0; armyWarned = false; return; }
+    armyT += dt;
+    if (!armyWarned) { armyWarned = true; toast("⚠ Army Base! Restricted area - jaldi bahar niklo"); }
+    if (armyT > 10 && wanted < 3) { addWanted(3 - wanted, "army"); armyT = 0; }
+  }
   function updateRaceway() {
     const M = W.MOTEGI; if (!M || raceway.loading) return;
     const x = mode === "foot" ? pl.x : st.x, z = mode === "foot" ? pl.z : st.z;
@@ -2738,7 +2893,7 @@
     if (q.shadows) {
       shadowGen = new BABYLON.ShadowGenerator(q.shadows, sun);
       shadowGen.usePercentageCloserFiltering = true;
-      shadowGen.filteringQuality = BABYLON.ShadowGenerator.QUALITY_LOW;
+      shadowGen.filteringQuality = q.ssao ? BABYLON.ShadowGenerator.QUALITY_MEDIUM : BABYLON.ShadowGenerator.QUALITY_LOW;
       shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
       sun.autoUpdateExtends = false;
       sun.orthoLeft = -14; sun.orthoRight = 14; sun.orthoTop = 14; sun.orthoBottom = -14;
@@ -2764,7 +2919,7 @@
       pipeline.imageProcessing.colorCurvesEnabled = true; pipeline.imageProcessing.colorCurves = curves;
     }
     pipeline.imageProcessing.vignetteEnabled = q.fx; pipeline.imageProcessing.vignetteWeight = 1.6;
-    pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = 0.25;
+    pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = 0.1;
     setWater(!!q.fx);
     if (flare) flare.isEnabled = !!q.fx;
     if (glow) { glow.dispose(); glow = null; }
@@ -2784,8 +2939,18 @@
   function updateSun() {
     const d = sun.direction;
     flareEmitter.position.set(camera.position.x - d.x * 1500, camera.position.y - d.y * 1500, camera.position.z - d.z * 1500);
-    sun.position.set(st.x - d.x * 200, st.y - d.y * 200, st.z - d.z * 200);
+    // keep the shadow map steady: move the light only in whole shadow texels (no shimmering edges)
+    const dl = Math.hypot(d.x, d.y, d.z) || 1, dx = d.x / dl, dy = d.y / dl, dz = d.z / dl;
+    let rx = dz, rz = -dx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;          // right = up x dir
+    const ux = dy * rz, uy = dz * rx - dx * rz, uz = -dy * rx;                                // up2 = dir x right
+    const cx = st.x - dx * 200, cy = st.y - dy * 200, cz = st.z - dz * 200;
+    const tx = ((sun.orthoRight || 140) - (sun.orthoLeft || 0)) / 2048;
+    const a = Math.round((cx * rx + cz * rz) / tx) * tx, b = Math.round((cx * ux + cy * uy + cz * uz) / tx) * tx, w = cx * dx + cy * dy + cz * dz;
+    sun.position.set(rx * a + ux * b + dx * w, uy * b + dy * w, rz * a + uz * b + dz * w);
+    // sharp textures at grazing angles (roads, ground) - set once for every new texture
+    if (clock - anisoT > 3) { anisoT = clock; scene.textures.forEach(function (t) { if (t.anisotropicFilteringLevel !== undefined && t.anisotropicFilteringLevel < 8) t.anisotropicFilteringLevel = 8; }); }
   }
+  let anisoT = -10;
 
   // ---------- Streaming (chunks + buildings) ----------
   function stream() {
@@ -3627,9 +3792,12 @@
     el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
   }
   hold("gas", "gas"); hold("brake", "brake"); hold("rev", "rev"); hold("hand", "hand");
+  // MadOut style steering: two big arrow buttons
+  if (document.getElementById("sLeft")) { hold("sLeft", "left"); hold("sRight", "right"); }
   // steering wheel: turn it with one finger (works the same when the screen is rotated)
   (function () {
     const wc = document.getElementById("wheelCtl"), svg = document.getElementById("wheelSvg");
+    if (!wc || !svg) return;
     let id = null, a0 = 0, rot0 = 0, rot = 0;
     function ang(e) { const r = wc.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); }
     wc.addEventListener("pointerdown", function (e) { e.preventDefault(); id = e.pointerId; a0 = ang(e); rot0 = rot; });
@@ -4864,7 +5032,7 @@
   let dynT = 0, dynN = 0, dynSum = 0;
   function dynamicResolution(dt) {
     if (clock < 4) return;
-    const base = levelFor(QUALITY[quality].res), worst = levelFor(0.42);
+    const base = levelFor(QUALITY[quality].res), worst = levelFor(0.5);
     if (dynScale === null) dynScale = base;
     dynT += dt; dynN++; dynSum += engine.getFps();
     if (dynT < 1.5) return;
@@ -4876,7 +5044,7 @@
   }
   function autoQuality(dt) {
     dynamicResolution(dt);
-    if (dynScale !== null && dynScale < levelFor(0.42) * 0.98) return;   // only drop quality if lower resolution was not enough
+    if (dynScale !== null && dynScale < levelFor(0.5) * 0.98) return;   // only drop quality if lower resolution was not enough
     // if the phone is slow, lower the quality automatically (twice at most)
     if (autoDone >= 2 || clock < 6) return;
     fpsT += dt; fpsN++; fpsSum += engine.getFps();
@@ -4901,6 +5069,7 @@
     updateParts(dt);
     updatePlayer(dt);
     updateRaceway();
+    updateArmy(dt);
     updateTracers(dt);
     updateTargets(dt);
     updateJob(dt);
