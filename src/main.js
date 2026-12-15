@@ -160,9 +160,24 @@
     mctx0.putImageData(img, 0, 0);
     mix.update(true);
     terrainMat.mixTexture = mix;
-    const rep = W.SIZE / 10;
+    const rep = W.SIZE / 14;
     const t1 = ph("aerial_grass_rock", rep, rep, 1), t2 = ph("rock_06", rep / 1.5, rep / 1.5, 1), t3 = ph("coast_sand_01", rep, rep, 1);
     terrainMat.diffuseTexture1 = t1; terrainMat.diffuseTexture2 = t2; terrainMat.diffuseTexture3 = t3;
+    // the photo grass is dry and yellow: make a greener copy (multiply with a fresh green) once it has loaded
+    (function () {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = function () {
+        try {
+          const g = new BABYLON.DynamicTexture("grassGreen", { width: 512, height: 512 }, scene, true);
+          const c = g.getContext(); c.drawImage(img, 0, 0, 512, 512);
+          c.globalCompositeOperation = "multiply"; c.fillStyle = "rgb(140,205,105)"; c.fillRect(0, 0, 512, 512);
+          c.globalCompositeOperation = "source-over"; c.fillStyle = "rgba(60,110,40,0.18)"; c.fillRect(0, 0, 512, 512);
+          g.update(); g.uScale = rep; g.vScale = rep; g.wrapU = g.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+          terrainMat.diffuseTexture1 = g;
+        } catch (e) { /* keep the original */ }
+      };
+      img.src = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg";
+    })();
     if (QUALITY[quality].res >= 0.6) { terrainMat.bumpTexture1 = t1._wcBump; terrainMat.bumpTexture2 = t2._wcBump; terrainMat.bumpTexture3 = t3._wcBump; }
     terrainMat.specularColor = new BABYLON.Color3(0.03, 0.03, 0.03);
     terrainMat.diffuseColor = new BABYLON.Color3(0.5, 0.5, 0.5);   // standard lighting is brighter than PBR
@@ -486,7 +501,7 @@
   blockAll.material = walkMat; blockAll.receiveShadows = true;
   // concrete pads under buildings outside the city, and empty plots for sale
   const padMat = pbr("padMat", new BABYLON.Color3(0.92, 0.9, 0.86), 0.9);
-  usePh(padMat, "concrete_pavement_02", 1, 1); padMat.zOffset = -2;
+  usePh(padMat, "concrete_pavement_02", 1, 1); padMat.zOffset = -2; padMat.albedoColor = new BABYLON.Color3(0.82, 0.8, 0.77);
   const padParts = [];
   (W.pads || []).forEach(function (q) { const m = drapeRect("pad", q.x, q.z, q.w, q.d, function (x, z) { return W.terrainH(x, z) + 0.1; }, 4); padParts.push(m); chunkOf(q.x, q.z).meshes.push(m); });
   if (padParts.length) padParts.forEach(function (m) { m.material = padMat; m.receiveShadows = true; m.freezeWorldMatrix(); });
@@ -747,7 +762,7 @@
     const glass = pbr("gasGlass", new BABYLON.Color3(0.2, 0.32, 0.38), 0.04, 0.8); glass.emissiveColor = new BABYLON.Color3(0.15, 0.14, 0.1);
     const lightMat = pbr("gasLight", new BABYLON.Color3(1, 1, 1), 0.3); lightMat.emissiveColor = new BABYLON.Color3(1, 1, 0.95);
     const shopMat = pbr("gasShop", new BABYLON.Color3(0.88, 0.86, 0.8), 0.6); usePh(shopMat, "beige_wall_001", 3, 1);
-    const kerb = pbr("gasKerb", new BABYLON.Color3(0.75, 0.74, 0.7), 0.8);
+    const kerb = pbr("gasKerb", new BABYLON.Color3(0.52, 0.52, 0.5), 0.85); usePh(kerb, "concrete_pavement_02", 4, 5); kerb.albedoColor = new BABYLON.Color3(0.8, 0.8, 0.78);
     // fascia texture "WOLF FUEL" (front and back of the canopy)
     const fT = new BABYLON.DynamicTexture("fuelFascia", { width: 1024, height: 128 }, scene, true);
     const fc = fT.getContext(); fc.fillStyle = "#c01414"; fc.fillRect(0, 0, 1024, 128); fc.fillStyle = "#f6b512"; fc.fillRect(0, 96, 1024, 18);
@@ -766,7 +781,7 @@
       const y0 = W.terrainH(g.x, g.z) + 0.05, th = g.rot ? Math.PI / 2 : 0;
       const L = function (lx, lz) { return g.rot ? [g.x + lz, g.z - lx] : [g.x + lx, g.z + lz]; };
       const B = function (mat, w, h, d, lx, y, lz) { const q = L(lx, lz); const m = BABYLON.MeshBuilder.CreateBox("g", { width: w, height: h, depth: d }, scene); m.position.set(q[0], y0 + y, q[1]); m.rotation.y = th; return P(mat, m); };
-      B(kerb, 34, 0.2, 44, 0, 0, 6);                                                     // forecourt slab
+      B(kerb, 34, 0.2, 44, 0, 0.16, 6);                                                  // forecourt slab
       // canopy: thick roof, red fascia band, lit underside, slim white columns
       B(white, 24, 1.2, 15, 0, 6.2, 0); B(red, 24.3, 0.5, 15.3, 0, 5.55, 0); B(lightMat, 20, 0.05, 11, 0, 5.28, 0);
       [-1, 1].forEach(function (sd) { const q = L(0, sd * 7.66); const f = BABYLON.MeshBuilder.CreatePlane("fas", { width: 24, height: 1.1 }, scene); f.position.set(q[0], y0 + 6.2, q[1]); f.rotation.y = th + (sd > 0 ? Math.PI : 0); P(fasM, f); });
@@ -1194,11 +1209,18 @@
         B(darkM, 4.8, 1.4, 0.1, 0, 0.8, hd + 3.1);                                                            // gate
       } else if (H.style === 1) {
         // European cottage: steep gable roof with clay tiles, chimney, wooden fence, small porch roof
-        const q = L(0, 0);
-        const roof = BABYLON.MeshBuilder.CreateCylinder("hroof", { diameter: H.w + 1.4, height: H.d + 1.2, tessellation: 3 }, scene);
-        roof.rotation.x = Math.PI / 2; roof.rotation.z = Math.PI / 2; roof.rotation.y = dir % 2 ? 0 : Math.PI / 2;
-        roof.scaling.set(1, 1, 0.75); roof.position.set(q[0], y0 + WH + (H.w + 1.4) * 0.19, q[1]);
-        put(tiles, roof);
+        // ridge runs along the depth (front to back); slopes face left and right
+        const th = 0.62, halfW = hw + 0.7, slab = halfW / Math.cos(th), rise = Math.tan(th) * halfW;
+        [-1, 1].forEach(function (sd) {
+          const q = L(sd * halfW / 2, 0);
+          const r = BABYLON.MeshBuilder.CreateBox("hroof", { width: dir % 2 ? H.d + 1.0 : slab, height: 0.25, depth: dir % 2 ? slab : H.d + 1.0 }, scene);
+          r.position.set(q[0], y0 + WH + rise / 2 + 0.1, q[1]);
+          if (dir % 2) r.rotation.x = (dir === 1 ? 1 : -1) * sd * th; else r.rotation.z = -(dir === 0 ? 1 : -1) * sd * th;
+          put(tiles, r);
+        });
+        [-1, 1].forEach(function (fb) {   // triangular gable ends as stacked steps
+          for (let k = 0; k < 5; k++) { const ww = H.w * (1 - k / 5); B(wallM, ww, rise / 5, 0.25, 0, WH + (k + 0.5) * rise / 5, fb * (hd - 0.12)); }
+        });
         B(brickH, 1.0, 3.0, 1.0, hw * 0.5, WH + 2.6, -hd * 0.3);
         B(tiles, 3.2, 0.12, 1.6, 0, 2.7, hd + 0.8); [-1, 1].forEach(function (sd) { B(woodM, 0.14, 2.6, 0.14, sd * 1.4, 1.3, hd + 1.5); });
         for (let k = -hw - 3; k <= hw + 3; k += 0.6) { if (Math.abs(k) < 1.3) continue; B(woodM, 0.12, 1.0, 0.06, k, 0.5, hd + 3.5); }
