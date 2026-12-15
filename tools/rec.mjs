@@ -19,11 +19,13 @@ for (const c of clips) {
     fs.mkdirSync("rec/" + c.name, { recursive: true });
     await page.evaluate((c) => {
       window.WC_REC = false; window.WC_DEBUG.auto(null);
+      try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {}
       window.WC_DEBUG.respawn({ x: c.car[0], z: c.car[1], heading: c.car[2] || 0 });
       window.WC_CAM = c.cam || null; window.WC_DEBUG.stream();
     }, c);
     if (c.js) await page.evaluate(c.js);
     await page.waitForTimeout(c.warm || 12000);
+    await page.evaluate(() => { try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
     if (c.auto) await page.evaluate(c.auto);
     if (c.pre) { await page.evaluate((n) => { window.WC_REC = true; window.WC_DEBUG.step(n, 1 / 30); }, c.pre); }
     await page.evaluate(() => { window.WC_REC = true; });

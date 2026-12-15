@@ -5089,7 +5089,7 @@
     if (!pts) { autoP = null; input.axisOn = false; input.axis = 0; input.gas = false; input.brake = false; return; }
     autoP = { pts: pts, vmax: vmax || 40, loop: !!loop, i: i0 || 0 };
   };
-  window.WC_DEBUG.state = function () { return { mode: mode, x: st.x, z: st.z, v: st.vF, wanted: wanted, cops: cops.length }; };
+  window.WC_DEBUG.state = function () { return { mode: mode, menu: inMenu, intro: !!intro, x: st.x, z: st.z, v: st.vF, wanted: wanted, cops: cops.length }; };
   // fixed time steps for filming (the normal loop pauses while window.WC_REC is set)
   window.WC_DEBUG.step = function (n, fdt) { for (let k = 0; k < (n || 1); k++) tick(fdt || 1 / 30); };
   engine.runRenderLoop(function () {
