@@ -164,7 +164,7 @@
     const t1 = ph("aerial_grass_rock", rep, rep, 1), t2 = ph("rock_06", rep / 1.5, rep / 1.5, 1), t3 = ph("coast_sand_01", rep, rep, 1);
     terrainMat.diffuseTexture1 = t1; terrainMat.diffuseTexture2 = t2; terrainMat.diffuseTexture3 = t3;
     // the photo grass is dry and yellow: make a greener copy (multiply with a fresh green) once it has loaded
-    (function () {
+    if (typeof Image !== "undefined") (function () {
       const img = new Image(); img.crossOrigin = "anonymous";
       img.onload = function () {
         try {
