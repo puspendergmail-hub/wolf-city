@@ -1,58 +1,6 @@
 [
- {
-  "name": "s1_raceway",
-  "car": [
-   -1829.7,
-   -620.2,
-   1.57
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='tourbo'; if(D.save.cars.indexOf('tourbo')<0) D.save.cars.push('tourbo'); D.applyCar();})()",
-  "wait": 30000
- },
- {
-  "name": "s2_flyover",
-  "car": [
-   -700,
-   6,
-   -1.57
-  ],
-  "cam": [
-   -640,
-   30,
-   -60,
-   -820,
-   18,
-   0
-  ],
-  "wait": 20000
- },
- {
-  "name": "s6_gun",
-  "car": [
-   -50,
-   -300,
-   1.57
-  ],
-  "foot": true,
-  "js": "(function(){const D=window.WC_DEBUG; D.save.guns.smg=60; D.equip('smg');})()",
-  "wait": 15000
- },
- {
-  "name": "s9_supercar",
-  "car": [
-   170,
-   -60,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='boltrack'; if(D.save.cars.indexOf('boltrack')<0) D.save.cars.push('boltrack'); D.applyCar();})()",
-  "cam": [
-   176,
-   2.2,
-   -52,
-   170,
-   0.8,
-   -60
-  ],
-  "wait": 25000
- }
+ {"name":"s3_plaza","car":[0,-150,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='siano'; if(D.save.cars.indexOf('siano')<0) D.save.cars.push('siano'); D.applyCar();})()","cam":[-14,7,-168,4,6,-40],"wait":25000},
+ {"name":"s4_army","car":[1386,720,0],"cam":[1300,140,640,1700,0,980],"wait":18000},
+ {"name":"s7_village","car":[-1050,330,0],"cam":[-950,40,250,-1090,15,350],"wait":20000},
+ {"name":"s8_circuit","car":[-1829.7,-620.2,1.57],"cam":[-1450,260,-150,-1650,20,-380],"wait":20000}
 ]
