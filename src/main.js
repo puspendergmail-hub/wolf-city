@@ -2045,6 +2045,7 @@
     }
     tex.update();
     m.albedoTexture = tex; m.metallic = st.metal; m.roughness = st.rough;
+    m.emissiveTexture = tex; m.emissiveColor = new BABYLON.Color3(0.14, 0.14, 0.14);     // shaded sides never turn pitch black
     return m;
   });
   const lobbyM = pbr("lobbyGlass", new BABYLON.Color3(0.22, 0.32, 0.36), 0.03, 0.8); lobbyM.emissiveColor = new BABYLON.Color3(0.16, 0.15, 0.11);
