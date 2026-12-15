@@ -4003,6 +4003,13 @@
     { id: "scorp", name: "Wolf Scorp-N", file: "cars/scorpn.glb", len: 4.66, price: 20000, cur: "gold", speed: 1.15, accel: 1.2, grip: 1.1, paint: null, desc: "Badi taqatwar SUV" },
     { id: "royal", name: "Wolf Royal Van", file: "cars/royalvan.glb", len: 4.94, price: 100, cur: "dia", speed: 1.1, accel: 1.1, grip: 1.08, paint: null, desc: "Luxury VIP van" },
     { id: "f1classic", name: "Wolf F1 Classic", file: "cars/mclarenf1.glb", len: 4.29, price: 40000, cur: "gold", speed: 1.35, accel: 1.35, grip: 1.2, paint: null, desc: "90s ki legend supercar" },
+    { id: "mcoupe", name: "Wolf M-Coupe Wide", file: "cars/m4.glb", len: 4.8, price: 45000, cur: "gold", speed: 1.35, accel: 1.4, grip: 1.22, paint: null, desc: "Widebody sports coupe" },
+    { id: "gtrlegend", name: "Wolf GTR Legend", file: "cars/m3gtr.glb", len: 4.5, price: 55000, cur: "gold", speed: 1.4, accel: 1.4, grip: 1.3, paint: null, desc: "Race livery wali legend" },
+    { id: "nineeleven", name: "Wolf 9-Eleven RS", file: "cars/p911.glb", len: 4.57, price: 60000, cur: "gold", speed: 1.45, accel: 1.5, grip: 1.32, paint: null, desc: "Track ke liye bani" },
+    { id: "tourbo", name: "Wolf Tourbo X", file: "cars/tourbillon.glb", len: 4.67, price: 80000, cur: "gold", speed: 1.6, accel: 1.55, grip: 1.3, paint: null, desc: "Hypercar, sabse tez" },
+    { id: "fenomo", name: "Wolf Fenomo", file: "cars/fenomeno.glb", len: 4.95, price: 90000, cur: "gold", speed: 1.55, accel: 1.6, grip: 1.3, paint: null, desc: "V12 supercar" },
+    { id: "siano", name: "Wolf Siano Hybrid", file: "cars/sian.glb", len: 4.98, price: 250, cur: "dia", speed: 1.55, accel: 1.6, grip: 1.3, paint: null, desc: "Hybrid hypercar" },
+    { id: "boltrack", name: "Wolf Bolt Track", file: "cars/bolide.glb", len: 4.76, price: 300, cur: "dia", speed: 1.65, accel: 1.7, grip: 1.45, paint: null, desc: "Sirf track ki hypercar" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
