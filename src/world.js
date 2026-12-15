@@ -51,6 +51,14 @@
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
   W.MILITARY = { x0: 1020, x1: 1300, z0: 620, z1: 830, h: 0.5 };
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
+  // big river (half width of the water) and new areas
+  W.RIVER_HALF = 70;
+  W.STUNT = { x0: -1340, x1: -1080, z0: -620, z1: -470 };        // stunt park with ramps (desert)
+  W.TOWNS = [
+    { name: "Beach Town", x0: -60, x1: 280, z0: -960, z1: -850 },
+    { name: "Nadi Paar Gaon", x0: -1230, x1: -960, z0: 230, z1: 480 }
+  ];
+  W.MARINA = { x0: -700, x1: -600, z0: 40, z1: 200 };            // boat club on the river bank
   // desert in the south-west
   W.desertF = function (x, z) { return sstep(-620, -880, x) * sstep(-200, -460, z); };
   // river from the western mountains down to the sea
@@ -86,6 +94,10 @@
 
   function baseHeight(x, z) {
     let h = (fbm(x * 0.004, z * 0.004, 4) - 0.45) * 22;
+    // rolling hills and valleys everywhere in the countryside (ups and downs)
+    h += (fbm(x * 0.0028 + 7, z * 0.0028 - 3, 4) - 0.42) * 60;
+    h += Math.max(0, fbm(x * 0.0016 - 20, z * 0.0016 + 11, 3) - 0.55) * 220;   // a few separate big hills
+    h = Math.max(h, W.WATER + 1.4);
     const m = sstep(650, 1150, z);
     const ridge = 1 - Math.abs(fbm(x * 0.0035 + 10, z * 0.0035, 4) * 2 - 1);
     h += m * (90 + ridge * 170 + fbm(x * 0.01, z * 0.01, 3) * 40);
@@ -110,12 +122,27 @@
     h = h * (1 - fv) + W.VILLA.h * fv;
     const fm = 1 - sstep(0, 80, rectDist(x, z, W.MILITARY));
     h = h * (1 - fm) + W.MILITARY.h * fm;
+    // flat pads: towns, stunt park, marina
+    for (let i = 0; i < PADS.length; i++) {
+      const P = PADS[i]; const f = 1 - sstep(0, P.fade, rectDist(x, z, P));
+      if (f > 0) h = h * (1 - f) + P.h * f;
+    }
     // dock basin
     if (x > W.DOCK.x0 && x < W.DOCK.x1 && z > W.DOCK.z0 && z < W.DOCK.z1) h = -9;
     const dh = Math.hypot(x - W.HILLTOP.x, z - W.HILLTOP.z);
     const ft = 1 - sstep(W.HILLTOP.r, W.HILLTOP.r + 90, dh);
     return { h: h, ft: ft };
   }
+
+  // pads are flattened to the average height of the land under them
+  const PADS = [];
+  W.TOWNS.concat([W.STUNT, W.MARINA]).forEach(function (r) {
+    let sum = 0, c = 0;
+    for (let i = 0; i <= 4; i++) for (let k = 0; k <= 4; k++) { sum += baseHeight(r.x0 + (r.x1 - r.x0) * i / 4, r.z0 + (r.z1 - r.z0) * k / 4).h; c++; }
+    r.h = Math.max(W.WATER + 2.2, sum / c);
+    if (r === W.MARINA) r.h = W.WATER + 1.6;
+    PADS.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, h: r.h, fade: 60 });
+  });
 
   // ---------- Height grid ----------
   const NP = W.N + 1;
@@ -147,11 +174,11 @@
       if (z < -1500 || z > 1500) continue;
       for (let i = 0; i < NP; i++) {
         const x = -W.HALF + i * W.CELL;
-        if (x > -560 || x < -1060) continue;
+        if (x > -470 || x < -1130) continue;
         const d = W.riverDist(x, z);
-        if (d > 45) continue;
-        const k = 1 - sstep(14, 45, d);
-        const bed = Math.min(H[j * NP + i], -4.5);
+        if (d > 100) continue;
+        const k = 1 - sstep(W.RIVER_HALF - 12, 100, d);
+        const bed = Math.min(H[j * NP + i], -4.5 - 3 * (1 - sstep(0, W.RIVER_HALF, d)));
         H[j * NP + i] = H[j * NP + i] * (1 - k) + bed * k;
       }
     }
@@ -252,6 +279,48 @@
   RURAL.forEach(function (ctrl, i) {
     W.roads.push({ pts: catmull(ctrl, 4), w: i < 3 ? 16 : 11, kind: "rural", linear: i === 0 });
   });
+  // roads to the new towns
+  W.roads.push({ pts: catmull([[100, -880], [100, -930], [140, -990]], 4), w: 11, kind: "rural" });
+  W.roads.push({ pts: catmull([[-600, 160], [-560, 200], [-545, 230]], 4), w: 9, kind: "rural" });
+
+  // ---------- Broken highway: jumps over the big river ----------
+  // ground parts are normal roads; the part over the river is elevated with a gap in the middle
+  W.jumpHw = (function () {
+    const all = catmull([[-545, -160], [-650, -185], [-760, -220], [-870, -265], [-980, -330], [-1060, -420], [-1110, -530], [-1110, -640], [-1080, -700]], 4);
+    const dist = [0];
+    for (let i = 1; i < all.length; i++) dist.push(dist[i - 1] + Math.hypot(all[i][0] - all[i - 1][0], all[i][1] - all[i - 1][1]));
+    let ic = 0, best = 1e9;
+    all.forEach(function (p, i) { const d = W.riverDist(p[0], p[1]); if (d < best) { best = d; ic = i; } });
+    const GAP = 24, SPAN = 105, RAMP = 140, dc = dist[ic];
+    const idx = function (d) { let k = 0; while (k < dist.length - 1 && dist[k] < d) k++; return k; };
+    const a0 = idx(dc - SPAN - RAMP), g0 = idx(dc - GAP / 2), g1 = idx(dc + GAP / 2), b1 = idx(dc + SPAN + RAMP);
+    return { all: all, dist: dist, a0: a0, g0: g0, g1: g1, b1: b1, RAMP: RAMP };
+  })();
+  W.roads.push({ pts: W.jumpHw.all.slice(0, W.jumpHw.a0 + 1), w: 16, kind: "rural" });
+  W.roads.push({ pts: W.jumpHw.all.slice(W.jumpHw.b1), w: 16, kind: "rural" });
+
+  // ---------- Dirt (kaccha) trails up the hills ----------
+  [
+    [[-300, 780], [-420, 860], [-560, 900], [-640, 1000], [-560, 1120], [-420, 1180]],
+    [[-1250, 300], [-1300, 120], [-1240, -60], [-1180, -250], [-1110, -420]],
+    [[250, 1080], [420, 1150], [560, 1260], [520, 1380]]
+  ].forEach(function (ctrl) { if (ctrl.length) W.roads.push({ pts: catmull(ctrl, 4), w: 8, kind: "rural", dirt: true }); });
+
+  // ---------- Race track (closed loop in the desert, with kerbs) ----------
+  (function () {
+    const cx = -1220, cz = -830, ctrl = [];
+    const shape = [[0, 1.0, 0.95], [0.6, 1.05, 1.0], [1.2, 0.8, 0.75], [1.8, 1.0, 1.0], [2.5, 1.1, 0.7], [3.1, 1.0, 1.0], [3.8, 0.75, 1.0], [4.5, 1.0, 0.9], [5.3, 1.05, 1.05]];
+    shape.forEach(function (s) { ctrl.push([cx + Math.cos(s[0]) * 190 * s[1], cz + Math.sin(s[0]) * 125 * s[2]]); });
+    ctrl.push(ctrl[0], ctrl[1]);
+    const pts = catmull([ctrl[ctrl.length - 3]].concat(ctrl), 4).slice(0);
+    // keep one lap only (cut where it closes)
+    const lap = [];
+    for (let i = 0; i < pts.length; i++) { lap.push(pts[i]); if (i > 20 && Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]) < 3) break; }
+    W.track = { pts: lap, w: 14, cx: cx, cz: cz };
+    W.roads.push({ pts: lap, w: 14, kind: "rural", track: true });
+    // link road from the jump highway to the track
+    W.roads.push({ pts: catmull([[-1080, -700], [-1060, -760], [-1035, -820]], 4), w: 12, kind: "rural" });
+  })();
 
   // carve roads into the height grid so they are smooth
   // ---------- Flyover expressway (elevated road on pillars) ----------
@@ -275,7 +344,7 @@
       // sample centre heights and smooth them along the road
       const pts = rd.pts;
       const raw = pts.map(function (p) { return gridH0(p[0], p[1]); });
-      const nearRiver = pts.map(function (p) { return p[0] < -560 && p[0] > -1080 && W.riverDist(p[0], p[1]) < 40; });
+      const nearRiver = pts.map(function (p) { return p[0] < -470 && p[0] > -1130 && W.riverDist(p[0], p[1]) < 92; });
       const dist = [0];
       for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       let sm;
@@ -324,6 +393,33 @@
       }
     });
   })();
+
+  // ---------- Elevated jump bridge (built after carving so it meets the ground roads) ----------
+  W.elevList = [W.elevated];
+  (function () {
+    const J = W.jumpHw, all = J.all, dist = J.dist;
+    const TOP = W.WATER + 15, KICK = 22, KH = 2.6, DROP = -1.0;
+    const hA0 = gridH(all[J.a0][0], all[J.a0][1]) + 0.02, hB1 = gridH(all[J.b1][0], all[J.b1][1]) + 0.02;
+    const A = all.slice(J.a0, J.g0 + 1), dA = dist.slice(J.a0, J.g0 + 1).map(function (d) { return d - dist[J.a0]; });
+    const LA = dA[dA.length - 1];
+    const hA = dA.map(function (d) {
+      const base = hA0 + (TOP - hA0) * sstep(0, J.RAMP, d);
+      return base + KH * sstep(LA - KICK, LA, d);            // kicker at the broken end
+    });
+    const B = all.slice(J.g1, J.b1 + 1), dB = dist.slice(J.g1, J.b1 + 1).map(function (d) { return d - dist[J.g1]; });
+    const LB = dB[dB.length - 1];
+    const hB = dB.map(function (d) { return (TOP - DROP) + (hB1 - (TOP - DROP)) * sstep(LB - J.RAMP, LB, d); });
+    [[A, hA, "A"], [B, hB, "B"]].forEach(function (o) {
+      const rd = { pts: o[0], w: 16, kind: "rural", elevated: true, h: o[1], fixedH: true, broken: o[2] };
+      W.roads.push(rd); W.elevList.push(rd);
+    });
+    W.jumpGap = { a: all[J.g0], b: all[J.g1], top: TOP };
+  })();
+  W.elevList.forEach(function (E) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    E.pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
+    E.bb = { x0: x0 - E.w, x1: x1 + E.w, z0: z0 - E.w, z1: z1 + E.w };
+  });
 
   // ---------- Colliders (2D, top view) ----------
   // box: {x, z, hw, hd} axis aligned; circle: {x, z, r}
@@ -590,8 +686,9 @@
   })();
 
   // ---------- Flyover pillars and railings ----------
-  (function () {
-    const E = W.elevated, others = W.roads.filter(function (r) { return r !== E; });
+  W.flyPillars = [];
+  W.elevList.forEach(function (E) {
+    const others = W.roads.filter(function (r) { return W.elevList.indexOf(r) < 0; });
     function nearRoad(x, z, d) {
       return others.some(function (r) {
         if (r.kind === "city") { const a = r.pts[0], b = r.pts[1]; if (a[0] === b[0]) return Math.abs(x - a[0]) < d + r.w / 2 && z > Math.min(a[1], b[1]) - d && z < Math.max(a[1], b[1]) + d; return Math.abs(z - a[1]) < d + r.w / 2 && x > Math.min(a[0], b[0]) - d && x < Math.max(a[0], b[0]) + d; }
@@ -599,21 +696,20 @@
         return false;
       });
     }
-    W.flyPillars = [];
     for (let i = 0; i < E.pts.length; i += 7) {
-      if (E.h[i] < 4) continue;
       const p = E.pts[i];
+      if (E.h[i] - gridH(p[0], p[1]) < 4) continue;
       if (nearRoad(p[0], p[1], 3)) continue;
-      W.flyPillars.push({ x: p[0], z: p[1], h: E.h[i] });
+      W.flyPillars.push({ x: p[0], z: p[1], h: E.h[i], E: E });
       W.addCollider({ x: p[0], z: p[1], r: 1.2, kind: "pillar", top: E.h[i] - 1.6 });
     }
     for (let i = 0; i < E.pts.length - 1; i += 1) {
-      if (E.h[i] < 1.5) continue;
+      if (E.h[i] - gridH(E.pts[i][0], E.pts[i][1]) < 1.5) continue;
       const a = E.pts[i], b = E.pts[i + 1];
       let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       [-1, 1].forEach(function (sd) { W.addCollider({ x: a[0] + dz * (E.w / 2 + 0.4) * sd, z: a[1] - dx * (E.w / 2 + 0.4) * sd, r: 0.45, kind: "pillar", bot: E.h[i] - 1.2 }); });
     }
-  })();
+  });
 
   // ---------- Car shop (inside the showroom) and garage ----------
   W.markers.push({ id: "carshop", x: W.showroom.x - 6, z: W.showroom.z, y: 0.2, kind: "carshop", name: "Wolf Motors - Car Shop" });
@@ -688,11 +784,90 @@
   // city house for sale (on the sidewalk in front of it)
   W.markers.push({ id: "city0", x: cityHouse.x, z: cityHouse.z - cityHouse.hd - 4, y: 0.15, kind: "house", name: "Shehar Ghar", price: 2500 });
 
+  // ---------- Towns outside the city (buildings spread over the map) ----------
+  function roadClear(x, z, r) {
+    for (let k = 0; k < W.roads.length; k++) {
+      const rd = W.roads[k];
+      if (rd.kind === "city") continue;
+      for (let i = 0; i < rd.pts.length; i += 2) if (Math.hypot(rd.pts[i][0] - x, rd.pts[i][1] - z) < r + rd.w / 2 + 4) return false;
+    }
+    return true;
+  }
+  function placeFree(name, x, z, rot, y) {
+    const fp = W.footprint(name, rot), r = Math.hypot(fp.hw, fp.hd);
+    if (!roadClear(x, z, r)) return null;
+    if (W.placements.some(function (p) { return Math.abs(p.x - x) < p.hw + fp.hw + 4 && Math.abs(p.z - z) < p.hd + fp.hd + 4; })) return null;
+    return place(name, x, z, rot, y);
+  }
+  W.TOWNS.forEach(function (T, ti) {
+    const list = [
+      ["diner", "apartment", "firestation", "house", "house", "house", "gym", "house", "house", "bank"],
+      ["house", "house", "house", "diner", "house", "house", "gym", "house", "mansion", "house"]
+    ][ti];
+    let n = 0;
+    for (let tries = 0; tries < 300 && n < list.length; tries++) {
+      const name = list[n];
+      const x = T.x0 + 20 + rnd() * (T.x1 - T.x0 - 40), z = T.z0 + 20 + rnd() * (T.z1 - T.z0 - 40);
+      if (placeFree(name, x, z, Math.floor(rnd() * 4), T.h + 0.05)) n++;
+    }
+    for (let i = 0; i < 14; i++) W.trees.push({ x: T.x0 + rnd() * (T.x1 - T.x0), z: T.z0 + rnd() * (T.z1 - T.z0), s: 0.8 + rnd() * 0.5, type: 0 });
+  });
+  // single houses along the country roads
+  for (let i = 0, made = 0; i < 400 && made < 14; i++) {
+    const rd = W.roads[14 + Math.floor(rnd() * 10)];
+    if (!rd || rd.kind === "city" || rd.elevated) continue;
+    const k = Math.floor(rnd() * rd.pts.length), p = rd.pts[k], q = rd.pts[Math.min(rd.pts.length - 1, k + 1)];
+    let dx = q[0] - p[0], dz = q[1] - p[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    const side = rnd() < 0.5 ? 1 : -1, x = p[0] + dz * 22 * side, z = p[1] - dx * 22 * side;
+    if (rectDist(x, z, W.CITY) < 60 || rectDist(x, z, W.AIRPORT) < 40 || rectDist(x, z, W.PORT) < 40) continue;
+    const gh = gridH(x, z);
+    if (gh < W.WATER + 2 || gh > 200 || W.riverDist(x, z) < 110) continue;
+    const slope = Math.abs(gridH(x + 8, z) - gridH(x - 8, z)) + Math.abs(gridH(x, z + 8) - gridH(x, z - 8));
+    if (slope > 3) continue;
+    if (placeFree("house", x, z, Math.floor(rnd() * 4), gh - 0.2)) made++;
+  }
+
+  // ---------- Stunt park: ramps of many sizes ----------
+  W.ramps = [];
+  (function () {
+    const S = W.STUNT, y = S.h + 0.02;
+    const add = function (x, z, ang, len, w, h, curve) { W.ramps.push({ x: x, z: z, ang: ang, len: len, w: w, h: h, y: y, curve: !!curve }); };
+    add(-1300, -545, Math.PI / 2, 14, 8, 2.2);
+    add(-1260, -600, Math.PI / 2, 18, 9, 3.4, true);
+    add(-1240, -500, Math.PI / 2, 22, 10, 5, true);
+    add(-1150, -505, -Math.PI / 2, 12, 7, 1.6);
+    add(-1150, -585, -Math.PI / 2, 26, 12, 7, true);   // mega ramp
+    add(-1200, -560, 0, 10, 6, 1.4);
+    add(-1200, -540, Math.PI, 10, 6, 1.4);             // two ramps facing each other (gap jump)
+    // a few ramps on roads elsewhere
+    add(-160, -1010, Math.PI / 2, 12, 8, 2);
+  })();
+  W.ramps.forEach(function (R) { R.y = Math.max(R.y, gridH(R.x, R.z) + 0.02); });
+
+  // ---------- Marina (boat club) on the river, boats on the river and the lake ----------
+  W.boats = [];
+  (function () {
+    const M = W.MARINA;
+    W.piers = [];
+    for (let i = 0; i < 4; i++) {
+      const z = M.z0 + 20 + i * 38;
+      // pier goes from the bank westwards over the water
+      W.piers.push({ x: M.x0 - 20, z: z, len: 50, w: 4, ang: -Math.PI / 2 });
+      W.boats.push({ x: M.x0 - 30, z: z + 7, ang: -Math.PI / 2 + 0.1, len: 9, kind: "speed" });
+      W.boats.push({ x: M.x0 - 52, z: z - 7, ang: -Math.PI / 2 - 0.05, len: 11, kind: "yacht" });
+    }
+    // moving boats on the river and the lake
+    for (let i = 0; i < 5; i++) W.boats.push({ path: "river", t: i / 5, len: 8 + (i % 2) * 3, kind: i % 2 ? "yacht" : "speed" });
+    for (let i = 0; i < 3; i++) W.boats.push({ path: "lake", t: i / 3, len: 7, kind: "speed" });
+  })();
+
   // ---------- Trees in the countryside and mountains ----------
   for (let i = 0; i < 3500; i++) {
     const x = (rnd() - 0.5) * (W.SIZE - 60), z = (rnd() - 0.5) * (W.SIZE - 60);
     if (rectDist(x, z, W.CITY) < 40 || rectDist(x, z, W.PORT) < 40 || rectDist(x, z, W.AIRPORT) < 30) continue;
     if (Math.hypot(x - hh.x, z - hh.z) < hh.r + 10) continue;
+    if (rectDist(x, z, W.STUNT) < 30 || Math.hypot((x - W.track.cx) / 230, (z - W.track.cz) / 160) < 1 || W.riverDist(x, z) < 80) continue;
+    if (W.TOWNS.some(function (T) { return rectDist(x, z, T) < 10; })) continue;
     const h = gridH(x, z);
     if (h < W.WATER + 1.5 || h > 260) continue;
     // keep trees off the roads
@@ -714,12 +889,33 @@
   // ground height including sidewalks (car rides up on them)
   W.groundH = function (x, z, yRef) {
     let h = gridH(x, z);
-    if (yRef !== undefined && W.elevated && x > 540 && x < 1010 && z < -160 && z > -630) {
-      const E = W.elevated, hw = E.w / 2 + 0.3;
-      for (let i = 0; i < E.pts.length; i += 1) {
-        const p = E.pts[i];
-        if (Math.abs(p[0] - x) > 7 || Math.abs(p[1] - z) > 7) continue;
-        if (Math.hypot(p[0] - x, p[1] - z) < hw && Math.abs(yRef - E.h[i]) < 3.2) return Math.max(h, E.h[i] + 0.12);
+    if (yRef !== undefined) {
+      for (let e = 0; e < W.elevList.length; e++) {
+        const E = W.elevList[e], bb = E.bb;
+        if (x < bb.x0 || x > bb.x1 || z < bb.z0 || z > bb.z1) continue;
+        const hw = E.w / 2 + 0.3, lim = E.w / 2 + 6;
+        let bestD = 1e9, bestH = 0;
+        for (let i = 0; i < E.pts.length - 1; i += 1) {
+          const p = E.pts[i];
+          if (Math.abs(p[0] - x) > lim || Math.abs(p[1] - z) > lim) continue;
+          const q = E.pts[i + 1], sx = q[0] - p[0], sz = q[1] - p[1], L2 = sx * sx + sz * sz || 1;
+          const t = ((x - p[0]) * sx + (z - p[1]) * sz) / L2;
+          if (t < 0 || t > 1) continue;
+          const d = Math.abs((x - p[0]) * sz - (z - p[1]) * sx) / Math.sqrt(L2);
+          const hh = E.h[i] + (E.h[i + 1] - E.h[i]) * t;
+          if (d < hw && d < bestD && Math.abs(yRef - hh) < 3.2) { bestD = d; bestH = hh; }
+        }
+        if (bestD < 1e9) return Math.max(h, bestH + 0.12);
+      }
+    }
+    for (let r = 0; r < W.ramps.length; r++) {
+      const R = W.ramps[r];
+      const dx = x - R.x, dz = z - R.z;
+      if (Math.abs(dx) > R.len + R.w || Math.abs(dz) > R.len + R.w) continue;
+      const along = dx * Math.sin(R.ang) + dz * Math.cos(R.ang), across = dx * Math.cos(R.ang) - dz * Math.sin(R.ang);
+      if (along >= 0 && along <= R.len && Math.abs(across) <= R.w / 2) {
+        const t = along / R.len;
+        return Math.max(h, R.y + R.h * (R.curve ? t * t * 0.6 + t * 0.4 : t));
       }
     }
     for (let b = 0; b < W.bumps.length; b++) {
@@ -727,7 +923,7 @@
       const along = bp.axis === 0 ? z - bp.z : x - bp.x, across = bp.axis === 0 ? x - bp.x : z - bp.z;
       if (Math.abs(along) < 0.9 && Math.abs(across) < bp.len / 2) return h + 0.13 * Math.cos(along / 0.9 * Math.PI / 2);
     }
-    if (x < -540 && x > -1100) {
+    if (x < -460 && x > -1140) {
       for (let b = 0; b < W.bridges.length; b++) {
         const br = W.bridges[b];
         for (let i = 0; i < br.pts.length; i++) {

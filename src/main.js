@@ -270,7 +270,8 @@
     for (let i = 0; i < rp.length; i++) {
       const q0 = rp[Math.max(0, i - 1)], q1 = rp[Math.min(rp.length - 1, i + 1)];
       let dx = q1[0] - q0[0], dz = q1[1] - q0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      pos.push(rp[i][0] - dz * 38, W.WATER, rp[i][1] + dx * 38, rp[i][0] + dz * 38, W.WATER, rp[i][1] - dx * 38);
+      const RW = W.RIVER_HALF + 10;
+      pos.push(rp[i][0] - dz * RW, W.WATER, rp[i][1] + dx * RW, rp[i][0] + dz * RW, W.WATER, rp[i][1] - dx * RW);
       uv.push(rp[i][0] / 40, rp[i][1] / 40, rp[i][0] / 40 + 1, rp[i][1] / 40);
       if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
     }
@@ -318,7 +319,10 @@
   usePh(ruralRoadMat, "asphalt_02", 2, 2, 0.5, true);
   const crossMat = pbr("cross", new BABYLON.Color3(1, 1, 1), 0.85);
   usePh(crossMat, "asphalt_02", 2, 2, 0.5);
-  [cityRoadMat, ruralRoadMat, crossMat].forEach(function (m) { m.zOffset = -2; });
+  const dirtRoadMat = pbr("dirtRoad", new BABYLON.Color3(1, 1, 1), 0.95);
+  usePh(dirtRoadMat, "coast_sand_01", 2, 2, 0.8);
+  dirtRoadMat.albedoColor = new BABYLON.Color3(0.78, 0.6, 0.44);
+  [cityRoadMat, ruralRoadMat, crossMat, dirtRoadMat].forEach(function (m) { m.zOffset = -2; });
 
   // city roads: straight strips (texture runs along the road) + plain crossings
   const cityRoadMeshes = [];
@@ -354,7 +358,7 @@
   });
   // dashed centre line on the country roads and highways
   W.roads.forEach(function (rd) {
-    if (rd.kind === "city") return;
+    if (rd.kind === "city" || rd.dirt || rd.track) return;
     for (let i = 0; i < rd.pts.length - 2; i += 3) {
       const a = rd.pts[i], b = rd.pts[i + 1];
       const ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
@@ -401,7 +405,7 @@
       vd.positions = pos; vd.uvs = uv; vd.indices = idx;
       const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
       vd.applyToMesh(m);
-      m.material = ruralRoadMat;
+      m.material = rd.dirt ? dirtRoadMat : ruralRoadMat;
       m.receiveShadows = true;
       m.freezeWorldMatrix();
       const mid = pts[Math.floor((start + end) / 2)];
@@ -491,6 +495,16 @@
   // ---------- Elevated train line ----------
   await stage("Train line...");
   const concreteMat = pbr("concreteMat", new BABYLON.Color3(0.62, 0.6, 0.57), 0.85);
+  const stripeMat = pbr("stripeMat", new BABYLON.Color3(1, 1, 1), 0.6);
+  stripeMat.albedoTexture = noiseTex("stripeTex", 128, [230, 180, 20], 6, function (ctx, s2) {
+    ctx.fillStyle = "#151515"; for (let k = -4; k < 8; k++) { ctx.beginPath(); ctx.moveTo(k * 32, 0); ctx.lineTo(k * 32 + 16, 0); ctx.lineTo(k * 32 + 16 + s2, s2); ctx.lineTo(k * 32 + s2, s2); ctx.fill(); }
+  });
+  const rampMat = pbr("rampMat", new BABYLON.Color3(1, 1, 1), 0.7);
+  rampMat.albedoTexture = noiseTex("rampTex", 256, [70, 72, 78], 18, function (ctx, s2) {
+    ctx.fillStyle = "#e8b020"; ctx.fillRect(0, 0, s2 * 0.08, s2); ctx.fillRect(s2 * 0.92, 0, s2 * 0.08, s2);
+    ctx.fillStyle = "rgba(255,255,255,0.5)"; for (let y = 0; y < s2; y += 32) ctx.fillRect(s2 * 0.2, y, s2 * 0.6, 4);
+  });
+  rampMat.backFaceCulling = false;
   usePh(concreteMat, "concrete_wall_008", 1, 1);
   const railMat = pbr("railMat", new BABYLON.Color3(0.5, 0.5, 0.52), 0.35, 0.9);
   const railPts = W.rail;
@@ -770,14 +784,14 @@
 
   // ---------- Flyover structure: deck, parapets, pillars ----------
   (function () {
-    const E = W.elevated;
     const deck = [], walls = [];
+    W.elevList.forEach(function (E) {
     for (let i = 0; i < E.pts.length - 1; i++) {
       const a = E.pts[i], b = E.pts[i + 1];
       const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
       const h = (E.h[i] + E.h[i + 1]) / 2, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       const pitch = -Math.atan2(E.h[i + 1] - E.h[i], len);
-      if (h > 1.2) {
+      if (h - W.terrainH(mx, mz) > 1.2) {
         const sl = BABYLON.MeshBuilder.CreateBox("fdeck", { width: E.w + 1.6, height: 1.4, depth: len + 0.3 }, scene);
         sl.position.set(mx, h - 0.62, mz); sl.rotation.set(pitch, ang, 0); deck.push(sl);
         [-1, 1].forEach(function (sd) {
@@ -787,9 +801,11 @@
         });
       }
     }
+    });
     W.flyPillars.forEach(function (p) {
-      const c = BABYLON.MeshBuilder.CreateCylinder("fpil", { height: p.h - 1.3, diameter: 2.2, tessellation: 14 }, scene);
-      c.position.set(p.x, W.terrainH(p.x, p.z) + (p.h - 1.3) / 2 - 0.5, p.z); deck.push(c);
+      const E = p.E || W.elevated, gh = W.terrainH(p.x, p.z), ph = p.h - gh;
+      const c = BABYLON.MeshBuilder.CreateCylinder("fpil", { height: ph - 1.3, diameter: 2.2, tessellation: 14 }, scene);
+      c.position.set(p.x, gh + (ph - 1.3) / 2 - 0.5, p.z); deck.push(c);
       const cap = BABYLON.MeshBuilder.CreateBox("fcap", { width: 9, height: 1.2, depth: 2.6 }, scene);
       cap.position.set(p.x, p.h - 1.9, p.z);
       const i = E.pts.findIndex(function (q) { return q[0] === p.x && q[1] === p.z; });
@@ -800,6 +816,178 @@
     if (deck.length) { const m = BABYLON.Mesh.MergeMeshes(deck, true, true); m.material = concreteMat; m.receiveShadows = true; m.freezeWorldMatrix(); }
     if (walls.length) { const m = BABYLON.Mesh.MergeMeshes(walls, true, true); m.material = concreteMat; m.receiveShadows = true; m.freezeWorldMatrix(); }
   })();
+
+  // ---------- Broken bridge pieces in the river under the jump gap ----------
+  (function () {
+    const G = W.jumpGap; if (!G) return;
+    const parts = [];
+    const ang = Math.atan2(G.b[0] - G.a[0], G.b[1] - G.a[1]);
+    [[0.25, -3, 0.5], [0.55, 4, -0.4], [0.8, -1, 0.3]].forEach(function (o) {
+      const x = G.a[0] + (G.b[0] - G.a[0]) * o[0], z = G.a[1] + (G.b[1] - G.a[1]) * o[0];
+      const b = BABYLON.MeshBuilder.CreateBox("chunk", { width: 7, height: 1.4, depth: 6 }, scene);
+      b.position.set(x + Math.cos(ang) * o[1], W.WATER + 0.2, z - Math.sin(ang) * o[1]);
+      b.rotation.set(o[2], ang + o[2], o[2] * 0.6); b.material = concreteMat; parts.push(b);
+    });
+    // warning boards before the broken end
+    const E = W.elevList.find(function (e) { return e.broken === "A"; });
+    if (E) {
+      const n = E.pts.length;
+      [n - 12, n - 30].forEach(function (i) {
+        const p = E.pts[i]; if (!p) return;
+        const sign = BABYLON.MeshBuilder.CreateBox("jsign", { width: 3.4, height: 1.6, depth: 0.15 }, scene);
+        const q = E.pts[i + 1], a2 = Math.atan2(q[0] - p[0], q[1] - p[1]);
+        sign.position.set(p[0] + Math.cos(a2) * (E.w / 2 + 1.5), E.h[i] + 3, p[1] - Math.sin(a2) * (E.w / 2 + 1.5));
+        sign.rotation.y = a2; sign.material = stripeMat; parts.push(sign);
+      });
+    }
+    if (parts.length) { const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); m.freezeWorldMatrix(); }
+  })();
+
+  // ---------- Race track kerbs, start line and gantry ----------
+  (function () {
+    const T = W.track; if (!T) return;
+    const rd = W.roads.find(function (r) { return r.track; });
+    const red = [], white = [];
+    for (let i = 0; i < T.pts.length - 1; i++) {
+      const a = T.pts[i], b = T.pts[i + 1];
+      const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
+      const h = (rd.h[i] + rd.h[i + 1]) / 2;
+      [-1, 1].forEach(function (sd) {
+        const o = T.w / 2 + 0.5;
+        const k = BABYLON.MeshBuilder.CreateBox("kerb", { width: 1.0, height: 0.14, depth: len + 0.05 }, scene);
+        k.position.set((a[0] + b[0]) / 2 + Math.cos(ang) * o * sd, h + 0.13, (a[1] + b[1]) / 2 - Math.sin(ang) * o * sd);
+        k.rotation.y = ang; (i % 2 ? red : white).push(k);
+      });
+    }
+    const kr = BABYLON.Mesh.MergeMeshes(red, true, true); kr.material = pbr("kerbR", new BABYLON.Color3(0.75, 0.08, 0.06), 0.6); kr.freezeWorldMatrix();
+    const kw = BABYLON.Mesh.MergeMeshes(white, true, true); kw.material = pbr("kerbW", new BABYLON.Color3(0.92, 0.92, 0.9), 0.6); kw.freezeWorldMatrix();
+    // start / finish line and gantry
+    const a = T.pts[0], b = T.pts[1], ang = Math.atan2(b[0] - a[0], b[1] - a[1]), h0 = rd.h[0];
+    const line = BABYLON.MeshBuilder.CreateGround("startLine", { width: T.w, height: 2.4 }, scene);
+    line.position.set(a[0], h0 + 0.17, a[1]); line.rotation.y = ang;
+    line.material = pbr("chk", new BABYLON.Color3(1, 1, 1), 0.7);
+    line.material.albedoTexture = noiseTex("chkTex", 128, [240, 240, 240], 0, function (ctx, s2) {
+      ctx.fillStyle = "#111"; for (let y = 0; y < 4; y++) for (let x = 0; x < 16; x++) if ((x + y) % 2) ctx.fillRect(x * s2 / 16, y * s2 / 4, s2 / 16, s2 / 4);
+    });
+    line.material.zOffset = -6;
+    const g = [];
+    [-1, 1].forEach(function (sd) {
+      const p = BABYLON.MeshBuilder.CreateBox("gp", { width: 0.8, height: 8, depth: 0.8 }, scene);
+      p.position.set(a[0] + Math.cos(ang) * (T.w / 2 + 2) * sd, h0 + 4, a[1] - Math.sin(ang) * (T.w / 2 + 2) * sd); g.push(p);
+      W.addCollider({ x: p.position.x, z: p.position.z, r: 0.6, kind: "pillar" });
+    });
+    const beam = BABYLON.MeshBuilder.CreateBox("gb", { width: T.w + 5, height: 1.6, depth: 1 }, scene);
+    beam.position.set(a[0], h0 + 8, a[1]); beam.rotation.y = ang; g.push(beam);
+    const gm = BABYLON.Mesh.MergeMeshes(g, true, true); gm.material = stripeMat; gm.freezeWorldMatrix();
+  })();
+
+  // ---------- Stunt ramps ----------
+  (function () {
+    const parts = [];
+    W.ramps.forEach(function (R) {
+      const sa = Math.sin(R.ang), ca = Math.cos(R.ang), hw = R.w / 2;
+      const P = function (along, across, y) { return [R.x + sa * along + ca * across, y, R.z + ca * along - sa * across]; };
+      const N = R.curve ? 8 : 1, pos = [], idx = [], uv = [];
+      for (let k = 0; k <= N; k++) {
+        const t = k / N, y = R.y + R.h * (R.curve ? t * t * 0.6 + t * 0.4 : t);
+        pos.push.apply(pos, P(t * R.len, -hw, y)); pos.push.apply(pos, P(t * R.len, hw, y));
+        uv.push(0, t * R.len / 4, 1, t * R.len / 4);
+        if (k) { const o = (k - 1) * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
+      }
+      // back wall and sides
+      const top = (N) * 2, b0 = pos.length / 3;
+      pos.push.apply(pos, P(R.len, -hw, R.y - 0.3)); pos.push.apply(pos, P(R.len, hw, R.y - 0.3)); uv.push(0, 0, 1, 0);
+      idx.push(top, b0, top + 1, top + 1, b0, b0 + 1);
+      for (let k = 0; k < N; k++) {
+        [-1, 1].forEach(function (sd) {
+          const a1 = k * 2 + (sd > 0 ? 1 : 0), a2 = (k + 1) * 2 + (sd > 0 ? 1 : 0);
+          const base = pos.length / 3;
+          const t1 = k / N * R.len, t2 = (k + 1) / N * R.len;
+          pos.push.apply(pos, P(t1, hw * sd, R.y - 0.3)); pos.push.apply(pos, P(t2, hw * sd, R.y - 0.3)); uv.push(0, 0, 0, 0);
+          if (sd > 0) idx.push(a1, a2, base, a2, base + 1, base); else idx.push(a1, base, a2, a2, base, base + 1);
+        });
+      }
+      const m = new BABYLON.Mesh("ramp", scene);
+      const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.uvs = uv;
+      const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm; vd.applyToMesh(m);
+      parts.push(m);
+    });
+    if (parts.length) { const m = BABYLON.Mesh.MergeMeshes(parts, true, true); m.material = rampMat; m.receiveShadows = true; m.freezeWorldMatrix(); }
+  })();
+
+  // ---------- Marina piers and boats ----------
+  const boatMeshes = [];
+  (function () {
+    const wood = pbr("pierWood", new BABYLON.Color3(0.45, 0.32, 0.2), 0.85);
+    const piers = [];
+    (W.piers || []).forEach(function (pr) {
+      const p = BABYLON.MeshBuilder.CreateBox("pier", { width: pr.w, height: 0.5, depth: pr.len }, scene);
+      p.rotation.y = pr.ang;
+      p.position.set(pr.x + Math.sin(pr.ang) * pr.len / 2 + 20, W.WATER + 1.1, pr.z + Math.cos(pr.ang) * pr.len / 2);
+      piers.push(p);
+      for (let k = 0; k < 5; k++) {
+        const post = BABYLON.MeshBuilder.CreateCylinder("post", { height: 4, diameter: 0.4, tessellation: 6 }, scene);
+        post.position.set(p.position.x + Math.sin(pr.ang) * (k / 4 - 0.5) * pr.len, W.WATER - 0.5, pr.z + (k % 2 ? 1.8 : -1.8)); piers.push(post);
+      }
+    });
+    if (piers.length) { const m = BABYLON.Mesh.MergeMeshes(piers, true, true); m.material = wood; m.freezeWorldMatrix(); }
+    const hullW = pbr("hullW", new BABYLON.Color3(0.93, 0.93, 0.92), 0.25, 0.1);
+    const hullR = pbr("hullR", new BABYLON.Color3(0.7, 0.08, 0.08), 0.3, 0.1);
+    const glassB = pbr("boatGlass", new BABYLON.Color3(0.1, 0.16, 0.2), 0.05, 0.6);
+    function boatTemplate(kind) {
+      const parts = [];
+      const hull = BABYLON.MeshBuilder.CreateCylinder("hull", { height: 1, diameterTop: 1, diameterBottom: 0.55, tessellation: 12 }, scene);
+      hull.scaling.set(0.34, 1, 1); hull.rotation.x = 0; hull.position.y = 0.2;   // oval tub, stretched later
+      const nose = BABYLON.MeshBuilder.CreateCylinder("nose", { height: 0.5, diameterTop: 0.0, diameterBottom: 0.34, tessellation: 12 }, scene);
+      nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.45, 0.62); nose.scaling.set(1, 1, 0.6);
+      const stripe = BABYLON.MeshBuilder.CreateBox("stripe", { width: 0.35, height: 0.06, depth: 0.9 }, scene);
+      stripe.position.set(0, 0.55, 0); stripe.material = hullR;
+      hull.material = hullW; nose.material = hullW;
+      parts.push(hull, nose, stripe);
+      const cab = BABYLON.MeshBuilder.CreateBox("cab", { width: 0.26, height: kind === "yacht" ? 0.35 : 0.18, depth: kind === "yacht" ? 0.5 : 0.22 }, scene);
+      cab.position.set(0, 0.85, kind === "yacht" ? -0.1 : 0.05); cab.material = kind === "yacht" ? hullW : glassB;
+      parts.push(cab);
+      if (kind === "yacht") { const win = BABYLON.MeshBuilder.CreateBox("win", { width: 0.27, height: 0.1, depth: 0.42 }, scene); win.position.set(0, 0.9, -0.1); win.material = glassB; parts.push(win); }
+      const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+      m.setEnabled(false);
+      return m;
+    }
+    const tpl = { speed: boatTemplate("speed"), yacht: boatTemplate("yacht") };
+    W.boats.forEach(function (b, i) {
+      const m = tpl[b.kind].clone("boat" + i);
+      m.setEnabled(true);
+      m.scaling.set(b.len, b.len * 0.9, b.len);
+      m.position.set(b.x || 0, W.WATER - 0.35 * b.len * 0.9 + 0.1, b.z || 0);
+      m.rotation.y = b.ang || 0;
+      boatMeshes.push({ m: m, b: b, ph: i * 1.3 });
+      if (b.x !== undefined) W.addCollider({ x: b.x, z: b.z, r: b.len * 0.3, kind: "pillar" });
+    });
+  })();
+  let boatT = 0;
+  function updateBoats(dt) {
+    boatT += dt;
+    const R = W.river, n = R.length;
+    boatMeshes.forEach(function (o) {
+      const b = o.b, m = o.m;
+      const bob = Math.sin(boatT * 1.6 + o.ph) * 0.06;
+      if (b.path === "river") {
+        b.t = (b.t + dt * 0.004) % 1;
+        const f = b.t * (n - 2), i = Math.floor(f), u = f - i, p = R[i], q = R[i + 1];
+        const side = (o.ph % 2 > 1 ? 1 : -1) * 22;
+        let dx = q[0] - p[0], dz = q[1] - p[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        m.position.x = p[0] + (q[0] - p[0]) * u + dz * side; m.position.z = p[1] + (q[1] - p[1]) * u - dx * side;
+        m.rotation.y = Math.atan2(dx, dz) + (side > 0 ? 0 : Math.PI);
+        if (side < 0) { /* boats on this side travel upstream */ }
+      } else if (b.path === "lake") {
+        b.t = (b.t + dt * 0.012) % 1;
+        const a = b.t * Math.PI * 2, r = W.LAKE.r * 0.6;
+        m.position.x = W.LAKE.x + Math.cos(a) * r; m.position.z = W.LAKE.z + Math.sin(a) * r;
+        m.rotation.y = -a;
+      }
+      m.position.y = W.WATER - 0.32 * b.len * 0.9 + 0.1 + bob;
+      m.rotation.z = Math.sin(boatT * 1.1 + o.ph) * 0.03;
+    });
+  }
 
   // ---------- Luxury car showroom (glass, steel, interior) ----------
   await stage("Showroom...");
@@ -1413,7 +1601,7 @@
       st.roll += (tr - st.roll) * Math.min(1, dt * 10);
     }
 
-    if (st.sink > 0 || g < W.WATER - 0.9) {
+    if (st.sink > 0 || (g < W.WATER - 0.9 && st.y < W.WATER + 0.6)) {
       // car drives into deep water: it floats a moment, then sinks, then we go back to the road
       if (!st.sink) { st.sink = 0.001; toast("Car paani mein doob rahi hai! 🌊"); splash(); }
       st.sink += dt;
@@ -1874,6 +2062,7 @@
     ctx.strokeStyle = "#f4f1ea"; ctx.lineCap = "round"; ctx.lineJoin = "round";
     W.roads.forEach(function (rd) {
       ctx.lineWidth = rd.w / MPP + 1;
+      ctx.strokeStyle = rd.dirt ? "#b8956a" : rd.track ? "#e04040" : "#f4f1ea";
       ctx.beginPath();
       rd.pts.forEach(function (p, i) { const q = tp(p[0], p[1]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
       ctx.stroke();
@@ -3789,6 +3978,7 @@
     updateMarkers(clock);
     updateHud(dt);
     updateTrain(dt);
+    updateBoats(dt);
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     autoQuality(dt);
