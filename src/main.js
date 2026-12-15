@@ -2696,7 +2696,7 @@
     if (typeof document === "undefined" || !document.body || !document.createElement) return;
     scopeBtn = document.createElement("div");
     scopeBtn.textContent = "🔭";
-    scopeBtn.setAttribute("style", "display:none;position:fixed;right:150px;bottom:150px;width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid #fff;color:#fff;font-size:28px;line-height:54px;text-align:center;z-index:30;user-select:none");
+    scopeBtn.setAttribute("style", "display:none;position:fixed;right:150px;bottom:235px;width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid #fff;color:#fff;font-size:28px;line-height:54px;text-align:center;z-index:30;user-select:none");
     const tog = function (e) { if (e && e.preventDefault) e.preventDefault(); scoped = !scoped; };
     scopeBtn.addEventListener("touchstart", tog); scopeBtn.addEventListener("mousedown", tog);
     document.body.appendChild(scopeBtn);
