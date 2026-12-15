@@ -251,6 +251,10 @@
   W.roads = [];
   W.STREET = 150;
   W.ROAD_W = 16;
+  // the x = 170 avenue is a wide boulevard: metro tracks in the middle, a 2-lane road on each side
+  W.BLVD = { x: 170, med: 12, carW: 15 };
+  W.BLVD.half = W.BLVD.med / 2 + W.BLVD.carW;
+  W.hxOf = function (v) { return v === W.BLVD.x ? W.BLVD.half : W.ROAD_W / 2; };   // half width of the north-south street at x = v
   const lines = [];
   [-450, -170, 170, 450].forEach(function (v) { lines.push(v); });
   W.cityLines = lines;
@@ -687,6 +691,7 @@
       if ([W.showroom, W.mall, W.gunshop].some(function (S) { return Math.abs(S.x - x) < S.w / 2 + hw + 10 && Math.abs(S.z - z) < S.d / 2 + hd + 10; })) return true;
       if (W.towers.some(function (t) { return Math.abs(t.x - x) < t.w / 2 + hw + 10 && Math.abs(t.z - z) < t.d / 2 + hd + 10; })) return true;
       if (Math.abs(x) < W.PLAZA.wallX + 14 && z > -175 && z < 175) return true;          // centre plaza block
+      if (Math.abs(x - W.BLVD.x) < W.BLVD.half + hw + 6) return true;                      // boulevard
       if (x < -170 && z < -170) return true;                                              // market block
       if (x > 170 && z > 300) return true;                                                // mansions
       return false;
@@ -710,7 +715,7 @@
   lines.forEach(function (v) {
     for (let t = -440; t <= 440; t += 26) {
       if (lines.some(function (l) { return Math.abs(l - t) < 16; })) continue;
-      [[v + half + 3.2, t], [t, v - half - 3.2]].forEach(function (q) {
+      [[v + W.hxOf(v) + 3.2, t], [t, v - half - 3.2]].forEach(function (q) {
         const free = !W.placements.some(function (p) { return Math.abs(p.x - q[0]) < p.hw + 3 && Math.abs(p.z - q[1]) < p.hd + 3; }) &&
           !W.lots.some(function (l) { return Math.abs(l.x - q[0]) < l.w / 2 + 2 && Math.abs(l.z - q[1]) < l.d / 2 + 2; }) &&
           !W.towers.some(function (l) { return Math.abs(l.x - q[0]) < l.w / 2 + 2 && Math.abs(l.z - q[1]) < l.d / 2 + 2; }) &&
@@ -723,7 +728,7 @@
   lines.forEach(function (v) {
     for (let t = -W.CITY_R + 40; t < W.CITY_R; t += 60) {
       if (lines.some(function (l) { return Math.abs(l - t) < 14; })) continue;
-      W.lamps.push({ x: v + half + 1.2, z: t });
+      W.lamps.push({ x: v + W.hxOf(v) + 1.2, z: t });
       W.lamps.push({ x: t, z: v - half - 1.2 });
     }
   });
@@ -759,12 +764,12 @@
   lines.forEach(function (v) {
     for (let t = -W.CITY_R + 70; t < W.CITY_R; t += 120) {
       if (lines.some(function (l) { return Math.abs(l - t) < 16; })) continue;
-      prop("bin", v - half - 1.5, t + 10);
+      prop("bin", v - W.hxOf(v) - 1.5, t + 10);
       prop("bench", t + 30, v + half + 1.8, 0);
     }
   });
   // road works with cones and barriers
-  [[170, -320], [-170, -60], [450, 260]].forEach(function (c) {
+  [[183, -320], [-170, -60], [450, 260]].forEach(function (c) {
     for (let k = 0; k < 6; k++) prop("cone", c[0] + 4.5, c[1] - 10 + k * 4);
     prop("barrier", c[0] + 3.5, c[1] - 14, 1); prop("barrier", c[0] + 3.5, c[1] + 14, 1);
   });
@@ -774,14 +779,14 @@
 
   // ---------- Speed bumps ----------
   W.bumps = [];
-  [[-170, -300, 0], [170, -100, 0], [-300, -170, 1], [300, 170, 1], [170, 320, 0], [-450, 0, 0]].forEach(function (b) {
+  [[-170, -300, 0], [183.5, -100, 0], [-300, -170, 1], [300, 170, 1], [156.5, 320, 0], [-450, 0, 0]].forEach(function (b) {
     W.bumps.push({ x: b[0], z: b[1], axis: b[2], len: W.ROAD_W });   // axis 0: bump across a north-south street
   });
 
   // ---------- Jobs: delivery depots, taxi stand, places for drop-offs, cab destinations ----------
   W.markers.push({ id: "depot1", x: 790, z: -700 + 14, y: 0.45, kind: "delivery", name: "Delivery Depot (Port)" });
   W.markers.push({ id: "depot2", x: W.mall.x - 50, z: W.mall.z - W.mall.d / 2 - 30, y: 0.2, kind: "delivery", name: "Delivery Depot (Mall)" });
-  W.markers.push({ id: "taxi", x: 170 + half + 3, z: -100, y: 0.2, kind: "taxi", name: "Taxi Stand" });
+  W.markers.push({ id: "taxi", x: 170 + W.BLVD.half + 3, z: -100, y: 0.2, kind: "taxi", name: "Taxi Stand" });
   W.dropSpots = [];
   W.markers.forEach(function (m) { if (m.kind === "house") W.dropSpots.push({ x: m.x, z: m.z, name: m.name }); });
   [[1610, 300, "Airport Terminal"], [1090, 465, "Railway Station"], [1150, 60, "East Town"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Pahaad Chowk"],
@@ -790,7 +795,7 @@
   });
   // taxi passengers wait on city street corners
   W.pickupSpots = [];
-  lines.forEach(function (v, i) { if (i > 0 && i < lines.length - 1) [-225, -75, 75, 225].forEach(function (t) { W.pickupSpots.push({ x: v + half + 2, z: t }); }); });
+  lines.forEach(function (v, i) { if (i > 0 && i < lines.length - 1) [-225, -75, 75, 225].forEach(function (t) { W.pickupSpots.push({ x: v + W.hxOf(v) + 2, z: t }); }); });
   W.cabSpots = [
     { name: "Wolf Motors", x: W.showroom.x + W.showroom.w / 2 + 14, z: W.showroom.z + 12, price: 50 },
     { name: "Airport", x: 1600, z: 270, price: 250 },
@@ -861,11 +866,11 @@
   // ---------- Gas stations (beside the highways) ----------
   W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }, { x: -300, z: -405, rot: 0 }, { x: 1250, z: 190, rot: 0 }, { x: 330, z: -1000, rot: 0 }, { x: -1060, z: 210, rot: 0 }];
   W.gas.forEach(function (g) {
-    const sw = g.rot ? [12, 16] : [16, 12];
-    W.addCollider({ x: g.x + (g.rot ? 14 : 0), z: g.z + (g.rot ? 0 : 14), hw: sw[0] / 2, hd: sw[1] / 2, kind: "building" }); // shop
-    [[-7, -4], [7, -4], [-7, 4], [7, 4]].forEach(function (o) {
-      const ox = g.rot ? o[1] : o[0], oz = g.rot ? o[0] : o[1];
-      W.addCollider({ x: g.x + ox, z: g.z + oz, r: 0.35, kind: "pillar" });
+    const L = function (lx, lz) { return g.rot ? [g.x + lz, g.z - lx] : [g.x + lx, g.z + lz]; };
+    const shop = L(0, 16);
+    W.addCollider({ x: shop[0], z: shop[1], hw: g.rot ? 6 : 8, hd: g.rot ? 8 : 6, kind: "building" });
+    [[-7, 0], [7, 0], [15, -9], [-3.5, -4.6], [-3.5, 4.6], [3.5, -4.6], [3.5, 4.6], [-3.5, 0], [3.5, 0]].forEach(function (o, i) {
+      const q = L(o[0], o[1]); W.addCollider({ x: q[0], z: q[1], r: i >= 7 ? 0.8 : 0.35, kind: "pillar" });
     });
   });
 
@@ -874,8 +879,8 @@
   lines.forEach(function (x) {
     lines.forEach(function (z) {
       if (Math.abs(x) >= W.CITY_R || Math.abs(z) >= W.CITY_R) return;
-      W.signals.push({ x: x + half + 1.5, z: z - half - 1.5, dir: 0 });   // faces traffic going north
-      W.signals.push({ x: x - half - 1.5, z: z + half + 1.5, dir: 1 });   // faces traffic going east/west
+      W.signals.push({ x: x + W.hxOf(x) + 1.5, z: z - half - 1.5, dir: 0 });   // faces traffic going north
+      W.signals.push({ x: x - W.hxOf(x) - 1.5, z: z + half + 1.5, dir: 1 });   // faces traffic going east/west
     });
   });
   W.signals.forEach(function (sg) { W.addCollider({ x: sg.x, z: sg.z, r: 0.3, kind: "pillar" }); });
@@ -1053,13 +1058,14 @@
       // nearest street on each side
       let best = null;
       L.forEach(function (l) {
-        if (l > b.x) { const d = (l - hw) - (b.x + b.hw); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "x", s: 1, l: l }; }
-        if (l < b.x) { const d = (b.x - b.hw) - (l + hw); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "x", s: -1, l: l }; }
+        const hv = W.hxOf(l);
+        if (l > b.x) { const d = (l - hv) - (b.x + b.hw); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "x", s: 1, l: l, h: hv }; }
+        if (l < b.x) { const d = (b.x - b.hw) - (l + hv); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "x", s: -1, l: l, h: hv }; }
         if (l > b.z) { const d = (l - hw) - (b.z + b.hd); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "z", s: 1, l: l }; }
         if (l < b.z) { const d = (b.z - b.hd) - (l + hw); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "z", s: -1, l: l }; }
       });
       if (!best || best.d < 1 || best.d > 140) return;
-      if (best.axis === "x") { const x0 = b.s > 0 ? b.x + b.hw : best.l + hw, x1 = b.s > 0 ? best.l - hw : b.x - b.hw; W.drives.push({ x: (x0 + x1) / 2, z: b.z, w: x1 - x0, d: 6 }); }
+      if (best.axis === "x") { const x0 = b.s > 0 ? b.x + b.hw : best.l + best.h, x1 = b.s > 0 ? best.l - best.h : b.x - b.hw; W.drives.push({ x: (x0 + x1) / 2, z: b.z, w: x1 - x0, d: 6 }); }
       else { const z0 = b.s > 0 ? b.z + b.hd : best.l + hw, z1 = b.s > 0 ? best.l - hw : b.z - b.hd; W.drives.push({ x: b.x, z: (z0 + z1) / 2, w: 6, d: z1 - z0 }); }
     });
     // outside the city: pads link to the nearest road point
@@ -1092,11 +1098,15 @@
   W.addCollider({ x: W.stationB.x, z: W.stationB.z, hw: W.stationB.w / 2, hd: W.stationB.d / 2, kind: "building" });
   W.addCollider({ x: 1100, z: 489, hw: 70, hd: 3, kind: "building" });          // platform edge
   // ---------- Metro line 2: elevated over the x = 170 avenue, through the whole city ----------
-  W.METRO_H = 20;
-  W.metro = []; for (let z = -620; z <= 620; z += 5) W.metro.push([170, z]);
+  W.METRO_GROUND = true;
+  W.metro = []; for (let z = -540; z <= 540; z += 5) W.metro.push([W.BLVD.x, z]);
   W.metroStations = [{ x: 170, z: -300 }, { x: 170, z: 300 }];
   W.metroPillars = [];
-  for (let i = 0; i < W.metro.length; i += 6) { const p = W.metro[i]; if (W.cityLines.some(function (l) { return Math.abs(p[1] - l) < 14; }) || Math.abs(Math.abs(p[1]) - W.RING) < 14 || Math.abs(Math.abs(p[1]) - W.RAIL_R) < 8) continue; W.metroPillars.push({ x: p[0], z: p[1] }); W.addCollider({ x: p[0], z: p[1], r: 0.9, kind: "pillar" }); }
+  // low barriers along the median (gaps at the crossings) and the two stations
+  for (let z = -536; z <= 536; z += 3) {
+    if (W.cityLines.some(function (l) { return Math.abs(z - l) < half + 3; })) continue;
+    [-1, 1].forEach(function (sd) { W.addCollider({ x: W.BLVD.x + sd * (W.BLVD.med / 2 - 0.3), z: z, r: 0.35, kind: "pillar" }); });
+  }
   // trees must not stand on pads or lots
   W.trees = W.trees.filter(function (t) {
     return !W.pads.some(function (q) { return Math.abs(t.x - q.x) < q.w / 2 + 2 && Math.abs(t.z - q.z) < q.d / 2 + 2; }) &&
@@ -1181,7 +1191,8 @@
     }
     if (Math.abs(x) < W.CITY_R && Math.abs(z) < W.CITY_R) {
       // inside the city grid: blocks (sidewalks) are raised 15 cm
-      let onRoad = lines.some(function (l) { return Math.abs(x - l) < half || Math.abs(z - l) < half; });
+      let onRoad = lines.some(function (l) { return Math.abs(x - l) < W.hxOf(l) || Math.abs(z - l) < half; });
+      if (onRoad && Math.abs(x - W.BLVD.x) < W.BLVD.med / 2 && !lines.some(function (l) { return Math.abs(z - l) < half; })) onRoad = false;   // metro median
       if (!onRoad) { const P = W.PLAZA, dp = Math.hypot(x - P.cx, z - P.cz); onRoad = Math.abs(dp - P.R) < 6.5 || (Math.abs(z - P.cz) < 6.5 && Math.abs(x) < 170) || (Math.abs(x - P.cx) < 6.5 && z < P.cz && z > -170); }
       if (!onRoad) h = Math.max(h, W.cityH(x, z) + 0.15);
     }
