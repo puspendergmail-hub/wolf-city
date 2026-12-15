@@ -23,11 +23,11 @@ jobs:
           cp -r index.html src models assets icons manifest.json sw.js app/www/
           cd app
           npm init -y >/dev/null
-          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 babylonjs@7 babylonjs-loaders@7 babylonjs-materials@7
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 babylonjs@9.40.0 babylonjs-loaders@9.40.0 babylonjs-materials@9.40.0
           cp node_modules/babylonjs/babylon.js www/lib/
           cp node_modules/babylonjs-loaders/babylonjs.loaders.min.js www/lib/
           cp node_modules/babylonjs-materials/babylonjs.materials.min.js www/lib/
-          sed -i 's#https://cdn.babylonjs.com/babylon.js#lib/babylon.js#; s#https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js#lib/babylonjs.loaders.min.js#; s#https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js#lib/babylonjs.materials.min.js#' www/index.html
+          sed -i 's#https://cdn.babylonjs.com/v9.40.0/babylon.js#lib/babylon.js#; s#https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js#lib/babylonjs.loaders.min.js#; s#https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js#lib/babylonjs.materials.min.js#' www/index.html
           npx cap init "Wolf City" com.wolfstudio.wolfcity --web-dir www
           npx cap add android
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
