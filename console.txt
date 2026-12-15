@@ -1,0 +1,1 @@
+CLIP c1_race ok in 1080s {"mode":"car","menu":false,"intro":false,"x":-1848.1226687246794,"z":-521.5227330209763,"v":43.28312203454294,"wanted":0,"cops":0}
