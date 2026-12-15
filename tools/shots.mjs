@@ -24,7 +24,7 @@ for (const s of shots) {
     await page.evaluate((s) => { window.WC_DEBUG.respawn({ x: s.car[0], z: s.car[1], heading: s.car[2] || 0 }); window.WC_CAM = s.cam || null; window.WC_DEBUG.stream(); if (s.foot) window.WC_DEBUG.exitCar(); }, s);
     if (s.js) await page.evaluate(s.js);
     await page.waitForTimeout(s.wait || 20000);
-    await page.screenshot({ path: "out/" + s.name + ".jpg", type: "jpeg", quality: 85 });
+    await page.screenshot({ path: "out/" + s.name + ".jpg", type: "jpeg", quality: 90, timeout: 180000 });
   } catch (e) { log.push("SHOT FAILED " + s.name + ": " + e.message); }
 }
 fs.writeFileSync("out/console.txt", log.join("\n"));
