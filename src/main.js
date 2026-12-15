@@ -2023,7 +2023,7 @@
   const towerStyles = [
     { base: "#4d6f8c", win: "#9fc6df", frame: "#d8e2ea", band: "#3d5a73", lit: 0.12, metal: 0.65, rough: 0.12, kind: "curtain" },
     { base: "#cfc6b4", win: "#2b3644", frame: "#efe9dd", band: "#b8ae9a", lit: 0.16, metal: 0.05, rough: 0.6, kind: "punched" },
-    { base: "#46566a", win: "#86a6c4", frame: "#26303a", band: "#36414d", lit: 0.1, metal: 0.45, rough: 0.2, kind: "fins" },
+    { base: "#46566a", win: "#86a6c4", frame: "#26303a", band: "#36414d", lit: 0.14, metal: 0.12, rough: 0.35, kind: "fins" },
     { base: "#8f4a36", win: "#26303a", frame: "#e6dccb", band: "#7a3d2c", lit: 0.2, metal: 0.05, rough: 0.7, kind: "punched" }
   ];
   const towerMats = towerStyles.map(function (st, i) {
