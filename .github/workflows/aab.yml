@@ -1,0 +1,85 @@
+name: play-store-aab
+# Builds the Android App Bundle (.aab) for Google Play.
+# The 3D models go into an install-time asset pack so the base download stays under Play's 200 MB limit.
+# Signed with the upload key from the repository secrets (ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASS);
+# without those secrets the bundle is only a test build and cannot be uploaded.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: aab, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: "1.0.${{ github.run_number }}"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Web bundle (Babylon.js included so the game works offline)
+        run: |
+          mkdir -p app/www/lib
+          cp -r index.html src models assets icons manifest.json app/www/
+          cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 babylonjs@9.40.0 babylonjs-loaders@9.40.0 babylonjs-materials@9.40.0
+          cp node_modules/babylonjs/babylon.js www/lib/
+          cp node_modules/babylonjs-loaders/babylonjs.loaders.min.js www/lib/
+          cp node_modules/babylonjs-materials/babylonjs.materials.min.js www/lib/
+          sed -i 's#https://cdn.babylonjs.com/v9.40.0/babylon.js#lib/babylon.js#; s#https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js#lib/babylonjs.loaders.min.js#; s#https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js#lib/babylonjs.materials.min.js#' www/index.html
+          npx cap init "Wolf City" com.wolfstudio.wolfcity --web-dir www
+          npx cap add android
+          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          for n in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p android/app/src/main/res/mipmap-$n; cp ../store/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher.png; cp ../store/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_round.png; done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          npx cap sync android
+      - name: Target Android 16 (API 36), version, models asset pack
+        run: |
+          cd app/android
+          sed -i -E 's/compileSdkVersion = [0-9]+/compileSdkVersion = 36/; s/targetSdkVersion = [0-9]+/targetSdkVersion = 36/' variables.gradle
+          cat variables.gradle
+          sed -i -E "s/versionCode [0-9]+/versionCode ${VERSION_CODE}/; s/versionName \"[^\"]*\"/versionName \"${VERSION_NAME}\"/" app/build.gradle
+          mkdir -p models_pack/src/main/assets/public
+          mv app/src/main/assets/public/models models_pack/src/main/assets/public/models
+          printf "apply plugin: 'com.android.asset-pack'\nassetPack {\n    packName = \"models_pack\"\n    dynamicDelivery {\n        deliveryType = \"install-time\"\n    }\n}\n" > models_pack/build.gradle
+          echo "include ':models_pack'" >> settings.gradle
+          sed -i '0,/^android {/s//android {\n    assetPacks = [":models_pack"]/' app/build.gradle
+          grep -n "assetPacks\|versionCode\|versionName" app/build.gradle
+          du -sh app/src/main/assets models_pack/src/main/assets
+      - name: Build and sign the bundle
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          cd app/android && chmod +x gradlew
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > $RUNNER_TEMP/upload.jks
+            ./gradlew bundleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file=$RUNNER_TEMP/upload.jks \
+              -Pandroid.injected.signing.store.password="$KS_PASS" \
+              -Pandroid.injected.signing.key.alias=wolfcity \
+              -Pandroid.injected.signing.key.password="$KS_PASS"
+            echo "SIGNED=upload" >> $GITHUB_ENV
+          else
+            ./gradlew bundleRelease --no-daemon
+            echo "SIGNED=unsigned" >> $GITHUB_ENV
+          fi
+          ls -la app/build/outputs/bundle/release/
+      - name: Check the download sizes Play will see
+        run: |
+          curl -sL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar
+          java -jar bundletool.jar build-apks --bundle=app/android/app/build/outputs/bundle/release/app-release.aab --output=out.apks --mode=default || true
+          java -jar bundletool.jar get-size total --apks=out.apks --dimensions=SDK,ABI || true
+          unzip -l out.apks | tail -25 || true
+      - name: Publish the bundle as a GitHub release
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          cp app/android/app/build/outputs/bundle/release/app-release.aab WolfCity.aab
+          if [ "$SIGNED" = "upload" ]; then TAG=play-aab; NOTE="Signed with the upload key. Upload this file to Google Play (closed testing). Version ${VERSION_NAME} (code ${VERSION_CODE})."; else TAG=test-aab; NOTE="TEST bundle without signature - NOT for Google Play."; fi
+          gh release delete $TAG -y --cleanup-tag || true
+          gh release create $TAG WolfCity.aab --title "Wolf City AAB ($SIGNED) ${VERSION_NAME}" --notes "$NOTE" --latest=false

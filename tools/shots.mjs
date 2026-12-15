@@ -4,7 +4,7 @@ import fs from "fs";
 const shots = JSON.parse(fs.readFileSync("tools/shots.json", "utf8"));
 fs.mkdirSync("out", { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const log = [];
 page.on("console", (m) => log.push(m.type() + ": " + m.text()));
 page.on("pageerror", (e) => log.push("PAGEERROR: " + e.message));
