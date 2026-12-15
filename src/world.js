@@ -51,6 +51,18 @@
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
   W.MILITARY = { x0: 1020, x1: 1300, z0: 620, z1: 830, h: 0.5 };
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
+  // ---------- City levels ----------
+  // the north half of the city sits higher; roads climb between z = 20 and 150.
+  // in the centre block the step is a wall with a waterfall (WOLF CITY sign on top).
+  W.CITY_LIFT = 9;
+  W.PLAZA = { cx: 0, cz: -40, R: 36, wallZ: 78, wallX: 150 };
+  W.cityH = function (x, z) {
+    if (Math.abs(x) < 620 && Math.abs(z) < 700) {
+      if (Math.abs(x) < W.PLAZA.wallX && z > 0 && z < 168) return W.CITY_LIFT * sstep(W.PLAZA.wallZ - 2, W.PLAZA.wallZ + 4, z);
+      return W.CITY_LIFT * sstep(20, 150, z);
+    }
+    return 0;
+  };
   // big river (half width of the water) and new areas
   W.RIVER_HALF = 70;
   W.STUNT = { x0: -1340, x1: -1080, z0: -620, z1: -470 };        // stunt park with ramps (desert)
@@ -107,7 +119,7 @@
     const fc = 1 - sstep(0, 160, rectDist(x, z, W.CITY));
     const fp = 1 - sstep(0, 120, rectDist(x, z, W.PORT));
     const fa = 1 - sstep(0, 140, rectDist(x, z, W.AIRPORT));
-    h = h * (1 - fc);
+    h = h * (1 - fc) + W.cityH(x, z) * fc;
     h = h * (1 - fp) + 0.4 * fp;
     h = h * (1 - fa) + 0.3 * fa;
     // desert: low dunes instead of hills
@@ -205,7 +217,7 @@
   W.STREET = 150;
   W.ROAD_W = 12;
   const lines = [];
-  for (let v = -W.CITY_R; v <= W.CITY_R; v += W.STREET) lines.push(v);
+  [-450, -170, 170, 450].forEach(function (v) { lines.push(v); });
   W.cityLines = lines;
   lines.forEach(function (v) {
     W.roads.push({ pts: [[v, -W.RING], [v, W.RING]], w: W.ROAD_W, kind: "city" });
@@ -279,6 +291,16 @@
   RURAL.forEach(function (ctrl, i) {
     W.roads.push({ pts: catmull(ctrl, 4), w: i < 3 ? 16 : 11, kind: "rural", linear: i === 0 });
   });
+  // roundabout in the city centre with three spokes (north side is the waterfall wall)
+  (function () {
+    const P = W.PLAZA, ring = [];
+    for (let k = 0; k <= 72; k++) { const a = k / 72 * Math.PI * 2; ring.push([P.cx + Math.sin(a) * P.R, P.cz + Math.cos(a) * P.R]); }
+    W.roads.push({ pts: ring, w: 12, kind: "rural", cityRoad: true, round: true });
+    const sp = function (a, b) { const out = []; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4); for (let k = 0; k <= n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); return out; };
+    W.roads.push({ pts: sp([P.cx - P.R, P.cz], [-170, P.cz]), w: 12, kind: "rural", cityRoad: true });
+    W.roads.push({ pts: sp([P.cx + P.R, P.cz], [170, P.cz]), w: 12, kind: "rural", cityRoad: true });
+    W.roads.push({ pts: sp([P.cx, P.cz - P.R], [P.cx, -170]), w: 12, kind: "rural", cityRoad: true });
+  })();
   // roads to the new towns
   W.roads.push({ pts: catmull([[100, -880], [100, -930], [140, -990]], 4), w: 11, kind: "rural" });
   W.roads.push({ pts: catmull([[-600, 160], [-560, 200], [-545, 230]], 4), w: 9, kind: "rural" });
@@ -513,15 +535,15 @@
   function park(B) { W.parks.push({ x: B.cx, z: B.cz, w: B.w, d: B.d }); }
   function lot(x, z, w, d) { W.lots.push({ x: x, z: z, w: w, d: d }); }
 
-  // downtown (centre 2x2)
-  let B = block(2, 2); place("hotel", B.cx, B.cz, 0);
-  B = block(3, 3); place("hospital", B.cx, B.cz, 0);
-  B = block(3, 2); edge("bank", B, 0, -1); edge("police", B, 1, 0.6); lot(B.cx - 20, B.cz + 25, 60, 50);
-  B = block(2, 3); edge("apartment", B, 3, -0.6); edge("apartment", B, 2, 0.7); edge("gym", B, 1, -0.6);
-  // car showroom with a big parking lot in front
-  // luxury car showroom (made with code: glass walls, interior, drive-in door on the east side)
-  B = block(1, 2);
-  W.showroom = { x: B.cx + 8, z: B.cz, w: 96, d: 64, h: 12, door: 14 };
+  // ---------- City layout (3 x 3 big blocks, buildings spread out, concrete + parking everywhere) ----------
+  const cy = function (x, z) { return W.cityH(x, z) + 0.15; };
+  const placeC = function (name, x, z, rot) { return place(name, x, z, rot, cy(x, z)); };
+  W.buy = [];   // businesses and plots for sale {id, x, z, name, price, kind}
+  const sell = function (id, x, z, name, price) { W.markers.push({ id: id, x: x, z: z, y: cy(x, z) + 0.05, kind: "house", name: name, price: price }); };
+  W.plots = [];
+  // --- south row (flat) ---
+  // car showroom (made with code: glass walls, interior, drive-in door on the east side)
+  W.showroom = { x: -70, z: -300, w: 96, d: 64, h: 12, door: 14 };
   (function () {
     const S = W.showroom, t = 0.6;
     const x0 = S.x - S.w / 2, x1 = S.x + S.w / 2, z0 = S.z - S.d / 2, z1 = S.z + S.d / 2;
@@ -539,24 +561,8 @@
     }
     W.addCollider({ x: x0 + 8, z: S.z, hw: 2, hd: 5, kind: "building" });   // reception desk
   })();
-  B = block(4, 3); edge("firestation", B, 3, -0.5); edge("diner", B, 1, 0.5);
-  B = block(1, 3); place("school", B.cx, B.cz, 0);
-  // shopping mall (made with code) with a parking lot in front
-  B = block(4, 2);
-  W.mall = { x: B.cx, z: B.cz + 28, w: 110, d: 60, h: 22 };
-  W.addCollider({ x: W.mall.x, z: W.mall.z, hw: W.mall.w / 2, hd: W.mall.d / 2, kind: "building" });
-  lot(B.cx, B.cz - 38, 120, 44);
-  // houses (west-south) and mansions (east-north)
-  B = block(1, 1); edge("house", B, 2, -0.7); edge("house", B, 2, 0); edge("house", B, 2, 0.7); edge("house", B, 0, -0.7); edge("house", B, 0, 0.7);
-  const cityHouse = W.placements[W.placements.length - 1];
-  B = block(4, 4); edge("mansion", B, 0, -0.6); edge("mansion", B, 0, 0.6); edge("mansion", B, 2, 0);
-  B = block(2, 1); edge("house", B, 2, -0.7); edge("house", B, 2, 0); edge("house", B, 2, 0.7);
-  B = block(3, 4); edge("house", B, 0, -0.7); edge("house", B, 0, 0); edge("house", B, 0, 0.7);
-  // parks
-  [[3, 1], [2, 4], [1, 4]].forEach(function (ab) { park(block(ab[0], ab[1])); });
-  // gun shop (made with code) on the north side of block (4, 1)
-  B = block(4, 1);
-  W.gunshop = { x: B.cx, z: B.z1 - 14, w: 36, d: 24, h: 8 };
+  // gun shop next to the showroom
+  W.gunshop = { x: 95, z: -215, w: 36, d: 24, h: 8 };
   (function () {
     const G = W.gunshop, t = 0.5, door = 5;
     const x0 = G.x - G.w / 2, x1 = G.x + G.w / 2, z0 = G.z - G.d / 2, z1 = G.z + G.d / 2;
@@ -569,19 +575,99 @@
     W.addCollider({ x: G.x, z: G.z - 5, hw: 10, hd: 1, kind: "building" });   // counter
     W.markers.push({ id: "gunshop", x: G.x, z: G.z, y: 0.2, kind: "gunshop", name: "WOLF ARMS - Gun Shop" });
   })();
-  // shooting targets behind the gun shop
   W.targets = [];
   for (let i = 0; i < 5; i++) W.targets.push({ x: W.gunshop.x - 24 + i * 12, z: W.gunshop.z - 40 });
-  // outer ring of blocks: open grass with a few trees (keeps the city light)
-  for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) {
-    if (a > 0 && a < 5 && b > 0 && b < 5) continue;
-    const Bo = block(a, b);
-    for (let t = 0; t < 6; t++) W.trees.push({ x: Bo.cx + (rnd() - 0.5) * (Bo.w - 20), z: Bo.cz + (rnd() - 0.5) * (Bo.d - 20), s: 0.8 + rnd() * 0.5, type: 1 });
-  }
-  W.parks.forEach(function (p) {
-    for (let i = 0; i < 18; i++) W.trees.push({ x: p.x + (rnd() - 0.5) * (p.w - 14), z: p.z + (rnd() - 0.5) * (p.d - 14), s: 0.8 + rnd() * 0.6, type: 1 });
+  // shopping mall (made with code) with a big parking lot in front
+  W.mall = { x: 310, z: -240, w: 110, d: 60, h: 22 };
+  W.addCollider({ x: W.mall.x, z: W.mall.z, hw: W.mall.w / 2, hd: W.mall.d / 2, kind: "building" });
+  // --- middle row ---
+  const bank = placeC("bank", 250, -150, 2);
+  lot(250, -110, 70, 40);                                   // lots[0] = bank parking (mission)
+  lot(-70, -215, 90, 36);                                   // showroom customer parking
+  lot(310, -370, 170, 80);                                  // mall parking
+  lot(95, -300, 70, 50);                                    // gun shop / showroom side parking
+  const police = placeC("police", -380, -110, 2);
+  lot(-380, -50, 80, 50);
+  placeC("firestation", -240, -120, 2);
+  placeC("hospital", 360, -10, 3);
+  lot(240, -10, 60, 90);
+  placeC("gym", -250, -30, 1);
+  // --- north row (raised) ---
+  placeC("hotel", -385, 330, 0);
+  lot(-300, 330, 60, 110);
+  const diner = placeC("diner", -230, 230, 2);
+  lot(-230, 290, 50, 40);
+  placeC("apartment", -110, 240, 2);
+  placeC("apartment", -110, 390, 0);
+  placeC("school", 60, 340, 0);
+  lot(60, 230, 120, 40);
+  placeC("mansion", 240, 400, 0); placeC("mansion", 320, 400, 0); placeC("mansion", 400, 400, 0);
+  const cityHouse = placeC("house", 230, 250, 2); placeC("house", 290, 250, 2);
+  // --- south-west: homes with driveways and empty plots for sale ---
+  const homes = [];
+  [[-400, -230], [-340, -230], [-280, -230], [-220, -230], [-400, -400], [-340, -400], [-280, -400]].forEach(function (h, i) {
+    homes.push(placeC("house", h[0], h[1], h[1] > -300 ? 2 : 0));
   });
-
+  [[-220, -400, "Khaali Plot 1", 3000], [-300, -315, "Khaali Plot 2", 3500], [400, 250, "Khaali Plot 3 (VIP)", 9000]].forEach(function (pl, i) {
+    W.plots.push({ x: pl[0], z: pl[1], w: 30, d: 30 });
+    sell("plot" + i, pl[0], pl[1], pl[2], pl[3]);
+  });
+  // businesses for sale (buy them like houses)
+  sell("biz_diner", diner.x, diner.z + diner.hd + 6, "Business: Wolf Diner", 15000);
+  sell("biz_bank", bank.x - 25, bank.z + bank.hd + 6, "Business: City Bank", 40000);
+  sell("biz_gym", -250 + 16, -30, "Business: Wolf Gym", 12000);
+  // centre plaza: waterfall wall + walls along the raised terrace
+  W.addCollider({ x: 0, z: W.PLAZA.wallZ, hw: W.PLAZA.wallX, hd: 1.2, kind: "building" });
+  W.addCollider({ x: -W.PLAZA.wallX, z: 123, hw: 1.2, hd: 45, kind: "building" });
+  W.addCollider({ x: W.PLAZA.wallX, z: 123, hw: 1.2, hd: 45, kind: "building" });
+  W.addCollider({ x: W.PLAZA.cx, z: W.PLAZA.cz, r: W.PLAZA.R - 7, kind: "building" });   // fountain island
+  // more homes in Wolf Colony (south-west) in neat rows
+  [[-400, -315], [-340, -315], [-220, -315], [-250, -440 + 40]].forEach(function (h) {
+    if (!W.placements.some(function (p) { return Math.abs(p.x - h[0]) < 20 && Math.abs(p.z - h[1]) < 20; }) &&
+        !W.plots.some(function (q) { return Math.abs(q.x - h[0]) < 25 && Math.abs(q.z - h[1]) < 25; })) homes.push(placeC("house", h[0], h[1], 0));
+  });
+  // office towers fill the business blocks (made with code, different heights and styles)
+  (function () {
+    const busy = function (x, z, hw, hd) {
+      const m = 8;
+      if (W.placements.some(function (p) { return Math.abs(p.x - x) < p.hw + hw + m && Math.abs(p.z - z) < p.hd + hd + m; })) return true;
+      if (W.lots.some(function (l) { return Math.abs(l.x - x) < l.w / 2 + hw + 4 && Math.abs(l.z - z) < l.d / 2 + hd + 4; })) return true;
+      if (W.plots.some(function (l) { return Math.abs(l.x - x) < l.w / 2 + hw + 6 && Math.abs(l.z - z) < l.d / 2 + hd + 6; })) return true;
+      if ([W.showroom, W.mall, W.gunshop].some(function (S) { return Math.abs(S.x - x) < S.w / 2 + hw + 10 && Math.abs(S.z - z) < S.d / 2 + hd + 10; })) return true;
+      if (W.towers.some(function (t) { return Math.abs(t.x - x) < t.w / 2 + hw + 10 && Math.abs(t.z - z) < t.d / 2 + hd + 10; })) return true;
+      if (Math.abs(x) < W.PLAZA.wallX + 14 && z > -175 && z < 175) return true;          // centre plaza block
+      if (x < -170 && z < -170) return true;                                              // Wolf Colony: homes only
+      if (x > 170 && z > 300) return true;                                                // mansions
+      return false;
+    };
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+      const B = block(a, b);
+      let made = 0;
+      for (let tries = 0; tries < 220 && made < 6; tries++) {
+        const w = 24 + Math.floor(rnd() * 3) * 8, d = 24 + Math.floor(rnd() * 3) * 8;
+        const x = B.x0 + w / 2 + 6 + rnd() * (B.w - w - 12), z = B.z0 + d / 2 + 6 + rnd() * (B.d - d - 12);
+        if (busy(x, z, w / 2, d / 2)) continue;
+        const north = z > 150, hgt = (north ? 40 : 24) + Math.floor(rnd() * 5) * (north ? 12 : 8);
+        const y = Math.min(W.cityH(x, z - d / 2), W.cityH(x, z + d / 2));
+        W.towers.push({ x: x, z: z, w: w, d: d, h: hgt, y: y, style: Math.floor(rnd() * 4) });
+        W.addCollider({ x: x, z: z, hw: w / 2 - 0.3, hd: d / 2 - 0.3, kind: "building" });
+        made++;
+      }
+    }
+  })();
+  // street trees on the sidewalks (only where there is room)
+  lines.forEach(function (v) {
+    for (let t = -440; t <= 440; t += 26) {
+      if (lines.some(function (l) { return Math.abs(l - t) < 16; })) continue;
+      [[v + half + 3.2, t], [t, v - half - 3.2]].forEach(function (q) {
+        const free = !W.placements.some(function (p) { return Math.abs(p.x - q[0]) < p.hw + 3 && Math.abs(p.z - q[1]) < p.hd + 3; }) &&
+          !W.lots.some(function (l) { return Math.abs(l.x - q[0]) < l.w / 2 + 2 && Math.abs(l.z - q[1]) < l.d / 2 + 2; }) &&
+          !W.towers.some(function (l) { return Math.abs(l.x - q[0]) < l.w / 2 + 2 && Math.abs(l.z - q[1]) < l.d / 2 + 2; }) &&
+          Math.abs(q[0]) < 445 && Math.abs(q[1]) < 445 && Math.hypot(q[0] - W.PLAZA.cx, q[1] - W.PLAZA.cz) > 60;
+        if (free && rnd() < 0.7) W.trees.push({ x: q[0], z: q[1], s: 0.7 + rnd() * 0.3, type: 0 });
+      });
+    }
+  });
   // street lamps along the city streets (breakable), every 60 m
   lines.forEach(function (v) {
     for (let t = -W.CITY_R + 40; t < W.CITY_R; t += 60) {
@@ -627,7 +713,7 @@
     }
   });
   // road works with cones and barriers
-  [[0, -225], [150, 75], [-300, 225]].forEach(function (c) {
+  [[170, -320], [-170, -60], [450, 260]].forEach(function (c) {
     for (let k = 0; k < 6; k++) prop("cone", c[0] + 4.5, c[1] - 10 + k * 4);
     prop("barrier", c[0] + 3.5, c[1] - 14, 1); prop("barrier", c[0] + 3.5, c[1] + 14, 1);
   });
@@ -637,14 +723,14 @@
 
   // ---------- Speed bumps ----------
   W.bumps = [];
-  [[-150, -40, 0], [-150, -120, 0], [150, -60, 0], [-75, 300, 1], [225, -150, 1], [0, 400, 0]].forEach(function (b) {
+  [[-170, -300, 0], [170, -100, 0], [-300, -170, 1], [300, 170, 1], [170, 320, 0], [-450, 0, 0]].forEach(function (b) {
     W.bumps.push({ x: b[0], z: b[1], axis: b[2], len: W.ROAD_W });   // axis 0: bump across a north-south street
   });
 
   // ---------- Jobs: delivery depots, taxi stand, places for drop-offs, cab destinations ----------
   W.markers.push({ id: "depot1", x: 790, z: -700 + 14, y: 0.45, kind: "delivery", name: "Delivery Depot (Port)" });
   W.markers.push({ id: "depot2", x: W.mall.x - 50, z: W.mall.z - W.mall.d / 2 - 30, y: 0.2, kind: "delivery", name: "Delivery Depot (Mall)" });
-  W.markers.push({ id: "taxi", x: lines[2] + half + 3, z: block(2, 2).cz - 40, y: 0.2, kind: "taxi", name: "Taxi Stand" });
+  W.markers.push({ id: "taxi", x: 170 + half + 3, z: -100, y: 0.2, kind: "taxi", name: "Taxi Stand" });
   W.dropSpots = [];
   W.markers.forEach(function (m) { if (m.kind === "house") W.dropSpots.push({ x: m.x, z: m.z, name: m.name }); });
   [[960, 300, "Airport Terminal"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Pahaad Chowk"],
@@ -743,7 +829,7 @@
 
   // ---------- Elevated train line (runs beside the highway, not through the centre) ----------
   W.RAIL_R = 505;
-  W.RAIL_H = 9;
+  W.RAIL_H = 19;
   W.rail = ringPts(W.RAIL_R, 50, 5);
   W.pillars = [];
   for (let i = 0; i < W.rail.length; i += 6) {
@@ -782,7 +868,8 @@
     W.markers.push({ id: "hill" + i, x: p.x + vx / vl * off, z: p.z + vz / vl * off, y: hh.h, kind: "house", name: o.title, price: o.price });
   });
   // city house for sale (on the sidewalk in front of it)
-  W.markers.push({ id: "city0", x: cityHouse.x, z: cityHouse.z - cityHouse.hd - 4, y: 0.15, kind: "house", name: "Shehar Ghar", price: 2500 });
+  W.markers.push({ id: "city0", x: cityHouse.x, z: cityHouse.z - cityHouse.hd - 4, y: W.cityH(cityHouse.x, cityHouse.z - cityHouse.hd - 4) + 0.15, kind: "house", name: "Shehar Ghar", price: 2500 });
+  homes.forEach(function (h, i) { if (i % 2 === 0) W.markers.push({ id: "home" + i, x: h.x, z: h.z + (h.rot === 2 ? -h.hd - 5 : h.hd + 5), y: 0.2, kind: "house", name: "Ghar " + (i + 1) + " (Wolf Colony)", price: 3000 + i * 400 }); });
 
   // ---------- Towns outside the city (buildings spread over the map) ----------
   function roadClear(x, z, r) {
@@ -861,6 +948,25 @@
     for (let i = 0; i < 3; i++) W.boats.push({ path: "lake", t: i / 3, len: 7, kind: "speed" });
   })();
 
+  // ---------- Concrete pads under every building outside the city, parking next to businesses ----------
+  W.pads = [];
+  W.placements.forEach(function (p) {
+    if (rectDist(p.x, p.z, { x0: -450, x1: 450, z0: -450, z1: 450 }) < 1) return;
+    if (/military|containers|factory/.test(p.model) || rectDist(p.x, p.z, W.PORT) < 1) return;
+    W.pads.push({ x: p.x, z: p.z, w: p.hw * 2 + 10, d: p.hd * 2 + 10 });
+    if (/diner|gym|bank|firestation|apartment/.test(p.model)) {
+      const lx = p.x + p.hw + 18;
+      const ld = Math.max(20, p.hd * 2);
+      const free = roadClear(lx, p.z, 14) && !W.placements.some(function (q) { return Math.abs(q.x - lx) < q.hw + 15 && Math.abs(q.z - p.z) < q.hd + ld / 2 + 2; });
+      if (free) lot(lx, p.z, 26, ld);
+    }
+  });
+  // trees must not stand on pads or lots
+  W.trees = W.trees.filter(function (t) {
+    return !W.pads.some(function (q) { return Math.abs(t.x - q.x) < q.w / 2 + 2 && Math.abs(t.z - q.z) < q.d / 2 + 2; }) &&
+      !W.lots.some(function (q) { return Math.abs(t.x - q.x) < q.w / 2 + 2 && Math.abs(t.z - q.z) < q.d / 2 + 2; });
+  });
+
   // ---------- Trees in the countryside and mountains ----------
   for (let i = 0; i < 3500; i++) {
     const x = (rnd() - 0.5) * (W.SIZE - 60), z = (rnd() - 0.5) * (W.SIZE - 60);
@@ -868,6 +974,7 @@
     if (Math.hypot(x - hh.x, z - hh.z) < hh.r + 10) continue;
     if (rectDist(x, z, W.STUNT) < 30 || Math.hypot((x - W.track.cx) / 230, (z - W.track.cz) / 160) < 1 || W.riverDist(x, z) < 80) continue;
     if (W.TOWNS.some(function (T) { return rectDist(x, z, T) < 10; })) continue;
+    if (W.pads.some(function (q) { return Math.abs(x - q.x) < q.w / 2 + 3 && Math.abs(z - q.z) < q.d / 2 + 3; })) continue;
     const h = gridH(x, z);
     if (h < W.WATER + 1.5 || h > 260) continue;
     // keep trees off the roads
@@ -936,15 +1043,16 @@
     }
     if (Math.abs(x) < W.CITY_R && Math.abs(z) < W.CITY_R) {
       // inside the city grid: blocks (sidewalks) are raised 15 cm
-      const mx = ((x + W.CITY_R) % W.STREET + W.STREET) % W.STREET;
-      const mz = ((z + W.CITY_R) % W.STREET + W.STREET) % W.STREET;
-      const onRoadX = mx < half || mx > W.STREET - half;
-      const onRoadZ = mz < half || mz > W.STREET - half;
-      if (!onRoadX && !onRoadZ) h = 0.15;
+      let onRoad = lines.some(function (l) { return Math.abs(x - l) < half || Math.abs(z - l) < half; });
+      if (!onRoad) { const P = W.PLAZA, dp = Math.hypot(x - P.cx, z - P.cz); onRoad = Math.abs(dp - P.R) < 6.5 || (Math.abs(z - P.cz) < 6.5 && Math.abs(x) < 170) || (Math.abs(x - P.cx) < 6.5 && z < P.cz && z > -170); }
+      if (!onRoad) h = Math.max(h, W.cityH(x, z) + 0.15);
     }
     return h;
   };
 
+  // markers in the city follow the city levels
+  W.markers.forEach(function (m) { if (Math.abs(m.x) < 560 && Math.abs(m.z) < 560) m.y = Math.max(m.y, W.cityH(m.x, m.z) + 0.2); });
+  W.lots.forEach(function (l) { l.y = W.groundH(l.x, l.z) + 0.02; });
   W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;
 })();

@@ -324,36 +324,57 @@
   dirtRoadMat.albedoColor = new BABYLON.Color3(0.78, 0.6, 0.44);
   [cityRoadMat, ruralRoadMat, crossMat, dirtRoadMat].forEach(function (m) { m.zOffset = -2; });
 
-  // city roads: straight strips (texture runs along the road) + plain crossings
+  // shapes that follow the ground: a strip along a line, and a rectangle laid on the land
+  function stripMesh(name, x0, z0, x1, z1, w, yfn, vRep) {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / 6));
+    const dx = (x1 - x0) / len, dz = (z1 - z0) / len, nx = dz * w / 2, nz = -dx * w / 2;
+    const pos = [], uv = [], idx = [];
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n, d = len * k / n;
+      pos.push(x - nx, yfn(x - nx, z - nz), z - nz, x + nx, yfn(x + nx, z + nz), z + nz);
+      uv.push(0, d / (vRep || 6), 1, d / (vRep || 6));
+      if (k) { const o = (k - 1) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+    }
+    const m = new BABYLON.Mesh(name, scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.uvs = uv; vd.indices = idx;
+    const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm; vd.applyToMesh(m);
+    return m;
+  }
+  function drapeRect(name, cx, cz, w, d, yfn, uvTile) {
+    const nx = Math.max(1, Math.ceil(w / 6)), nz = Math.max(1, Math.ceil(d / 6));
+    const pos = [], uv = [], idx = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = cx - w / 2 + w * i / nx, z = cz - d / 2 + d * j / nz;
+      pos.push(x, yfn(x, z), z); uv.push((x - cx + w / 2) / (uvTile || 4), (z - cz + d / 2) / (uvTile || 4));
+      if (i && j) { const a = (j - 1) * (nx + 1) + i - 1, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
+    }
+    const m = new BABYLON.Mesh(name, scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.uvs = uv; vd.indices = idx;
+    const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm; vd.applyToMesh(m);
+    return m;
+  }
+  const cityY = function (off) { return function (x, z) { return W.cityH(x, z) + off; }; };
+  // city roads: strips that follow the city levels + plain crossings
   const cityRoadMeshes = [];
-  const ROAD_LEN = W.RING * 2;
   W.cityLines.forEach(function (v) {
-    const a = BABYLON.MeshBuilder.CreateGround("rv", { width: W.ROAD_W, height: ROAD_LEN }, scene);
-    a.position.set(v, 0.04, 0);
-    const b = BABYLON.MeshBuilder.CreateGround("rh", { width: W.ROAD_W, height: ROAD_LEN }, scene);
-    b.rotation.y = Math.PI / 2; b.position.set(0, 0.045, v);
-    cityRoadMeshes.push(a, b);
+    cityRoadMeshes.push(stripMesh("rv", v, -W.RING, v, W.RING, W.ROAD_W, cityY(0.04)));
+    cityRoadMeshes.push(stripMesh("rh", -W.RING, v, W.RING, v, W.ROAD_W, cityY(0.045)));
   });
   const cityRoads = BABYLON.Mesh.MergeMeshes(cityRoadMeshes, true, true);
   cityRoads.material = cityRoadMat; cityRoads.receiveShadows = true;
-  cityRoadMat.albedoTexture.vScale = ROAD_LEN / 6;
-  if (cityRoadMat.albedoTexture._wcRough) cityRoadMat.albedoTexture._wcRough.vScale = ROAD_LEN / 6;
-  if (cityRoadMat.bumpTexture) cityRoadMat.bumpTexture.vScale = ROAD_LEN / 6;
   // lane markings (separate thin strips so the asphalt texture stays real)
   const yellowMat = pbr("yellowLine", new BABYLON.Color3(0.85, 0.65, 0.12), 0.6);
   const whiteMat = pbr("whiteLine", new BABYLON.Color3(0.92, 0.92, 0.9), 0.6);
   [yellowMat, whiteMat].forEach(function (m) { m.zOffset = -6; });
   const yl = [], wl = [];
   W.cityLines.forEach(function (v) {
-    [[v, 0, 0], [0, v, 1]].forEach(function (o) {
-      [-0.18, 0.18].forEach(function (d) {
-        const m = BABYLON.MeshBuilder.CreateGround("yl", { width: 0.14, height: ROAD_LEN }, scene);
-        m.position.set(o[0] + (o[2] ? 0 : d), 0.07, o[1] + (o[2] ? d : 0)); if (o[2]) m.rotation.y = Math.PI / 2; yl.push(m);
-      });
-      [-W.ROAD_W / 2 + 0.5, W.ROAD_W / 2 - 0.5].forEach(function (d) {
-        const m = BABYLON.MeshBuilder.CreateGround("wl", { width: 0.15, height: ROAD_LEN }, scene);
-        m.position.set(o[0] + (o[2] ? 0 : d), 0.07, o[1] + (o[2] ? d : 0)); if (o[2]) m.rotation.y = Math.PI / 2; wl.push(m);
-      });
+    [-0.18, 0.18].forEach(function (d) {
+      yl.push(stripMesh("yl", v + d, -W.RING, v + d, W.RING, 0.14, cityY(0.07)));
+      yl.push(stripMesh("yl", -W.RING, v + d, W.RING, v + d, 0.14, cityY(0.07)));
+    });
+    [-W.ROAD_W / 2 + 0.5, W.ROAD_W / 2 - 0.5].forEach(function (d) {
+      wl.push(stripMesh("wl", v + d, -W.RING, v + d, W.RING, 0.15, cityY(0.07)));
+      wl.push(stripMesh("wl", -W.RING, v + d, W.RING, v + d, 0.15, cityY(0.07)));
     });
   });
   // dashed centre line on the country roads and highways
@@ -373,7 +394,7 @@
   W.cityLines.forEach(function (x) {
     W.cityLines.forEach(function (z) {
       const c = BABYLON.MeshBuilder.CreateGround("x", { width: W.ROAD_W, height: W.ROAD_W }, scene);
-      c.position.set(x, 0.05, z);
+      c.position.set(x, W.cityH(x, z) + 0.05, z);
       crossings.push(c);
     });
   });
@@ -422,35 +443,35 @@
   });
   const lawnMat = pbr("lawn", new BABYLON.Color3(1, 1, 1), 1);
   usePh(lawnMat, "aerial_grass_rock", 1, 1);
-  const blocks = [], lawns = [];
+  const blocks = [];
   const L = W.cityLines;
   for (let a = 0; a < L.length - 1; a++) {
     for (let b = 0; b < L.length - 1; b++) {
       const x0 = L[a] + W.ROAD_W / 2, x1 = L[a + 1] - W.ROAD_W / 2;
       const z0 = L[b] + W.ROAD_W / 2, z1 = L[b + 1] - W.ROAD_W / 2;
-      const w = x1 - x0, d = z1 - z0;
-      const fu = [];
-      for (let f = 0; f < 6; f++) fu.push(new BABYLON.Vector4(0, 0, w / 4, d / 4));
-      const bx = BABYLON.MeshBuilder.CreateBox("blk", { width: w, height: 0.3, depth: d, faceUV: fu }, scene);
-      bx.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
-      blocks.push(bx);
-      const outer = a === 0 || b === 0 || a === L.length - 2 || b === L.length - 2;
-      const isPark = W.parks.some(function (p) { return Math.abs(p.x - (x0 + x1) / 2) < 6 && Math.abs(p.z - (z0 + z1) / 2) < 6; });
-      const houses = [[1, 1], [2, 1], [3, 4], [4, 4]].some(function (q) { return q[0] === a && q[1] === b; });
-      if (outer || isPark || houses) {
-        const g = BABYLON.MeshBuilder.CreateGround("lawn", { width: w - 8, height: d - 8 }, scene);
-        g.position.set((x0 + x1) / 2, 0.16, (z0 + z1) / 2);
-        lawns.push(g);
-      }
+      blocks.push(drapeRect("blk", (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, cityY(0.15), 4));
     }
   }
   const blockAll = BABYLON.Mesh.MergeMeshes(blocks, true, true);
   blockAll.material = walkMat; blockAll.receiveShadows = true;
-  if (lawns.length) {
-    const lawnAll = BABYLON.Mesh.MergeMeshes(lawns, true, true);
-    lawnAll.material = lawnMat; lawnAll.receiveShadows = true;
-    lawnMat.albedoTexture.uScale = lawnMat.albedoTexture.vScale = 12;
-  }
+  // concrete pads under buildings outside the city, and empty plots for sale
+  const padMat = pbr("padMat", new BABYLON.Color3(0.92, 0.9, 0.86), 0.9);
+  usePh(padMat, "concrete_pavement_02", 1, 1); padMat.zOffset = -2;
+  const padParts = [];
+  (W.pads || []).forEach(function (q) { const m = drapeRect("pad", q.x, q.z, q.w, q.d, function (x, z) { return W.terrainH(x, z) + 0.1; }, 4); padParts.push(m); chunkOf(q.x, q.z).meshes.push(m); });
+  if (padParts.length) padParts.forEach(function (m) { m.material = padMat; m.receiveShadows = true; m.freezeWorldMatrix(); });
+  const plotMat = pbr("plotMat", new BABYLON.Color3(0.55, 0.45, 0.33), 1);
+  usePh(plotMat, "coast_sand_01", 1, 1); plotMat.zOffset = -3;
+  (W.plots || []).forEach(function (q) {
+    const m = drapeRect("plot", q.x, q.z, q.w, q.d, cityY(0.17), 4); m.material = plotMat;
+    // "for sale" board
+    const bd = BABYLON.MeshBuilder.CreatePlane("sale", { width: 4, height: 2 }, scene);
+    const t = new BABYLON.DynamicTexture("saleT", { width: 256, height: 128 }, scene);
+    const c = t.getContext(); c.fillStyle = "#1a7a2a"; c.fillRect(0, 0, 256, 128); c.fillStyle = "#fff"; c.font = "bold 40px Arial"; c.textAlign = "center";
+    c.fillText("PLOT", 128, 55); c.font = "bold 30px Arial"; c.fillText("FOR SALE", 128, 100); t.update();
+    const bm = new BABYLON.StandardMaterial("saleM", scene); bm.diffuseTexture = t; bm.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4); bm.backFaceCulling = false;
+    bd.material = bm; bd.position.set(q.x, W.cityH(q.x, q.z) + 2.4, q.z - q.d / 2 + 1);
+  });
   // port ground (concrete)
   const portMat = pbr("portMat", new BABYLON.Color3(1, 1, 1), 0.9);
   usePh(portMat, "concrete_pavement_02", 1, 1);
@@ -481,14 +502,13 @@
   });
   lotMat.zOffset = -3;
   const lotMeshes = W.lots.map(function (l) {
-    const g = BABYLON.MeshBuilder.CreateGround("lot", { width: l.w, height: l.d }, scene);
-    g.position.set(l.x, 0.17, l.z);
-    return g;
+    const inCity = Math.abs(l.x) < 460 && Math.abs(l.z) < 460;
+    return drapeRect("lot", l.x, l.z, l.w, l.d, inCity ? cityY(0.17) : function (x, z) { return W.terrainH(x, z) + 0.14; }, 10);
   });
   if (lotMeshes.length) {
     const lots = BABYLON.Mesh.MergeMeshes(lotMeshes, true, true);
     lots.material = lotMat; lots.receiveShadows = true;
-    lotMat.albedoTexture.uScale = 6; lotMat.albedoTexture.vScale = 6;
+    lotMat.albedoTexture.uScale = 1; lotMat.albedoTexture.vScale = 1;
   }
 
   const sigPoleMat = pbr("sigPole", new BABYLON.Color3(0.2, 0.21, 0.23), 0.4, 0.8);
@@ -723,7 +743,7 @@
     const lamp0 = BABYLON.MeshBuilder.CreateSphere("slamp0", { diameter: 0.32, segments: 6 }, scene); lamp0.material = sigMats[0]; lamp0.isVisible = false;
     const lamp1 = BABYLON.MeshBuilder.CreateSphere("slamp1", { diameter: 0.32, segments: 6 }, scene); lamp1.material = sigMats[1]; lamp1.isVisible = false;
     W.signals.forEach(function (sg, i) {
-      const b = base.createInstance("sig" + i); b.position.set(sg.x, 0.15, sg.z);
+      const b = base.createInstance("sig" + i); b.position.set(sg.x, W.cityH(sg.x, sg.z) + 0.15, sg.z);
       const l = (sg.dir ? lamp1 : lamp0).createInstance("sl" + i);
       const facing = sg.dir ? [0.3, 0] : [0, -0.3];
       l.position.set(sg.x + (sg.dir ? -0.2 : 0), 4.75, sg.z + (sg.dir ? 0 : -0.2));
@@ -841,6 +861,69 @@
       });
     }
     if (parts.length) { const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); m.freezeWorldMatrix(); }
+  })();
+
+  // ---------- City centre: roundabout island, fountain, waterfall wall with the WOLF CITY sign ----------
+  let fallTex = null;
+  (function () {
+    const P = W.PLAZA, parts = [];
+    const stone = pbr("plazaStone", new BABYLON.Color3(0.75, 0.72, 0.66), 0.8);
+    usePh(stone, "brick_wall_02", 20, 2);
+    // island with lawn and fountain
+    const isl = BABYLON.MeshBuilder.CreateCylinder("island", { diameter: (P.R - 6.5) * 2, height: 0.5, tessellation: 64 }, scene);
+    isl.position.set(P.cx, 0.25, P.cz); isl.material = concreteMat;
+    const lawn = BABYLON.MeshBuilder.CreateDisc("islLawn", { radius: P.R - 8, tessellation: 64 }, scene);
+    lawn.rotation.x = Math.PI / 2; lawn.position.set(P.cx, 0.52, P.cz); lawn.material = lawnMat;
+    const basin = BABYLON.MeshBuilder.CreateTorus("basin", { diameter: 20, thickness: 1.2, tessellation: 48 }, scene);
+    basin.position.set(P.cx, 1.0, P.cz); basin.material = stone;
+    const bw = BABYLON.MeshBuilder.CreateDisc("basinW", { radius: 9.6, tessellation: 48 }, scene);
+    bw.rotation.x = Math.PI / 2; bw.position.set(P.cx, 1.1, P.cz); bw.material = waterMat;
+    const ped = BABYLON.MeshBuilder.CreateCylinder("ped", { diameterTop: 2.2, diameterBottom: 3.4, height: 5, tessellation: 24 }, scene);
+    ped.position.set(P.cx, 3.4, P.cz); ped.material = stone;
+    // wolf emblem on top of the fountain (both sides)
+    const et = new BABYLON.DynamicTexture("emblemT", { width: 256, height: 256 }, scene, true);
+    const ec = et.getContext(); ec.clearRect(0, 0, 256, 256);
+    ec.fillStyle = "#d9a520"; ec.beginPath(); ec.arc(128, 128, 120, 0, Math.PI * 2); ec.fill();
+    ec.fillStyle = "#151515"; ec.font = "bold 150px Arial"; ec.textAlign = "center"; ec.textBaseline = "middle"; ec.fillText("W", 128, 136); et.update(); et.hasAlpha = true;
+    const em = new BABYLON.StandardMaterial("emblemM", scene); em.diffuseTexture = et; em.emissiveColor = new BABYLON.Color3(0.35, 0.3, 0.2); em.backFaceCulling = false; em.useAlphaFromDiffuseTexture = true;
+    const emb = BABYLON.MeshBuilder.CreatePlane("emblem", { size: 5.5 }, scene);
+    emb.position.set(P.cx, 8.6, P.cz); emb.material = em; emb.billboardMode = BABYLON.Mesh.BILLBOARDMODE_Y;
+    // waterfall wall and terrace walls
+    const wall = BABYLON.MeshBuilder.CreateBox("fallWall", { width: P.wallX * 2, height: W.CITY_LIFT + 0.8, depth: 2.4 }, scene);
+    wall.position.set(0, (W.CITY_LIFT + 0.8) / 2, P.wallZ); wall.material = stone; parts.push(wall);
+    [-1, 1].forEach(function (sd) {
+      const sw = BABYLON.MeshBuilder.CreateBox("terraceWall", { width: 2.4, height: W.CITY_LIFT + 0.8, depth: 168 - P.wallZ }, scene);
+      sw.position.set(sd * P.wallX, (W.CITY_LIFT + 0.8) / 2, (P.wallZ + 168) / 2); sw.material = stone; parts.push(sw);
+    });
+    // falling water sheet (texture scrolls down)
+    fallTex = noiseTex("fallTex", 256, [200, 225, 235], 60, function (ctx, sz) {
+      for (let k = 0; k < 140; k++) { ctx.fillStyle = "rgba(255,255,255," + (0.2 + Math.random() * 0.5) + ")"; ctx.fillRect(Math.random() * sz, Math.random() * sz, 2 + Math.random() * 3, 20 + Math.random() * 60); }
+    });
+    fallTex.uScale = 8; fallTex.vScale = 1.5;
+    const fm = new BABYLON.StandardMaterial("fallM", scene); fm.diffuseTexture = fallTex; fm.alpha = 0.82;
+    fm.emissiveColor = new BABYLON.Color3(0.35, 0.42, 0.45); fm.specularColor = new BABYLON.Color3(0.6, 0.6, 0.6); fm.backFaceCulling = false;
+    const fall = BABYLON.MeshBuilder.CreatePlane("fall", { width: 120, height: W.CITY_LIFT + 0.4 }, scene);
+    fall.position.set(0, (W.CITY_LIFT + 0.4) / 2, P.wallZ - 1.35); fall.material = fm;
+    const pool = BABYLON.MeshBuilder.CreateGround("fallPool", { width: 130, height: 13 }, scene);
+    pool.position.set(0, 0.35, P.wallZ - 8); pool.material = waterMat;
+    const rim = BABYLON.MeshBuilder.CreateBox("poolRim", { width: 132, height: 0.7, depth: 0.8 }, scene);
+    rim.position.set(0, 0.35, P.wallZ - 14.8); rim.material = stone; parts.push(rim);
+    W.addCollider({ x: 0, z: P.wallZ - 8, hw: 66, hd: 7, kind: "building" });
+    // WOLF CITY sign standing on top of the waterfall
+    const st2 = new BABYLON.DynamicTexture("signT", { width: 1024, height: 256 }, scene, true);
+    const c = st2.getContext(); c.clearRect(0, 0, 1024, 256);
+    c.font = "bold 190px Arial Black, Arial"; c.textAlign = "center"; c.textBaseline = "middle";
+    c.lineWidth = 14; c.strokeStyle = "#111"; c.strokeText("WOLF CITY", 512, 136);
+    const gr = c.createLinearGradient(0, 40, 0, 220); gr.addColorStop(0, "#ffe38a"); gr.addColorStop(0.5, "#e0a51e"); gr.addColorStop(1, "#9a6a0c");
+    c.fillStyle = gr; c.fillText("WOLF CITY", 512, 136); st2.update(); st2.hasAlpha = true;
+    const sm2 = new BABYLON.StandardMaterial("signM", scene); sm2.diffuseTexture = st2; sm2.useAlphaFromDiffuseTexture = true;
+    sm2.emissiveColor = new BABYLON.Color3(0.55, 0.45, 0.25); sm2.backFaceCulling = false;
+    const sign = BABYLON.MeshBuilder.CreatePlane("wolfSign", { width: 72, height: 18 }, scene);
+    sign.position.set(0, W.CITY_LIFT + 9.5, P.wallZ + 3); sign.material = sm2;
+    const frame = BABYLON.MeshBuilder.CreateBox("signBase", { width: 76, height: 1, depth: 3 }, scene);
+    frame.position.set(0, W.CITY_LIFT + 0.6, P.wallZ + 3); frame.material = stone; parts.push(frame);
+    [-30, -10, 10, 30].forEach(function (x) { const po = BABYLON.MeshBuilder.CreateBox("signPost", { width: 0.6, height: 9, depth: 0.6 }, scene); po.position.set(x, W.CITY_LIFT + 5, P.wallZ + 3.4); po.material = sigPoleMat; parts.push(po); });
+    const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); m.receiveShadows = true; m.freezeWorldMatrix();
   })();
 
   // ---------- Race track kerbs, start line and gantry ----------
@@ -966,6 +1049,7 @@
   let boatT = 0;
   function updateBoats(dt) {
     boatT += dt;
+    if (fallTex) fallTex.vOffset += dt * 0.9;
     const R = W.river, n = R.length;
     boatMeshes.forEach(function (o) {
       const b = o.b, m = o.m;
@@ -1112,7 +1196,7 @@
     W.bumps.forEach(function (b) {
       const c = BABYLON.MeshBuilder.CreateBox("bump", { width: b.len, height: 0.13, depth: 1.5 }, scene);
       c.rotation.y = b.axis === 0 ? 0 : Math.PI / 2;
-      c.position.set(b.x, 0.07, b.z);
+      c.position.set(b.x, W.cityH(b.x, b.z) + 0.07, b.z);
       t.uScale = 3;
       c.material = m;
     });
@@ -1200,9 +1284,10 @@
   W.towers.forEach(function (t) {
     const fu = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 6); };
     const roof = new BABYLON.Vector4(0, 0, 0.05, 0.05);
-    const box = BABYLON.MeshBuilder.CreateBox("tw", { width: t.w, height: t.h, depth: t.d,
-      faceUV: [fu(t.w, t.h), fu(t.w, t.h), fu(t.d, t.h), fu(t.d, t.h), roof, roof] }, scene);
-    box.position.set(t.x, t.h / 2 + 0.15, t.z);
+    const base = (t.y || 0) - 3, th = t.h + 3;   // a little below ground so slopes never show a gap
+    const box = BABYLON.MeshBuilder.CreateBox("tw", { width: t.w, height: th, depth: t.d,
+      faceUV: [fu(t.w, th), fu(t.w, th), fu(t.d, th), fu(t.d, th), roof, roof] }, scene);
+    box.position.set(t.x, base + th / 2 + 0.15, t.z);
     towerGroups[t.style].push(box);
   });
   const towerMeshes = [];
@@ -1283,7 +1368,7 @@
   lampMesh.isVisible = false;
   const lamps = W.lamps.map(function (l, i) {
     const inst = lampMesh.createInstance("lamp" + i);
-    inst.position.set(l.x, 0.15, l.z);
+    inst.position.set(l.x, W.groundH(l.x, l.z), l.z);
     // arm (local +z) points to the nearest road
     const onX = W.cityLines.some(function (v) { return Math.abs(l.x - (v + W.ROAD_W / 2 + 1.2)) < 0.5; });
     inst.rotation.y = onX ? -Math.PI / 2 : 0;
@@ -3295,7 +3380,7 @@
           for (let k = -2; k <= 2; k++) {
             const m = BABYLON.MeshBuilder.CreateGround("zebra", { width: d[0] ? 2.6 : 0.9, height: d[0] ? 0.9 : 2.6 }, scene);
             const off = h + 2;
-            m.position.set(x + d[0] * off + (d[0] ? 0 : k * 2.1), 0.075, z + d[1] * off + (d[1] ? 0 : k * 2.1));
+            m.position.set(x + d[0] * off + (d[0] ? 0 : k * 2.1), W.cityH(x, z) + 0.075, z + d[1] * off + (d[1] ? 0 : k * 2.1));
             stripes.push(m);
           }
         });
@@ -3388,13 +3473,10 @@
     t.wps.push({ x: cx + lx - fx * 9, z: cz + lz - fz * 9, stop: true, cx: cx, cz: cz, axis: t.axis });
     // choose: straight, left or right (stay inside the city grid)
     const opts = [];
-    const nextAlong = c + t.dir * 150;
-    if (Math.abs(nextAlong) <= lim) opts.push("s", "s");
+    const beyond = function (from, dir) { return L.some(function (l) { return (l - from) * dir > 6 && Math.abs(l) <= lim; }); };
+    if (beyond(c, t.dir)) opts.push("s", "s");
     const perpLine = c; // the crossing street
-    [1, -1].forEach(function (nd) {
-      const crossPos = t.line + nd * 150;
-      if (Math.abs(crossPos) <= lim) opts.push(nd);
-    });
+    [1, -1].forEach(function (nd) { if (beyond(t.line, nd)) opts.push(nd); });
     const ch = opts[Math.floor(Math.random() * opts.length)] || "s";
     if (ch === "s") {
       t.wps.push({ x: cx + lx + fx * 9, z: cz + lz + fz * 9 });
@@ -3438,7 +3520,7 @@
       let dh = ((want - t.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
       t.h += dh * Math.min(1, dt * 3.5);
       t.x += Math.sin(t.h) * t.v * dt; t.z += Math.cos(t.h) * t.v * dt;
-      t.m.position.set(t.x, 0.04, t.z);
+      t.m.position.set(t.x, W.cityH(t.x, t.z) + 0.04, t.z);
       t.m.rotation.y = t.h;
     });
   }
@@ -3685,21 +3767,21 @@
   const MISSIONS = [
     // story chapter
     { id: "m1", cat: "story", name: "Parking Test", type: "park", time: 60, reward: 300, start: SR, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
-    R("m2", "story", "Sprint Race", "race", { x: -147, z: -140, heading: 0 }, [[-150, 150], [-150, 300], [150, 300], [300, 150], [300, -150], [150, -300], [-150, -300], [-150, -160]], 80, 600),
-    R("m3", "story", "Airport Dash", "time", { x: -147, z: 0, heading: Math.PI / 2 }, [[300, 150], [545, 150], [860, 150], [960, 300]], 70, 700),
+    R("m2", "story", "Sprint Race", "race", { x: -167, z: -140, heading: 0 }, [[-170, 170], [-170, 450], [170, 450], [170, 170], [170, -170], [-170, -170], [-170, -150]], 80, 600),
+    R("m3", "story", "Airport Dash", "time", { x: 173, z: -60, heading: 0 }, [[170, 170], [450, 170], [545, 150], [860, 150], [960, 300]], 70, 700),
     { id: "m4", cat: "story", name: "Drift King", type: "drift", time: 60, reward: 800, goal: 2500, start: { x: 1180, z: -200, heading: 0 } },
-    R("m5", "story", "Pahaad Climb", "time", { x: 3, z: 500, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 150, 1200),
-    Object.assign(R("m6", "story", "Port Rush", "time", { x: 147, z: -300, heading: Math.PI / 2 }, [[545, -300], [820, -420], [900, -600], [880, -700]], 75, 900), { maxDamage: 40 }),
+    R("m5", "story", "Pahaad Climb", "time", { x: 0, z: 548, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 150, 1200),
+    Object.assign(R("m6", "story", "Port Rush", "time", { x: 200, z: -167, heading: Math.PI / 2 }, [[450, -170], [545, -300], [820, -420], [900, -600], [880, -700]], 75, 900), { maxDamage: 40 }),
     R("m7", "story", "Highway Lap", "race", { x: 545, z: 0, heading: 0 }, [[540, 480], [0, 545], [-540, 480], [-545, 0], [-480, -545], [480, -545], [545, -60]], 110, 1300),
-    R("m8", "story", "Villa Run", "time", { x: 297, z: 400, heading: 0 }, [[300, 545], [300, 610], [330, 680], [560, 690]], 45, 1000),
-    R("m9", "story", "Military Rush", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [300, 150], [545, 150], [860, 150], [900, 420], [1000, 590], [1160, 625]], 120, 1600),
+    R("m8", "story", "Villa Run", "time", { x: 453, z: 400, heading: 0 }, [[300, 545], [300, 610], [330, 680], [560, 690]], 45, 1000),
+    R("m9", "story", "Military Rush", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[170, -40], [170, 170], [450, 170], [545, 150], [860, 150], [900, 420], [1000, 590], [1160, 625]], 120, 1600),
     // parking
     { id: "p1", cat: "park", name: "Mall Parking", type: "park", time: 50, reward: 250, start: SR, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
-    { id: "p2", cat: "park", name: "Bank Parking", type: "park", time: 50, reward: 250, start: { x: 147, z: 100, heading: Math.PI }, target: { x: W.lots[0].x, z: W.lots[0].z } },
+    { id: "p2", cat: "park", name: "Bank Parking", type: "park", time: 50, reward: 250, start: { x: 167, z: 60, heading: Math.PI }, target: { x: W.lots[0].x, z: W.lots[0].z } },
     { id: "p3", cat: "park", name: "Airport Apron", type: "park", time: 70, reward: 350, start: { x: 700, z: 145, heading: Math.PI / 2 }, target: { x: 1010, z: 120 } },
     { id: "p4", cat: "park", name: "Port Yard", type: "park", time: 70, reward: 350, start: { x: 700, z: -716, heading: Math.PI / 2 }, target: { x: 1150, z: -760 } },
     { id: "p5", cat: "park", name: "Pahaad Chowk", type: "park", time: 80, reward: 450, start: { x: 200, z: 1060, heading: 0 }, target: { x: 150, z: 1170 } },
-    { id: "p6", cat: "park", name: "Showroom Door", type: "park", time: 60, reward: 300, start: { x: -147, z: 150, heading: Math.PI }, target: { x: SR.x - 4, z: SR.z } },
+    { id: "p6", cat: "park", name: "Showroom Door", type: "park", time: 60, reward: 300, start: { x: -167, z: 150, heading: Math.PI }, target: { x: SR.x - 4, z: SR.z } },
     // skill tests
     { id: "k1", cat: "skill", name: "Drift 1500", type: "drift", time: 50, reward: 300, goal: 1500, start: { x: 1180, z: -200, heading: 0 } },
     { id: "k2", cat: "skill", name: "Drift 3500", type: "drift", time: 60, reward: 600, goal: 3500, start: { x: 1180, z: -200, heading: 0 } },
@@ -3707,16 +3789,21 @@
     { id: "k4", cat: "skill", name: "150 km/h", type: "speed", time: 25, reward: 300, goal: 150, start: { x: 1180, z: -260, heading: 0 } },
     { id: "k5", cat: "skill", name: "180 km/h", type: "speed", time: 25, reward: 600, goal: 180, start: { x: 1180, z: -260, heading: 0 } },
     { id: "k6", cat: "skill", name: "200 km/h", type: "speed", time: 25, reward: 1000, goal: 200, start: { x: 1180, z: -260, heading: 0 } },
+    (function () { const J = W.jumpHw, A = J.all, s0 = A[Math.max(0, J.a0 - 40)], s1 = A[Math.max(1, J.a0 - 39)];
+      return R("k7", "skill", "Nadi Jump", "time", { x: s0[0], z: s0[1], heading: Math.atan2(s1[0] - s0[0], s1[1] - s0[1]) }, [A[J.g0 - 3], A[J.g1 + 4], A[J.b1]].map(function (p) { return [p[0], p[1]]; }), 45, 1500); })(),
+    (function () { const T = W.track.pts, n = T.length, cps = [];
+      for (let k = 1; k <= 8; k++) { const p = T[Math.floor(k * (n - 1) / 8)]; cps.push([p[0], p[1]]); }
+      return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 75, 1200); })(),
     // races
-    R("r1", "race", "Downtown", "race", { x: -3, z: -140, heading: 0 }, [[0, 150], [150, 150], [150, -150], [-150, -150], [-150, 150], [0, 140]], 60, 500),
-    R("r2", "race", "Long Avenue", "race", { x: -297, z: -440, heading: 0 }, [[-300, 450], [300, 450], [300, -450], [-290, -450]], 85, 700),
-    R("r3", "race", "Airport Run", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [300, 150], [860, 150], [1180, 400], [1180, -150]], 90, 900),
+    R("r1", "race", "Downtown", "race", { x: -3, z: -150, heading: 0 }, [[-36, -40], [-170, -40], [-170, 170], [170, 170], [170, -170], [0, -170], [0, -110]], 70, 500),
+    R("r2", "race", "Long Avenue", "race", { x: -447, z: -440, heading: 0 }, [[-450, 450], [450, 450], [450, -450], [-440, -450]], 95, 700),
+    R("r3", "race", "Airport Run", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[170, -40], [170, 170], [545, 150], [860, 150], [1180, 400], [1180, -150]], 90, 900),
     R("r4", "race", "Coast Road", "time", { x: -545, z: -400, heading: Math.PI }, [[-700, -800], [-500, -980], [-100, -1040], [300, -1000], [600, -880], [700, -720]], 110, 1100),
     R("r5", "race", "West Hills", "time", { x: -545, z: 290, heading: -Math.PI / 2 }, [[-750, 360], [-900, 300], [-1050, 380], [-1250, 300]], 70, 900),
     R("r6", "race", "Ring Sprint", "race", { x: 0, z: -545, heading: Math.PI / 2 }, [[480, -545], [545, 0], [480, 545], [0, 545], [-480, 545], [-545, 0], [-480, -545], [-60, -545]], 120, 1400),
     R("r7", "race", "Hill Climb Pro", "time", { x: 3, z: 500, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 120, 1800),
-    R("r8", "race", "Port Express", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [150, -300], [545, -300], [900, -600], [900, -1000]], 100, 1300),
-    R("r9", "race", "Grand Tour", "race", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, 0], [300, 450], [300, 690], [545, 150], [860, 150], [545, -300], [-545, -400], [-150, -150]], 220, 3000)
+    R("r8", "race", "Port Express", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[0, -170], [170, -170], [450, -170], [545, -300], [900, -600], [900, -1000]], 100, 1300),
+    R("r9", "race", "Grand Tour", "race", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[170, -40], [170, 450], [300, 545], [300, 690], [545, 150], [860, 150], [545, -300], [-545, -400], [-170, -170]], 220, 3000)
   ];
   const CATS = [
     { id: "free", name: "Free Ride", type: "free" }, { id: "story", name: "Story", type: "race" },
