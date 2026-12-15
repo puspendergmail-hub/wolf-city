@@ -4,7 +4,7 @@
   "use strict";
 
   const W = {};
-  W.SIZE = 3000;          // map is 3 km x 3 km
+  W.SIZE = 4200;          // map is 4.2 km x 4.2 km
   W.HALF = W.SIZE / 2;
   W.CELL = 6;             // height grid spacing (m)
   W.N = W.SIZE / W.CELL;  // cells per side
@@ -45,7 +45,7 @@
   W.RING = 545;              // highway ring around the city
   W.CITY = { x0: -620, x1: 620, z0: -620, z1: 620 };
   W.PORT = { x0: 650, x1: 1300, z0: -1120, z1: -600 };
-  W.AIRPORT = { x0: 820, x1: 1380, z0: -320, z1: 560 };
+  W.AIRPORT = { x0: 1450, x1: 2010, z0: -320, z1: 560 };
   W.HILLTOP = { x: 150, z: 1180, r: 150 };
   W.LAKE = { x: 760, z: 760, r: 120 };
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
@@ -68,8 +68,27 @@
   W.STUNT = { x0: -1340, x1: -1080, z0: -620, z1: -470 };        // stunt park with ramps (desert)
   W.TOWNS = [
     { name: "Beach Town", x0: -60, x1: 280, z0: -960, z1: -850 },
-    { name: "Nadi Paar Gaon", x0: -1230, x1: -960, z0: 230, z1: 480 }
+    { name: "Nadi Paar Gaon", x0: -1230, x1: -960, z0: 230, z1: 480 },
+    { name: "East Town", x0: 900, x1: 1330, z0: -230, z1: 400 }
   ];
+  W.STATION = { x0: 960, x1: 1240, z0: 440, z1: 520 };         // railway station
+  // canals (nahar) through the farmland: polylines
+  W.CANAL_HALF = 7;
+  W.canals = [
+    [[1330, -1060], [1420, -820], [1540, -600], [1720, -440], [2080, -390]],
+    [[-880, 520], [-760, 560], [-650, 640], [-600, 820]],
+    [[-1400, -300], [-1500, -100], [-1700, 60], [-2050, 120]]
+  ].map(function (c) {
+    const out = [];
+    for (let i = 0; i < c.length - 1; i++) { const a = c[i], b = c[i + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+    out.push(c[c.length - 1]); return out;
+  });
+  W.canalDist = function (x, z) {
+    let best = 1e9;
+    for (let c = 0; c < W.canals.length; c++) { const C = W.canals[c];
+      for (let i = 0; i < C.length; i += 1) { const dx = C[i][0] - x, dz = C[i][1] - z; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) { i += 4; continue; } const d = dx * dx + dz * dz; if (d < best) best = d; } }
+    return Math.sqrt(best);
+  };
   W.MARINA = { x0: -700, x1: -600, z0: 40, z1: 200 };            // boat club on the river bank
   // desert in the south-west
   W.desertF = function (x, z) { return sstep(-620, -880, x) * sstep(-200, -460, z); };
@@ -148,7 +167,7 @@
 
   // pads are flattened to the average height of the land under them
   const PADS = [];
-  W.TOWNS.concat([W.STUNT, W.MARINA]).forEach(function (r) {
+  W.TOWNS.concat([W.STUNT, W.MARINA, W.STATION]).forEach(function (r) {
     let sum = 0, c = 0;
     for (let i = 0; i <= 4; i++) for (let k = 0; k <= 4; k++) { sum += baseHeight(r.x0 + (r.x1 - r.x0) * i / 4, r.z0 + (r.z1 - r.z0) * k / 4).h; c++; }
     r.h = Math.max(W.WATER + 2.2, sum / c);
@@ -195,6 +214,22 @@
       }
     }
   })();
+  (function carveCanals() {
+    W.canals.forEach(function (C) {
+      const seen = new Set();
+      C.forEach(function (p) {
+        const i0 = Math.floor((p[0] - 16 + W.HALF) / W.CELL), i1 = Math.ceil((p[0] + 16 + W.HALF) / W.CELL);
+        const j0 = Math.floor((p[1] - 16 + W.HALF) / W.CELL), j1 = Math.ceil((p[1] + 16 + W.HALF) / W.CELL);
+        for (let j = Math.max(0, j0); j <= Math.min(W.N, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(W.N, i1); i++) {
+          const key = j * NP + i; if (seen.has(key)) continue;
+          const x = -W.HALF + i * W.CELL, z = -W.HALF + j * W.CELL, d = W.canalDist(x, z);
+          if (d > 16) continue; seen.add(key);
+          const k = 1 - sstep(W.CANAL_HALF - 1, 16, d);
+          H[key] = H[key] * (1 - k) + Math.min(H[key], W.WATER - 2.5) * k;
+        }
+      });
+    });
+  })();
   function gridH0(x, z) {
     const gx = Math.max(0, Math.min(W.N, Math.round((x + W.HALF) / W.CELL)));
     const gz = Math.max(0, Math.min(W.N, Math.round((z + W.HALF) / W.CELL)));
@@ -215,7 +250,7 @@
   // ---------- Roads ----------
   W.roads = [];
   W.STREET = 150;
-  W.ROAD_W = 12;
+  W.ROAD_W = 16;
   const lines = [];
   [-450, -170, 170, 450].forEach(function (v) { lines.push(v); });
   W.cityLines = lines;
@@ -271,8 +306,8 @@
   const RURAL = [
     // mountain road with switchbacks up to the hilltop houses
     [[0, W.RING], [0, 680], [-250, 720], [-300, 780], [250, 830], [300, 890], [-250, 940], [-300, 1000], [200, 1040], [250, 1080], [150, 1110]],
-    // highway east to the airport
-    [[W.RING, 150], [700, 150], [860, 150]],
+    // 4-lane highway east to the airport (through East Town)
+    [[W.RING, 150], [700, 150], [860, 150], [1200, 150], [1460, 150]],
     // highway south-east to the port
     [[W.RING, -300], [700, -320], [820, -420], [900, -600]],
     [[700, -720], [1250, -720]],
@@ -281,16 +316,21 @@
     [[-W.RING, 300], [-750, 360], [-900, 300], [-1050, 380], [-1250, 300]],
     // south coast road
     [[-W.RING, -W.RING + 60], [-700, -800], [-500, -980], [-100, -1040], [300, -1000], [600, -880], [700, -720]],
-    // airport inner road
-    [[860, 150], [860, -250], [1300, -250]],
+    // East Town main street (old airport road)
+    [[860, 150], [871, -150], [1050, -250], [1300, -250]],
     // road up to the villa district
     [[300, W.RING], [300, 610], [330, 680], [600, 690]],
     // road from the airport to the military base gate
     [[860, 150], [900, 420], [1000, 590], [1160, 625]]
   ];
   RURAL.forEach(function (ctrl, i) {
-    W.roads.push({ pts: catmull(ctrl, 4), w: i < 3 ? 16 : 11, kind: "rural", linear: i === 0 });
+    W.roads.push({ pts: catmull(ctrl, 4), w: i === 1 ? 24 : i < 3 ? 16 : 11, kind: "rural", linear: i === 0, lanes4: i === 1 });
   });
+  // airport service road and the road on to the far east
+  W.roads.push({ pts: catmull([[1460, 150], [1500, -250], [1950, -250]], 4), w: 12, kind: "rural" });
+  // railway line (ground level): far east -> railway station -> port freight yard
+  W.railway = catmull([[2080, 640], [1760, 610], [1420, 540], [1240, 480], [960, 480], [800, 400], [770, 250], [745, 100], [730, -60], [720, -380], [700, -560]], 4);
+  W.roads.push({ pts: W.railway, w: 7, kind: "rail" });
   // roundabout in the city centre with three spokes (north side is the waterfall wall)
   (function () {
     const P = W.PLAZA, ring = [];
@@ -366,7 +406,7 @@
       // sample centre heights and smooth them along the road
       const pts = rd.pts;
       const raw = pts.map(function (p) { return gridH0(p[0], p[1]); });
-      const nearRiver = pts.map(function (p) { return p[0] < -470 && p[0] > -1130 && W.riverDist(p[0], p[1]) < 92; });
+      const nearRiver = pts.map(function (p) { return (p[0] < -470 && p[0] > -1130 && W.riverDist(p[0], p[1]) < 92) || W.canalDist(p[0], p[1]) < 14; });
       const dist = [0];
       for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
       let sm;
@@ -404,13 +444,13 @@
         }
       }
       best.forEach(function (v, key) { H[key] = H[key] * (1 - v.w) + v.h * v.w; });
-      rd.h = pts.map(function (p, i) { return nearRiver[i] ? Math.max(sm[i], W.WATER + 4) : gridH(p[0], p[1]); });
+      rd.h = pts.map(function (p, i) { return nearRiver[i] ? Math.max(sm[i], W.WATER + (W.canalDist(p[0], p[1]) < 14 ? 2.5 : 4)) : gridH(p[0], p[1]); });
       // bridges over the river
       let cur = null;
       for (let i = 0; i < pts.length; i++) {
         if (nearRiver[i]) {
           if (!cur) { cur = { pts: [], h: [], w: rd.w }; W.bridges.push(cur); }
-          cur.pts.push(pts[i]); cur.h.push(rd.h[i]);
+          cur.pts.push(pts[i]); cur.h.push(rd.h[i]); cur.rail = rd.kind === "rail";
         } else cur = null;
       }
     });
@@ -605,10 +645,7 @@
   const cityHouse = placeC("house", 230, 250, 2); placeC("house", 290, 250, 2);
   // --- south-west: homes with driveways and empty plots for sale ---
   const homes = [];
-  [[-400, -230], [-340, -230], [-280, -230], [-220, -230], [-400, -400], [-340, -400], [-280, -400]].forEach(function (h, i) {
-    homes.push(placeC("house", h[0], h[1], h[1] > -300 ? 2 : 0));
-  });
-  [[-220, -400, "Khaali Plot 1", 3000], [-300, -315, "Khaali Plot 2", 3500], [400, 250, "Khaali Plot 3 (VIP)", 9000]].forEach(function (pl, i) {
+  [[-210, -330, "Khaali Plot 1", 3000], [400, 250, "Khaali Plot 3 (VIP)", 9000]].forEach(function (pl, i) {
     W.plots.push({ x: pl[0], z: pl[1], w: 30, d: 30 });
     sell("plot" + i, pl[0], pl[1], pl[2], pl[3]);
   });
@@ -621,11 +658,25 @@
   W.addCollider({ x: -W.PLAZA.wallX, z: 123, hw: 1.2, hd: 45, kind: "building" });
   W.addCollider({ x: W.PLAZA.wallX, z: 123, hw: 1.2, hd: 45, kind: "building" });
   W.addCollider({ x: W.PLAZA.cx, z: W.PLAZA.cz, r: W.PLAZA.R - 7, kind: "building" });   // fountain island
-  // more homes in Wolf Colony (south-west) in neat rows
-  [[-400, -315], [-340, -315], [-220, -315], [-250, -440 + 40]].forEach(function (h) {
-    if (!W.placements.some(function (p) { return Math.abs(p.x - h[0]) < 20 && Math.abs(p.z - h[1]) < 20; }) &&
-        !W.plots.some(function (q) { return Math.abs(q.x - h[0]) < 25 && Math.abs(q.z - h[1]) < 25; })) homes.push(placeC("house", h[0], h[1], 0));
-  });
+  // ---------- Market (south-west block): shops, temple, petrol pump ----------
+  W.shops = []; W.temples = []; W.churches = []; W.graveyards = [];
+  const SHOPN = ["WOLF MART", "CHAI POINT", "MOBILE ZONE", "KAPDA GHAR", "MEDICAL", "PIZZA HUB", "JEWELLERS", "SWEETS", "HARDWARE", "BAKERY", "SALON", "BOOK STORE"];
+  const shopCols = ["#c0392b", "#2471a3", "#27ae60", "#d68910", "#8e44ad", "#16a085", "#b03a2e", "#ca6f1e"];
+  let shopK = 0;
+  function shopRow(x0, z, n, rot) {   // rot 0: front faces +z, 2: front faces -z
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * 20, w = 18, d = 14, h = 6 + (i % 3) * 2;
+      W.shops.push({ x: x, z: z, w: w, d: d, h: h, rot: rot, y: W.terrainH(x, z), name: SHOPN[shopK % SHOPN.length], col: shopCols[shopK % shopCols.length] });
+      W.addCollider({ x: x, z: z, hw: w / 2, hd: d / 2, kind: "building" });
+      shopK++;
+    }
+  }
+  shopRow(-420, -192, 10, 0);       // along the street, fronts face north
+  shopRow(-420, -265, 6, 2);
+  lot(-300, -235, 110, 28);
+  W.temples.push({ x: -390, z: -360, rot: 0, y: 0.15 });
+  W.addCollider({ x: -390, z: -360, hw: 13, hd: 13, kind: "building" });
+  sell("biz_market", -380, -178, "Business: Wolf Mart", 18000);
   // office towers fill the business blocks (made with code, different heights and styles)
   (function () {
     const busy = function (x, z, hw, hd) {
@@ -636,7 +687,7 @@
       if ([W.showroom, W.mall, W.gunshop].some(function (S) { return Math.abs(S.x - x) < S.w / 2 + hw + 10 && Math.abs(S.z - z) < S.d / 2 + hd + 10; })) return true;
       if (W.towers.some(function (t) { return Math.abs(t.x - x) < t.w / 2 + hw + 10 && Math.abs(t.z - z) < t.d / 2 + hd + 10; })) return true;
       if (Math.abs(x) < W.PLAZA.wallX + 14 && z > -175 && z < 175) return true;          // centre plaza block
-      if (x < -170 && z < -170) return true;                                              // Wolf Colony: homes only
+      if (x < -170 && z < -170) return true;                                              // market block
       if (x > 170 && z > 300) return true;                                                // mansions
       return false;
     };
@@ -733,7 +784,7 @@
   W.markers.push({ id: "taxi", x: 170 + half + 3, z: -100, y: 0.2, kind: "taxi", name: "Taxi Stand" });
   W.dropSpots = [];
   W.markers.forEach(function (m) { if (m.kind === "house") W.dropSpots.push({ x: m.x, z: m.z, name: m.name }); });
-  [[960, 300, "Airport Terminal"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Pahaad Chowk"],
+  [[1610, 300, "Airport Terminal"], [1090, 465, "Railway Station"], [1150, 60, "East Town"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Pahaad Chowk"],
    [880, -700, "Port"], [W.showroom.x + W.showroom.w / 2 + 12, W.showroom.z, "Wolf Motors"], [W.mall.x, W.mall.z - W.mall.d / 2 - 15, "Wolf Mall"]].forEach(function (d) {
     W.dropSpots.push({ x: d[0], z: d[1], name: d[2] });
   });
@@ -742,7 +793,9 @@
   lines.forEach(function (v, i) { if (i > 0 && i < lines.length - 1) [-225, -75, 75, 225].forEach(function (t) { W.pickupSpots.push({ x: v + half + 2, z: t }); }); });
   W.cabSpots = [
     { name: "Wolf Motors", x: W.showroom.x + W.showroom.w / 2 + 14, z: W.showroom.z + 12, price: 50 },
-    { name: "Airport", x: 950, z: 270, price: 150 },
+    { name: "Airport", x: 1600, z: 270, price: 250 },
+    { name: "Railway Station", x: 1090, z: 430, price: 200 },
+    { name: "East Town", x: 1150, z: 165, price: 180 },
     { name: "Port", x: 850, z: -690, price: 150 },
     { name: "Villa District", x: 450, z: 700, price: 200 },
     { name: "Pahaad (Hilltop)", x: 150, z: 1140, price: 300 },
@@ -806,7 +859,7 @@
   W.policeHQ = (function () { const p = W.placements.find(function (q) { return q.model === "police"; }); return p ? { x: p.x, z: p.z - p.hd - 10 } : { x: 0, z: 0 }; })();
 
   // ---------- Gas stations (beside the highways) ----------
-  W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }];
+  W.gas = [{ x: 700, z: 190, rot: 0 }, { x: -590, z: -60, rot: 1 }, { x: -300, z: -405, rot: 0 }, { x: 1250, z: 190, rot: 0 }, { x: 330, z: -1000, rot: 0 }, { x: -1060, z: 210, rot: 0 }];
   W.gas.forEach(function (g) {
     const sw = g.rot ? [12, 16] : [16, 12];
     W.addCollider({ x: g.x + (g.rot ? 14 : 0), z: g.z + (g.rot ? 0 : 14), hw: sw[0] / 2, hd: sw[1] / 2, kind: "building" }); // shop
@@ -842,16 +895,24 @@
   W.station = { x: 75, z: W.RAIL_R, rot: 0, len: 90 };
 
   // ---------- Airport ----------
-  W.runway = { x: 1180, z: 120, w: 45, len: 800 };
-  W.terminal = { x: 960, z: 330, w: 140, d: 40, h: 18 };
+  W.runway = { x: 1830, z: 120, w: 45, len: 800 };
+  W.terminal = { x: 1610, z: 330, w: 140, d: 40, h: 18 };
+  W.apron = { x: 1660, z: 120, w: 360, d: 560 };
   W.addCollider({ x: W.terminal.x, z: W.terminal.z, hw: W.terminal.w / 2, hd: W.terminal.d / 2, kind: "building" });
-  W.hangars = [{ x: 960, z: -120, w: 60, d: 45, h: 16 }, { x: 960, z: -40, w: 60, d: 45, h: 16 }];
+  W.hangars = [{ x: 1610, z: -120, w: 60, d: 45, h: 16 }, { x: 1610, z: -40, w: 60, d: 45, h: 16 }];
   W.hangars.forEach(function (h) { W.addCollider({ x: h.x, z: h.z, hw: h.w / 2, hd: h.d / 2, kind: "building" }); });
 
   // ---------- Port ----------
   place("factory2", 760, -650, 0, 0.4);
   place("factory2", 1080, -650, 0, 0.4);
   for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) place("containers", 760 + i * 20, -800 - k * 32, k % 2, 0.4);
+  // dock yard: container stacks (2-3 high) along the quay
+  W.stacks = [];
+  for (let i = 0; i < 8; i++) for (let k = 0; k < 2; k++) {
+    const x = 900 + i * 26, z = -1040 + k * 40, hgt = 2 + ((i + k) % 2);
+    W.stacks.push({ x: x, z: z, n: hgt, rot: 0 });
+    W.addCollider({ x: x, z: z, hw: 3.8, hd: 6, kind: "building" });
+  }
   for (let i = 0; i < 3; i++) place("factory1", 1020 + i * 70, -900, 1, 0.4);
 
   // ---------- Hilltop houses with green "buy" circles ----------
@@ -869,7 +930,7 @@
   });
   // city house for sale (on the sidewalk in front of it)
   W.markers.push({ id: "city0", x: cityHouse.x, z: cityHouse.z - cityHouse.hd - 4, y: W.cityH(cityHouse.x, cityHouse.z - cityHouse.hd - 4) + 0.15, kind: "house", name: "Shehar Ghar", price: 2500 });
-  homes.forEach(function (h, i) { if (i % 2 === 0) W.markers.push({ id: "home" + i, x: h.x, z: h.z + (h.rot === 2 ? -h.hd - 5 : h.hd + 5), y: 0.2, kind: "house", name: "Ghar " + (i + 1) + " (Wolf Colony)", price: 3000 + i * 400 }); });
+
 
   // ---------- Towns outside the city (buildings spread over the map) ----------
   function roadClear(x, z, r) {
@@ -884,12 +945,31 @@
     const fp = W.footprint(name, rot), r = Math.hypot(fp.hw, fp.hd);
     if (!roadClear(x, z, r)) return null;
     if (W.placements.some(function (p) { return Math.abs(p.x - x) < p.hw + fp.hw + 4 && Math.abs(p.z - z) < p.hd + fp.hd + 4; })) return null;
+    const hit = function (q, w, d) { return Math.abs(q.x - x) < w / 2 + fp.hw + 5 && Math.abs(q.z - z) < d / 2 + fp.hd + 5; };
+    if (W.shops.some(function (q) { return hit(q, q.w, q.d); }) || W.lots.some(function (q) { return hit(q, q.w, q.d); }) ||
+        W.graveyards.some(function (q) { return hit(q, q.w, q.d); }) || W.churches.some(function (q) { return hit(q, 24, 46); }) ||
+        W.temples.some(function (q) { return hit(q, 28, 28); }) || (W.STATION && rectDist(x, z, W.STATION) < Math.max(fp.hw, fp.hd) + 4)) return null;
     return place(name, x, z, rot, y);
   }
+  // East Town landmarks
+  (function () {
+    const T = W.TOWNS[2], y = T.h;
+    W.churches.push({ x: 1000, z: 300, rot: 2, y: y });
+    W.addCollider({ x: 1000, z: 300, hw: 11, hd: 22, kind: "building" });
+    W.graveyards.push({ x: 1060, z: 330, w: 60, d: 70, y: y });
+    W.temples.push({ x: 1250, z: 330, rot: 2, y: y });
+    W.addCollider({ x: 1250, z: 330, hw: 13, hd: 13, kind: "building" });
+    shopRow(960, 110, 8, 2); shopRow(960, 190, 8, 0);
+    lot(1110, 60, 80, 40);
+    sell("biz_easttown", 1000, 98, "Business: East Town Bazaar", 20000);
+  })();
+  // Beach Town shops
+  (function () { shopRow(-30, -880, 4, 2); })();
   W.TOWNS.forEach(function (T, ti) {
     const list = [
       ["diner", "apartment", "firestation", "house", "house", "house", "gym", "house", "house", "bank"],
-      ["house", "house", "house", "diner", "house", "house", "gym", "house", "mansion", "house"]
+      ["house", "house", "house", "diner", "house", "house", "gym", "house", "mansion", "house"],
+      ["house", "house", "apartment", "house", "diner", "house", "house", "gym", "house", "house", "house", "bank"]
     ][ti];
     let n = 0;
     for (let tries = 0; tries < 300 && n < list.length; tries++) {
@@ -961,6 +1041,62 @@
       if (free) lot(lx, p.z, 26, ld);
     }
   });
+  // ---------- One-lane driveways: from every building to the nearest street ----------
+  W.drives = [];
+  (function () {
+    const L = W.cityLines, hw = W.ROAD_W / 2;
+    const items = W.placements.filter(function (p) { return Math.abs(p.x) < 450 && Math.abs(p.z) < 450; })
+      .map(function (p) { return { x: p.x, z: p.z, hw: p.hw, hd: p.hd }; })
+      .concat(W.towers.map(function (t) { return { x: t.x, z: t.z, hw: t.w / 2, hd: t.d / 2 }; }))
+      .concat(W.lots.filter(function (l) { return Math.abs(l.x) < 450 && Math.abs(l.z) < 450; }).map(function (l) { return { x: l.x, z: l.z, hw: l.w / 2, hd: l.d / 2, lot: true }; }));
+    items.forEach(function (b) {
+      // nearest street on each side
+      let best = null;
+      L.forEach(function (l) {
+        if (l > b.x) { const d = (l - hw) - (b.x + b.hw); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "x", s: 1, l: l }; }
+        if (l < b.x) { const d = (b.x - b.hw) - (l + hw); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "x", s: -1, l: l }; }
+        if (l > b.z) { const d = (l - hw) - (b.z + b.hd); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "z", s: 1, l: l }; }
+        if (l < b.z) { const d = (b.z - b.hd) - (l + hw); if (d >= 0 && (!best || d < best.d)) best = { d: d, axis: "z", s: -1, l: l }; }
+      });
+      if (!best || best.d < 1 || best.d > 140) return;
+      if (best.axis === "x") { const x0 = b.s > 0 ? b.x + b.hw : best.l + hw, x1 = b.s > 0 ? best.l - hw : b.x - b.hw; W.drives.push({ x: (x0 + x1) / 2, z: b.z, w: x1 - x0, d: 6 }); }
+      else { const z0 = b.s > 0 ? b.z + b.hd : best.l + hw, z1 = b.s > 0 ? best.l - hw : b.z - b.hd; W.drives.push({ x: b.x, z: (z0 + z1) / 2, w: 6, d: z1 - z0 }); }
+    });
+    // outside the city: pads link to the nearest road point
+    W.pads.forEach(function (q) {
+      let best = null;
+      W.roads.forEach(function (rd) { if (rd.kind !== "rural" || rd.elevated || rd.track) return; for (let i = 0; i < rd.pts.length; i += 2) { const p = rd.pts[i], d = Math.hypot(p[0] - q.x, p[1] - q.z); if (!best || d < best.d) best = { d: d, p: p, w: rd.w }; } });
+      if (!best || best.d > 90) return;
+      const dx = best.p[0] - q.x, dz = best.p[1] - q.z, L2 = Math.hypot(dx, dz) || 1;
+      const s0 = Math.min(q.w, q.d) / 2, s1 = L2 - best.w / 2;
+      if (s1 - s0 < 2) return;
+      W.drives.push({ path: [[q.x + dx / L2 * s0, q.z + dz / L2 * s0], [q.x + dx / L2 * s1, q.z + dz / L2 * s1]], w: 5 });
+    });
+  })();
+  // ---------- Street lights along the highways and main roads ----------
+  W.roads.forEach(function (rd) {
+    if (rd.kind !== "rural" || rd.elevated || rd.dirt || rd.track || rd.w < 12 || rd.cityRoad) return;
+    let acc = 0, side = 1;
+    for (let i = 1; i < rd.pts.length; i++) {
+      acc += Math.hypot(rd.pts[i][0] - rd.pts[i - 1][0], rd.pts[i][1] - rd.pts[i - 1][1]);
+      if (acc < 48) continue; acc = 0;
+      const a = rd.pts[i - 1], b = rd.pts[i]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const off = rd.w / 2 + 2.2, x = b[0] + dz * off * side, z = b[1] - dx * off * side;
+      if (W.canalDist(x, z) < 12 || W.riverDist(x, z) < 80) continue;
+      W.lamps.push({ x: x, z: z, ang: Math.atan2(-dz * side, dx * side) });
+      side = rd.highway || rd.lanes4 ? side : -side;
+    }
+  });
+  // ---------- Railway station building and platform ----------
+  W.stationB = { x: 1100, z: 506, w: 96, d: 20, h: 14, y: W.STATION.h };
+  W.addCollider({ x: W.stationB.x, z: W.stationB.z, hw: W.stationB.w / 2, hd: W.stationB.d / 2, kind: "building" });
+  W.addCollider({ x: 1100, z: 489, hw: 70, hd: 3, kind: "building" });          // platform edge
+  // ---------- Metro line 2: elevated over the x = 170 avenue, through the whole city ----------
+  W.METRO_H = 20;
+  W.metro = []; for (let z = -620; z <= 620; z += 5) W.metro.push([170, z]);
+  W.metroStations = [{ x: 170, z: -300 }, { x: 170, z: 300 }];
+  W.metroPillars = [];
+  for (let i = 0; i < W.metro.length; i += 6) { const p = W.metro[i]; if (W.cityLines.some(function (l) { return Math.abs(p[1] - l) < 14; }) || Math.abs(Math.abs(p[1]) - W.RING) < 14 || Math.abs(Math.abs(p[1]) - W.RAIL_R) < 8) continue; W.metroPillars.push({ x: p[0], z: p[1] }); W.addCollider({ x: p[0], z: p[1], r: 0.9, kind: "pillar" }); }
   // trees must not stand on pads or lots
   W.trees = W.trees.filter(function (t) {
     return !W.pads.some(function (q) { return Math.abs(t.x - q.x) < q.w / 2 + 2 && Math.abs(t.z - q.z) < q.d / 2 + 2; }) &&
@@ -1030,9 +1166,11 @@
       const along = bp.axis === 0 ? z - bp.z : x - bp.x, across = bp.axis === 0 ? x - bp.x : z - bp.z;
       if (Math.abs(along) < 0.9 && Math.abs(across) < bp.len / 2) return h + 0.13 * Math.cos(along / 0.9 * Math.PI / 2);
     }
-    if (x < -460 && x > -1140) {
+    {
       for (let b = 0; b < W.bridges.length; b++) {
         const br = W.bridges[b];
+        if (!br.bb) { let a0 = 1e9, a1 = -1e9, c0 = 1e9, c1 = -1e9; br.pts.forEach(function (p) { a0 = Math.min(a0, p[0]); a1 = Math.max(a1, p[0]); c0 = Math.min(c0, p[1]); c1 = Math.max(c1, p[1]); }); br.bb = [a0 - br.w, a1 + br.w, c0 - br.w, c1 + br.w]; }
+        if (x < br.bb[0] || x > br.bb[1] || z < br.bb[2] || z > br.bb[3]) continue;
         for (let i = 0; i < br.pts.length; i++) {
           const p = br.pts[i];
           if (Math.abs(p[0] - x) < br.w && Math.abs(p[1] - z) < br.w && Math.hypot(p[0] - x, p[1] - z) < br.w / 2 + 0.5) {
