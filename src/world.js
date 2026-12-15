@@ -65,7 +65,44 @@
   };
   // big river (half width of the water) and new areas
   W.RIVER_HALF = 70;
-  W.STUNT = { x0: -1340, x1: -1080, z0: -620, z1: -470 };        // stunt park with ramps (desert)
+  W.STUNT = { x0: -1360, x1: -1100, z0: -940, z1: -790 };        // stunt park with ramps (desert)
+  // Wolf Raceway: the real race circuit model sits in the west, across the river
+  W.MOTEGI = (function () {
+    const D = (typeof window !== "undefined" && window.WC_MOTEGI) || null;
+    if (!D) return null;
+    let bytes;
+    if (typeof atob === "function") { const t = atob(D.A); bytes = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) bytes[i] = t.charCodeAt(i); }
+    else bytes = new Uint8Array(Buffer.from(D.A, "base64"));
+    D.H = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1);
+    D.low = new Map(); D.BI.forEach(function (k, i) { D.low.set(k, D.BV[i] / 100); });
+    D.rect = { x0: D.X0, x1: D.X1, z0: D.Z0, z1: D.Z1 };
+    return D;
+  })();
+  // is (x, z) inside the circuit area (the south-east corner is left for the jump highway)
+  W.inMotegi = function (x, z) { const M = W.MOTEGI; return !!M && x > M.X0 && x < M.X1 && z > M.Z0 && z < M.Z1 && !(x > -1135 && z < -440); };
+  function motegiCell(i, j) { const M = W.MOTEGI; i = Math.max(0, Math.min(M.NX - 1, i)); j = Math.max(0, Math.min(M.NZ - 1, j)); return M.H[j * M.NX + i]; }
+  // smooth ground of the circuit for the terrain mesh (filled outside the model, a little below it)
+  function motegiTerrain(x, z) {
+    const M = W.MOTEGI, gx = (x - M.X0) / M.C, gz = (z - M.Z0) / M.C, i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
+    const v = function (a, b) { return (motegiCell(a, b) >> 1) * 0.02; };
+    return v(i, j) * (1 - fx) * (1 - fz) + v(i + 1, j) * fx * (1 - fz) + v(i, j + 1) * (1 - fx) * fz + v(i + 1, j + 1) * fx * fz - 0.6;
+  }
+  // exact drivable surface of the circuit model (null where the model has no ground)
+  W.motegiH = function (x, z, yRef) {
+    if (!W.inMotegi(x, z)) return null;
+    const M = W.MOTEGI, gx = (x - M.X0) / M.C, gz = (z - M.Z0) / M.C, i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j;
+    const c = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]], w = [(1 - fx) * (1 - fz), fx * (1 - fz), (1 - fx) * fz, fx * fz];
+    let h = 0;
+    for (let k = 0; k < 4; k++) {
+      const a = Math.max(0, Math.min(M.NX - 1, c[k][0])), b = Math.max(0, Math.min(M.NZ - 1, c[k][1])), raw = M.H[b * M.NX + a];
+      if (raw & 1) return null;
+      let hh = raw / 100;
+      const lo = M.low.get(b * M.NX + a);
+      if (lo !== undefined && yRef !== undefined && yRef < (hh + lo) / 2) hh = lo;      // road under a bridge
+      h += hh * w[k];
+    }
+    return h;
+  };
   W.TOWNS = [
     { name: "Beach Town", x0: -60, x1: 280, z0: -960, z1: -850 },
     { name: "Nadi Paar Gaon", x0: -1230, x1: -960, z0: 230, z1: 480 },
@@ -78,7 +115,7 @@
   W.canals = [
     [[1330, -1060], [1420, -820], [1540, -600], [1720, -440], [2080, -390]],
     [[-880, 520], [-760, 560], [-650, 640], [-600, 820]],
-    [[-1400, -300], [-1500, -100], [-1700, 60], [-2050, 120]]
+    [[-1250, 330], [-1500, 380], [-1750, 420], [-2050, 450]]
   ].map(function (c) {
     const out = [];
     for (let i = 0; i < c.length - 1; i++) { const a = c[i], b = c[i + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
@@ -149,6 +186,11 @@
     const dl = Math.hypot(x - W.LAKE.x, z - W.LAKE.z);
     const lk = 1 - sstep(W.LAKE.r * 0.55, W.LAKE.r * 1.05, dl);
     h = h * (1 - lk) + (-6) * lk;
+    // race circuit ground
+    if (W.MOTEGI) {
+      const fm2 = (1 - sstep(0, 70, rectDist(x, z, W.MOTEGI.rect))) * (1 - sstep(-1175, -1135, x) * sstep(-400, -440, z));
+      if (fm2 > 0) h = h * (1 - fm2) + motegiTerrain(x, z) * fm2;
+    }
     // villa terrace and military base are flat
     const fv = 1 - sstep(0, 70, rectDist(x, z, W.VILLA));
     h = h * (1 - fv) + W.VILLA.h * fv;
@@ -373,25 +415,17 @@
   // ---------- Dirt (kaccha) trails up the hills ----------
   [
     [[-300, 780], [-420, 860], [-560, 900], [-640, 1000], [-560, 1120], [-420, 1180]],
-    [[-1250, 300], [-1300, 120], [-1240, -60], [-1180, -250], [-1110, -420]],
     [[250, 1080], [420, 1150], [560, 1260], [520, 1380]]
   ].forEach(function (ctrl) { if (ctrl.length) W.roads.push({ pts: catmull(ctrl, 4), w: 8, kind: "rural", dirt: true }); });
 
-  // ---------- Race track (closed loop in the desert, with kerbs) ----------
-  (function () {
-    const cx = -1220, cz = -830, ctrl = [];
-    const shape = [[0, 1.0, 0.95], [0.6, 1.05, 1.0], [1.2, 0.8, 0.75], [1.8, 1.0, 1.0], [2.5, 1.1, 0.7], [3.1, 1.0, 1.0], [3.8, 0.75, 1.0], [4.5, 1.0, 0.9], [5.3, 1.05, 1.05]];
-    shape.forEach(function (s) { ctrl.push([cx + Math.cos(s[0]) * 190 * s[1], cz + Math.sin(s[0]) * 125 * s[2]]); });
-    ctrl.push(ctrl[0], ctrl[1]);
-    const pts = catmull([ctrl[ctrl.length - 3]].concat(ctrl), 4).slice(0);
-    // keep one lap only (cut where it closes)
-    const lap = [];
-    for (let i = 0; i < pts.length; i++) { lap.push(pts[i]); if (i > 20 && Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]) < 3) break; }
-    W.track = { pts: lap, w: 14, cx: cx, cz: cz };
-    W.roads.push({ pts: lap, w: 14, kind: "rural", track: true });
-    // link road from the jump highway to the track
-    W.roads.push({ pts: catmull([[-1080, -700], [-1060, -760], [-1035, -820]], 4), w: 12, kind: "rural" });
-  })();
+  // ---------- Race track: Wolf Raceway (the circuit model), racing line from the model ----------
+  if (W.MOTEGI) {
+    const L = W.MOTEGI.line;
+    let cx = 0, cz = 0; L.forEach(function (p) { cx += p[0]; cz += p[1]; });
+    W.track = { pts: L.concat([L[0]]), w: 11, cx: cx / L.length, cz: cz / L.length, motegi: true };
+  } else W.track = { pts: [[-1500, -300], [-1600, -300]], w: 11, cx: -1550, cz: -300, motegi: true };
+  // link road from the jump highway to the stunt park
+  W.roads.push({ pts: catmull([[-1080, -700], [-1072, -760], [-1092, -810]], 4), w: 12, kind: "rural" });
 
   // carve roads into the height grid so they are smooth
   // ---------- Flyover expressway (elevated road on pillars) ----------
@@ -486,6 +520,30 @@
     });
     W.jumpGap = { a: all[J.g0], b: all[J.g1], top: TOP };
   })();
+  // ---------- Raceway flyover: from the west ring road over the river up to the circuit ----------
+  if (W.MOTEGI) {
+    const pts = catmull([[-545, 10], [-620, 10], [-720, 5], [-840, -10], [-960, -30], [-1080, -50], [-1200, -62]], 4);
+    const dist = [0];
+    for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = dist[dist.length - 1], e = pts[pts.length - 1];
+    const h0 = gridH(pts[0][0], pts[0][1]) + 0.03;
+    const h1 = (W.motegiH(e[0], e[1]) || gridH(e[0], e[1])) + 0.05;
+    const h = dist.map(function (d, i) {
+      const t = d / L, k = t * t * (3 - 2 * t);
+      let v = h0 + (h1 - h0) * k;
+      if (W.riverDist(pts[i][0], pts[i][1]) < 110) v = Math.max(v, W.WATER + 16);
+      return Math.max(v, gridH(pts[i][0], pts[i][1]) + (t > 0.97 || t < 0.04 ? 0.05 : 0.6));
+    });
+    for (let p = 0; p < 3; p++) for (let i = 1; i < h.length - 1; i++) h[i] = Math.max(h[i], (h[i - 1] + h[i + 1]) / 2);
+    const rd = { pts: pts, w: 14, kind: "rural", elevated: true, h: h, fixedH: true, raceway: true };
+    W.roads.push(rd); W.elevList.push(rd);
+    W.raceFly = rd;
+    // ground road from the end of the flyover down to the circuit
+    let best = 1e9, tgt = null;
+    W.track.pts.forEach(function (q) { const d = Math.hypot(q[0] + 1295, q[1] + 170); if (d < best) { best = d; tgt = q; } });
+    const cp = catmull([[e[0], e[1]], [e[0] - 30, e[1] - 30], [-1268, -135], [tgt[0], tgt[1]]], 3);
+    W.raceEntry = { pts: cp, w: 10, gate: [e[0] - 12, e[1] - 12], ang: Math.atan2(cp[3][0] - cp[0][0], cp[3][1] - cp[0][1]) };
+  }
   W.elevList.forEach(function (E) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     E.pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
@@ -1158,7 +1216,7 @@
     const x = (rnd() - 0.5) * (W.SIZE - 60), z = (rnd() - 0.5) * (W.SIZE - 60);
     if (rectDist(x, z, W.CITY) < 40 || rectDist(x, z, W.PORT) < 40 || rectDist(x, z, W.AIRPORT) < 30) continue;
     if (Math.hypot(x - hh.x, z - hh.z) < hh.r + 10) continue;
-    if (rectDist(x, z, W.STUNT) < 30 || Math.hypot((x - W.track.cx) / 230, (z - W.track.cz) / 160) < 1 || W.riverDist(x, z) < 80) continue;
+    if (rectDist(x, z, W.STUNT) < 30 || (W.MOTEGI && rectDist(x, z, W.MOTEGI.rect) < 25) || W.riverDist(x, z) < 80) continue;
     if (W.TOWNS.some(function (T) { return rectDist(x, z, T) < 10; })) continue;
     if (W.pads.some(function (q) { return Math.abs(x - q.x) < q.w / 2 + 3 && Math.abs(z - q.z) < q.d / 2 + 3; })) continue;
     const h = gridH(x, z);
@@ -1182,6 +1240,7 @@
   // ground height including sidewalks (car rides up on them)
   W.groundH = function (x, z, yRef) {
     let h = gridH(x, z);
+    if (x < -1090 && W.MOTEGI) { const mh = W.motegiH(x, z, yRef); if (mh !== null) h = mh; }
     if (yRef !== undefined) {
       for (let e = 0; e < W.elevList.length; e++) {
         const E = W.elevList[e], bb = E.bb;

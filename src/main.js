@@ -914,6 +914,57 @@
     if (walls.length) { const m = BABYLON.Mesh.MergeMeshes(walls, true, true); m.material = concreteMat; m.receiveShadows = true; m.freezeWorldMatrix(); }
   })();
 
+  // ---------- Wolf Raceway: entry road, gate, and the circuit model (loaded when the player comes near) ----------
+  const raceway = { loading: false, root: null };
+  (function () {
+    const E = W.raceEntry; if (!W.MOTEGI || !E) return;
+    const segs = [];
+    for (let i = 0; i < E.pts.length - 1; i++) { const a = E.pts[i], b = E.pts[i + 1]; segs.push(stripMesh("rwEntry", a[0], a[1], b[0], b[1], E.w, function (x, z) { return W.groundH(x, z) + 0.14; }, 6)); }
+    const em = BABYLON.Mesh.MergeMeshes(segs, true, true); em.material = ruralRoadMat; em.receiveShadows = true; em.freezeWorldMatrix();
+    const g = E.gate, ang = E.ang, y = W.groundH(g[0], g[1]), c = Math.cos(ang), s2 = Math.sin(ang), o = E.w / 2 + 1.6;
+    const parts = [];
+    [-1, 1].forEach(function (sd) {
+      const p = BABYLON.MeshBuilder.CreateBox("rwPost", { width: 1.3, height: 10, depth: 1.3 }, scene);
+      p.position.set(g[0] + c * o * sd, y + 5, g[1] - s2 * o * sd); parts.push(p);
+      W.addCollider({ x: p.position.x, z: p.position.z, r: 0.8, kind: "pillar" });
+    });
+    const beam = BABYLON.MeshBuilder.CreateBox("rwBeam", { width: o * 2 + 1.3, height: 0.6, depth: 1.0 }, scene);
+    beam.position.set(g[0], y + 10.2, g[1]); beam.rotation.y = ang; parts.push(beam);
+    const pm = BABYLON.Mesh.MergeMeshes(parts, true, true); pm.material = pbr("rwGate", new BABYLON.Color3(0.12, 0.12, 0.14), 0.4, 0.7); pm.freezeWorldMatrix();
+    const tex = new BABYLON.DynamicTexture("rwSignTex", { width: 1024, height: 160 }, scene, true);
+    const ctx = tex.getContext();
+    ctx.fillStyle = "#b5121b"; ctx.fillRect(0, 0, 1024, 160);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, 1024, 10); ctx.fillRect(0, 150, 1024, 10);
+    ctx.font = "bold 92px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("WOLF RACEWAY", 512, 84);
+    tex.update();
+    const sm = new BABYLON.StandardMaterial("rwSign", scene); sm.diffuseTexture = tex; sm.emissiveTexture = tex; sm.specularColor = new BABYLON.Color3(0, 0, 0);
+    [[-1, 0], [1, Math.PI]].forEach(function (q) {
+      const pl2 = BABYLON.MeshBuilder.CreatePlane("rwSign", { width: o * 2 - 1, height: (o * 2 - 1) * 160 / 1024 * 1.6 }, scene);
+      pl2.material = sm; pl2.rotation.y = ang + q[1];
+      pl2.position.set(g[0] + s2 * 0.55 * q[0], y + 8.6, g[1] + c * 0.55 * q[0]);
+    });
+  })();
+  function updateRaceway() {
+    const M = W.MOTEGI; if (!M || raceway.loading) return;
+    const x = mode === "foot" ? pl.x : st.x, z = mode === "foot" ? pl.z : st.z;
+    if (W.rectDist(x, z, M.rect) > 1500) return;
+    raceway.loading = true;
+    toast("Wolf Raceway load ho raha hai...");
+    BABYLON.SceneLoader.ImportMeshAsync("", "models/track/", "motegi.glb", scene).then(function (res) {
+      const root = res.meshes[0], k = M.S / 1000;
+      root.rotationQuaternion = BABYLON.Quaternion.Identity(); root.rotation.set(0, 0, 0);
+      root.scaling.set(k, k, -k); root.position.set(M.ox, M.B, M.oz);
+      root.computeWorldMatrix(true);
+      res.meshes.forEach(function (m) {
+        m.isPickable = false;
+        if (m.getTotalVertices && m.getTotalVertices() > 0) { m.receiveShadows = true; m.computeWorldMatrix(true); m.freezeWorldMatrix(); }
+        const mt = m.material;
+        if (mt && mt.getClassName && mt.getClassName() === "PBRMaterial") { mt.environmentIntensity = 0.7; if (mt.metallic === undefined || mt.metallic === null) mt.metallic = 0; }
+      });
+      raceway.root = root;
+    }).catch(function (e) { console.warn("raceway failed", e); });
+  }
+
   // ---------- Broken bridge pieces in the river under the jump gap ----------
   (function () {
     const G = W.jumpGap; if (!G) return;
@@ -1477,7 +1528,7 @@
 
   // ---------- Race track kerbs, start line and gantry ----------
   (function () {
-    const T = W.track; if (!T) return;
+    const T = W.track; if (!T || T.motegi) return;
     const rd = W.roads.find(function (r) { return r.track; });
     const red = [], white = [];
     for (let i = 0; i < T.pts.length - 1; i++) {
@@ -2166,7 +2217,11 @@
         holder.computeWorldMatrix(true);
       }
       fit();
-      const front = res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
+      // merged models: front direction checked by hand (1 = front at +z, -1 = front at -z)
+      const FRONT = { "cars/baleno.glb": -1, "cars/ciaz.glb": -1, "cars/fortuner.glb": -1, "cars/safari.glb": -1 };
+      ["thar", "supralb", "f1gt", "f1gtr", "g63", "s450", "sclass", "roma", "p1", "tuatara", "mgt3", "sian", "tourbillon", "bolide", "m4", "m3gtr", "p911", "fenomeno"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = 1; });
+      const front = FRONT[file] !== undefined ? null : res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
+      if (FRONT[file] === -1) { holder.rotation.y += Math.PI; fit(); }
       if (front) {
         const all = root.getHierarchyBoundingVectors(true);
         const c = front.getBoundingInfo().boundingBox.centerWorld;
@@ -2630,8 +2685,26 @@
     camera.position.copyFrom(camPos);
     if (camShake > 0) { camera.position.y += (Math.random() - 0.5) * camShake * 0.2; camShake = Math.max(0, camShake - dt * 3); }
     camera.setTarget(new BABYLON.Vector3(pl.x + fx * 8 + rx * 0.6, pl.y + 1.5 + Math.sin(-camPitch) * 4, pl.z + fz * 8 + rz * 0.6));
-    camera.fov += (0.9 - camera.fov) * Math.min(1, dt * 3);
+    const wantFov = scoped && weapon === "sniper" ? 0.28 : 0.9;
+    camera.fov += (wantFov - camera.fov) * Math.min(1, dt * (scoped ? 10 : 3));
+    if (scopeBtn) scopeBtn.style.display = weapon === "sniper" && mode === "foot" ? "block" : "none";
+    if (scopeEl) scopeEl.style.display = scoped && weapon === "sniper" && mode === "foot" ? "block" : "none";
   }
+  // sniper scope button and overlay
+  let scopeBtn = null, scopeEl = null;
+  (function () {
+    if (typeof document === "undefined" || !document.body || !document.createElement) return;
+    scopeBtn = document.createElement("div");
+    scopeBtn.textContent = "🔭";
+    scopeBtn.setAttribute("style", "display:none;position:fixed;right:150px;bottom:150px;width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid #fff;color:#fff;font-size:28px;line-height:54px;text-align:center;z-index:30;user-select:none");
+    const tog = function (e) { if (e && e.preventDefault) e.preventDefault(); scoped = !scoped; };
+    scopeBtn.addEventListener("touchstart", tog); scopeBtn.addEventListener("mousedown", tog);
+    document.body.appendChild(scopeBtn);
+    scopeEl = document.createElement("div");
+    scopeEl.setAttribute("style", "display:none;position:fixed;inset:0;pointer-events:none;z-index:20;background:radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0 34vmin, rgba(0,0,0,.92) 34.5vmin)");
+    scopeEl.innerHTML = "<div style='position:absolute;left:50%;top:15%;bottom:15%;width:1px;background:#000'></div><div style='position:absolute;top:50%;left:20%;right:20%;height:1px;background:#000'></div><div style='position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#e01010'></div>";
+    document.body.appendChild(scopeEl);
+  })();
 
   // ---------- Quality / effects ----------
   let shadowGen = null, pipeline = null, glow = null, ssao = null, flare = null;
@@ -2785,6 +2858,16 @@
   })();
   (function () {
     const ctx = mapCanvas.getContext("2d");
+    const tp = function (p) { return [(p[0] + W.HALF) / MPP, (W.HALF - p[1]) / MPP]; };
+    [[W.track && W.track.motegi ? W.track.pts : null, "#e04040", 11], [W.raceEntry ? W.raceEntry.pts : null, "#f4f1ea", 10]].forEach(function (o) {
+      if (!o[0]) return;
+      ctx.strokeStyle = o[1]; ctx.lineWidth = o[2] / MPP + 1.5; ctx.lineJoin = "round"; ctx.beginPath();
+      o[0].forEach(function (p, i) { const q = tp(p); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); });
+      ctx.stroke();
+    });
+  })();
+  (function () {
+    const ctx = mapCanvas.getContext("2d");
     ctx.strokeStyle = "#b03030"; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
     ctx.beginPath();
     W.rail.forEach(function (p, i) { const x = (p[0] + W.HALF) / MPP, y = (W.HALF - p[1]) / MPP; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
@@ -2927,10 +3010,11 @@
 
   // ---------- Weapons ----------
   const WEAPONS = {
-    pistol:  { name: "Pistol",  price: 500,  ammoPrice: 40,  mag: 12, rate: 0.32, dmg: 20, range: 120, spread: 0.01, pellets: 1, reload: 1.1 },
-    smg:     { name: "SMG",     price: 1500, ammoPrice: 80,  mag: 30, rate: 0.085, dmg: 12, range: 110, spread: 0.03, pellets: 1, reload: 1.6 },
-    shotgun: { name: "Shotgun", price: 2000, ammoPrice: 90,  mag: 6,  rate: 0.8,  dmg: 14, range: 45,  spread: 0.08, pellets: 7, reload: 2.2 },
-    rifle:   { name: "Rifle",   price: 3500, ammoPrice: 120, mag: 30, rate: 0.12, dmg: 25, range: 250, spread: 0.008, pellets: 1, reload: 1.8 }
+    pistol:  { name: "Pistol",  price: 500,  ammoPrice: 40,  mag: 12, rate: 0.32, dmg: 20, range: 120, spread: 0.01, pellets: 1, reload: 1.1, kick: 0.03 },
+    smg:     { name: "Scorpion SMG", price: 1500, ammoPrice: 80,  mag: 30, rate: 0.075, dmg: 13, range: 110, spread: 0.028, pellets: 1, reload: 1.6, kick: 0.012, muz: [0.08, 0.5] },
+    shotgun: { name: "Shotgun", price: 2000, ammoPrice: 90,  mag: 6,  rate: 0.8,  dmg: 14, range: 45,  spread: 0.08, pellets: 7, reload: 2.2, kick: 0.08 },
+    rifle:   { name: "Rifle",   price: 3500, ammoPrice: 120, mag: 30, rate: 0.12, dmg: 25, range: 250, spread: 0.008, pellets: 1, reload: 1.8, kick: 0.022 },
+    sniper:  { name: "Ballista Sniper", price: 6000, ammoPrice: 150, mag: 5, rate: 1.4, dmg: 140, range: 500, spread: 0.0015, pellets: 1, reload: 2.6, kick: 0.1, muz: [0.1, 0.9], scope: true }
   };
   save.guns = save.guns || {};          // name -> spare ammo
   let weapon = null, clip = 0, nextShot = 0, reloading = 0;
@@ -2966,6 +3050,8 @@
   }
   function equip(k) {
     weapon = k;
+    scoped = false;
+    if (limbs.flash) { const mz = (k && WEAPONS[k] && WEAPONS[k].muz) || [0.06, 0.6]; limbs.flash.position.set(0, mz[0], mz[1]); }
     if (k) { const w = WEAPONS[k]; const take = Math.min(w.mag, save.guns[k]); save.guns[k] -= take; clip = take; }
     updateGunModel();
   }
@@ -3026,6 +3112,7 @@
     limbs.gunParts.pistol = [part("gp1", 0.05, 0.12, 0.08, gunMat, 0, -0.02, 0, gun), part("gp2", 0.05, 0.06, 0.24, gunMat, 0, 0.05, 0.1, gun)];
     limbs.gunParts.smg = [part("gs1", 0.06, 0.14, 0.08, gunMat, 0, -0.02, 0, gun), part("gs2", 0.07, 0.09, 0.42, gunMat, 0, 0.06, 0.15, gun)];
     limbs.gunParts.shotgun = [part("gh1", 0.06, 0.1, 0.25, gunMat, 0, 0.02, -0.08, gun), part("gh2", 0.06, 0.07, 0.8, gunMat, 0, 0.06, 0.35, gun)];
+    limbs.gunParts.sniper = [part("gn1", 0.06, 0.12, 0.35, gunMat, 0, 0.02, -0.1, gun), part("gn2", 0.05, 0.07, 1.1, gunMat, 0, 0.07, 0.5, gun)];
     limbs.gunParts.rifle = [part("gr1", 0.06, 0.12, 0.3, gunMat, 0, 0.02, -0.1, gun), part("gr2", 0.06, 0.08, 0.9, gunMat, 0, 0.07, 0.4, gun), part("gr3", 0.04, 0.16, 0.06, gunMat, 0, -0.08, 0.15, gun)];
     const flash = BABYLON.MeshBuilder.CreateSphere("flash", { diameter: 0.25, segments: 6 }, scene);
     const fm = pbr("flashM", new BABYLON.Color3(1, 0.8, 0.3), 0.5); fm.emissiveColor = new BABYLON.Color3(1, 0.75, 0.25);
@@ -3033,6 +3120,19 @@
     limbs.flash = flash;
   })();
   person.setEnabled(false);
+  // ---------- Real gun models (they replace the simple box guns) ----------
+  [["smg", "scorpion.glb", [0.02, 0.02, 0]], ["sniper", "ballista.glb", [0.08, -0.15, 0]]].forEach(function (g) {
+    BABYLON.SceneLoader.ImportMeshAsync("", "models/guns/", g[1], scene).then(function (res) {
+      const fix = new BABYLON.TransformNode("gunFix_" + g[0], scene);
+      fix.parent = limbs.gun; fix.rotation.y = -Math.PI / 2;     // the model's barrel points along -x
+      const root = res.meshes[0]; root.parent = fix; root.position.set(g[2][0], g[2][1], g[2][2]);
+      const ms = res.meshes.filter(function (m) { return m.getTotalVertices && m.getTotalVertices() > 0; });
+      ms.forEach(function (m) { m.isPickable = false; m.isVisible = weapon === g[0]; });
+      (limbs.gunParts[g[0]] || []).forEach(function (m) { m.isVisible = false; m.setEnabled(false); });
+      limbs.gunParts[g[0]] = ms;
+    }).catch(function (e) { console.warn("gun model failed", e); });
+  });
+  let gunKick = 0, scoped = false;
   // ---------- Real 3D character (rigged, with idle / walk / run animations) ----------
   const hero = { ready: false, groups: {}, cur: null, hand: null };
   (function () {
@@ -3243,7 +3343,9 @@
         const aim = speed < 0.3 || firing;
         if (aim) g2.position.set(pl.x + Math.sin(pl.heading) * 0.45 + Math.cos(pl.heading) * 0.18, pl.y + 1.38, pl.z + Math.cos(pl.heading) * 0.45 - Math.sin(pl.heading) * 0.18);
         else g2.position.copyFrom(hp);
-        g2.rotation.set(0, pl.heading, 0);
+        g2.rotation.set(-gunKick * 2.5, pl.heading, 0);
+        g2.position.x -= Math.sin(pl.heading) * gunKick; g2.position.z -= Math.cos(pl.heading) * gunKick;
+        gunKick = Math.max(0, gunKick - dt * 0.6);
         g2.setEnabled(true);
       } else g2.setEnabled(false);
     }
@@ -3292,7 +3394,13 @@
 
     limbs.flash.isVisible = true;
     setTimeout(function () { limbs.flash.isVisible = false; }, 50);
-    camShake = Math.max(camShake, weapon === "shotgun" ? 0.35 : 0.12);
+    camShake = Math.max(camShake, weapon === "shotgun" || weapon === "sniper" ? 0.35 : 0.12);
+    // recoil: the aim climbs a little and the gun kicks back (like BGMI / Free Fire)
+    camPitch = Math.max(-0.35, camPitch - (w.kick || 0.02) * (0.7 + Math.random() * 0.6));
+    camYaw += (Math.random() - 0.5) * (w.kick || 0.02) * 0.6;
+    gunKick = Math.min(0.12, gunKick + (w.kick || 0.02) * 1.2);
+    limbs.flash.scaling.setAll(weapon === "sniper" || weapon === "shotgun" ? 1.8 : 1);
+    limbs.flash.rotation.z = Math.random() * 3;
     const o = camera.position.clone();
     const fwd = camera.getDirection(new BABYLON.Vector3(0, 0, 1));
     for (let p = 0; p < w.pellets; p++) {
@@ -3640,9 +3748,9 @@
     if (!audio) return;
     const ctx = audio.ctx;
     const src = ctx.createBufferSource(); src.buffer = audio.nb;
-    const hp = ctx.createBiquadFilter(); hp.type = "lowpass"; hp.frequency.value = k === "shotgun" ? 1500 : 3000;
-    const g = ctx.createGain(); g.gain.value = k === "shotgun" ? 0.9 : 0.6;
-    g.gain.setTargetAtTime(0, ctx.currentTime + 0.01, k === "pistol" ? 0.05 : 0.07);
+    const hp = ctx.createBiquadFilter(); hp.type = "lowpass"; hp.frequency.value = k === "shotgun" ? 1500 : k === "sniper" ? 1100 : 3000;
+    const g = ctx.createGain(); g.gain.value = k === "shotgun" ? 0.9 : k === "sniper" ? 1.0 : 0.6;
+    g.gain.setTargetAtTime(0, ctx.currentTime + 0.01, k === "pistol" ? 0.05 : k === "sniper" ? 0.16 : 0.07);
     src.connect(hp); hp.connect(g); g.connect(audio.master);
     src.start(); src.stop(ctx.currentTime + 0.4);
   }
@@ -4019,6 +4127,12 @@
     { id: "pone", name: "Wolf P-One", file: "cars/p1.glb", len: 4.59, price: 85000, cur: "gold", speed: 1.55, accel: 1.58, grip: 1.32, paint: null, desc: "Hybrid hypercar" },
     { id: "tuatar", name: "Wolf Tuatar", file: "cars/tuatara.glb", len: 4.68, price: 95000, cur: "gold", speed: 1.65, accel: 1.55, grip: 1.3, paint: null, desc: "Top speed king" },
     { id: "tridentgt3", name: "Wolf Trident GT3", file: "cars/mgt3.glb", len: 4.78, price: 200, cur: "dia", speed: 1.5, accel: 1.5, grip: 1.45, paint: null, desc: "GT3 race car" },
+    { id: "thar3", name: "Wolf Thar 4x4", file: "cars/thar.glb", len: 3.98, price: 14000, cur: "gold", speed: 1.05, accel: 1.12, grip: 1.12, paint: null, desc: "Off-road ka raja" },
+    { id: "balen", name: "Wolf Balen", file: "cars/baleno.glb", len: 3.99, price: 7000, cur: "gold", speed: 1.0, accel: 1.08, grip: 1.06, paint: null, desc: "Premium hatchback" },
+    { id: "safar", name: "Wolf Safar", file: "cars/safari.glb", len: 4.66, price: 19000, cur: "gold", speed: 1.12, accel: 1.15, grip: 1.08, paint: null, desc: "Badi 7-seater SUV" },
+    { id: "ciazo", name: "Wolf Ciazo", file: "cars/ciaz.glb", len: 4.49, price: 8500, cur: "gold", speed: 1.05, accel: 1.08, grip: 1.06, paint: null, desc: "Comfort sedan" },
+    { id: "fortun", name: "Wolf Fortun", file: "cars/fortuner.glb", len: 4.8, price: 24000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "Taqatwar full-size SUV" },
+    { id: "supralbw", name: "Wolf R-Sport LB", file: "cars/supralb.glb", len: 4.6, price: 150, cur: "dia", speed: 1.45, accel: 1.55, grip: 1.3, paint: null, desc: "Liberty-walk widebody" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
@@ -4531,8 +4645,8 @@
     (function () { const J = W.jumpHw, A = J.all, s0 = A[Math.max(0, J.a0 - 40)], s1 = A[Math.max(1, J.a0 - 39)];
       return R("k7", "skill", "Nadi Jump", "time", { x: s0[0], z: s0[1], heading: Math.atan2(s1[0] - s0[0], s1[1] - s0[1]) }, [A[J.g0 - 3], A[J.g1 + 4], A[J.b1]].map(function (p) { return [p[0], p[1]]; }), 45, 1500); })(),
     (function () { const T = W.track.pts, n = T.length, cps = [];
-      for (let k = 1; k <= 8; k++) { const p = T[Math.floor(k * (n - 1) / 8)]; cps.push([p[0], p[1]]); }
-      return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 75, 1200); })(),
+      for (let k = 1; k <= 12; k++) { const p = T[Math.floor(k * (n - 1) / 12)]; cps.push([p[0], p[1]]); }
+      return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 170, 2500); })(),
     R("k9", "skill", "Drag Race", "time", { x: W.runway.x, z: W.runway.z - 380, heading: 0 }, [[W.runway.x, W.runway.z - 180], [W.runway.x, W.runway.z + 20], [W.runway.x, W.runway.z + 220]], 16, 900),
     // races
     R("r1", "race", "Downtown", "race", { x: -3, z: -150, heading: 0 }, [[-36, -40], [-170, -40], [-170, 170], [170, 170], [170, -170], [0, -170], [0, -110]], 70, 500),
@@ -4776,7 +4890,7 @@
       toast("Game smooth chalane ke liye quality: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   engine.runRenderLoop(function () {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     clock += dt;
@@ -4786,6 +4900,7 @@
     updateFlying(dt);
     updateParts(dt);
     updatePlayer(dt);
+    updateRaceway();
     updateTracers(dt);
     updateTargets(dt);
     updateJob(dt);

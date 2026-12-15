@@ -1,5 +1,101 @@
 [
- {"name":"01_drive","car":[-50,-300,1.57]},
- {"name":"02_plaza","car":[0,-120],"cam":[0,16,-150,0,8,40]},
- {"name":"03_village","car":[-1050,330],"cam":[-950,40,250,-1090,15,350]}
+ {
+  "name": "10_flyover",
+  "car": [
+   -560,
+   10,
+   -1.57
+  ],
+  "cam": [
+   -660,
+   45,
+   -120,
+   -860,
+   22,
+   -10
+  ]
+ },
+ {
+  "name": "11_gate",
+  "car": [
+   -1228,
+   -96,
+   -2.4
+  ],
+  "cam": [
+   -1175,
+   72,
+   -35,
+   -1235,
+   57,
+   -100
+  ]
+ },
+ {
+  "name": "12_circuit",
+  "car": [
+   -1829.7,
+   -620.2,
+   1.57
+  ],
+  "cam": [
+   -1450,
+   260,
+   -150,
+   -1650,
+   20,
+   -380
+  ],
+  "wait": 30000
+ },
+ {
+  "name": "13_start",
+  "car": [
+   -1829.7,
+   -620.2,
+   1.57
+  ],
+  "wait": 15000
+ },
+ {
+  "name": "14_backstraight",
+  "car": [
+   -1297,
+   -150,
+   0
+  ],
+  "wait": 15000
+ },
+ {
+  "name": "15_smg",
+  "car": [
+   -50,
+   -300,
+   1.57
+  ],
+  "foot": true,
+  "js": "(function(){const D=window.WC_DEBUG; D.save.guns.smg=60; D.save.guns.sniper=20; D.equip('smg');})()",
+  "wait": 12000
+ },
+ {
+  "name": "16_sniper",
+  "car": [
+   -50,
+   -300,
+   1.57
+  ],
+  "foot": true,
+  "js": "(function(){const D=window.WC_DEBUG; D.equip('sniper');})()",
+  "wait": 12000
+ },
+ {
+  "name": "17_thar",
+  "car": [
+   -50,
+   -300,
+   1.57
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='thar3'; if(D.save.cars.indexOf('thar3')<0) D.save.cars.push('thar3'); D.applyCar();})()",
+  "wait": 15000
+ }
 ]
