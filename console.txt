@@ -1,0 +1,2 @@
+log: BJS - [19:02:37]: Babylon.js v9.40.0 - WebGL2
+log: BJS - [19:04:03]: Babylon.js v9.40.0 - WebGL2
