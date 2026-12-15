@@ -4010,6 +4010,15 @@
     { id: "fenomo", name: "Wolf Fenomo", file: "cars/fenomeno.glb", len: 4.95, price: 90000, cur: "gold", speed: 1.55, accel: 1.6, grip: 1.3, paint: null, desc: "V12 supercar" },
     { id: "siano", name: "Wolf Siano Hybrid", file: "cars/sian.glb", len: 4.98, price: 250, cur: "dia", speed: 1.55, accel: 1.6, grip: 1.3, paint: null, desc: "Hybrid hypercar" },
     { id: "boltrack", name: "Wolf Bolt Track", file: "cars/bolide.glb", len: 4.76, price: 300, cur: "dia", speed: 1.65, accel: 1.7, grip: 1.45, paint: null, desc: "Sirf track ki hypercar" },
+    { id: "f1long", name: "Wolf F1 Longtail", file: "cars/f1gt.glb", len: 4.29, price: 50000, cur: "gold", speed: 1.4, accel: 1.38, grip: 1.25, paint: null, desc: "Lambi poonch wali classic" },
+    { id: "f1racer", name: "Wolf F1 Racer", file: "cars/f1gtr.glb", len: 4.29, price: 70000, cur: "gold", speed: 1.45, accel: 1.45, grip: 1.35, paint: null, desc: "Le Mans race livery" },
+    { id: "gwagon", name: "Wolf G-Wagon 63", file: "cars/g63.glb", len: 4.87, price: 65000, cur: "gold", speed: 1.25, accel: 1.3, grip: 1.15, paint: null, desc: "Luxury off-road SUV" },
+    { id: "royalew", name: "Wolf Royale White", file: "cars/s450.glb", len: 5.47, price: 60000, cur: "gold", speed: 1.2, accel: 1.2, grip: 1.15, paint: null, desc: "VIP luxury sedan" },
+    { id: "royales", name: "Wolf Royale S", file: "cars/sclass.glb", len: 5.47, price: 70000, cur: "gold", speed: 1.22, accel: 1.22, grip: 1.15, paint: null, desc: "Two-tone VIP sedan" },
+    { id: "romat", name: "Wolf Roma Tuned", file: "cars/roma.glb", len: 4.66, price: 75000, cur: "gold", speed: 1.45, accel: 1.45, grip: 1.3, paint: null, desc: "Tuned grand tourer" },
+    { id: "pone", name: "Wolf P-One", file: "cars/p1.glb", len: 4.59, price: 85000, cur: "gold", speed: 1.55, accel: 1.58, grip: 1.32, paint: null, desc: "Hybrid hypercar" },
+    { id: "tuatar", name: "Wolf Tuatar", file: "cars/tuatara.glb", len: 4.68, price: 95000, cur: "gold", speed: 1.65, accel: 1.55, grip: 1.3, paint: null, desc: "Top speed king" },
+    { id: "tridentgt3", name: "Wolf Trident GT3", file: "cars/mgt3.glb", len: 4.78, price: 200, cur: "dia", speed: 1.5, accel: 1.5, grip: 1.45, paint: null, desc: "GT3 race car" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
