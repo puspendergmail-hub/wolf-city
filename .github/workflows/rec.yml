@@ -1,0 +1,23 @@
+name: record-clips
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: rec, cancel-in-progress: true }
+jobs:
+  rec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm i playwright@1.47.2 && npx playwright install --with-deps chromium
+      - run: (python3 -m http.server 8080 >/dev/null 2>&1 &) && sleep 2 && node tools/rec.mjs
+      - name: Push the clips to the "rec" branch
+        run: |
+          cd rec
+          git init -q && git checkout -q -b rec
+          git config user.name "Wolf Studio Bot" && git config user.email "bot@users.noreply.github.com"
+          git add -A && git commit -qm "rec ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" rec

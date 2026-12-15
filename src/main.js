@@ -17,6 +17,12 @@
   }
   await stage("Engine start...");
   const params = new URLSearchParams(location.search);
+  // ?hud=0 hides the buttons and texts (clean footage for videos)
+  if (params.get("hud") === "0" && typeof document !== "undefined" && document.createElement) {
+    const hs = document.createElement("style");
+    hs.textContent = "#money,#gold,#dia,#info,#mini,#topbtns,#toast,#dash,#left,#right,#footpad,#cross,#ammo,#job,#zone,#stars,#combo,#phonebtn,#wpn,#jump,#fire,#actbtn,#pausebtn,#mission,#count{display:none!important}";
+    if (document.head && document.head.appendChild) document.head.appendChild(hs);
+  }
 
   // ---------- Save ----------
   const SAVE_KEY = "wc_save_v1";
@@ -5060,8 +5066,38 @@
     } else autoDone = 2;
   }
   window.WC_DEBUG = { respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+  // autopilot (used to film promo videos): follows a list of points
+  let autoP = null;
+  function autopilot() {
+    if (!autoP || mode !== "car") return;
+    const P = autoP.pts, n = P.length, at = function (k) { return P[autoP.loop ? ((k % n) + n) % n : Math.min(k, n - 1)]; };
+    let i = autoP.i;
+    for (let k = 0; k < 30; k++) { const p = at(i), q = at(i + 1); if (Math.hypot(q[0] - st.x, q[1] - st.z) < Math.hypot(p[0] - st.x, p[1] - st.z)) i++; else break; }
+    autoP.i = i;
+    let j = i; const L = 9 + Math.abs(st.vF) * 0.55;
+    while (j < i + n - 1 && Math.hypot(at(j)[0] - st.x, at(j)[1] - st.z) < L) j++;
+    let j2 = j; while (j2 < i + n - 1 && Math.hypot(at(j2)[0] - st.x, at(j2)[1] - st.z) < L * 2.4) j2++;
+    const t = at(j), t2 = at(j2);
+    let d = Math.atan2(t[0] - st.x, t[1] - st.z) - st.heading; d = Math.atan2(Math.sin(d), Math.cos(d));
+    let d2 = Math.atan2(t2[0] - st.x, t2[1] - st.z) - st.heading; d2 = Math.atan2(Math.sin(d2), Math.cos(d2));
+    input.axisOn = true; input.axis = Math.max(-1, Math.min(1, d * 3));
+    const sharp = Math.max(Math.abs(d), Math.abs(d2) * 0.8);
+    const vT = autoP.vmax * (sharp > 0.5 ? 0.42 : sharp > 0.3 ? 0.6 : sharp > 0.15 ? 0.8 : 1);
+    input.gas = st.vF < vT; input.brake = st.vF > vT + 5;
+  }
+  window.WC_DEBUG.auto = function (pts, vmax, loop, i0) {
+    if (!pts) { autoP = null; input.axisOn = false; input.axis = 0; input.gas = false; input.brake = false; return; }
+    autoP = { pts: pts, vmax: vmax || 40, loop: !!loop, i: i0 || 0 };
+  };
+  window.WC_DEBUG.state = function () { return { mode: mode, x: st.x, z: st.z, v: st.vF, wanted: wanted, cops: cops.length }; };
+  // fixed time steps for filming (the normal loop pauses while window.WC_REC is set)
+  window.WC_DEBUG.step = function (n, fdt) { for (let k = 0; k < (n || 1); k++) tick(fdt || 1 / 30); };
   engine.runRenderLoop(function () {
-    const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+    if (window.WC_REC) return;
+    tick(Math.min(engine.getDeltaTime() / 1000, 0.05));
+  });
+  function tick(dt) {
+    autopilot();
     clock += dt;
     const steps = Math.ceil(dt / 0.017);
     for (let i = 0; i < steps; i++) updateCar(dt / steps);
@@ -5093,8 +5129,8 @@
     updateBoats(dt);
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
-    autoQuality(dt);
+    if (!window.WC_REC) autoQuality(dt);
     scene.render();
-  });
+  }
   window.addEventListener("resize", function () { engine.resize(); });
 })();
