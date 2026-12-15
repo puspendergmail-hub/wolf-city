@@ -559,6 +559,7 @@
     const fp = W.footprint(name, rot);
     const p = { model: name, x: x, z: z, rot: rot, y: y === undefined ? 0.15 : y, hw: fp.hw, hd: fp.hd };
     W.placements.push(p);
+    if (name === "house") { p.proc = true; return p; }    // houses are built with code (walk-in interior); walls added later
     W.addCollider({ x: x, z: z, hw: fp.hw - 0.3, hd: fp.hd - 0.3, kind: "building" });
     return p;
   }
@@ -1238,6 +1239,26 @@
     return h;
   };
 
+  // ---------- Walk-in houses: pick the side that faces the nearest road, style, and wall colliders with a door ----------
+  W.houses = [];
+  W.placements.forEach(function (p, i) {
+    if (!p.proc) return;
+    let best = 1e9, dir = 0;
+    const test = function (x, z) { const d = Math.hypot(x - p.x, z - p.z); if (d < best) { best = d; dir = Math.abs(x - p.x) > Math.abs(z - p.z) ? (x > p.x ? 1 : 3) : (z > p.z ? 0 : 2); } };
+    if (Math.abs(p.x) < 470 && Math.abs(p.z) < 470) W.cityLines.forEach(function (l) { test(l, p.z); test(p.x, l); });
+    W.roads.forEach(function (rd) { if (rd.kind === "rail" || rd.elevated) return; for (let k = 0; k < rd.pts.length; k += 2) test(rd.pts[k][0], rd.pts[k][1]); });
+    const w = (dir % 2 ? p.hd : p.hw) * 2 - 2, d = (dir % 2 ? p.hw : p.hd) * 2 - 2;     // width along the front, depth
+    const H = { x: p.x, z: p.z, y: p.y, w: Math.min(w, 16), d: Math.min(d, 14), dir: dir, style: (i * 7 + Math.floor(Math.abs(p.x))) % 3 };
+    W.houses.push(H);
+    // local (lx along the front, lz towards the front) -> world
+    const L = function (lx, lz) { return [[p.x + lx, p.z + lz], [p.x + lz, p.z - lx], [p.x - lx, p.z - lz], [p.x - lz, p.z + lx]][dir]; };
+    const wall = function (lx, lz, hwL, hdL) { const q = L(lx, lz); W.addCollider({ x: q[0], z: q[1], hw: dir % 2 ? hdL : hwL, hd: dir % 2 ? hwL : hdL, kind: "building" }); };
+    const hw = H.w / 2, hd = H.d / 2, door = 0.9;
+    wall(0, -hd, hw, 0.15);                                   // back
+    wall(-hw, 0, 0.15, hd); wall(hw, 0, 0.15, hd);            // sides
+    wall(-(hw + door) / 2, hd, (hw - door) / 2, 0.15);       // front, left of the door
+    wall((hw + door) / 2, hd, (hw - door) / 2, 0.15);        // front, right of the door
+  });
   // markers in the city follow the city levels
   W.markers.forEach(function (m) { if (Math.abs(m.x) < 560 && Math.abs(m.z) < 560) m.y = Math.max(m.y, W.cityH(m.x, m.z) + 0.2); });
   W.lots.forEach(function (l) { l.y = W.groundH(l.x, l.z) + 0.02; });

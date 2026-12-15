@@ -207,7 +207,7 @@
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) vert(ci * CELLS + i * step, cj * CELLS + j * step, 0);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const a = j * n1 + i, b = a + 1, c = a + n1, d = c + 1;
-      idx.push(a, c, b, d, b, c);
+      idx.push(a, b, c, d, c, b);
     }
     if (step > 1) {
       // skirt: copy the border 12 m lower and join it
@@ -273,7 +273,7 @@
       const RW = W.RIVER_HALF + 10;
       pos.push(rp[i][0] - dz * RW, W.WATER, rp[i][1] + dx * RW, rp[i][0] + dz * RW, W.WATER, rp[i][1] - dx * RW);
       uv.push(rp[i][0] / 40, rp[i][1] / 40, rp[i][0] / 40 + 1, rp[i][1] / 40);
-      if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+      if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
     }
     const m = new BABYLON.Mesh("river", scene);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.uvs = uv;
@@ -287,7 +287,7 @@
       let dx = q1[0] - q0[0], dz = q1[1] - q0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       pos.push(C[i][0] - dz * RW, W.WATER, C[i][1] + dx * RW, C[i][0] + dz * RW, W.WATER, C[i][1] - dx * RW);
       uv.push(C[i][0] / 40, C[i][1] / 40, C[i][0] / 40 + 0.4, C[i][1] / 40);
-      if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+      if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
     }
     const m = new BABYLON.Mesh("canal" + ci, scene);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.uvs = uv;
@@ -360,7 +360,7 @@
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = cx - w / 2 + w * i / nx, z = cz - d / 2 + d * j / nz;
       pos.push(x, yfn(x, z), z); uv.push((x - cx + w / 2) / (uvTile || 4), (z - cz + d / 2) / (uvTile || 4));
-      if (i && j) { const a = (j - 1) * (nx + 1) + i - 1, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, c, b, b, c, e); }
+      if (i && j) { const a = (j - 1) * (nx + 1) + i - 1, b = a + 1, c = a + nx + 1, e = c + 1; idx.push(a, b, c, b, e, c); }
     }
     const m = new BABYLON.Mesh(name, scene);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.uvs = uv; vd.indices = idx;
@@ -1130,6 +1130,93 @@
       W.addCollider({ x: G.x, z: G.z, hw: G.w / 2, hd: G.d / 2, kind: "building" });
     });
   })();
+  // ---------- Walk-in houses (3 styles): Indian modern, European brick cottage (MadOut style), American suburban ----------
+  (function () {
+    const tex = function (name, base, draw, u, v) { const m = pbr(name, new BABYLON.Color3(1, 1, 1), 0.8); m.albedoTexture = noiseTex(name + "T", 256, base, 10, draw); m.albedoTexture.uScale = u || 1; m.albedoTexture.vScale = v || 1; return m; };
+    const woodFloor = tex("hWoodFloor", [150, 105, 70], function (c, s2) { for (let y = 0; y < s2; y += 16) { c.fillStyle = "rgba(0,0,0," + (0.05 + Math.random() * 0.12) + ")"; c.fillRect(0, y, s2, 15); c.fillStyle = "rgba(0,0,0,.35)"; c.fillRect(0, y + 15, s2, 1); c.fillRect(Math.random() * s2, y, 1, 16); } }, 3, 3);
+    const tiles = tex("hRoofTile", [150, 55, 35], function (c, s2) { for (let y = 0; y < s2; y += 16) for (let x = (y / 16) % 2 ? 0 : 8; x < s2; x += 16) { c.fillStyle = "rgba(0,0,0," + (0.15 + Math.random() * 0.15) + ")"; c.beginPath(); c.arc(x + 8, y + 16, 8, Math.PI, 0); c.fill(); } }, 6, 4);
+    const shingle = tex("hShingle", [70, 72, 78], function (c, s2) { for (let y = 0; y < s2; y += 12) for (let x = (y / 12) % 2 ? 0 : 10; x < s2; x += 20) { c.fillStyle = "rgba(0,0,0," + (0.1 + Math.random() * 0.2) + ")"; c.fillRect(x, y, 19, 11); } }, 6, 4);
+    const siding = tex("hSiding", [214, 206, 188], function (c, s2) { for (let y = 0; y < s2; y += 12) { c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(0, y + 10, s2, 2); } }, 4, 3);
+    const brickH = facadeMats[0], plaster = facadeMats[1];
+    const paintA = ["#e9dcc4", "#d8e4e8", "#f0d9b8", "#e3e3e3", "#e8cfc8"].map(function (c2, i) { const m = pbr("hPaint" + i, BABYLON.Color3.FromHexString(c2), 0.75); usePh(m, "beige_wall_001", 3, 2); m.albedoColor = BABYLON.Color3.FromHexString(c2); return m; });
+    const innerWall = pbr("hInner", new BABYLON.Color3(0.93, 0.9, 0.84), 0.9);
+    const sofaM = pbr("hSofa", new BABYLON.Color3(0.28, 0.33, 0.45), 0.95);
+    const bedM = pbr("hBed", new BABYLON.Color3(0.92, 0.9, 0.88), 0.95);
+    const woodM = pbr("hWood", new BABYLON.Color3(0.42, 0.27, 0.16), 0.6);
+    const kitchenM = pbr("hKitchen", new BABYLON.Color3(0.9, 0.9, 0.9), 0.35);
+    const rugM = pbr("hRug", new BABYLON.Color3(0.6, 0.2, 0.18), 1);
+    const lightM = pbr("hLamp", new BABYLON.Color3(1, 1, 1), 0.5); lightM.emissiveColor = new BABYLON.Color3(1, 0.95, 0.85);
+    const tvM = pbr("hTv", new BABYLON.Color3(0.02, 0.02, 0.03), 0.2, 0.3); tvM.emissiveColor = new BABYLON.Color3(0.08, 0.14, 0.22);
+    const lawnH = pbr("hLawn", new BABYLON.Color3(1, 1, 1), 0.95); usePh(lawnH, "aerial_grass_rock", 4, 4); lawnH.albedoColor = new BABYLON.Color3(0.6, 0.85, 0.45);
+    const fenceW = pbr("hFence", new BABYLON.Color3(0.95, 0.95, 0.93), 0.6);
+    const garageDoorM = tex("hGarageDoor", [235, 235, 230], function (c, s2) { for (let y = 0; y < s2; y += 32) { c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(0, y + 29, s2, 3); } });
+    (W.houses || []).forEach(function (H, hi) {
+      const dir = H.dir, y0 = H.y, hw = H.w / 2, hd = H.d / 2, WH = 3.2;
+      const L = function (lx, lz) { return [[H.x + lx, H.z + lz], [H.x + lz, H.z - lx], [H.x - lx, H.z - lz], [H.x - lz, H.z + lx]][dir]; };
+      const B = function (mat, w, h, d, lx, y, lz) { const q = L(lx, lz); const m = BABYLON.MeshBuilder.CreateBox("h", { width: dir % 2 ? d : w, height: h, depth: dir % 2 ? w : d }, scene); m.position.set(q[0], y0 + y, q[1]); return put(mat, m); };
+      const wallM = H.style === 1 ? brickH : H.style === 2 ? siding : paintA[hi % paintA.length];
+      const door = 0.9;
+      // floor slab, ground floor walls with a door opening, windows
+      B(trimM, H.w + 0.4, 0.2, H.d + 0.4, 0, 0.0, 0);
+      B(woodFloor, H.w - 0.3, 0.05, H.d - 0.3, 0, 0.13, 0);
+      B(wallM, H.w, WH, 0.3, 0, WH / 2, -hd);
+      B(wallM, 0.3, WH, H.d, -hw, WH / 2, 0); B(wallM, 0.3, WH, H.d, hw, WH / 2, 0);
+      B(wallM, hw - door, WH, 0.3, -(hw + door) / 2, WH / 2, hd); B(wallM, hw - door, WH, 0.3, (hw + door) / 2, WH / 2, hd);
+      B(wallM, door * 2, WH - 2.4, 0.3, 0, 2.4 + (WH - 2.4) / 2, hd);                           // above the door
+      B(woodM, door * 2 + 0.3, 0.15, 0.35, 0, 2.45, hd); [-1, 1].forEach(function (sd) { B(woodM, 0.15, 2.4, 0.35, sd * (door + 0.08), 1.2, hd); });
+      [-1, 1].forEach(function (sd) {
+        B(shopGlassM, 2.0, 1.3, 0.08, sd * hw * 0.6, 1.7, hd + 0.17); B(trimM, 2.3, 0.15, 0.25, sd * hw * 0.6, 0.98, hd + 0.2);
+        B(shopGlassM, 0.08, 1.3, 2.0, sd * (hw + 0.17), 1.7, -hd * 0.35); B(shopGlassM, 1.8, 1.3, 0.08, sd * hw * 0.5, 1.7, -hd - 0.17);
+      });
+      // interior: partition, living room (sofa, table, TV, rug), kitchen, bedroom, ceiling with lights
+      B(innerWall, H.w - 0.6, WH - 0.1, 0.12, -1.2, WH / 2, -hd * 0.15);
+      B(innerWall, 0.06, WH - 0.4, H.d - 0.6, -hw + 0.2, WH / 2, 0); B(innerWall, 0.06, WH - 0.4, H.d - 0.6, hw - 0.2, WH / 2, 0);
+      B(rugM, 3.2, 0.03, 2.2, -hw * 0.35, 0.17, hd * 0.4);
+      B(sofaM, 2.6, 0.45, 0.9, -hw * 0.35, 0.4, hd * 0.4 - 1.6); B(sofaM, 2.6, 0.5, 0.25, -hw * 0.35, 0.85, hd * 0.4 - 2.0);
+      [-1, 1].forEach(function (sd) { B(sofaM, 0.25, 0.65, 0.9, -hw * 0.35 + sd * 1.3, 0.5, hd * 0.4 - 1.6); });
+      B(woodM, 1.2, 0.4, 0.7, -hw * 0.35, 0.35, hd * 0.4); B(woodM, 1.8, 0.5, 0.4, -hw * 0.35, 0.4, hd - 0.5); B(tvM, 1.6, 0.9, 0.06, -hw * 0.35, 1.25, hd - 0.55);
+      B(kitchenM, 0.6, 0.9, 3.2, hw - 0.6, 0.6, hd * 0.25); B(woodM, 0.62, 0.05, 3.2, hw - 0.6, 1.08, hd * 0.25); B(kitchenM, 0.7, 1.8, 0.7, hw - 0.6, 1.05, hd * 0.25 - 2.1);
+      B(woodM, 1.4, 0.06, 0.9, hw * 0.35, 0.95, hd * 0.35); [-1, 1].forEach(function (sd) { B(woodM, 0.4, 0.5, 0.4, hw * 0.35 + sd * 0.9, 0.4, hd * 0.35); });
+      B(woodM, 1.8, 0.35, 2.1, -hw * 0.45, 0.35, -hd + 1.4); B(bedM, 1.7, 0.25, 2.0, -hw * 0.45, 0.62, -hd + 1.4); B(woodM, 1.8, 0.9, 0.1, -hw * 0.45, 0.75, -hd + 0.35);
+      B(woodM, 0.5, 2.0, 1.2, hw * 0.55, 1.1, -hd + 0.6);
+      B(innerWall, H.w - 0.3, 0.12, H.d - 0.3, 0, WH - 0.05, 0);
+      [[-hw * 0.35, hd * 0.3], [hw * 0.35, hd * 0.3], [-hw * 0.4, -hd * 0.6]].forEach(function (o) { B(lightM, 0.8, 0.04, 0.8, o[0], WH - 0.13, o[1]); });
+      // upper part by style
+      if (H.style === 0) {
+        // Indian modern: second floor, flat roof with parapet, front balcony with glass rail, boundary wall and gate
+        B(wallM, H.w, WH, H.d, 0, WH + WH / 2 + 0.1, 0);
+        [-1, 1].forEach(function (sd) { B(shopGlassM, 2.2, 1.5, 0.08, sd * hw * 0.55, WH + 1.9, hd + 0.05); });
+        B(trimM, H.w + 0.5, 0.25, H.d + 0.5, 0, WH + 0.1, 0); B(trimM, H.w + 0.3, 0.8, H.d + 0.3, 0, 2 * WH + 0.5, 0);
+        B(trimM, H.w * 0.7, 0.18, 1.6, 0, WH + 0.1, hd + 0.8); B(shopGlassM, H.w * 0.7, 1.0, 0.06, 0, WH + 0.7, hd + 1.6);
+        B(acM, 1.4, 1.0, 1.0, hw * 0.5, 2 * WH + 1.4, -hd * 0.4); B(kitchenM, 1.2, 1.0, 1.2, -hw * 0.5, 2 * WH + 1.4, -hd * 0.5);   // water tank and AC
+        [[0, -1], [-1, 0], [1, 0]].forEach(function (o) { B(paintA[(hi + 2) % 5], o[0] ? 0.25 : H.w + 6, 1.5, o[0] ? H.d + 6 : 0.25, o[0] * (hw + 3), 0.75, o[1] * (hd + 3)); });
+        B(paintA[(hi + 2) % 5], hw + 3 - 2.5, 1.5, 0.25, -(hw + 3 + 2.5) / 2, 0.75, hd + 3); B(paintA[(hi + 2) % 5], hw + 3 - 2.5, 1.5, 0.25, (hw + 3 + 2.5) / 2, 0.75, hd + 3);
+        B(darkM, 4.8, 1.4, 0.1, 0, 0.8, hd + 3.1);                                                            // gate
+      } else if (H.style === 1) {
+        // European cottage: steep gable roof with clay tiles, chimney, wooden fence, small porch roof
+        const q = L(0, 0);
+        const roof = BABYLON.MeshBuilder.CreateCylinder("hroof", { diameter: H.w + 1.4, height: H.d + 1.2, tessellation: 3 }, scene);
+        roof.rotation.x = Math.PI / 2; roof.rotation.z = Math.PI / 2; roof.rotation.y = dir % 2 ? 0 : Math.PI / 2;
+        roof.scaling.set(1, 1, 0.75); roof.position.set(q[0], y0 + WH + (H.w + 1.4) * 0.19, q[1]);
+        put(tiles, roof);
+        B(brickH, 1.0, 3.0, 1.0, hw * 0.5, WH + 2.6, -hd * 0.3);
+        B(tiles, 3.2, 0.12, 1.6, 0, 2.7, hd + 0.8); [-1, 1].forEach(function (sd) { B(woodM, 0.14, 2.6, 0.14, sd * 1.4, 1.3, hd + 1.5); });
+        for (let k = -hw - 3; k <= hw + 3; k += 0.6) { if (Math.abs(k) < 1.3) continue; B(woodM, 0.12, 1.0, 0.06, k, 0.5, hd + 3.5); }
+        B(woodM, H.w + 6, 0.1, 0.06, 0, 0.8, hd + 3.5);
+      } else {
+        // American suburban: hip roof with shingles, attached garage with roll-up door, porch with columns, lawn
+        const q = L(0, 0);
+        const roof = BABYLON.MeshBuilder.CreateCylinder("hhip", { diameterTop: 0.0, diameterBottom: 1, height: 1, tessellation: 4 }, scene);
+        roof.rotation.y = Math.PI / 4; roof.scaling.set((dir % 2 ? H.d : H.w) * 1.5, 2.6, (dir % 2 ? H.w : H.d) * 1.5); roof.position.set(q[0], y0 + WH + 1.3, q[1]);
+        put(shingle, roof);
+        B(siding, 6, WH - 0.2, H.d * 0.8, hw + 3, (WH - 0.2) / 2, hd * 0.1); B(garageDoorM, 4.6, 2.5, 0.08, hw + 3, 1.25, hd * 0.1 + H.d * 0.4 + 0.05);
+        B(shingle, 6.6, 0.3, H.d * 0.85, hw + 3, WH, hd * 0.1);
+        B(trimM, H.w * 0.6, 0.18, 2.2, 0, 2.9, hd + 1.1); [-1, 1].forEach(function (sd) { B(trimM, 0.25, 2.8, 0.25, sd * H.w * 0.28, 1.4, hd + 2.0); });
+        const lq = L(0, hd + 5); const lawn = drapeRect("hlawn", lq[0], lq[1], dir % 2 ? 6 : H.w + 8, dir % 2 ? H.w + 8 : 6, function (x, z) { return W.terrainH(x, z) + 0.14; }, 4); lawn.material = lawnH;
+      }
+    });
+  })();
+
   // Wolf Nagar: panel apartment blocks with balconies, entrances, roof units; garages and kiosks
   (function () {
     const panelCache = {};
@@ -1302,8 +1389,11 @@
     const roofS = pbr("stRoof", new BABYLON.Color3(0.25, 0.27, 0.3), 0.5, 0.5);
     const sb = BABYLON.MeshBuilder.CreateBox("stationB", { width: S.w, height: S.h, depth: S.d }, scene); sb.position.set(S.x, y + S.h / 2, S.z); sb.material = brick;
     const cor = BABYLON.MeshBuilder.CreateBox("stCornice", { width: S.w + 1.4, height: 1.0, depth: S.d + 1.4 }, scene); cor.position.set(S.x, y + S.h + 0.3, S.z); cor.material = trim;
-    const roofP = BABYLON.MeshBuilder.CreateCylinder("stRoofP", { diameter: S.d + 2, height: S.w + 1.4, tessellation: 3 }, scene);
-    roofP.rotation.z = Math.PI / 2; roofP.scaling.set(1, 1, 0.45); roofP.position.set(S.x, y + S.h + 3.0, S.z); roofP.material = roofS;
+    [-1, 1].forEach(function (sd) {   // pitched roof: two sloping slabs
+      const half2 = (S.d + 2) / 2, th = 0.42, len = half2 / Math.cos(th);
+      const r = BABYLON.MeshBuilder.CreateBox("stRoofP", { width: S.w + 1.4, height: 0.35, depth: len }, scene);
+      r.rotation.x = sd * th; r.position.set(S.x, y + S.h + 0.8 + Math.tan(th) * half2 / 2, S.z + sd * half2 / 2); r.material = roofS;
+    });
     const plinth = BABYLON.MeshBuilder.CreateBox("stPlinth", { width: S.w + 0.8, height: 1.2, depth: S.d + 0.8 }, scene); plinth.position.set(S.x, y + 0.6, S.z); plinth.material = trim;
     // entrance portico on the town side (south)
     const por = [];
@@ -1783,20 +1873,56 @@
   usePh(leafMat, "aerial_grass_rock", 3, 3); leafMat.albedoColor = new BABYLON.Color3(0.75, 1.0, 0.6);
   const pineMat = pbr("pine", new BABYLON.Color3(1, 1, 1), 0.9);
   usePh(pineMat, "aerial_grass_rock", 3, 3); pineMat.albedoColor = new BABYLON.Color3(0.45, 0.7, 0.45);
-  function treeTemplate(type) {
-    const trunk = BABYLON.MeshBuilder.CreateCylinder("trunk", { height: 4, diameterTop: 0.25, diameterBottom: 0.45, tessellation: 6 }, scene);
-    trunk.position.y = 2; trunk.material = barkMat;
-    const parts = [trunk];
-    if (type === 0) {
-      for (let k = 0; k < 3; k++) {
-        const c = BABYLON.MeshBuilder.CreateCylinder("cone", { height: 4.5 - k, diameterTop: 0, diameterBottom: 4.2 - k * 1.1, tessellation: 8 }, scene);
-        c.position.y = 3.2 + k * 2.1; c.material = pineMat; parts.push(c);
+  // realistic trees: tapered trunk with branches and many alpha-tested leaf cards (crossed planes)
+  function leafTexture(name, pine) {
+    const t = new BABYLON.DynamicTexture(name, { width: 256, height: 256 }, scene, true);
+    const c = t.getContext(); c.clearRect(0, 0, 256, 256);
+    if (pine) {
+      for (let k = 0; k < 26; k++) {           // drooping needle sprays
+        const y = 20 + k * 8.5, wdt = 12 + k * 4.2;
+        for (let n = 0; n < 40; n++) { const x = 128 + (Math.random() - 0.5) * wdt * 2; c.strokeStyle = "rgba(" + (30 + Math.random() * 25 | 0) + "," + (70 + Math.random() * 40 | 0) + "," + (35 + Math.random() * 20 | 0) + ",1)"; c.lineWidth = 2; c.beginPath(); c.moveTo(128, y); c.lineTo(x, y + 10 + Math.random() * 8); c.stroke(); }
       }
     } else {
-      const s1 = BABYLON.MeshBuilder.CreateIcoSphere("crown", { radius: 2.6, subdivisions: 2 }, scene);
-      s1.position.y = 5.2; s1.scaling.y = 0.85; s1.material = leafMat; parts.push(s1);
-      const s2 = BABYLON.MeshBuilder.CreateIcoSphere("crown2", { radius: 1.8, subdivisions: 1 }, scene);
-      s2.position.set(1.2, 4.4, 0.6); s2.material = leafMat; parts.push(s2);
+      for (let n = 0; n < 420; n++) {
+        const r = Math.sqrt(Math.random()) * 118, a = Math.random() * 6.283, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
+        const g = 85 + Math.random() * 70 | 0;
+        c.fillStyle = "rgba(" + (35 + Math.random() * 40 | 0) + "," + g + "," + (25 + Math.random() * 30 | 0) + ",1)";
+        c.beginPath(); c.ellipse(x, y, 4 + Math.random() * 4, 2 + Math.random() * 2, Math.random() * 3, 0, 6.283); c.fill();
+      }
+    }
+    t.update(); t.hasAlpha = true;
+    return t;
+  }
+  const leafCard = new BABYLON.PBRMaterial("leafCard", scene);
+  leafCard.albedoTexture = leafTexture("leafTex", false); leafCard.useAlphaFromAlbedoTexture = true;
+  leafCard.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHATEST; leafCard.alphaCutOff = 0.45;
+  leafCard.backFaceCulling = false; leafCard.metallic = 0; leafCard.roughness = 0.85; leafCard.twoSidedLighting = true;
+  const pineCard = leafCard.clone("pineCard"); pineCard.albedoTexture = leafTexture("pineTex", true);
+  function treeTemplate(type) {
+    const parts = [];
+    const trunk = BABYLON.MeshBuilder.CreateCylinder("trunk", { height: type === 0 ? 9 : 5.2, diameterTop: 0.14, diameterBottom: 0.5, tessellation: 7 }, scene);
+    trunk.position.y = type === 0 ? 4.5 : 2.6; trunk.material = barkMat; parts.push(trunk);
+    const rnd2 = function (i) { const v = Math.sin(i * 12.9898 + type * 78.233) * 43758.5453; return v - Math.floor(v); };
+    if (type === 0) {
+      // pine: layers of crossed needle cards getting smaller towards the top
+      for (let k = 0; k < 7; k++) {
+        const sz = 5.2 - k * 0.62, y = 2.4 + k * 1.05;
+        for (let j = 0; j < 3; j++) {
+          const q = BABYLON.MeshBuilder.CreatePlane("pc", { width: sz, height: sz * 0.85, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+          q.position.y = y + sz * 0.3; q.rotation.y = j * Math.PI / 3 + k * 0.4; q.material = pineCard; parts.push(q);
+        }
+      }
+    } else {
+      // broadleaf: a few branches and a round crown of leaf cards
+      for (let b = 0; b < 4; b++) {
+        const br = BABYLON.MeshBuilder.CreateCylinder("br", { height: 2.4, diameterTop: 0.06, diameterBottom: 0.16, tessellation: 5 }, scene);
+        br.position.set(Math.cos(b * 1.6) * 0.5, 4.2 + b * 0.25, Math.sin(b * 1.6) * 0.5); br.rotation.set(Math.sin(b * 1.6) * 0.9, 0, -Math.cos(b * 1.6) * 0.9); br.material = barkMat; parts.push(br);
+      }
+      for (let k = 0; k < 16; k++) {
+        const a = rnd2(k) * 6.283, r = 0.6 + rnd2(k + 40) * 1.6, y = 4.3 + rnd2(k + 80) * 2.6;
+        const q = BABYLON.MeshBuilder.CreatePlane("lc", { size: 2.6 + rnd2(k + 9) * 1.2, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+        q.position.set(Math.cos(a) * r, y, Math.sin(a) * r); q.rotation.set(rnd2(k + 3) * 1.2 - 0.6, a, rnd2(k + 5) * 1.2 - 0.6); q.material = leafCard; parts.push(q);
+      }
     }
     const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
     m.isVisible = false;
@@ -2580,6 +2706,7 @@
     let spawned = 0;
     list.forEach(function (o) {
       const p = o.p;
+      if (p.proc) return;                     // houses are built with code
       if (!p.inst && o.d < LOAD_DIST) {
         const c = getContainer(p.model);
         if (c.state === "ready" && spawned < 25) { spawnPlacement(p); spawned++; }
