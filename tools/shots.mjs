@@ -15,6 +15,12 @@ await page.screenshot({ path: "out/00_lobby.jpg", type: "jpeg", quality: 85 });
 await page.evaluate(() => { try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
 for (const s of shots) {
   try {
+    if (s.url) {
+      await page.goto("http://localhost:8080/index.html" + s.url, { timeout: 180000 });
+      await page.waitForFunction(() => window.WC_DEBUG, null, { timeout: 900000 });
+      await page.waitForTimeout(10000);
+      await page.evaluate(() => { try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
+    }
     await page.evaluate((s) => { window.WC_DEBUG.respawn({ x: s.car[0], z: s.car[1], heading: s.car[2] || 0 }); window.WC_CAM = s.cam || null; window.WC_DEBUG.stream(); if (s.foot) window.WC_DEBUG.exitCar(); }, s);
     if (s.js) await page.evaluate(s.js);
     await page.waitForTimeout(s.wait || 20000);

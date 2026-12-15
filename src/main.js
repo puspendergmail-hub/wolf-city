@@ -43,7 +43,7 @@
   const canvas = document.getElementById("game");
   const engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: false });
   // reverse depth: far more depth precision, removes the flickering (z-fighting) of far roads and buildings
-  try { if (engine.webGLVersion >= 2) engine.useReverseDepthBuffer = true; } catch (e) { /* old phones */ }
+  try { if (engine.webGLVersion >= 2 && params.get("rd") !== "0") engine.useReverseDepthBuffer = true; } catch (e) { /* old phones */ }
   const scene = new BABYLON.Scene(engine);
   scene.clearColor = new BABYLON.Color4(0.65, 0.76, 0.9, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
@@ -312,7 +312,7 @@
     waterParts.push(m);
   });
   waterParts.forEach(function (m) { m.material = waterMat; m.isPickable = false; });
-  let waterFancy = null;
+  var waterFancy = null;
   function setWater(fancy) {
     if (fancy && BABYLON.WaterMaterial && !waterFancy) {
       try {

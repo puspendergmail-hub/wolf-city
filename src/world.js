@@ -198,7 +198,7 @@
     h = h * (1 - fv) + W.VILLA.h * fv;
     const fm = 1 - sstep(0, 80, rectDist(x, z, W.MILITARY));
     h = h * (1 - fm) + W.MILITARY.h * fm;
-    const fA = 1 - sstep(0, 90, rectDist(x, z, W.ARMY));
+    const fA = 1 - sstep(0, z > W.ARMY.z1 ? 260 : 90, rectDist(x, z, W.ARMY));
     h = h * (1 - fA) + W.ARMY.h * fA;
     // flat pads: towns, stunt park, marina
     for (let i = 0; i < PADS.length; i++) {
