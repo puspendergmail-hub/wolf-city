@@ -3852,6 +3852,7 @@
     { id: "gt", name: "Wolf GT Sedan", file: "cars/gtsedan.glb", len: 4.56, price: 15000, cur: "gold", speed: 1.2, accel: 1.25, grip: 1.12, paint: null, desc: "Sporty sedan" },
     { id: "scorp", name: "Wolf Scorp-N", file: "cars/scorpn.glb", len: 4.66, price: 20000, cur: "gold", speed: 1.15, accel: 1.2, grip: 1.1, paint: null, desc: "Badi taqatwar SUV" },
     { id: "royal", name: "Wolf Royal Van", file: "cars/royalvan.glb", len: 4.94, price: 100, cur: "dia", speed: 1.1, accel: 1.1, grip: 1.08, paint: null, desc: "Luxury VIP van" },
+    { id: "f1classic", name: "Wolf F1 Classic", file: "cars/mclarenf1.glb", len: 4.29, price: 40000, cur: "gold", speed: 1.35, accel: 1.35, grip: 1.2, paint: null, desc: "90s ki legend supercar" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
