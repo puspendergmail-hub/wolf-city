@@ -1,0 +1,44 @@
+name: android-apk
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["src/**", "index.html", "models/**", "assets/**"]
+permissions:
+  contents: write
+concurrency: { group: apk, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Build the web bundle (Babylon.js included so the app works offline)
+        run: |
+          mkdir -p app/www/lib
+          cp -r index.html src models assets icons manifest.json sw.js app/www/
+          cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 babylonjs@7 babylonjs-loaders@7 babylonjs-materials@7
+          cp node_modules/babylonjs/babylon.js www/lib/
+          cp node_modules/babylonjs-loaders/babylonjs.loaders.min.js www/lib/
+          cp node_modules/babylonjs-materials/babylonjs.materials.min.js www/lib/
+          sed -i 's#https://cdn.babylonjs.com/babylon.js#lib/babylon.js#; s#https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js#lib/babylonjs.loaders.min.js#; s#https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js#lib/babylonjs.materials.min.js#' www/index.html
+          npx cap init "Wolf City" com.wolfstudio.wolfcity --web-dir www
+          npx cap add android
+          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do cp ../icons/icon-192.png android/app/src/main/res/mipmap-$d/ic_launcher.png; cp ../icons/icon-192.png android/app/src/main/res/mipmap-$d/ic_launcher_round.png; done
+          npx cap sync android
+      - name: Build APK
+        run: cd app/android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Publish the APK as a GitHub release
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk WolfCity.apk
+          gh release delete latest-apk -y --cleanup-tag || true
+          gh release create latest-apk WolfCity.apk --title "Wolf City APK (test build)" --notes "Automatic test build from ${GITHUB_SHA}. Install on Android to test. Not for Play Store (debug signed)." --latest

@@ -1,0 +1,24 @@
+// Takes screenshots of the game on a GitHub runner (software WebGL) so the look can be checked.
+import { chromium } from "playwright";
+import fs from "fs";
+const shots = JSON.parse(fs.readFileSync("tools/shots.json", "utf8"));
+fs.mkdirSync("out", { recursive: true });
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const log = [];
+page.on("console", (m) => log.push(m.type() + ": " + m.text()));
+page.on("pageerror", (e) => log.push("PAGEERROR: " + e.message));
+await page.goto("http://localhost:8080/index.html", { timeout: 180000 });
+await page.waitForFunction(() => window.WC_DEBUG, null, { timeout: 900000 });
+await page.waitForTimeout(10000);
+await page.screenshot({ path: "out/00_lobby.jpg", type: "jpeg", quality: 85 });
+await page.evaluate(() => { try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
+for (const s of shots) {
+  try {
+    await page.evaluate((s) => { window.WC_DEBUG.respawn({ x: s.car[0], z: s.car[1], heading: s.car[2] || 0 }); window.WC_CAM = s.cam || null; window.WC_DEBUG.stream(); if (s.foot) window.WC_DEBUG.exitCar(); }, s);
+    await page.waitForTimeout(s.wait || 20000);
+    await page.screenshot({ path: "out/" + s.name + ".jpg", type: "jpeg", quality: 85 });
+  } catch (e) { log.push("SHOT FAILED " + s.name + ": " + e.message); }
+}
+fs.writeFileSync("out/console.txt", log.join("\n"));
+await browser.close();
