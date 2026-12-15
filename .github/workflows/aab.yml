@@ -47,7 +47,7 @@ jobs:
           mkdir -p models_pack/src/main/assets/public
           mv app/src/main/assets/public/models models_pack/src/main/assets/public/models
           printf "apply plugin: 'com.android.asset-pack'\nassetPack {\n    packName = \"models_pack\"\n    dynamicDelivery {\n        deliveryType = \"install-time\"\n    }\n}\n" > models_pack/build.gradle
-          echo "include ':models_pack'" >> settings.gradle
+          printf "\ninclude ':models_pack'\n" >> settings.gradle
           sed -i '0,/^android {/s//android {\n    assetPacks = [":models_pack"]/' app/build.gradle
           grep -n "assetPacks\|versionCode\|versionName" app/build.gradle
           du -sh app/src/main/assets models_pack/src/main/assets
