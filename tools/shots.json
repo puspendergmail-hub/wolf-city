@@ -1,6 +1,8 @@
 [
- {"name":"s3_plaza","car":[0,-150,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='siano'; if(D.save.cars.indexOf('siano')<0) D.save.cars.push('siano'); D.applyCar();})()","cam":[-14,7,-168,4,6,-40],"wait":25000},
- {"name":"s4_army","car":[1386,720,0],"cam":[1300,140,640,1700,0,980],"wait":18000},
- {"name":"s7_village","car":[-1050,330,0],"cam":[-950,40,250,-1090,15,350],"wait":20000},
- {"name":"s8_circuit","car":[-1829.7,-620.2,1.57],"cam":[-1450,260,-150,-1650,20,-380],"wait":20000}
+ {"name":"a1_traffic","car":[0,-150,0],"cam":[-30,14,-200,10,2,-120],"wait":25000},
+ {"name":"a2_airport","car":[1700,-600,0],"cam":[1560,40,-300,1700,5,150],"wait":25000},
+ {"name":"a3_army","car":[1386,640,0],"cam":[1050,45,690,1200,4,860],"wait":25000},
+ {"name":"a4_helis","car":[1386,640,0],"cam":[1880,30,720,1950,4,790],"wait":20000},
+ {"name":"a5_police","car":[158.5,380,3.1416],"js":"window.WC_DEBUG.addWanted(3)","wait":20000},
+ {"name":"a6_drive","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='vulkan'; if(D.save.cars.indexOf('vulkan')<0) D.save.cars.push('vulkan'); D.applyCar();})()","wait":20000}
 ]

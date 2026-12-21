@@ -779,17 +779,6 @@
     const radar = new BABYLON.TransformNode("armyRadar", scene); radar.position.set(A.radar[0], y + 11, A.radar[1]);
     const dish = BABYLON.MeshBuilder.CreateSphere("dish", { diameter: 9, slice: 0.4, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
     dish.rotation.x = -Math.PI / 2.6; dish.parent = radar; dish.material = white;
-    // watch towers
-    const wt = [], wr = [];
-    A.towers.forEach(function (t) {
-      [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(function (o) { B(0.35, 9, 0.35, t[0] + o[0], y + 4.5, t[1] + o[1], wt); });
-      B(5, 0.4, 5, t[0], y + 9, t[1], wt);
-      B(5, 1.1, 0.15, t[0], y + 9.7, t[1] - 2.45, wt); B(5, 1.1, 0.15, t[0], y + 9.7, t[1] + 2.45, wt);
-      B(0.15, 1.1, 5, t[0] - 2.45, y + 9.7, t[1], wt); B(0.15, 1.1, 5, t[0] + 2.45, y + 9.7, t[1], wt);
-      [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]].forEach(function (o) { B(0.2, 2.4, 0.2, t[0] + o[0], y + 10.6, t[1] + o[1], wt); });
-      B(6, 0.35, 6, t[0], y + 12, t[1], wr);
-    });
-    merge(wt, armyGreen, "armyWatch"); merge(wr, dark, "armyWatchRoof");
     // perimeter fence: posts, chain-link mesh and barbed wire on top
     const posts = [], wires = [];
     const linkTex = new BABYLON.DynamicTexture("chainTex", { width: 128, height: 128 }, scene, true);
@@ -2380,7 +2369,8 @@
       }
       fit();
       // merged models: front direction checked by hand (1 = front at +z, -1 = front at -z)
-      const FRONT = { "cars/baleno.glb": -1, "cars/ciaz.glb": -1, "cars/fortuner.glb": -1, "cars/safari.glb": -1 };
+      const FRONT = { "cars/baleno.glb": -1, "cars/ciaz.glb": -1, "cars/fortuner.glb": -1, "cars/safari.glb": -1, "veh/taxi.glb": -1, "veh/cyber_car.glb": -1, "veh/firetruck.glb": -1 };
+      ["policecar", "g63b", "ambulance1", "bus", "bus_nagoya", "racecar12", "vulcan"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = 1; });
       ["thar", "supralb", "f1gt", "f1gtr", "g63", "s450", "sclass", "roma", "p1", "tuatara", "mgt3", "sian", "tourbillon", "bolide", "m4", "m3gtr", "p911", "fenomeno"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = 1; });
       const front = FRONT[file] !== undefined ? null : res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
       if (FRONT[file] === -1) { holder.rotation.y += Math.PI; fit(); }
@@ -2511,17 +2501,23 @@
     if (st.air) {
       st.vy -= 9.81 * 1.5 * dt;
       st.y += st.vy * dt;
+      // in the air the nose follows the flight path, like a real car
+      const hs = Math.max(4, Math.hypot(st.vx, st.vz));
+      st.pitch += (-Math.atan2(st.vy, hs) * 0.7 - st.pitch) * Math.min(1, dt * 1.5);
+      st.roll *= Math.exp(-dt * 1.2);
       if (st.y <= g) {
         if (st.vy < -10) hit(Math.abs(st.vy) * 0.6, new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(st.x, st.y + 0.2, st.z));
         st.y = g; st.vy = 0; st.air = false;
       }
     } else {
       const prevY = st.y;
-      // leave the ground over crests when going fast
-      if (g < prevY - 0.05 && st.vy > -0.5 && Math.hypot(st.vx, st.vz) > 12) {
-        st.air = true;
+      // real jumps: when the ground falls away faster than gravity can pull the car down, it flies
+      // (over bumps, crests, ramps and kerbs), keeping the upward speed it had on the slope
+      const vyPred = st.vy - 9.81 * 1.5 * dt, yPred = prevY + vyPred * dt;
+      if (yPred > g + 0.06 && Math.hypot(st.vx, st.vz) > 7) {
+        st.air = true; st.vy = vyPred; st.y = yPred;
       } else {
-        st.vy = Math.max(-2, Math.min(15, (g - prevY) / Math.max(dt, 0.001)));
+        st.vy = Math.max(-25, Math.min(25, (g - prevY) / Math.max(dt, 0.001)));
         st.y = g;
       }
       const tp = Math.atan2(hb - hf, 2.8), tr = Math.atan2(hl - hr, 1.6);
@@ -3452,7 +3448,8 @@
     }
     // movement relative to the camera
     const yaw = footYaw + camYaw;
-    const mx = stick.x, mz = stick.y;
+    const downNow = pl.down > 0;
+    const mx = downNow ? 0 : stick.x, mz = downNow ? 0 : stick.y;
     const amt = Math.min(1, Math.hypot(mx, mz));
     const run = amt > 0.85;
     const speed = amt < 0.1 ? 0 : (run ? 6.5 : 2.8) * amt;
@@ -3463,7 +3460,27 @@
       if (!firing) pl.heading = turnTo(pl.heading, a, dt * 10);
     }
     if (firing && weapon) pl.heading = turnTo(pl.heading, yaw, dt * 20);
-    pl.x += vx * dt; pl.z += vz * dt;
+    // body has weight: speeds up and slows down smoothly (GTA style), knock-backs push the body
+    pl.mvx = (pl.mvx || 0) + (vx - (pl.mvx || 0)) * Math.min(1, dt * (speed > 0 ? 7 : 10));
+    pl.mvz = (pl.mvz || 0) + (vz - (pl.mvz || 0)) * Math.min(1, dt * (speed > 0 ? 7 : 10));
+    pl.kx = (pl.kx || 0) * Math.exp(-dt * (pl.air ? 0.3 : 3)); pl.kz = (pl.kz || 0) * Math.exp(-dt * (pl.air ? 0.3 : 3));
+    vx = pl.mvx; vz = pl.mvz;
+    pl.x += (vx + pl.kx) * dt; pl.z += (vz + pl.kz) * dt;
+    // hit by a moving car: thrown back and falls (ragdoll style)
+    if (!downNow) {
+      const hitBy = function (c) {
+        if (!c || Math.abs(c.v || 0) < 4) return false;
+        const fx = Math.sin(c.h), fz = Math.cos(c.h), dx = pl.x - c.x, dz = pl.z - c.z;
+        const al = dx * fx + dz * fz, sd = Math.abs(dx * fz - dz * fx);
+        if (al < 0 || al > 3.2 || sd > 1.3) return false;
+        const v = Math.abs(c.v);
+        pl.kx = fx * v * 0.8; pl.kz = fz * v * 0.8; pl.vy = 2 + v * 0.12; pl.air = true;
+        pl.down = 2.2; pl.fallDir = -1; camShake = Math.max(camShake, 0.5); crashSound(0.4);
+        return true;
+      };
+      for (let i = 0; i < traffic.length && !pl.down; i++) hitBy(traffic[i]);
+      for (let i = 0; i < cops.length && !pl.down; i++) hitBy(cops[i]);
+    }
     // collisions (circle 0.35 m)
     W.nearColliders(pl.x, pl.z, near2);
     for (let k = 0; k < near2.length; k++) {
@@ -3492,11 +3509,26 @@
     }
     // gravity / ground
     const g = W.groundH(pl.x, pl.z);
-    if (pl.air) { pl.vy -= 14 * dt; pl.y += pl.vy * dt; if (pl.y <= g) { pl.y = g; pl.air = false; pl.vy = 0; } }
+    if (pl.air) {
+      pl.vy -= 14 * dt; pl.y += pl.vy * dt;
+      if (pl.y <= g) {
+        // a hard landing knocks the hero down; he rolls and gets up
+        if (pl.vy < -11 && !(pl.down > 0)) { pl.down = 1.6; pl.fallDir = 1; camShake = Math.max(camShake, 0.4); }
+        pl.y = g; pl.air = false; pl.vy = 0;
+      }
+    }
     else { if (g < pl.y - 0.5) { pl.air = true; } else pl.y = g; }
     if (g < W.WATER - 0.9) { toast("Paani gehra hai!"); pl.x -= vx * dt * 3; pl.z -= vz * dt * 3; }
     person.position.set(pl.x, pl.y, pl.z);
     person.rotation.y = pl.heading;
+    // falling over and getting up
+    let tilt = 0;
+    if (pl.down > 0) {
+      pl.down -= dt;
+      const t = pl.down;                                   // counts down: fall fast, lie, then stand up
+      tilt = (pl.fallDir || 1) * (Math.PI / 2) * (t > 0.6 ? Math.min(1, (2.4 - t) * 4) : Math.max(0, t / 0.6));
+    } else if (pl.air) tilt = Math.max(-0.35, Math.min(0.35, -pl.vy * 0.03));
+    person.rotation.x += (tilt - person.rotation.x) * Math.min(1, dt * 12);
     // walk animation
     pl.speed = speed;
     pl.phase += dt * (speed > 0 ? 2.2 + speed * 1.3 : 0);
@@ -4308,6 +4340,15 @@
     { id: "ciazo", name: "Wolf Ciazo", file: "cars/ciaz.glb", len: 4.49, price: 8500, cur: "gold", speed: 1.05, accel: 1.08, grip: 1.06, paint: null, desc: "Comfort sedan" },
     { id: "fortun", name: "Wolf Fortun", file: "cars/fortuner.glb", len: 4.8, price: 24000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "Taqatwar full-size SUV" },
     { id: "supralbw", name: "Wolf R-Sport LB", file: "cars/supralb.glb", len: 4.6, price: 150, cur: "dia", speed: 1.45, accel: 1.55, grip: 1.3, paint: null, desc: "Liberty-walk widebody" },
+    { id: "vulkan", name: "Wolf Vulkan GT", file: "veh/vulcan.glb", len: 4.73, price: 220, cur: "dia", speed: 1.55, accel: 1.55, grip: 1.45, paint: null, desc: "Track-only V12 monster" },
+    { id: "formularc", name: "Wolf Formula RC", file: "veh/racecar12.glb", len: 5.0, price: 260, cur: "dia", speed: 1.6, accel: 1.7, grip: 1.6, paint: null, desc: "Open-wheel race car" },
+    { id: "cyberx", name: "Wolf Cyber X", file: "veh/cyber_car.glb", len: 4.8, price: 45000, cur: "gold", speed: 1.4, accel: 1.4, grip: 1.25, paint: null, desc: "Future muscle car" },
+    { id: "gblack", name: "Wolf G-Wagon Black", file: "veh/g63b.glb", len: 4.87, price: 60000, cur: "gold", speed: 1.22, accel: 1.28, grip: 1.15, paint: null, desc: "Black luxury 4x4" },
+    { id: "wcab", name: "Wolf City Cab", file: "veh/taxi.glb", len: 5.3, price: 6000, cur: "gold", speed: 1.0, accel: 1.0, grip: 1.05, paint: null, desc: "Yellow city taxi" },
+    { id: "wpatrol", name: "Wolf Patrol Car", file: "veh/policecar.glb", len: 5.3, price: 30000, cur: "gold", speed: 1.2, accel: 1.2, grip: 1.12, paint: null, desc: "Police interceptor" },
+    { id: "wambu", name: "Wolf Ambulance", file: "veh/ambulance1.glb", len: 6.7, price: 15000, cur: "gold", speed: 0.95, accel: 0.95, grip: 1.0, paint: null, desc: "Emergency van" },
+    { id: "wbus", name: "Wolf City Bus", file: "veh/bus_nagoya.glb", len: 10.9, price: 18000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Badi city bus" },
+    { id: "wfire", name: "Wolf Fire Truck", file: "veh/firetruck.glb", len: 10.0, price: 22000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Fire brigade truck" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
@@ -4678,6 +4719,126 @@
     t.m.position.set(t.x, y + 0.1, t.z); t.m.rotation.y = t.h;
   }
 
+  // ---------- Real vehicle, aircraft and army models (shared, many copies) ----------
+  // each file is loaded once; copies share geometry. Wheels (wheel_*) spin, rotors (rotor_*) turn.
+  const LIB = {
+    taxi: { f: "veh/taxi.glb", len: 5.3, flip: true }, police: { f: "veh/policecar.glb", len: 5.3 }, gblack: { f: "veh/g63b.glb", len: 4.87 },
+    ambulance: { f: "veh/ambulance1.glb", len: 6.7 }, fire: { f: "veh/firetruck.glb", len: 10, flip: true }, bus: { f: "veh/bus.glb", len: 11 },
+    busA: { f: "veh/bus_nagoya.glb", len: 10.9 }, busB: { f: "veh/bus_osaka.glb", len: 10.9 }, busC: { f: "veh/bus_fukuoka.glb", len: 10.9 },
+    cyber: { f: "veh/cyber_car.glb", len: 4.8, flip: true }, vulkan: { f: "veh/vulcan.glb", len: 4.73 },
+    jet787: { f: "air/b787.glb", len: 57, flip: true }, bizjet: { f: "air/airplane.glb", len: 21, flip: true }, crj: { f: "air/crj900.glb", len: 36 },
+    c17: { f: "air/c17.glb", len: 53 }, c18: { f: "air/c18.glb", len: 46.6 }, carrier: { f: "air/carrier69.glb", len: 333 },
+    apache: { f: "air/apache.glb", len: 17.7, flip: true }, blackhawk: { f: "air/blackhawk.glb", len: 19.8, flip: true }, chinook: { f: "air/chinook.glb", len: 30 },
+    osprey: { f: "air/osprey.glb", len: 19 }, dauphin: { f: "air/dauphin.glb", len: 13.7, flip: true }, griffon: { f: "air/griffon.glb", len: 17.1, flip: true }, huey: { f: "air/huey.glb", len: 17.4 },
+    abrams: { f: "army/abrams.glb", len: 9.8 }, t90: { f: "army/t90.glb", len: 9.6 }, leopard: { f: "army/leopard.glb", len: 10, flip: true }, patriot: { f: "army/patriot.glb", len: 11, flip: true },
+    watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
+  };
+  const libCont = {};
+  function libLoad(key) {
+    const L = LIB[key];
+    if (!libCont[key]) {
+      const i = L.f.lastIndexOf("/");
+      libCont[key] = BABYLON.SceneLoader.LoadAssetContainerAsync("models/" + L.f.slice(0, i + 1), L.f.slice(i + 1), scene).then(function (c) {
+        c.meshes.forEach(function (m) { m.isPickable = false; });
+        return c;
+      });
+    }
+    return libCont[key];
+  }
+  // make a copy: returns { node, wheels: [{n, r}], rotors: [{n, axis}] } ; node faces +z, base at y=0, real size
+  function libSpawn(key, parent) {
+    const L = LIB[key];
+    return libLoad(key).then(function (c) {
+      const inst = c.instantiateModelsToScene(function (n) { return n; }, false);
+      const root = inst.rootNodes[0];
+      const hold = new BABYLON.TransformNode("lib_" + key, scene);
+      const mid = new BABYLON.TransformNode("libf_" + key, scene);
+      mid.parent = hold; root.parent = mid;
+      if (L.flip) mid.rotation.y = Math.PI;
+      const bb = root.getHierarchyBoundingVectors(true);
+      const sz = bb.max.subtract(bb.min);
+      const k = L.len ? L.len / Math.max(0.001, sz.z) : (L.scale || 1);
+      hold.scaling.setAll(k);
+      root.position.y = -bb.min.y;
+      const out = { node: hold, wheels: [], rotors: [], k: k, dir: L.flip ? -1 : 1 };
+      root.getChildTransformNodes(false).forEach(function (n) {
+        if (/^wheel/.test(n.name)) { const b2 = n.getHierarchyBoundingVectors(true); out.wheels.push({ n: n, r: Math.max(0.15, (b2.max.y - b2.min.y) / 2) }); }
+        else if (/^rotor_/.test(n.name)) out.rotors.push({ n: n, axis: n.name.charAt(6) });
+      });
+      if (parent) hold.parent = parent;
+      return out;
+    });
+  }
+  // spin wheels (v = speed m/s) and rotors
+  function libAnim(o, v, dt, rotorSpeed) {
+    if (!o) return;
+    for (let i = 0; i < o.wheels.length; i++) o.wheels[i].n.rotation.x += o.dir * v * dt / o.wheels[i].r;
+    for (let i = 0; i < o.rotors.length; i++) { const r = o.rotors[i].n; if (o.rotors[i].axis === "y") r.rotation.y += rotorSpeed * dt; else r.rotation.x += rotorSpeed * 1.6 * dt; }
+  }
+  // traffic gets real models (the old box cars stay as a fallback until a model is ready)
+  const TRAFFIC_MODELS = ["taxi", "gblack", "busA", "taxi", "cyber", "ambulance", "busB", "gblack", "taxi", "busC", "vulkan", "bus", "fire", "taxi", "gblack", "cyber"];
+  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "busB", "cyber", "taxi", "gblack"];
+  setTimeout(function () {
+    traffic.forEach(function (t, i) {
+      const key = t.path ? HWY_MODELS[i % HWY_MODELS.length] : TRAFFIC_MODELS[i % TRAFFIC_MODELS.length];
+      libSpawn(key, t.m).then(function (o) { t.vis = o; t.m.isVisible = false; }).catch(function (e) { console.warn("traffic model", key, e); });
+    });
+  }, 1500);
+
+  // ---------- Airport and army base: parked planes, helicopters, tanks; aircraft flying over the map ----------
+  const flyers = [], parkedRot = [];
+  setTimeout(function () {
+    const place = function (key, x, z, h, y, rotor) {
+      return libSpawn(key).then(function (o) {
+        o.node.position.set(x, (y === undefined ? W.groundH(x, z) : y), z); o.node.rotation.y = h || 0;
+        if (rotor) parkedRot.push(o);
+        return o;
+      }).catch(function (e) { console.warn("prop", key, e); });
+    };
+    const R = W.runway, A = W.ARMY;
+    // airport
+    place("jet787", R.x - 150, R.z + 330, -Math.PI / 2);
+    place("jet787", R.x - 150, R.z + 230, -Math.PI / 2);
+    place("crj", R.x - 140, R.z - 120, -Math.PI / 2);
+    place("bizjet", R.x - 140, R.z - 200, -Math.PI / 2);
+    place("bizjet", R.x - 140, R.z - 260, -Math.PI / 2);
+    place("dauphin", 1520, R.z - 480, 0); place("griffon", 1560, R.z - 480, 0); place("huey", 1600, R.z - 480, 0);
+    W.hangars.forEach(function (h2) { place("hangar", h2.x, h2.z, Math.PI / 2); });
+    // army base
+    if (A) {
+      (A.tanksPark || []).forEach(function (t, i) { place(["abrams", "t90", "leopard"][i % 3], t[0], t[1], Math.PI, A.h); });
+      (A.patriot || []).forEach(function (t) { place("patriot", t[0], t[1], Math.PI, A.h); });
+      (A.jets || []).forEach(function (j, i) { place(i ? "c18" : "c17", j[0], j[1], j[2], A.h); });
+      (A.towers || []).forEach(function (t) { place("watchtower", t[0], t[1], 0, A.h); });
+      const hp = A.helipads || [];
+      ["apache", "blackhawk", "chinook"].forEach(function (k, i) { if (hp[i]) place(k, hp[i][0], hp[i][1], Math.PI, A.h + 0.2, true); });
+      place("osprey", (A.x0 + A.x1) / 2 + 280, A.z0 + 140, Math.PI, A.h);
+    }
+    // aircraft carrier out at sea
+    place("carrier", 300, -1760, Math.PI / 2, W.WATER - 9);
+    // flying: an airliner circling high, helicopters over the city and the army base
+    const fly = function (key, cx, cz, rad, y, speed, rotor) {
+      libSpawn(key).then(function (o) { flyers.push({ o: o, cx: cx, cz: cz, rad: rad, y: y, w: speed / rad, a: Math.random() * 6.28, rotor: rotor }); }).catch(function () {});
+    };
+    fly("jet787", 300, 0, 1500, 330, 75, 0);
+    fly("blackhawk", 0, 0, 520, 120, 28, 30);
+    fly("apache", (A ? (A.x0 + A.x1) / 2 : 1500), (A ? (A.z0 + A.z1) / 2 : 900), 380, 90, 24, 32);
+    fly("dauphin", 900, -300, 700, 140, 30, 30);
+  }, 3000);
+  function updateVehicleModels(dt) {
+    for (let i = 0; i < traffic.length; i++) { const t = traffic[i]; if (t.vis) libAnim(t.vis, t.v || 0, dt, 0); }
+    for (let i = 0; i < cops.length; i++) { const c = cops[i]; if (c.vis) libAnim(c.vis, c.v || 0, dt, 0); }
+    for (let i = 0; i < flyers.length; i++) {
+      const f = flyers[i]; f.a += f.w * dt;
+      const x = f.cx + Math.cos(f.a) * f.rad, z = f.cz + Math.sin(f.a) * f.rad;
+      f.o.node.position.set(x, f.y + Math.sin(f.a * 3) * 4, z);
+      f.o.node.rotation.y = Math.atan2(-Math.sin(f.a), Math.cos(f.a));   // heading along the circle
+      f.o.node.rotation.z = -0.18;                                          // banking into the turn
+      libAnim(f.o, 0, dt, f.rotor);
+    }
+    for (let i = 0; i < parkedRot.length; i++) libAnim(parkedRot[i], 0, dt, 1.5);   // idling rotors turn slowly
+  }
+
   // ---------- Police and wanted level ----------
   let wanted = 0, wantedCool = 0, bustedT = 0;
   const cops = [];
@@ -4704,7 +4865,9 @@
     const inst = copTpl.createInstance("cop" + cops.length);
     const r = BABYLON.MeshBuilder.CreateBox("sr", { width: 0.45, height: 0.15, depth: 0.3 }, scene); r.material = sirenR; r.parent = inst; r.position.set(-0.3, 1.62, -0.25);
     const b = BABYLON.MeshBuilder.CreateBox("sb", { width: 0.45, height: 0.15, depth: 0.3 }, scene); b.material = sirenB; b.parent = inst; b.position.set(0.3, 1.62, -0.25);
-    cops.push({ m: inst, x: x, z: z, h: Math.atan2(p.x - x, p.z - z), v: 0, hp: 100, stuck: 0, lights: [r, b] });
+    const cop = { m: inst, x: x, z: z, h: Math.atan2(p.x - x, p.z - z), v: 0, hp: 100, stuck: 0, lights: [r, b] };
+    cops.push(cop);
+    libSpawn("police", inst).then(function (o) { cop.vis = o; inst.isVisible = false; r.position.y = 1.68; b.position.y = 1.68; }).catch(function () {});
   }
   function addWanted(n, why) {
     if (inMenu || mission) return;
@@ -5106,6 +5269,7 @@
     updateParts(dt);
     updatePlayer(dt);
     updateRaceway();
+    updateVehicleModels(dt);
     updateArmy(dt);
     updateTracers(dt);
     updateTargets(dt);

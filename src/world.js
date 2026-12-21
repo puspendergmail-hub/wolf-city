@@ -45,13 +45,12 @@
   W.RING = 545;              // highway ring around the city
   W.CITY = { x0: -620, x1: 620, z0: -620, z1: 620 };
   W.PORT = { x0: 650, x1: 1300, z0: -1120, z1: -600 };
-  W.AIRPORT = { x0: 1450, x1: 2010, z0: -320, z1: 560 };
+  W.AIRPORT = { x0: 1450, x1: 2010, z0: -640, z1: 560 };
   W.HILLTOP = { x: 150, z: 1180, r: 150 };
   W.LAKE = { x: 760, z: 760, r: 120 };
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
-  W.MILITARY = { x0: 1020, x1: 1300, z0: 620, z1: 830, h: 0.5 };
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
-  W.ARMY = { x0: 1320, x1: 2060, z0: 680, z1: 1160, h: 6, gateX: 1386 };
+  W.ARMY = { x0: 1000, x1: 2060, z0: 680, z1: 1180, h: 6, gateX: 1386 };
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
   // ---------- City levels ----------
   // the north half of the city sits higher; roads climb between z = 20 and 150.
@@ -196,8 +195,6 @@
     // villa terrace and military base are flat
     const fv = 1 - sstep(0, 70, rectDist(x, z, W.VILLA));
     h = h * (1 - fv) + W.VILLA.h * fv;
-    const fm = 1 - sstep(0, 80, rectDist(x, z, W.MILITARY));
-    h = h * (1 - fm) + W.MILITARY.h * fm;
     const fA = 1 - sstep(0, z > W.ARMY.z1 ? 260 : 90, rectDist(x, z, W.ARMY));
     h = h * (1 - fA) + W.ARMY.h * fA;
     // flat pads: towns, stunt park, marina
@@ -814,20 +811,6 @@
   });
   for (let i = 0; i < 20; i++) W.trees.push({ x: 280 + rnd() * 320, z: 750 + rnd() * 25, s: 1 + rnd() * 0.4, type: 0 });
 
-  // ---------- Military base (fenced, gate on the south side) ----------
-  (function () {
-    const fp = W.footprint("military", 0);
-    const p = { model: "military", x: 1160, z: 720, rot: 0, y: W.MILITARY.h, hw: fp.hw, hd: fp.hd };
-    W.placements.push(p);
-    W.military = p;
-    const x0 = p.x - fp.hw, x1 = p.x + fp.hw, z0 = p.z - fp.hd, z1 = p.z + fp.hd, gate = 14;
-    W.addCollider({ x: p.x, z: z1, hw: fp.hw, hd: 0.6, kind: "building" });
-    W.addCollider({ x: x0, z: p.z, hw: 0.6, hd: fp.hd, kind: "building" });
-    W.addCollider({ x: x1, z: p.z, hw: 0.6, hd: fp.hd, kind: "building" });
-    const sw = (fp.hw * 2 - gate) / 2;
-    W.addCollider({ x: x0 + sw / 2, z: z0, hw: sw / 2, hd: 0.6, kind: "building" });
-    W.addCollider({ x: x1 - sw / 2, z: z0, hw: sw / 2, hd: 0.6, kind: "building" });
-  })();
 
   // ---------- Breakable props (cones, bins, barriers, benches) ----------
   W.props = [];
@@ -972,9 +955,9 @@
   W.station = { x: 75, z: W.RAIL_R, rot: 0, len: 90 };
 
   // ---------- Airport ----------
-  W.runway = { x: 1830, z: 120, w: 45, len: 800 };
+  W.runway = { x: 1840, z: -40, w: 64, len: 1140 };
   W.terminal = { x: 1610, z: 330, w: 140, d: 40, h: 18 };
-  W.apron = { x: 1660, z: 120, w: 360, d: 560 };
+  W.apron = { x: 1650, z: -40, w: 330, d: 1100 };
   W.addCollider({ x: W.terminal.x, z: W.terminal.z, hw: W.terminal.w / 2, hd: W.terminal.d / 2, kind: "building" });
   W.hangars = [{ x: 1610, z: -120, w: 60, d: 45, h: 16 }, { x: 1610, z: -40, w: 60, d: 45, h: 16 }];
   W.hangars.forEach(function (h) { W.addCollider({ x: h.x, z: h.z, hw: h.w / 2, hd: h.d / 2, kind: "building" }); });
@@ -1249,15 +1232,19 @@
   // ---------- Wolf Army Base layout ----------
   (function () {
     const A = W.ARMY, y = A.h;
-    A.runway = { x: 1730, z: 1100, w: 45, len: 560 };
-    A.taxi = { x: 1730, z: 1035, w: 22, len: 520 };
-    A.hangars = []; for (let i = 0; i < 5; i++) A.hangars.push({ x: 1510 + i * 105, z: 975, w: 52, d: 56 });
+    A.runway = { x: 1540, z: 1118, w: 64, len: 960 };
+    A.taxi = { x: 1560, z: 1048, w: 24, len: 880 };
+    A.hangars = []; for (let i = 0; i < 6; i++) A.hangars.push({ x: 1360 + i * 105, z: 985, w: 52, d: 56 });
     A.barracks = []; for (let i = 0; i < 6; i++) A.barracks.push({ x: 1470 + (i % 3) * 100, z: i < 3 ? 775 : 820, w: 74, d: 20, h: 7 });
-    A.tower = { x: 1420, z: 1050 };
+    A.tower = { x: 1090, z: 990 };
     A.helipads = [[1890, 780], [1955, 780], [2020, 780]];
     A.tanks = [[2010, 930], [2030, 960]];
     A.radar = [1990, 1000];
-    A.towers = [[1325, 685], [2055, 685], [1325, 1155], [2055, 1155], [1690, 685], [1690, 1155], [1325, 920], [2055, 920]];
+    A.towers = [[1006, 686], [2054, 686], [1006, 1174], [2054, 1174], [1530, 686], [1530, 1174], [1006, 930], [2054, 930], [1270, 1174], [1790, 1174]];
+    A.tanksPark = [[1080, 760], [1110, 760], [1140, 760], [1170, 760], [1080, 800], [1110, 800], [1140, 800]];
+    A.patriot = [[1240, 780], [1270, 800]];
+    A.jets = [[1190, 995, Math.PI / 2], [1250, 885, Math.PI / 2]];
+    A.tanksPark.forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2, hd: 5, kind: "building" }); });
     A.hangars.forEach(function (hg) { W.addCollider({ x: hg.x - hg.w / 2, z: hg.z, hw: 0.6, hd: hg.d / 2, kind: "building" }); W.addCollider({ x: hg.x + hg.w / 2, z: hg.z, hw: 0.6, hd: hg.d / 2, kind: "building" }); W.addCollider({ x: hg.x, z: hg.z - hg.d / 2, hw: hg.w / 2, hd: 0.6, kind: "building" }); });
     A.barracks.forEach(function (b) { W.addCollider({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2, kind: "building" }); });
     W.addCollider({ x: A.tower.x, z: A.tower.z, hw: 5, hd: 5, kind: "building" });
