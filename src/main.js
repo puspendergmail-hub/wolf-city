@@ -3882,6 +3882,10 @@
     if (big) return new BABYLON.Vector3(side * D.W * 0.28, D.H * 0.42, seat === "pass" ? D.L * 0.22 : D.L * 0.38);
     return new BABYLON.Vector3(side * D.W * 0.21, D.H * (tall ? 0.4 : 0.36), -D.L * 0.06);
   }
+  // vehicle frame: position, ground height and heading -> world point
+  function carFrame() { return { x: st.x, y: st.y, z: st.z, h: st.heading }; }
+  function rideFrame(t) { return { x: t.x, y: (t.m && t.m.position ? t.m.position.y : W.groundH(t.x, t.z)), z: t.z, h: t.h }; }
+  function toWorld(f, v) { const c = Math.cos(f.h), s2 = Math.sin(f.h); return new BABYLON.Vector3(f.x + v.x * c + v.z * s2, f.y + v.y, f.z - v.x * s2 + v.z * c); }
   function doorLocal(D, seat) { const s0 = seatLocal(D, seat); return new BABYLON.Vector3(Math.sign(s0.x) * (D.W / 2 + 0.75), 0, s0.z); }
   // turn one bone so that it points from itself towards its child along a world direction
   const _v1 = new BABYLON.Vector3(), _v2 = new BABYLON.Vector3();
@@ -3920,9 +3924,8 @@
     });
   }
   // put the hero on a seat of a vehicle node (wm = its world matrix, h = heading)
-  function placeOnSeat(wm, D, seat, h) {
-    const s0 = seatLocal(D, seat);
-    const p = BABYLON.Vector3.TransformCoordinates(s0, wm);
+  function placeOnSeat(f, D, seat, h) {
+    const p = toWorld(f, seatLocal(D, seat));
     person.position.set(p.x, p.y - (hero.hipH || 0.95), p.z);
     person.rotation.set(0, h, 0);
     if (hero.ready) sitPose(h, seat === "driver");
@@ -3959,8 +3962,8 @@
     const S = seq; S.t += dt;
     actBtn.style.display = "none"; actBtn2.style.display = "none";
     if (S.kind === "in") {
-      const wm = carBody.getWorldMatrix(), D = carDims;
-      const door = BABYLON.Vector3.TransformCoordinates(doorLocal(D, S.seat), wm);
+      const wm = carFrame(), D = carDims;
+      const door = toWorld(wm, doorLocal(D, S.seat));
       if (S.phase === "walk") {
         const dx = door.x - pl.x, dz = door.z - pl.z, d = Math.hypot(dx, dz);
         if (d > 0.25 && S.t < 6) {
@@ -3980,7 +3983,7 @@
       }
       if (S.phase === "sit") {
         const k = Math.min(1, S.t / 0.7);
-        const s0 = BABYLON.Vector3.TransformCoordinates(seatLocal(D, S.seat), wm);
+        const s0 = toWorld(wm, seatLocal(D, S.seat));
         person.position.set(door.x + (s0.x - door.x) * k, (pl.y + (s0.y - (hero.hipH || 0.95) - pl.y) * k), door.z + (s0.z - door.z) * k);
         person.rotation.set(0, st.heading, 0);
         if (hero.ready && k > 0.25) sitPose(st.heading, S.seat === "driver");
@@ -3993,11 +3996,11 @@
         return;
       }
     } else if (S.kind === "out") {
-      const wm = carBody.getWorldMatrix(), D = carDims;
-      const door = BABYLON.Vector3.TransformCoordinates(doorLocal(D, S.seat), wm);
+      const wm = carFrame(), D = carDims;
+      const door = toWorld(wm, doorLocal(D, S.seat));
       if (S.phase === "open") { placeOnSeat(wm, D, S.seat, st.heading); swingDoor(S.seat, Math.min(1, S.t / 0.4)); if (S.t > 0.45) { S.phase = "step"; S.t = 0; } return; }
       if (S.phase === "step") {
-        const k = Math.min(1, S.t / 0.6), s0 = BABYLON.Vector3.TransformCoordinates(seatLocal(D, S.seat), wm), gy = W.groundH(door.x, door.z);
+        const k = Math.min(1, S.t / 0.6), s0 = toWorld(wm, seatLocal(D, S.seat)), gy = W.groundH(door.x, door.z);
         person.position.set(s0.x + (door.x - s0.x) * k, s0.y - (hero.hipH || 0.95) + (gy - (s0.y - (hero.hipH || 0.95))) * k, s0.z + (door.z - s0.z) * k);
         if (k > 0.6) heroAnim("Idle", 1);
         if (S.t > 0.65) { S.phase = "close"; S.t = 0; pl.x = door.x; pl.z = door.z; pl.y = gy; exitCar(true); }
@@ -4005,15 +4008,15 @@
       }
       if (S.phase === "close") { swingDoor(S.seat, 1 - Math.min(1, S.t / 0.4)); if (S.t > 0.45) seq = null; return; }
     } else if (S.kind === "rideIn") {
-      const t = S.car, D = rideDims(t), wm = t.m.getWorldMatrix();
-      const door = BABYLON.Vector3.TransformCoordinates(doorLocal(D, "pass"), wm);
+      const t = S.car, D = rideDims(t);
+      const door = toWorld(rideFrame(t), doorLocal(D, "pass"));
       const dx = door.x - pl.x, dz = door.z - pl.z, d = Math.hypot(dx, dz);
       t.v = 0; t.hold = 1;
       if (d > 0.3 && S.t < 5) { const sp = Math.min(3.2, d * 3); pl.x += dx / d * sp * dt; pl.z += dz / d * sp * dt; pl.heading = turnTo(pl.heading, Math.atan2(dx, dz), dt * 10); pl.y = W.groundH(pl.x, pl.z, pl.y); person.position.set(pl.x, pl.y, pl.z); person.rotation.set(0, pl.heading, 0); heroAnim("Walk", 1); return; }
       seq = null; ride = t; t.hold = 1.2; setMode("ride"); pl.seat = "pass";
     } else if (S.kind === "outRide") {
       const t = ride; if (!t) { seq = null; setMode("foot"); return; }
-      const wm = t.m.getWorldMatrix(), door = BABYLON.Vector3.TransformCoordinates(doorLocal(rideDims(t), "pass"), wm);
+      const door = toWorld(rideFrame(t), doorLocal(rideDims(t), "pass"));
       t.v = 0; t.hold = 1;
       if (S.t > 0.4) { pl.x = door.x; pl.z = door.z; pl.y = W.groundH(door.x, door.z); pl.heading = t.h; footYaw = t.h; ride = null; seq = null; setMode("foot"); heroAnim("Idle", 1); }
     }
@@ -4052,16 +4055,14 @@
     if (seq) { runSeq(dt); return; }
     if (mode === "ride") {
       if (!ride || ride.hp <= 0) { ride = null; setMode("foot"); return; }
-      ride.m.computeWorldMatrix(true);
-      placeOnSeat(ride.m.getWorldMatrix(), rideDims(ride), "pass", ride.h);
+      placeOnSeat(rideFrame(ride), rideDims(ride), "pass", ride.h);
       pl.x = ride.x; pl.z = ride.z;
       actBtn.style.display = Math.abs(ride.v || 0) < 4 ? "block" : "none"; actBtn.textContent = "GET OUT 🚶";
       actBtn2.style.display = "none";
       return;
     }
     if (mode !== "foot") {
-      carBody.computeWorldMatrix(true);
-      placeOnSeat(carBody.getWorldMatrix(), carDims, pl.seat || "driver", st.heading);
+      placeOnSeat(carFrame(), carDims, pl.seat || "driver", st.heading);
       if (pl.seat === "pass") { input.gas = input.brake = input.rev = input.left = input.right = input.hand = false; input.axisOn = false; input.axis = 0; }
       const slow = Math.hypot(st.vx, st.vz) < 4;
       actBtn.style.display = hero.ready && !mission && slow ? "block" : "none";
