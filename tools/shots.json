@@ -1,68 +1,20 @@
 [
  {
-  "name": "i1_boy_idle",
+  "name": "j1",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "setTimeout(function(){window.WC_DEBUG.exitCar();},20000);setTimeout(function(){window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-3.2,p.y+1.2,p.z+0.3,p.x,p.y+0.9,p.z];},100);},24000);",
-  "wait": 34000
- },
- {
-  "name": "i2_boy_walk",
-  "js": "window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);",
-  "wait": 4000
- },
- {
-  "name": "i3_boy_run",
-  "js": "clearInterval(window.__w);window.__w=setInterval(function(){window.WC_DEBUG.anim('Run');},50);window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-2.5,p.y+1.4,p.z+-2.5,p.x,p.y+0.9,p.z];},100);",
-  "wait": 4000
- },
- {
-  "name": "i4_boy_car_side",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "clearInterval(window.__w);clearInterval(window.__f);(function(){const D=window.WC_DEBUG; D.pl.seat='driver'; D.enterCar(true);})();",
+  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},1500);setTimeout(function(){window.WC_DEBUG.exitCar();},14000);setTimeout(function(){window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);},20000);",
   "cam": [
-   178.6,
-   1.6,
-   -299.0,
+   178,
+   1.5,
+   -297,
    181.5,
-   0.7,
-   -300.2
+   0.8,
+   -300
   ],
-  "wait": 6000
- },
- {
-  "name": "i5_boy_pass_side",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.pl.seat='pass'; D.enterCar(true);})();",
-  "cam": [
-   184.4,
-   1.6,
-   -299.0,
-   181.5,
-   0.7,
-   -300.2
-  ],
-  "wait": 6000
- },
- {
-  "name": "i6_boy_after_exit",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-3,p.y+1.3,p.z+1.5,p.x,p.y+0.9,p.z];},100);},1500);",
-  "wait": 8000
+  "wait": 28000
  }
 ]
