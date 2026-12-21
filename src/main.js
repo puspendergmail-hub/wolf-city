@@ -3880,7 +3880,7 @@
     const big = D.L > 8, tall = D.H > 2.1;
     const side = seat === "pass" ? 1 : -1;
     if (big) return new BABYLON.Vector3(side * D.W * 0.28, D.H * 0.42, seat === "pass" ? D.L * 0.22 : D.L * 0.38);
-    return new BABYLON.Vector3(side * D.W * 0.21, D.H * (tall ? 0.4 : 0.36), -D.L * 0.06);
+    return new BABYLON.Vector3(side * D.W * 0.21, D.H < 1.3 ? Math.max(0.28, D.H * 0.27) : D.H * (tall ? 0.4 : 0.36), -D.L * 0.06);
   }
   // vehicle frame: position, ground height and heading -> world point
   function carFrame() { return { x: st.x, y: st.y, z: st.z, h: st.heading }; }
@@ -3930,6 +3930,18 @@
     person.rotation.set(0, h, 0);
     if (hero.ready) sitPose(h, seat === "driver");
     if (limbs.gun) limbs.gun.setEnabled(false);
+    snapHips(p);
+  }
+  // move the body so the hips really are on the seat point (the model's own offsets differ)
+  function nodeWorld(n) { const chain = []; let q = n; while (q) { chain.unshift(q); q = q.parent; } chain.forEach(function (c) { c.computeWorldMatrix(true); }); return n.getAbsolutePosition(); }
+  function snapHips(target) {
+    const hb = hero.ready && hero.bones && hero.bones.Hips; if (!hb) return;
+    const hp = nodeWorld(hb);
+    if (!isFinite(hp.y)) return;
+    const d = target.subtract(hp);
+    if (d.length() > 6) return;
+    person.position.addInPlace(d);
+    person.computeWorldMatrix(true);
   }
   // doors: models that have door parts (door_lf / door_rf) swing them open and shut
   function doorPart(seat) { const want = seat === "pass" ? "door_rf" : "door_lf"; return parts.find(function (q) { return q.name.indexOf(want) === 0 && !q.off; }); }
@@ -3959,7 +3971,16 @@
     seq = { kind: "out", seat: pl.seat || "driver", t: 0, phase: "open" };
   }
   function runSeq(dt) {
-    const S = seq; S.t += dt;
+    const S = seq; S.t += dt; S.age = (S.age || 0) + dt;
+    // never get stuck half way: after 8 s finish the move at once
+    if (S.age > 8) {
+      seq = null;
+      if (S.kind === "in") { pl.seat = S.seat; enterCar(true); }
+      else if (S.kind === "out") { exitCar(); }
+      else if (S.kind === "rideIn") { ride = S.car; pl.seat = "pass"; setMode("ride"); }
+      else { ride = null; setMode("foot"); }
+      return;
+    }
     actBtn.style.display = "none"; actBtn2.style.display = "none";
     if (S.kind === "in") {
       const wm = carFrame(), D = carDims;
@@ -4496,6 +4517,7 @@
     toast("Car repaired 🔧");
   });
   function respawn(p) {
+    seq = null; if (ride) { ride = null; }
     st.x = p.x; st.z = p.z; st.heading = p.heading;
     st.vx = st.vz = st.vy = 0; st.air = false;
     st.y = W.groundH(st.x, st.z);
@@ -5949,7 +5971,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {

@@ -6,7 +6,7 @@
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.exitCar(); setTimeout(function(){D.startEnter('driver');},1000);},30000);})()",
+  "js": "setInterval(function(){try{window.WC_DEBUG.info()}catch(e){console.log('INFOERR '+e)}},4000);(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.exitCar(); setTimeout(function(){D.startEnter('driver');},1000);},30000);})()",
   "cam": [
    178.2,
    1.6,
