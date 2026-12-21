@@ -1,0 +1,42 @@
+name: drive-import
+# Downloads the shared 3D models from Google Drive (link-shared files listed in tools/drive_ids.txt),
+# makes them lighter (gltfpack + 1024px textures) and stores them as assets of the "drive-import" release.
+on:
+  workflow_dispatch:
+    inputs:
+      start: { description: "first line", default: "1" }
+      count: { description: "how many lines", default: "200" }
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: pip install numpy pillow && npm i -g gltfpack@0.22.0
+      - run: gh release view drive-import >/dev/null 2>&1 || gh release create drive-import --title "Drive import" --notes "Optimized models imported from Google Drive" --latest=false
+      - name: Download, optimize, upload
+        run: |
+          mkdir -p work && cd work
+          tail -n +${{ github.event.inputs.start }} ../tools/drive_ids.txt | head -n ${{ github.event.inputs.count }} > list.txt
+          : > ../manifest.txt
+          while IFS=$'\t' read -r id title; do
+            [ -z "$id" ] && continue
+            name=$(echo "$title" | sed 's/\.glb$//; s/[^A-Za-z0-9._-]/_/g')
+            echo "== $title"
+            curl -sSL --retry 3 -o raw.glb "https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t" || { echo "FAIL download $title" | tee -a ../manifest.txt; continue; }
+            if [ "$(head -c 4 raw.glb)" != "glTF" ]; then echo "FAIL notglb $title $(stat -c%s raw.glb)" | tee -a ../manifest.txt; continue; fi
+            tris=$(python3 -I ../tools/glbtool.py info raw.glb 2>/dev/null | grep -oE "tris=[0-9]+" | head -1 | cut -d= -f2); tris=${tris:-0}
+            r=$(python3 -c "t=$tris; print(1.0 if t<=0 else min(1.0, round(250000/t,3)))")
+            gltfpack -i raw.glb -o gp.glb -si $r -noq -km >/dev/null 2>&1 || cp raw.glb gp.glb
+            python3 -I ../tools/glbtool.py shrink gp.glb "$name.glb" 1024 >/dev/null 2>&1 || cp gp.glb "$name.glb"
+            echo "OK $name raw=$(stat -c%s raw.glb) tris=$tris out=$(stat -c%s $name.glb)" | tee -a ../manifest.txt
+            gh release upload drive-import "$name.glb" --clobber
+            rm -f raw.glb gp.glb "$name.glb"
+          done < list.txt
+          cp ../manifest.txt manifest-${{ github.event.inputs.start }}.txt
+          gh release upload drive-import manifest-${{ github.event.inputs.start }}.txt --clobber
