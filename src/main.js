@@ -3821,8 +3821,96 @@
       // the gun follows the hand but always points where the player looks
       limbs.gun.parent = null;
       hero.ready = true;
+      hero.soldierMeshes = res.meshes;
+      if (save.look.hero !== "soldier") loadBoy();
     }).catch(function (e) { console.warn("character failed", e); });
   })();
+  // ---------- The boy: a second body that copies the soldier skeleton every frame ----------
+  // The soldier rig (mixamo) keeps playing the walk / run / sit poses but is hidden; the boy's own
+  // rig (rigify DEF bones) is turned to match it bone by bone, so every animation works for both.
+  const BOY_MAP = { Hips: "DEF-spine", Spine: "DEF-spine.001", Spine1: "DEF-spine.002", Spine2: "DEF-spine.003", Neck: "DEF-spine.004", Head: "DEF-spine.006",
+    LeftShoulder: "DEF-shoulder.L", LeftArm: "DEF-upper_arm.L", LeftForeArm: "DEF-forearm.L", LeftHand: "DEF-hand.L",
+    RightShoulder: "DEF-shoulder.R", RightArm: "DEF-upper_arm.R", RightForeArm: "DEF-forearm.R", RightHand: "DEF-hand.R",
+    LeftUpLeg: "DEF-thigh.L", LeftLeg: "DEF-shin.L", LeftFoot: "DEF-foot.L", LeftToeBase: "DEF-toe.L",
+    RightUpLeg: "DEF-thigh.R", RightLeg: "DEF-shin.R", RightFoot: "DEF-foot.R", RightToeBase: "DEF-toe.R" };
+  const BOY_ORDER = ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head", "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand", "RightShoulder", "RightArm", "RightForeArm", "RightHand",
+    "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"];
+  const BOY_AIM = [["LeftShoulder", "LeftArm"], ["LeftArm", "LeftForeArm"], ["LeftForeArm", "LeftHand"], ["RightShoulder", "RightArm"], ["RightArm", "RightForeArm"], ["RightForeArm", "RightHand"],
+    ["LeftUpLeg", "LeftLeg"], ["LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg"], ["RightLeg", "RightFoot"]];
+  const boy = { ready: false, pairs: [], meshes: [], obs: null };
+  function setHeroBody(useBoy) {
+    boy.on = !!useBoy && boy.ready;
+    if (hero.soldierMeshes) hero.soldierMeshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) m.isVisible = !(useBoy && boy.ready); });
+    boy.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) m.isVisible = !!useBoy; });
+  }
+  function loadBoy() {
+    if (boy.loading) { setHeroBody(true); return; }
+    boy.loading = true;
+    BABYLON.SceneLoader.ImportMeshAsync("", "models/people/", "schoolboy.glb", scene).then(function (res) {
+      res.animationGroups.forEach(function (g) { g.stop(); g.dispose(); });
+      const fit = new BABYLON.TransformNode("boyFit", scene);
+      fit.parent = person;
+      const top = res.meshes[0]; top.parent = fit;
+      person.computeWorldMatrix(true); fit.computeWorldMatrix(true);
+      const bb = top.getHierarchyBoundingVectors(true);
+      const hgt = Math.max(0.1, bb.max.y - bb.min.y), k = 1.74 / hgt;
+      fit.scaling.setAll(k);
+      fit.position.y = -(bb.min.y - person.getAbsolutePosition().y) * k;
+      const byName = {};
+      res.transformNodes.forEach(function (n) { byName[n.name.replace(/_\d+$/, "")] = n; });
+      // face the same way as the soldier: compare the toe direction
+      const st0 = byName["DEF-toe.L"], ft0 = byName["DEF-foot.L"];
+      if (st0 && ft0) {
+        fit.computeWorldMatrix(true); st0.computeWorldMatrix(true); ft0.computeWorldMatrix(true);
+        const a = st0.getAbsolutePosition(), b = ft0.getAbsolutePosition();
+        fit.rotation.y = -(Math.atan2(a.x - b.x, a.z - b.z) - person.rotation.y);
+      }
+      const src = hero.bones || {};
+      const nodes = {};
+      BOY_ORDER.forEach(function (k2) { if (src[k2] && byName[BOY_MAP[k2]]) nodes[k2] = byName[BOY_MAP[k2]]; });
+      if (!nodes.Hips || !nodes.LeftUpLeg || !nodes.LeftArm) { console.warn("boy rig not found"); return; }
+      // soldier in its rest (T) pose for the calibration
+      Object.keys(hero.groups).forEach(function (g) { hero.groups[g].stop(); });
+      if (hero.groups.TPose) { hero.groups.TPose.start(false); hero.groups.TPose.goToFrame(0); hero.groups.TPose.stop(); }
+      const wq = function (n) { const c = []; let q = n; while (q) { c.unshift(q); q = q.parent; } c.forEach(function (x) { x.computeWorldMatrix(true); }); return n.absoluteRotationQuaternion.clone(); };
+      // bend the boy's limbs into the same pose as the soldier
+      BOY_AIM.forEach(function (pq) {
+        const a = src[pq[0]], b = src[pq[1]]; if (!a || !b || !nodes[pq[0]] || !nodes[pq[1]]) return;
+        wq(a); wq(b);
+        aimBone(nodes[pq[0]], nodes[pq[1]], b.getAbsolutePosition().subtract(a.getAbsolutePosition()).normalize());
+      });
+      boy.pairs = [];
+      BOY_ORDER.forEach(function (k2) {
+        const t = nodes[k2]; if (!t) return;
+        const qs = wq(src[k2]), qt = wq(t);
+        if (!t.rotationQuaternion) t.rotationQuaternion = BABYLON.Quaternion.FromEulerVector(t.rotation);
+        boy.pairs.push({ s: src[k2], t: t, off: BABYLON.Quaternion.Inverse(qs).multiply(qt), hips: k2 === "Hips" });
+      });
+      boy.meshes = res.meshes;
+      res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) { shadowCasters.push(m); m.receiveShadows = true; if (shadowGen) shadowGen.addShadowCaster(m, false); } });
+      const tmpM = new BABYLON.Matrix();
+      boy.copy = function () {
+        if (!boy.ready || !boy.meshes.length || !boy.meshes[1] || !boy.on) return;
+        person.computeWorldMatrix(true);
+        for (let i = 0; i < boy.pairs.length; i++) {
+          const p = boy.pairs[i];
+          const qs = wq(p.s);
+          const par = p.t.parent; par.computeWorldMatrix(true);
+          const qp = par.absoluteRotationQuaternion;
+          p.t.rotationQuaternion.copyFrom(BABYLON.Quaternion.Inverse(qp).multiply(qs.multiply(p.off)));
+          if (p.hips) {
+            par.getWorldMatrix().invertToRef(tmpM);
+            p.t.position.copyFrom(BABYLON.Vector3.TransformCoordinates(p.s.getAbsolutePosition(), tmpM));
+          }
+          p.t.computeWorldMatrix(true);
+        }
+      };
+      boy.obs = scene.onBeforeRenderObservable.add(function () { try { boy.copy(); } catch (e) { boy.on = false; console.warn("boy copy", e); } });
+      boy.ready = true; boy.on = true;
+      if (hero.groups.Idle) { hero.cur = null; heroAnim("Idle", 1); }
+      setHeroBody(save.look.hero !== "soldier");
+    }).catch(function (e) { console.warn("boy failed", e); });
+  }
   function heroAnim(name, ratio) {
     if (!hero.ready || !hero.groups[name]) return;
     const g = hero.groups[name];
@@ -4868,7 +4956,8 @@
   function openWardrobe() {
     const L = save.look;
     function sw(list, key) { return list.map(function (c) { return "<span class='swatch" + (c === L[key] ? " on" : "") + "' data-k='" + key + "' data-c='" + c + "' style='background:" + c + "'></span>"; }).join(""); }
-    info("👕 Wardrobe", "<div class='row'><span><b>Character</b></span><span><button data-g='0'>Male</button> <button data-g='1'>Female</button></span></div>" +
+    info("👕 Wardrobe", "<div class='row'><span><b>Player</b></span><span><button data-h='boy'>Boy</button> <button data-h='soldier'>Soldier</button></span></div>" +
+      "<div class='row'><span><b>Character</b></span><span><button data-g='0'>Male</button> <button data-g='1'>Female</button></span></div>" +
       "<div class='row'><span><b>Shirt / Jacket</b> · 🪙150</span></div>" + sw(["#14474f", "#0b0b0d", "#f2f2f2", "#b3121a", "#e8b10f", "#2d5a27", "#7a2fd0", "#d9a5b3"], "shirt") +
       "<div class='row'><span><b>Pant</b> · 🪙150</span></div>" + sw(["#1f294d", "#0b0b0d", "#6b5a45", "#8c9196", "#f2f2f2"], "jeans") +
       "<div class='row'><span><b>Hair</b> · free</span></div>" + sw(["#100c0a", "#5a3a1e", "#c9a35c", "#8a1f1f", "#e6e6e6"], "hair") +
@@ -4881,6 +4970,7 @@
         L[k] = e.dataset.c; writeSave(); applyLook(); openWardrobe();
       };
     });
+    box.querySelectorAll("[data-h]").forEach(function (e) { e.onclick = function () { save.look.hero = e.dataset.h; writeSave(); if (e.dataset.h === "boy") { if (boy.ready) setHeroBody(true); else if (hero.ready) loadBoy(); } else setHeroBody(false); toast(e.dataset.h === "boy" ? "Player: Boy" : "Player: Soldier"); }; });
     box.querySelectorAll("[data-g]").forEach(function (e) { e.onclick = function () { L.girl = e.dataset.g === "1"; writeSave(); applyLook(); }; });
   }
   document.getElementById("m_wardrobe").addEventListener("click", openWardrobe);
