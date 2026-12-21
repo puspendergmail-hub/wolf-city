@@ -41,21 +41,11 @@
  },
  {
   "name": "d5_metro_look",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
   "js": "",
   "wait": 6000
  },
  {
   "name": "d6_metro_chase",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
   "js": "window.WC_DEBUG.setCam(0);",
   "wait": 6000
  }
