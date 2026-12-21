@@ -50,7 +50,7 @@
   W.LAKE = { x: 760, z: 760, r: 120 };
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
-  W.ARMY = { x0: -2040, x1: -1060, z0: -2040, z1: -1300, h: 6, gateX: -1450 };   // north-west, by the sea, gate on the south (z1) side
+  W.ARMY = { x0: -2040, x1: -960, z0: -2040, z1: -1300, h: 6, gateX: -1450 };   // north-west, by the sea, gate on the south (z1) side
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
   // ---------- City levels ----------
   // the north half of the city sits higher; roads climb between z = 20 and 150.
@@ -389,8 +389,8 @@
   (function () {
     const A = W.ARMY;
     W.roads.push({ pts: catmull([[-1092, -810], [-1070, -950], [-1100, -1100], [-1250, -1215], [A.gateX, -1262], [A.gateX, A.z1 + 2]], 4), w: 12, kind: "rural" });
-    W.roads.push({ pts: catmull([[A.gateX, A.z1], [A.gateX, A.z1 - 200], [A.gateX, A.z1 - 400], [A.gateX, A.z1 - 470]], 4), w: 12, kind: "rural", army: true, linear: true });
-    W.roads.push({ pts: catmull([[A.x0 + 60, A.z1 - 470], [A.gateX - 200, A.z1 - 470], [A.gateX, A.z1 - 470], [A.gateX + 200, A.z1 - 470], [A.x1 - 60, A.z1 - 470]], 4), w: 12, kind: "rural", army: true, linear: true });
+    W.roads.push({ pts: catmull([[A.gateX, A.z1], [A.gateX, A.z1 - 200], [A.gateX, A.z1 - 400], [A.gateX, A.z1 - 470]], 4), w: 12, kind: "rural", army: true });
+    W.roads.push({ pts: catmull([[A.x0 + 60, A.z1 - 470], [A.gateX - 200, A.z1 - 470], [A.gateX, A.z1 - 470], [A.gateX + 200, A.z1 - 470], [A.x1 - 60, A.z1 - 470]], 4), w: 12, kind: "rural", army: true });
   })();
   // airport service road along both terminals
   W.roads.push({ pts: catmull([[1460, 150], [1462, 60], [1462, -120], [1462, -330], [1470, -520]], 4), w: 14, kind: "rural" });

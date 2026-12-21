@@ -51,6 +51,44 @@
   // reverse depth: far more depth precision, removes the flickering (z-fighting) of far roads and buildings
   try { if (engine.webGLVersion >= 2 && params.get("rd") !== "0") engine.useReverseDepthBuffer = true; } catch (e) { /* old phones */ }
   const scene = new BABYLON.Scene(engine);
+  // shared model library (defined early so timers can spawn models while the world is still loading)
+  const LIB = {
+    taxi: { f: "veh/taxi.glb", len: 5.3, flip: true }, police: { f: "veh/policecar.glb", len: 5.3 }, gblack: { f: "veh/g63b.glb", len: 4.87 },
+    ambulance: { f: "veh/ambulance1.glb", len: 6.7 }, fire: { f: "veh/firetruck.glb", len: 10, flip: true }, bus: { f: "veh/bus.glb", len: 11 },
+    busA: { f: "veh/bus_nagoya.glb", len: 10.9 }, busB: { f: "veh/bus_osaka.glb", len: 10.9 }, busC: { f: "veh/bus_fukuoka.glb", len: 10.9 },
+    cyber: { f: "veh/cyber_car.glb", len: 4.8, flip: true }, vulkan: { f: "veh/vulcan.glb", len: 4.73 },
+    jet787: { f: "air/b787.glb", len: 57, flip: true }, bizjet: { f: "air/airplane.glb", len: 21, flip: true }, crj: { f: "air/crj900.glb", len: 36 },
+    c17: { f: "air/c17.glb", len: 53 }, c18: { f: "air/c18.glb", len: 46.6 }, carrier: { f: "air/carrier69.glb", len: 333 },
+    apache: { f: "air/apache.glb", len: 17.7, flip: true }, blackhawk: { f: "air/blackhawk.glb", len: 19.8, flip: true }, chinook: { f: "air/chinook.glb", len: 30 },
+    osprey: { f: "air/osprey.glb", len: 19 }, dauphin: { f: "air/dauphin.glb", len: 13.7, flip: true }, griffon: { f: "air/griffon.glb", len: 17.1, flip: true }, huey: { f: "air/huey.glb", len: 17.4 },
+    abrams: { f: "army/abrams.glb", len: 9.8 }, t90: { f: "army/t90.glb", len: 9.6 }, leopard: { f: "army/leopard.glb", len: 10, flip: true }, patriot: { f: "army/patriot.glb", len: 11, flip: true },
+    // traffic / police copies use the lighter "lite" versions (fewer triangles, same look from a distance)
+    m5cs: { f: "lite/m5cs.glb", len: 4.98 }, escalade: { f: "lite/escalade.glb", len: 5.38 }, ghost: { f: "lite/ghost.glb", len: 5.55 },
+    rrsport: { f: "lite/rrsport.glb", len: 4.88, flip: true }, m5e34: { f: "lite/m5e34.glb", len: 4.72 }, z370: { f: "lite/z370.glb", len: 4.33 },
+    tahoe: { f: "lite/tahoe_pd.glb", len: 5.35 }, charger: { f: "lite/charger_pd.glb", len: 5.1 }, mustangpd: { f: "lite/mustang_pd.glb", len: 4.9, flip: true }, harley: { f: "veh/harley_pd.glb", len: 2.5 },
+    armytruck: { f: "army/armytruck.glb", len: 8.5 }, tiger: { f: "army/tiger.glb", len: 5.7 }, tunguska: { f: "army/tunguska.glb", len: 7.9 }, bmp3: { f: "army/bmp3.glb", len: 7.2 },
+    jaguar: { f: "army/jaguar.glb", len: 7.8 }, type10: { f: "army/type10.glb", len: 9.4 }, radartruck: { f: "army/radartruck.glb", len: 10.5 }, md84: { f: "army/md84.glb", len: 6.4 },
+    f16: { f: "air/f16.glb", len: 15.1 }, kf21: { f: "air/kf21.glb", len: 16.9 }, a320: { f: "air/a320.glb", len: 37.6 }, seahawk: { f: "air/seahawk.glb", len: 19.8 }, comanche: { f: "air/comanche.glb", len: 14.3 }, skycrane: { f: "air/skycrane.glb", len: 27 },
+    metro: { f: "props/metrotrain.glb", len: 76 }, enterprise: { f: "props/enterprise.glb", len: 342 },
+    // low-poly city cars (traffic, buses, police patrols)
+    cvTruck: { f: "lite/civ0.glb", len: 5.3 }, cvPolice: { f: "lite/civ1.glb", len: 5.2 }, cvTaxi: { f: "lite/civ2.glb", len: 5.1 }, cvTow: { f: "lite/civ3.glb", len: 7 },
+    cvVan: { f: "lite/civ4.glb", len: 5.4 }, cvAmbu: { f: "lite/civ6.glb", len: 6.9 }, cvBus: { f: "lite/civ8.glb", len: 11 },
+    gPick: { f: "lite/gen0.glb", len: 5.2, flip: true }, gHatch: { f: "lite/gen1.glb", len: 4, flip: true }, gSport: { f: "lite/gen2.glb", len: 4.4, flip: true },
+    gCoupe: { f: "lite/gen5.glb", len: 4.3, flip: true }, gMini: { f: "lite/gen8.glb", len: 3.4, flip: true }, gSedan: { f: "lite/gen9.glb", len: 4.6, flip: true },
+    // people (standing), two of them animated
+    pCop: { f: "people/cop.glb", h: 1.82 }, pExec1: { f: "people/exec1.glb", h: 1.72 }, pExec2: { f: "people/exec2.glb", h: 1.8 }, pTrek: { f: "people/trekker.glb", h: 1.78 },
+    pDress: { f: "people/dress.glb", h: 1.7 }, pWarrior: { f: "people/warrior.glb", h: 1.8 }, pVarsity: { f: "people/varsity.glb", h: 1.76 }, pScifi: { f: "people/scifi.glb", h: 1.75 },
+    pGirl: { f: "people/animegirl.glb", h: 1.6 }, pFire: { f: "people/fireman.glb", h: 1.8 }, pDriver: { f: "people/fdriver.glb", h: 1.0 },
+    pCopF: { f: "people/copf.glb", h: 1.72 }, pSoldier: { f: "people/soldier.glb", h: 1.82 }, pCyber1: { f: "people/cyber1.glb", h: 1.85 }, pCyber2: { f: "people/cyber2.glb", h: 1.75 },
+    pMale7: { f: "people/male7.glb", h: 1.78 }, pRaceDrv: { f: "people/racedrv.glb", h: 1.8 },
+    pDancer: { f: "people/dancer.glb", h: 1.8, anim: true }, pBoy: { f: "people/schoolboy.glb", h: 1.72, anim: true },
+    // more aircraft and props
+    a340: { f: "air/a340.glb", len: 75 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
+    bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
+    md84b: { f: "army/md84.glb", len: 6.6 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
+    watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
+  };
+  const libCont = {};
   scene.clearColor = new BABYLON.Color4(0.65, 0.76, 0.9, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
   scene.fogColor = new BABYLON.Color3(0.7, 0.78, 0.88);
@@ -829,7 +867,7 @@
     [[B.x, B.z0, B.w, 0.12], [B.x, B.z1, B.w, 0.12], [B.x0, B.z, 0.12, B.d], [B.x1, B.z, 0.12, B.d]].forEach(function (r) { box("glass", r[2], 1.1, r[3], r[0], B.top + 0.55, r[1]); });
     // garage inside: floor, pillars, lights, lane markings, cash cage, money pallets
     const fl = BABYLON.MeshBuilder.CreateGround("bkFloor", { width: B.w - 1, height: B.d - 1 }, scene); fl.position.set(B.x, y0 + 0.03, B.z);
-    fl.material = pbr("bkFloorM", new BABYLON.Color3(0.45, 0.46, 0.47), 0.6); fl.material.emissiveColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+    fl.material = pbr("bkFloorM", new BABYLON.Color3(0.3, 0.31, 0.32), 0.7);
     B.pillars.forEach(function (p) { box("con", 1.1, H - 0.8, 1.1, p[0], y0 + (H - 0.8) / 2, p[1]); box("yel", 1.15, 0.8, 1.15, p[0], y0 + 0.4, p[1]); });
     for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) box("light", 3, 0.1, 0.5, B.x0 + 10 + i * 14, y0 + H - 0.86, B.z0 + 10 + k * 16);
     for (let i = 0; i < 9; i++) box("yel", 0.15, 0.02, 5, B.x0 + 8 + i * 7, y0 + 0.06, B.z1 - 6);
@@ -5022,43 +5060,6 @@
 
   // ---------- Real vehicle, aircraft and army models (shared, many copies) ----------
   // each file is loaded once; copies share geometry. Wheels (wheel_*) spin, rotors (rotor_*) turn.
-  const LIB = {
-    taxi: { f: "veh/taxi.glb", len: 5.3, flip: true }, police: { f: "veh/policecar.glb", len: 5.3 }, gblack: { f: "veh/g63b.glb", len: 4.87 },
-    ambulance: { f: "veh/ambulance1.glb", len: 6.7 }, fire: { f: "veh/firetruck.glb", len: 10, flip: true }, bus: { f: "veh/bus.glb", len: 11 },
-    busA: { f: "veh/bus_nagoya.glb", len: 10.9 }, busB: { f: "veh/bus_osaka.glb", len: 10.9 }, busC: { f: "veh/bus_fukuoka.glb", len: 10.9 },
-    cyber: { f: "veh/cyber_car.glb", len: 4.8, flip: true }, vulkan: { f: "veh/vulcan.glb", len: 4.73 },
-    jet787: { f: "air/b787.glb", len: 57, flip: true }, bizjet: { f: "air/airplane.glb", len: 21, flip: true }, crj: { f: "air/crj900.glb", len: 36 },
-    c17: { f: "air/c17.glb", len: 53 }, c18: { f: "air/c18.glb", len: 46.6 }, carrier: { f: "air/carrier69.glb", len: 333 },
-    apache: { f: "air/apache.glb", len: 17.7, flip: true }, blackhawk: { f: "air/blackhawk.glb", len: 19.8, flip: true }, chinook: { f: "air/chinook.glb", len: 30 },
-    osprey: { f: "air/osprey.glb", len: 19 }, dauphin: { f: "air/dauphin.glb", len: 13.7, flip: true }, griffon: { f: "air/griffon.glb", len: 17.1, flip: true }, huey: { f: "air/huey.glb", len: 17.4 },
-    abrams: { f: "army/abrams.glb", len: 9.8 }, t90: { f: "army/t90.glb", len: 9.6 }, leopard: { f: "army/leopard.glb", len: 10, flip: true }, patriot: { f: "army/patriot.glb", len: 11, flip: true },
-    // traffic / police copies use the lighter "lite" versions (fewer triangles, same look from a distance)
-    m5cs: { f: "lite/m5cs.glb", len: 4.98 }, escalade: { f: "lite/escalade.glb", len: 5.38 }, ghost: { f: "lite/ghost.glb", len: 5.55 },
-    rrsport: { f: "lite/rrsport.glb", len: 4.88, flip: true }, m5e34: { f: "lite/m5e34.glb", len: 4.72 }, z370: { f: "lite/z370.glb", len: 4.33 },
-    tahoe: { f: "lite/tahoe_pd.glb", len: 5.35 }, charger: { f: "lite/charger_pd.glb", len: 5.1 }, mustangpd: { f: "lite/mustang_pd.glb", len: 4.9, flip: true }, harley: { f: "veh/harley_pd.glb", len: 2.5 },
-    armytruck: { f: "army/armytruck.glb", len: 8.5 }, tiger: { f: "army/tiger.glb", len: 5.7 }, tunguska: { f: "army/tunguska.glb", len: 7.9 }, bmp3: { f: "army/bmp3.glb", len: 7.2 },
-    jaguar: { f: "army/jaguar.glb", len: 7.8 }, type10: { f: "army/type10.glb", len: 9.4 }, radartruck: { f: "army/radartruck.glb", len: 10.5 }, md84: { f: "army/md84.glb", len: 6.4 },
-    f16: { f: "air/f16.glb", len: 15.1 }, kf21: { f: "air/kf21.glb", len: 16.9 }, a320: { f: "air/a320.glb", len: 37.6 }, seahawk: { f: "air/seahawk.glb", len: 19.8 }, comanche: { f: "air/comanche.glb", len: 14.3 }, skycrane: { f: "air/skycrane.glb", len: 27 },
-    metro: { f: "props/metrotrain.glb", len: 76 }, enterprise: { f: "props/enterprise.glb", len: 342 },
-    // low-poly city cars (traffic, buses, police patrols)
-    cvTruck: { f: "lite/civ0.glb", len: 5.3 }, cvPolice: { f: "lite/civ1.glb", len: 5.2 }, cvTaxi: { f: "lite/civ2.glb", len: 5.1 }, cvTow: { f: "lite/civ3.glb", len: 7 },
-    cvVan: { f: "lite/civ4.glb", len: 5.4 }, cvAmbu: { f: "lite/civ6.glb", len: 6.9 }, cvBus: { f: "lite/civ8.glb", len: 11 },
-    gPick: { f: "lite/gen0.glb", len: 5.2, flip: true }, gHatch: { f: "lite/gen1.glb", len: 4, flip: true }, gSport: { f: "lite/gen2.glb", len: 4.4, flip: true },
-    gCoupe: { f: "lite/gen5.glb", len: 4.3, flip: true }, gMini: { f: "lite/gen8.glb", len: 3.4, flip: true }, gSedan: { f: "lite/gen9.glb", len: 4.6, flip: true },
-    // people (standing), two of them animated
-    pCop: { f: "people/cop.glb", h: 1.82 }, pExec1: { f: "people/exec1.glb", h: 1.72 }, pExec2: { f: "people/exec2.glb", h: 1.8 }, pTrek: { f: "people/trekker.glb", h: 1.78 },
-    pDress: { f: "people/dress.glb", h: 1.7 }, pWarrior: { f: "people/warrior.glb", h: 1.8 }, pVarsity: { f: "people/varsity.glb", h: 1.76 }, pScifi: { f: "people/scifi.glb", h: 1.75 },
-    pGirl: { f: "people/animegirl.glb", h: 1.6 }, pFire: { f: "people/fireman.glb", h: 1.8 }, pDriver: { f: "people/fdriver.glb", h: 1.0 },
-    pCopF: { f: "people/copf.glb", h: 1.72 }, pSoldier: { f: "people/soldier.glb", h: 1.82 }, pCyber1: { f: "people/cyber1.glb", h: 1.85 }, pCyber2: { f: "people/cyber2.glb", h: 1.75 },
-    pMale7: { f: "people/male7.glb", h: 1.78 }, pRaceDrv: { f: "people/racedrv.glb", h: 1.8 },
-    pDancer: { f: "people/dancer.glb", h: 1.8, anim: true }, pBoy: { f: "people/schoolboy.glb", h: 1.72, anim: true },
-    // more aircraft and props
-    a340: { f: "air/a340.glb", len: 75 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
-    bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
-    md84b: { f: "army/md84.glb", len: 6.6 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
-    watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
-  };
-  const libCont = {};
   function libLoad(key) {
     const L = LIB[key];
     if (!libCont[key]) {
