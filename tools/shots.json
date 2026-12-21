@@ -1,6 +1,6 @@
 [
  {
-  "name": "v1_bus_inside",
+  "name": "w1_bus_inside",
   "car": [
    181.5,
    -300,
@@ -10,17 +10,7 @@
   "wait": 42000
  },
  {
-  "name": "v2_ciaz_driver",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='ciazo'; if(D.save.cars.indexOf('ciazo')<0) D.save.cars.push('ciazo'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();setTimeout(function(){window.WC_CAM=null; window.WC_DEBUG.setCam(3);},33000);",
-  "wait": 42000
- },
- {
-  "name": "v3_ciaz_pass",
+  "name": "w2_bus_pass",
   "car": [
    181.5,
    -300,
@@ -30,7 +20,17 @@
   "wait": 5000
  },
  {
-  "name": "v4_ride",
+  "name": "w3_diab_inside",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();setTimeout(function(){window.WC_CAM=null; window.WC_DEBUG.setCam(3);},33000);",
+  "wait": 42000
+ },
+ {
+  "name": "w4_ride",
   "car": [
    181.5,
    -300,

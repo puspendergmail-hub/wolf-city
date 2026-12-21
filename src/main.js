@@ -3208,6 +3208,26 @@
   function endDrag(e) { if (e.pointerId === dragId) dragId = null; }
   window.addEventListener("pointerup", endDrag);
   window.addEventListener("pointercancel", endDrag);
+  // where the eye sits inside the player's car: start at the head of the seat and, if a panel is right
+  // in front of the eye (bus walls, cabin parts), move back until the view ahead is clear
+  const eyeCache = {};
+  function eyeLocal(seat, wm) {
+    const key = (carModel ? carModel.file : "box") + "|" + seat + "|" + (carDims.rhd ? 1 : 0);
+    if (eyeCache[key]) return eyeCache[key];
+    const sl = seatLocal(carDims, seat);
+    const e = new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12);
+    if (!carModel) return e;
+    const own = carModel.meshes;
+    const fwd = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(0, 0, 1), wm).normalize();
+    let ok = false;
+    for (let i = 0; i < 6 && !ok; i++) {
+      const o = BABYLON.Vector3.TransformCoordinates(e, wm);
+      const hit = scene.pickWithRay(new BABYLON.Ray(o, fwd, 0.7), function (m) { return own.indexOf(m) >= 0; }, false);
+      if (hit && hit.hit) { e.z -= 0.35; } else ok = true;
+    }
+    eyeCache[key] = e;
+    return e;
+  }
   function updateCamera(dt) {
     if (window.WC_CAM) { const c = window.WC_CAM; camera.position.set(c[0], c[1], c[2]); camera.setTarget(new BABYLON.Vector3(c[3], c[4], c[5])); return; }
     if (intro) { introCamera(dt); return; }
@@ -3227,6 +3247,7 @@
       camera.minZ = 0.3;
       const hh = ride.h + camYaw, dist = (m2.dist || 7.5) + D.L * 0.4, fx = Math.sin(hh), fz = Math.cos(hh);
       camTarget.set(ride.x - fx * dist, Math.max(W.groundH(ride.x, ride.z) + (m2.h || 2.6) + D.H * 0.5 + camPitch * 6, W.groundH(ride.x - fx * dist, ride.z - fz * dist) + 1.2), ride.z - fz * dist);
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 25) camPos.copyFrom(camTarget);
       BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * 6), camPos);
       camera.position.copyFrom(camPos);
       camera.setTarget(new BABYLON.Vector3(ride.x, W.groundH(ride.x, ride.z) + D.H * 0.6, ride.z));
@@ -3239,7 +3260,8 @@
       carBody.computeWorldMatrix(true);
       const wm = carBody.getWorldMatrix();
       const sl = seatLocal(carDims, pl.seat || "driver");
-      const eye = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12), wm);
+      const el = eyeLocal(pl.seat || "driver", wm);
+      const eye = BABYLON.Vector3.TransformCoordinates(el, wm);
       const ahead = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(sl.x + Math.sin(camYaw) * 10, sl.y + 0.55 - camPitch * 4, sl.z + Math.cos(camYaw) * 10), wm);
       camera.position.copyFrom(eye); camPos.copyFrom(eye);
       camera.setTarget(ahead);
