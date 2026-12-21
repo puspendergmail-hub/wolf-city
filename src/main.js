@@ -1091,7 +1091,7 @@
     };
     hs("ARMY BASE", "ARMY HIGHWAY  >>", 600, 345, Math.PI / 2);
     hs("ARMY BASE", "2 KM  ^", 880, 385, 0.6);
-    hs("CITY CENTRE", "<<  RING ROAD", 1080, 575, -Math.PI / 2 - 0.6);
+    hs("CITY CENTRE", "<<  RING ROAD", 1080, 575, Math.PI / 2 - 0.6);
     W.armyBoom = boom;
   })();
 
