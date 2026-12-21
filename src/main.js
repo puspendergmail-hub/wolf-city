@@ -304,7 +304,7 @@
     waterParts.push(m);
   })();
   (W.canals || []).forEach(function (C, ci) {
-    const pos = [], idx = [], uv = [], RW = W.CANAL_HALF + 1;
+    const pos = [], idx = [], uv = [], RW = (W.canalHalfs ? W.canalHalfs[ci] : W.CANAL_HALF) + 1;
     for (let i = 0; i < C.length; i++) {
       const q0 = C[Math.max(0, i - 1)], q1 = C[Math.min(C.length - 1, i + 1)];
       let dx = q1[0] - q0[0], dz = q1[1] - q0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
@@ -1566,7 +1566,7 @@
 
   // ---------- Railway (ground level): track, station and a long train ----------
   const railTrain = [];
-  const railRd = W.roads.find(function (r) { return r.kind === "rail"; });
+  const railRd = W.roads.find(function (r) { return r.kind === "rail" && !r.airMetro; });
   (function () {
     if (!railRd) return;
     const ballast = pbr("ballast", new BABYLON.Color3(1, 1, 1), 0.95);
@@ -1647,6 +1647,44 @@
     coachM.metallic = 0.3; coachM.roughness = 0.5;
     for (let i = 0; i < 8; i++) { const c2 = BABYLON.MeshBuilder.CreateBox("coach" + i, { width: 3.1, height: 4, depth: i ? 20 : 16 }, scene); c2.material = i ? coachM : engM; railTrain.push(c2); }
   })();
+  // ---------- Airport Metro: track in the expressway median, three stations, a 4-car train ----------
+  const airRd = W.roads.find(function (r) { return r.airMetro; });
+  const airCars = [];
+  (function () {
+    if (!airRd) return;
+    const P = airRd.pts, H = airRd.h, bal = [], rails = [], sleepers = [];
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[i], b = P[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.01) continue;
+      const ang = Math.atan2(b[0] - a[0], b[1] - a[1]), h = (H[i] + H[i + 1]) / 2, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      const bb = BABYLON.MeshBuilder.CreateBox("amb", { width: 5.2, height: 0.3, depth: len + 0.05 }, scene); bb.position.set(mx, h + 0.05, mz); bb.rotation.y = ang; bal.push(bb);
+      [-0.75, 0.75].forEach(function (o) { const r = BABYLON.MeshBuilder.CreateBox("amr", { width: 0.12, height: 0.18, depth: len + 0.05 }, scene); r.position.set(mx + Math.cos(ang) * o, h + 0.3, mz - Math.sin(ang) * o); r.rotation.y = ang; rails.push(r); });
+      [-2.6, 2.6].forEach(function (o) { const f = BABYLON.MeshBuilder.CreateBox("amf", { width: 0.08, height: 1.2, depth: len + 0.05 }, scene); f.position.set(mx + Math.cos(ang) * o, h + 0.8, mz - Math.sin(ang) * o); f.rotation.y = ang; sleepers.push(f); });
+    }
+    const m1 = BABYLON.Mesh.MergeMeshes(bal, true, true); m1.material = pbr("amBal", new BABYLON.Color3(0.42, 0.4, 0.37), 0.95); m1.freezeWorldMatrix();
+    const m2 = BABYLON.Mesh.MergeMeshes(rails, true, true); m2.material = pbr("amRail", new BABYLON.Color3(0.55, 0.56, 0.58), 0.35, 0.9); m2.freezeWorldMatrix();
+    const m3 = BABYLON.Mesh.MergeMeshes(sleepers, true, true); m3.material = pbr("amFence", new BABYLON.Color3(0.7, 0.72, 0.75), 0.4, 0.8); m3.freezeWorldMatrix();
+    // stations: platform, glass canopy, name board
+    const plat = [], roof = [], post = [];
+    (W.airMetroStations || []).forEach(function (S2) {
+      const y = W.groundH(S2.x, S2.z);
+      [-1, 1].forEach(function (sd) { const p2 = BABYLON.MeshBuilder.CreateBox("amp", { width: 60, height: 1.1, depth: 3.2 }, scene); p2.position.set(S2.x, y + 0.55, S2.z + sd * 4.4); plat.push(p2); });
+      const r2 = BABYLON.MeshBuilder.CreateBox("amroof", { width: 62, height: 0.3, depth: 12 }, scene); r2.position.set(S2.x, y + 5.2, S2.z); roof.push(r2);
+      for (let k = -3; k <= 3; k++) [-1, 1].forEach(function (sd) { const c = BABYLON.MeshBuilder.CreateBox("amc", { width: 0.4, height: 4.1, depth: 0.4 }, scene); c.position.set(S2.x + k * 9, y + 3.1, S2.z + sd * 5.6); post.push(c); });
+      const tex = new BABYLON.DynamicTexture("amSign" + S2.name, { width: 512, height: 96 }, scene, true);
+      const cx = tex.getContext(); cx.fillStyle = "#0d3b66"; cx.fillRect(0, 0, 512, 96); cx.fillStyle = "#fff"; cx.font = "bold 46px Arial"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText("Ⓜ " + S2.name, 256, 50); tex.update();
+      const sm = new BABYLON.StandardMaterial("amSignM" + S2.name, scene); sm.diffuseTexture = tex; sm.emissiveTexture = tex; sm.specularColor = new BABYLON.Color3(0, 0, 0);
+      [0, Math.PI].forEach(function (ry, k) { const pl2 = BABYLON.MeshBuilder.CreatePlane("amsp", { width: 9, height: 1.7 }, scene); pl2.material = sm; pl2.rotation.y = ry + Math.PI / 2; pl2.position.set(S2.x + (k ? 1 : -1) * 31.2, y + 4.2, S2.z); });
+      W.addCollider({ x: S2.x, z: S2.z + 4.4, hw: 30, hd: 1.6, kind: "building" }); W.addCollider({ x: S2.x, z: S2.z - 4.4, hw: 30, hd: 1.6, kind: "building" });
+    });
+    const p1 = BABYLON.Mesh.MergeMeshes(plat, true, true); p1.material = concreteMat; p1.freezeWorldMatrix();
+    const p2 = BABYLON.Mesh.MergeMeshes(roof, true, true); p2.material = pbr("amRoof", new BABYLON.Color3(0.55, 0.75, 0.85), 0.1, 0.6); p2.material.alpha = 0.75; p2.freezeWorldMatrix();
+    const p3 = BABYLON.Mesh.MergeMeshes(post, true, true); p3.material = pbr("amPost", new BABYLON.Color3(0.85, 0.86, 0.88), 0.3, 0.8); p3.freezeWorldMatrix();
+    // train: white body, blue stripe, windows
+    const tm = new BABYLON.PBRMaterial("amTrain", scene);
+    tm.albedoTexture = noiseTex("amTrainT", 256, [235, 238, 240], 4, function (ctx) { ctx.fillStyle = "#1565c0"; ctx.fillRect(0, 170, 256, 22); ctx.fillStyle = "#1b2430"; for (let i = 0; i < 6; i++) ctx.fillRect(10 + i * 41, 70, 30, 70); });
+    tm.metallic = 0.3; tm.roughness = 0.35;
+    for (let i = 0; i < 4; i++) { const c = BABYLON.MeshBuilder.CreateBox("amcar" + i, { width: 2.9, height: 3.5, depth: 18.5 }, scene); c.material = tm; airCars.push(c); }
+  })();
   function pathAt(P, cum, s) {
     let lo = 0, hi = cum.length - 1;
     s = Math.max(0, Math.min(cum[hi], s));
@@ -1656,7 +1694,8 @@
   }
   const cumOf = function (P) { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return c; };
   const metroCum = cumOf(W.metro), railCum = railRd ? cumOf(railRd.pts) : [0];
-  const shuttle = { metro: { s: 60, dir: 1, wait: 0 }, rail: { s: 200, dir: 1, wait: 0 } };
+  const shuttle = { metro: { s: 60, dir: 1, wait: 0 }, rail: { s: 200, dir: 1, wait: 0 }, air: { s: 100, dir: 1, wait: 0 } };
+  const airCum = airRd ? cumOf(airRd.pts) : [0];
   function moveShuttle(o, total, speed, dt, len) {
     if (o.wait > 0) { o.wait -= dt; return; }
     o.s += o.dir * speed * dt;
@@ -1664,6 +1703,10 @@
     if (o.s < len + 5) { o.s = len + 5; o.dir = 1; o.wait = 6; }
   }
   function updateTrains2(dt) {
+    if (airRd && airCars.length) {
+      moveShuttle(shuttle.air, airCum[airCum.length - 1], 20, dt, 4 * 19);
+      airCars.forEach(function (c, i) { const p = pathAt(airRd.pts, airCum, shuttle.air.s - i * 19); const h = airRd.h[p.i] + (airRd.h[Math.min(airRd.h.length - 1, p.i + 1)] - airRd.h[p.i]) * p.t; c.position.set(p.x, h + 2.2, p.z); c.rotation.y = p.ang; });
+    }
     moveShuttle(shuttle.metro, metroCum[metroCum.length - 1], 14, dt, 3 * 17);
     metroCars.forEach(function (c, i) { const p = pathAt(W.metro, metroCum, shuttle.metro.s - i * 17); c.position.set(p.x, W.cityH(p.x, p.z) + 2.15, p.z); c.rotation.y = p.ang; });
     if (railRd) {

@@ -114,7 +114,7 @@
   // canals (nahar) through the farmland: polylines
   W.CANAL_HALF = 7;
   W.canals = [
-    [[1330, -1060], [1420, -820], [1540, -600], [1720, -440], [2080, -390]],
+    [[1330, -1060], [1385, -800], [1400, -500], [1395, -200], [1392, 100], [1396, 300], [1385, 430]],
     [[-880, 520], [-760, 560], [-650, 640], [-600, 820]],
     [[-1250, 330], [-1500, 380], [-1750, 420], [-2050, 450]]
   ].map(function (c) {
@@ -122,11 +122,17 @@
     for (let i = 0; i < c.length - 1; i++) { const a = c[i], b = c[i + 1], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
     out.push(c[c.length - 1]); return out;
   });
+  // the first one is the wide East River between East Town and the airport
+  W.canalHalfs = [24, W.CANAL_HALF, W.CANAL_HALF];
+  // distance to the water's edge, shifted so every canal looks like the standard one (half width CANAL_HALF)
   W.canalDist = function (x, z) {
     let best = 1e9;
-    for (let c = 0; c < W.canals.length; c++) { const C = W.canals[c];
-      for (let i = 0; i < C.length; i += 1) { const dx = C[i][0] - x, dz = C[i][1] - z; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) { i += 4; continue; } const d = dx * dx + dz * dz; if (d < best) best = d; } }
-    return Math.sqrt(best);
+    for (let c = 0; c < W.canals.length; c++) { const C = W.canals[c], ex = W.canalHalfs[c] - W.CANAL_HALF, lim = 60 + ex;
+      let bc = 1e9;
+      for (let i = 0; i < C.length; i += 1) { const dx = C[i][0] - x, dz = C[i][1] - z; if (Math.abs(dx) > lim || Math.abs(dz) > lim) { i += 4; continue; } const d = dx * dx + dz * dz; if (d < bc) bc = d; }
+      if (bc < 1e9) best = Math.min(best, Math.sqrt(bc) - ex);
+    }
+    return best;
   };
   W.MARINA = { x0: -700, x1: -600, z0: 40, z1: 200 };            // boat club on the river bank
   // desert in the south-west
@@ -354,8 +360,8 @@
   const RURAL = [
     // mountain road with switchbacks up to the hilltop houses
     [[0, W.RING], [0, 680], [-250, 720], [-300, 780], [250, 830], [300, 890], [-250, 940], [-300, 1000], [200, 1040], [250, 1080], [150, 1110]],
-    // 4-lane highway east to the airport (through East Town)
-    [[W.RING, 150], [700, 150], [860, 150], [1200, 150], [1460, 150]],
+    // Airport Expressway, north carriageway (the south one and the metro are added below)
+    [[W.RING, 163], [700, 163], [860, 163], [1200, 163], [1460, 163]],
     // highway south-east to the port
     [[W.RING, -300], [700, -320], [820, -420], [900, -600]],
     [[700, -720], [1250, -720]],
@@ -372,8 +378,13 @@
     [[860, 150], [900, 420], [1000, 590], [1160, 625]]
   ];
   RURAL.forEach(function (ctrl, i) {
-    W.roads.push({ pts: catmull(ctrl, 4), w: i === 1 ? 24 : i < 3 ? 16 : 11, kind: "rural", linear: i === 0, lanes4: i === 1 });
+    W.roads.push({ pts: catmull(ctrl, 4), w: i === 1 ? 16 : i < 3 ? 16 : 11, kind: "rural", linear: i === 0, lanes4: i === 1, expressway: i === 1 });
   });
+  // Airport Expressway: south carriageway, and the airport metro line in the median
+  W.roads.push({ pts: catmull([[W.RING, 137], [700, 137], [860, 137], [1200, 137], [1460, 137]], 4), w: 16, kind: "rural", lanes4: true, expressway: true });
+  W.airMetro = catmull([[600, 150], [700, 150], [860, 150], [1200, 150], [1500, 150], [1540, 160]], 4);
+  W.roads.push({ pts: W.airMetro, w: 6, kind: "rail", airMetro: true });
+  W.airMetroStations = [{ x: 640, z: 150, name: "CITY EAST" }, { x: 1000, z: 150, name: "EAST TOWN" }, { x: 1520, z: 154, name: "AIRPORT" }];
   // road to the army base gate and the roads inside the base
   W.roads.push({ pts: catmull([[1160, 625], [1250, 632], [1340, 640], [1380, 662], [1386, 700]], 4), w: 12, kind: "rural" });
   W.roads.push({ pts: catmull([[1386, 700], [1386, 800], [1386, 860], [1400, 960], [1430, 1030]], 4), w: 12, kind: "rural", army: true });
