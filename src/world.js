@@ -45,7 +45,7 @@
   W.RING = 545;              // highway ring around the city
   W.CITY = { x0: -620, x1: 620, z0: -620, z1: 620 };
   W.PORT = { x0: 650, x1: 1300, z0: -1120, z1: -600 };
-  W.AIRPORT = { x0: 1450, x1: 2010, z0: -640, z1: 560 };
+  W.AIRPORT = { x0: 1440, x1: 2080, z0: -900, z1: 560 };
   W.HILLTOP = { x: 150, z: 1180, r: 150 };
   W.LAKE = { x: 760, z: 760, r: 120 };
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
@@ -390,7 +390,7 @@
   W.roads.push({ pts: catmull([[1386, 700], [1386, 800], [1386, 860], [1400, 960], [1430, 1030]], 4), w: 12, kind: "rural", army: true });
   W.roads.push({ pts: catmull([[1386, 860], [1600, 860], [1800, 860], [2010, 860]], 4), w: 12, kind: "rural", army: true });
   // airport service road and the road on to the far east
-  W.roads.push({ pts: catmull([[1460, 150], [1500, -250], [1950, -250]], 4), w: 12, kind: "rural" });
+  W.roads.push({ pts: catmull([[1460, 150], [1462, 60], [1462, -120], [1462, -330], [1470, -520]], 4), w: 14, kind: "rural" });
   // railway line (ground level): far east -> railway station -> port freight yard
   W.railway = catmull([[2080, 640], [1760, 610], [1420, 540], [1240, 480], [960, 480], [800, 400], [770, 250], [745, 100], [730, -60], [720, -380], [700, -560]], 4);
   W.roads.push({ pts: W.railway, w: 7, kind: "rail" });
@@ -966,11 +966,24 @@
   W.station = { x: 75, z: W.RAIL_R, rot: 0, len: 90 };
 
   // ---------- Airport ----------
-  W.runway = { x: 1840, z: -40, w: 64, len: 1140 };
-  W.terminal = { x: 1610, z: 330, w: 140, d: 40, h: 18 };
-  W.apron = { x: 1650, z: -40, w: 330, d: 1100 };
-  W.addCollider({ x: W.terminal.x, z: W.terminal.z, hw: W.terminal.w / 2, hd: W.terminal.d / 2, kind: "building" });
-  W.hangars = [{ x: 1610, z: -120, w: 60, d: 45, h: 16 }, { x: 1610, z: -40, w: 60, d: 45, h: 16 }];
+  // two runways, a long apron and a walk-in terminal (glass walls, doors on the kerb side, gates on the apron side)
+  W.runway = { x: 1860, z: -170, w: 70, len: 1400 };
+  W.runway2 = { x: 2012, z: -200, w: 50, len: 1150 };
+  W.terminal = { x: 1530, z: -120, w: 70, d: 300, h: 22 };
+  W.apron = { x: 1700, z: -170, w: 240, d: 1400 };
+  (function () {
+    const T = W.terminal, x0 = T.x - T.w / 2, x1 = T.x + T.w / 2, z0 = T.z - T.d / 2, z1 = T.z + T.d / 2;
+    // openings (z ranges) in the long walls: entrance doors on the west, gate doors on the east
+    T.doorsW = [[T.z - 70, T.z - 58], [T.z - 6, T.z + 6], [T.z + 58, T.z + 70]];
+    T.doorsE = [[T.z - 116, T.z - 108], [T.z - 4, T.z + 4], [T.z + 108, T.z + 116]];
+    const wall = function (x, za, zb) { W.addCollider({ x: x, z: (za + zb) / 2, hw: 0.6, hd: (zb - za) / 2, kind: "building" }); };
+    [[x0, T.doorsW], [x1, T.doorsE]].forEach(function (s2) {
+      let z = z0; s2[1].forEach(function (d) { wall(s2[0], z, d[0]); z = d[1]; }); wall(s2[0], z, z1);
+    });
+    W.addCollider({ x: T.x, z: z0, hw: T.w / 2, hd: 0.6, kind: "building" });
+    W.addCollider({ x: T.x, z: z1, hw: T.w / 2, hd: 0.6, kind: "building" });
+  })();
+  W.hangars = [{ x: 1530, z: -360, w: 60, d: 45, h: 16 }, { x: 1530, z: -430, w: 60, d: 45, h: 16 }];
   W.hangars.forEach(function (h) { W.addCollider({ x: h.x, z: h.z, hw: h.w / 2, hd: h.d / 2, kind: "building" }); });
 
   // ---------- Port ----------
@@ -1079,7 +1092,7 @@
     add(-1200, -540, Math.PI, 10, 6, 1.4);             // two ramps facing each other (gap jump)
     // a few ramps on roads elsewhere
     add(-160, -1010, Math.PI / 2, 12, 8, 2);
-    add(1700, -120, 0, 16, 9, 3.2, true); add(1640, 300, Math.PI, 20, 10, 4.5, true);    // airport apron
+    add(1760, 360, 0, 16, 9, 3.2, true); add(1700, 470, Math.PI, 20, 10, 4.5, true);    // airport apron
     add(560, -1000, Math.PI / 2, 14, 8, 2.6, true);                                    // beach road
   })();
   W.ramps.forEach(function (R) { R.y = Math.max(R.y, gridH(R.x, R.z) + 0.02); });

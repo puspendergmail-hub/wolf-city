@@ -1,6 +1,8 @@
 [
- {"name":"b1_vulkan","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='vulkan'; if(D.save.cars.indexOf('vulkan')<0) D.save.cars.push('vulkan'); D.applyCar(); setTimeout(function(){console.error('STATE '+JSON.stringify(D.state())+' cam '+JSON.stringify([D.st.x,D.st.y,D.st.z]));},15000);})()","wait":20000},
- {"name":"b2_vulkan_close","car":[181.5,-300,0],"cam":[188,3,-308,181.5,1,-300],"wait":8000},
- {"name":"b3_police","car":[158.5,380,3.1416],"js":"window.WC_DEBUG.addWanted(3)","cam":[158,30,300,158,2,380],"wait":20000},
- {"name":"b4_airport","car":[1700,-600,0],"cam":[1600,30,150,1700,5,260],"wait":25000}
+ {"name":"c1_terminal_out","car":[1440,-140,3.1416],"cam":[1400,30,-40,1500,8,-120],"wait":25000},
+ {"name":"c2_terminal_in","car":[1520,-150,0],"cam":[1505,3.5,-235,1530,4,-80],"wait":15000},
+ {"name":"c3_gates_planes","car":[1700,-400,0],"cam":[1780,45,-330,1620,5,-120],"wait":20000},
+ {"name":"c4_runways","car":[1700,-600,0],"cam":[1700,160,-950,1930,0,-150],"wait":15000},
+ {"name":"c5_expressway_river","car":[1300,150,1.5708],"cam":[1330,40,230,1395,3,150],"wait":20000},
+ {"name":"c6_air_metro","car":[1000,163,1.5708],"cam":[960,14,180,1010,3,150],"wait":20000}
 ]

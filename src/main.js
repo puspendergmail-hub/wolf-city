@@ -678,17 +678,125 @@
     const apron = BABYLON.MeshBuilder.CreateGround("apron", { width: AP.w, height: AP.d }, scene);
     apron.position.set(AP.x, 0.33, AP.z); apron.material = portMat; apron.receiveShadows = true;
     chunkOf(R.x, R.z).meshes.push(rw, apron);
+    // second runway + a taxiway joining the two
+    const R2 = W.runway2;
+    if (R2) {
+      const rw2M = rwMat.clone("rw2Mat"); rw2M.albedoTexture = rwMat.albedoTexture.clone(); rw2M.albedoTexture.vScale = R2.len / 60;
+      const r2 = BABYLON.MeshBuilder.CreateGround("runway2", { width: R2.w, height: R2.len }, scene);
+      r2.position.set(R2.x, 0.36, R2.z); r2.material = rw2M; r2.receiveShadows = true;
+      const tw = BABYLON.MeshBuilder.CreateGround("taxi2", { width: R2.x - R.x, height: 900 }, scene);
+      tw.position.set((R.x + R2.x) / 2, 0.32, R2.z); tw.material = portMat; tw.receiveShadows = true;
+      chunkOf(R2.x, R2.z).meshes.push(r2, tw);
+    }
+    // runway edge lights (white), threshold lights (green / red) and approach lights
+    (function () {
+      const wl = [], gl = [], rl = [];
+      [R, R2].forEach(function (Q) {
+        if (!Q) return;
+        for (let z = Q.z - Q.len / 2; z <= Q.z + Q.len / 2; z += 30) [-1, 1].forEach(function (sd) { const b = BABYLON.MeshBuilder.CreateBox("rl", { width: 0.5, height: 0.35, depth: 0.5 }, scene); b.position.set(Q.x + sd * (Q.w / 2 + 1.5), 0.5, z); wl.push(b); });
+        for (let x = -Q.w / 2; x <= Q.w / 2; x += 4) {
+          const g = BABYLON.MeshBuilder.CreateBox("rlg", { width: 0.6, height: 0.35, depth: 0.6 }, scene); g.position.set(Q.x + x, 0.5, Q.z - Q.len / 2 - 1); gl.push(g);
+          const r3 = BABYLON.MeshBuilder.CreateBox("rlr", { width: 0.6, height: 0.35, depth: 0.6 }, scene); r3.position.set(Q.x + x, 0.5, Q.z + Q.len / 2 + 1); rl.push(r3);
+        }
+      });
+      const mk = function (list, c, n) { const m = BABYLON.Mesh.MergeMeshes(list, true, true); const mt = new BABYLON.StandardMaterial(n, scene); mt.emissiveColor = c; mt.disableLighting = true; m.material = mt; m.freezeWorldMatrix(); };
+      mk(wl, new BABYLON.Color3(1, 0.95, 0.8), "rlW"); mk(gl, new BABYLON.Color3(0.2, 1, 0.3), "rlG"); mk(rl, new BABYLON.Color3(1, 0.15, 0.1), "rlR");
+    })();
     const glassMat = pbr("glassMat", new BABYLON.Color3(0.25, 0.4, 0.5), 0.08, 0.9);
-    const T = W.terminal;
-    const term = BABYLON.MeshBuilder.CreateBox("terminal", { width: T.w, height: T.h, depth: T.d }, scene);
-    term.position.set(T.x, T.h / 2 + 0.3, T.z); term.material = glassMat;
-    const troof = BABYLON.MeshBuilder.CreateBox("troof", { width: T.w + 10, height: 1.2, depth: T.d + 10 }, scene);
-    troof.position.set(T.x, T.h + 0.9, T.z); troof.material = concreteMat;
-    const tower = BABYLON.MeshBuilder.CreateCylinder("ctower", { height: 34, diameter: 5, tessellation: 16 }, scene);
-    tower.position.set(T.x + T.w / 2 + 20, 17.3, T.z); tower.material = concreteMat;
-    const cab = BABYLON.MeshBuilder.CreateCylinder("cab", { height: 5, diameterTop: 12, diameterBottom: 9, tessellation: 16 }, scene);
-    cab.position.set(T.x + T.w / 2 + 20, 36.5, T.z); cab.material = glassMat;
-    W.addCollider({ x: tower.position.x, z: tower.position.z, r: 2.6, kind: "building" });
+    // ----- terminal: walk-in glass hall with check-in islands, departures board, seating, shops and jet bridges -----
+    const T = W.terminal, tx0 = T.x - T.w / 2, tx1 = T.x + T.w / 2, tz0 = T.z - T.d / 2, tz1 = T.z + T.d / 2, gy = W.groundH(T.x, T.z);
+    const tGlass = pbr("tGlass", new BABYLON.Color3(0.55, 0.72, 0.8), 0.05, 0.6); tGlass.alpha = 0.32; tGlass.backFaceCulling = false;
+    const tFrame = pbr("tFrame", new BABYLON.Color3(0.82, 0.84, 0.86), 0.3, 0.85);
+    const tFloor = pbr("tFloor", new BABYLON.Color3(0.86, 0.85, 0.82), 0.18);
+    tFloor.albedoTexture = noiseTex("tFloorT", 256, [222, 220, 214], 6, function (ctx, s2) { ctx.strokeStyle = "rgba(120,120,120,0.35)"; ctx.lineWidth = 2; for (let i = 0; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * s2 / 4, 0); ctx.lineTo(i * s2 / 4, s2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i * s2 / 4); ctx.lineTo(s2, i * s2 / 4); ctx.stroke(); } });
+    tFloor.albedoTexture.uScale = T.w / 8; tFloor.albedoTexture.vScale = T.d / 8; tFloor.emissiveColor = new BABYLON.Color3(0.22, 0.22, 0.21);
+    const tWhite = pbr("tWhite", new BABYLON.Color3(0.93, 0.93, 0.92), 0.5); tWhite.emissiveColor = new BABYLON.Color3(0.15, 0.15, 0.15);
+    const tDark = pbr("tDark", new BABYLON.Color3(0.12, 0.13, 0.15), 0.4, 0.3);
+    const tBlue = pbr("tBlue", new BABYLON.Color3(0.1, 0.3, 0.6), 0.4); tBlue.emissiveColor = new BABYLON.Color3(0.03, 0.08, 0.16);
+    const tWood = pbr("tWood", new BABYLON.Color3(0.55, 0.38, 0.22), 0.55);
+    const lightM = new BABYLON.StandardMaterial("tLight", scene); lightM.emissiveColor = new BABYLON.Color3(1, 0.97, 0.9); lightM.disableLighting = true;
+    const L = { glass: [], frame: [], white: [], dark: [], blue: [], wood: [], light: [] };
+    const box = function (list, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("tb", { width: w, height: h, depth: d }, scene); b.position.set(x, gy + y, z); L[list].push(b); return b; };
+    const floor = BABYLON.MeshBuilder.CreateGround("tFloorM", { width: T.w, height: T.d }, scene); floor.position.set(T.x, gy + 0.06, T.z); floor.material = tFloor; floor.receiveShadows = true;
+    // long glass walls with door gaps (doors match the colliders in world.js)
+    [[tx0, T.doorsW], [tx1, T.doorsE]].forEach(function (s2) {
+      let z = tz0; const seg = function (za, zb) { if (zb - za < 0.5) return; box("glass", 0.3, T.h, zb - za, s2[0], T.h / 2, (za + zb) / 2); };
+      s2[1].forEach(function (d) { seg(z, d[0]); box("glass", 0.3, T.h - 5, d[1] - d[0], s2[0], 5 + (T.h - 5) / 2, (d[0] + d[1]) / 2); box("frame", 0.6, 0.4, d[1] - d[0] + 1, s2[0], 5, (d[0] + d[1]) / 2); z = d[1]; }); seg(z, tz1);
+      for (let zz = tz0; zz <= tz1 + 0.1; zz += 6) box("frame", 0.5, T.h, 0.35, s2[0], T.h / 2, zz);
+      for (let yy = 5; yy < T.h; yy += 5.5) box("frame", 0.45, 0.25, T.d, s2[0], yy, T.z);
+    });
+    [tz0, tz1].forEach(function (zz) { box("glass", T.w, T.h, 0.3, T.x, T.h / 2, zz); for (let xx = tx0; xx <= tx1 + 0.1; xx += 7) box("frame", 0.35, T.h, 0.5, xx, T.h / 2, zz); });
+    // roof with overhang, a skylight strip and ceiling light panels
+    box("white", T.w + 16, 1.4, T.d + 16, T.x, T.h + 0.7, T.z);
+    box("light", 6, 0.3, T.d - 20, T.x, T.h + 1.45, T.z);
+    for (let zz = tz0 + 12; zz < tz1; zz += 18) for (let xx = tx0 + 10; xx < tx1 - 5; xx += 16) box("light", 5, 0.12, 2.2, xx, T.h - 0.1, zz);
+    // columns
+    for (let zz = tz0 + 30; zz < tz1 - 10; zz += 30) [T.x - 18, T.x + 18].forEach(function (xx) { const c = BABYLON.MeshBuilder.CreateCylinder("tcol", { height: T.h, diameter: 1.4, tessellation: 12 }, scene); c.position.set(xx, gy + T.h / 2, zz); L.frame.push(c); W.addCollider({ x: xx, z: zz, r: 0.8, kind: "pillar" }); });
+    // check-in islands (west half): desks, baggage belt, backlit airline panel
+    for (let k = 0; k < 4; k++) {
+      const cz = tz0 + 40 + k * 70, cx = T.x - 8;
+      box("white", 3, 1.15, 34, cx, 0.6, cz); box("dark", 1.4, 0.5, 34, cx + 2.4, 0.3, cz); box("blue", 1.2, 4, 34, cx - 0.9, 3.2, cz); box("light", 0.1, 1.2, 30, cx - 1.55, 3.6, cz);
+      W.addCollider({ x: cx, z: cz, hw: 2.2, hd: 17, kind: "building" });
+    }
+    // security gates
+    for (let k = 0; k < 6; k++) { const zz = T.z - 25 + k * 10; box("frame", 0.4, 2.6, 0.4, T.x + 8, 1.3, zz - 1.3); box("frame", 0.4, 2.6, 0.4, T.x + 8, 1.3, zz + 1.3); box("frame", 0.6, 0.4, 3, T.x + 8, 2.7, zz); box("dark", 1.2, 0.9, 2, T.x + 10.5, 0.45, zz + 4); }
+    // gate seating (east half): rows of chairs
+    [T.z - 112, T.z, T.z + 112].forEach(function (gz) {
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) {
+        const sx = T.x + 16 + r * 4, sz = gz - 15 + c * 3.2;
+        box("dark", 0.9, 0.45, 2.6, sx, 0.5, sz); box("dark", 0.15, 0.8, 2.6, sx + 0.45, 1.1, sz);
+      }
+      W.addCollider({ x: T.x + 22, z: gz, hw: 7, hd: 16, kind: "building" });
+      box("blue", 0.2, 2.2, 6, tx1 - 2, 4, gz - 12);
+    });
+    // shops along the north and south ends
+    const shopNames = ["CAFE", "DUTY FREE", "BOOKS", "FOOD COURT"];
+    shopNames.forEach(function (n, i) {
+      const sz = i < 2 ? tz0 + 8 : tz1 - 8, sx = T.x + (i % 2 ? 15 : -15);
+      box("wood", 22, 4, 12, sx, 2, sz); box("white", 23, 0.4, 13, sx, 4.2, sz);
+      W.addCollider({ x: sx, z: sz, hw: 11, hd: 6, kind: "building" });
+      const st = new BABYLON.DynamicTexture("shopT" + i, { width: 512, height: 96 }, scene, true), sc = st.getContext();
+      sc.fillStyle = "#111"; sc.fillRect(0, 0, 512, 96); sc.fillStyle = "#ffd54f"; sc.font = "bold 52px Arial"; sc.textAlign = "center"; sc.textBaseline = "middle"; sc.fillText(n, 256, 50); st.update();
+      const sm2 = new BABYLON.StandardMaterial("shopM" + i, scene); sm2.emissiveTexture = st; sm2.diffuseColor = new BABYLON.Color3(0, 0, 0); sm2.disableLighting = true;
+      const sp = BABYLON.MeshBuilder.CreatePlane("shopS", { width: 10, height: 1.9 }, scene); sp.material = sm2; sp.position.set(sx, gy + 5.4, sz + (i < 2 ? 6.6 : -6.6)); sp.rotation.y = i < 2 ? Math.PI : 0;
+    });
+    // departures board (hangs over the hall, readable from both sides)
+    const fb = new BABYLON.DynamicTexture("flightBoard", { width: 1024, height: 512 }, scene, true), fc = fb.getContext();
+    fc.fillStyle = "#06121f"; fc.fillRect(0, 0, 1024, 512); fc.fillStyle = "#ffd54f"; fc.font = "bold 54px Arial"; fc.fillText("DEPARTURES", 30, 66);
+    fc.font = "bold 34px Courier New";
+    [["WC101", "MUMBAI", "10:40", "GATE 1", "ON TIME"], ["WC214", "DUBAI", "11:15", "GATE 2", "BOARDING"], ["WC330", "LONDON", "12:05", "GATE 3", "ON TIME"], ["WC412", "TOKYO", "13:30", "GATE 1", "DELAYED"], ["WC518", "NEW YORK", "14:50", "GATE 2", "ON TIME"], ["WC620", "SINGAPORE", "16:20", "GATE 3", "ON TIME"]].forEach(function (f, i) {
+      const y2 = 140 + i * 60; fc.fillStyle = "#ffffff"; fc.fillText(f[0], 30, y2); fc.fillText(f[1], 190, y2); fc.fillText(f[2], 480, y2); fc.fillText(f[3], 620, y2);
+      fc.fillStyle = f[4] === "DELAYED" ? "#ff5252" : f[4] === "BOARDING" ? "#69f0ae" : "#80d8ff"; fc.fillText(f[4], 820, y2);
+    });
+    fb.update();
+    const fbm = new BABYLON.StandardMaterial("flightBoardM", scene); fbm.emissiveTexture = fb; fbm.diffuseColor = new BABYLON.Color3(0, 0, 0); fbm.disableLighting = true; fbm.backFaceCulling = false;
+    [T.z - 60, T.z + 60].forEach(function (bz) { const bp = BABYLON.MeshBuilder.CreatePlane("fboard", { width: 16, height: 8, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); bp.material = fbm; bp.position.set(T.x, gy + 11, bz); bp.rotation.y = Math.PI / 2; box("dark", 0.6, 8.6, 16.6, T.x, 11, bz); });
+    // big sign on the kerb side
+    const ts = new BABYLON.DynamicTexture("termSign", { width: 2048, height: 160 }, scene, true), tc = ts.getContext();
+    tc.fillStyle = "#0d3b66"; tc.fillRect(0, 0, 2048, 160); tc.fillStyle = "#fff"; tc.font = "bold 92px Arial"; tc.textAlign = "center"; tc.textBaseline = "middle"; tc.fillText("WOLF CITY INTERNATIONAL AIRPORT", 1024, 84); ts.update();
+    const tsm = new BABYLON.StandardMaterial("termSignM", scene); tsm.emissiveTexture = ts; tsm.diffuseColor = new BABYLON.Color3(0, 0, 0); tsm.disableLighting = true;
+    const tsp = BABYLON.MeshBuilder.CreatePlane("termSignP", { width: 110, height: 8.6 }, scene); tsp.material = tsm; tsp.position.set(tx0 - 8.2, gy + T.h + 4.2, T.z); tsp.rotation.y = Math.PI / 2;
+    box("dark", 0.5, 9.2, 111, tx0 - 8, T.h + 4.2, T.z);
+    // kerb canopy over the entrance doors
+    box("white", 10, 0.6, T.d - 40, tx0 - 5, 6, T.z);
+    for (let zz = tz0 + 25; zz < tz1 - 20; zz += 25) box("frame", 0.5, 6, 0.5, tx0 - 9, 3, zz);
+    // jet bridges from the gate doors out to the apron
+    T.doorsE.forEach(function (d) { const zz = (d[0] + d[1]) / 2; box("frame", 34, 4, 4.2, tx1 + 17, 6.5, zz); box("dark", 1.2, 6, 1.2, tx1 + 30, 3, zz); box("glass", 34, 1.2, 4.3, tx1 + 17, 7.2, zz); });
+    const matOf = { glass: tGlass, frame: tFrame, white: tWhite, dark: tDark, blue: tBlue, wood: tWood, light: lightM };
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true, undefined, false, false); m.name = "term_" + k; m.material = matOf[k]; m.receiveShadows = k !== "light" && k !== "glass"; m.freezeWorldMatrix(); chunkOf(T.x, T.z).meshes.push(m); });
+    // control tower north of the terminal
+    const tower = BABYLON.MeshBuilder.CreateCylinder("ctower", { height: 44, diameter: 6, tessellation: 20 }, scene);
+    tower.position.set(T.x, 22.3, tz1 + 45); tower.material = concreteMat;
+    const cab = BABYLON.MeshBuilder.CreateCylinder("cab", { height: 6, diameterTop: 15, diameterBottom: 11, tessellation: 20 }, scene);
+    cab.position.set(T.x, 47, tz1 + 45); cab.material = glassMat;
+    const cabRoof = BABYLON.MeshBuilder.CreateCylinder("cabRoof", { height: 1, diameter: 16, tessellation: 20 }, scene); cabRoof.position.set(T.x, 50.5, tz1 + 45); cabRoof.material = concreteMat;
+    W.addCollider({ x: tower.position.x, z: tower.position.z, r: 3.1, kind: "building" });
+    // heliport pads
+    const hT = new BABYLON.DynamicTexture("helipadT", { width: 256, height: 256 }, scene, true), hc = hT.getContext();
+    hc.fillStyle = "#333"; hc.fillRect(0, 0, 256, 256); hc.strokeStyle = "#fff"; hc.lineWidth = 12; hc.beginPath(); hc.arc(128, 128, 110, 0, 6.29); hc.stroke();
+    hc.fillStyle = "#ffd54f"; hc.font = "bold 150px Arial"; hc.textAlign = "center"; hc.textBaseline = "middle"; hc.fillText("H", 128, 136); hT.update();
+    const hM = pbr("helipadM", new BABYLON.Color3(1, 1, 1), 0.8); hM.albedoTexture = hT; hM.zOffset = -3;
+    [1640, 1690, 1740].forEach(function (hx) { const d = BABYLON.MeshBuilder.CreateDisc("helipad", { radius: 11, tessellation: 32 }, scene); d.rotation.x = Math.PI / 2; d.position.set(hx, W.groundH(hx, -720) + 0.4, -720); d.material = hM; d.receiveShadows = true; });
     const hangMat = pbr("hangMat", new BABYLON.Color3(0.55, 0.57, 0.6), 0.5, 0.6);
     usePh(hangMat, "corrugated_iron", 8, 4); hangMat.metallic = 0.7;
     // hangars: the real hangar model is placed later (see the airport props)
@@ -3126,7 +3234,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["CITY", 0, 0], ["PORT", 980, -830], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["EAST TOWN", 1100, -330], ["STATION", 1100, 560], ["HILLS", 150, 1320], ["SAMUNDAR", 0, -1350]].forEach(function (t) {
+    [["CITY", 0, 0], ["PORT", 980, -830], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["EAST TOWN", 1100, -330], ["STATION", 1100, 560], ["HILLS", 150, 1320], ["SEA", 0, -1350]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -4836,12 +4944,15 @@
     };
     const R = W.runway, A = W.ARMY;
     // airport
-    place("jet787", R.x - 150, R.z + 330, -Math.PI / 2);
-    place("jet787", R.x - 150, R.z + 230, -Math.PI / 2);
-    place("crj", R.x - 140, R.z - 120, -Math.PI / 2);
-    place("bizjet", R.x - 140, R.z - 200, -Math.PI / 2);
-    place("bizjet", R.x - 140, R.z - 260, -Math.PI / 2);
-    place("dauphin", 1520, R.z - 480, 0); place("griffon", 1560, R.z - 480, 0); place("huey", 1600, R.z - 480, 0);
+    const TT = W.terminal;
+    place("jet787", TT.x + TT.w / 2 + 70, TT.doorsE[0][0] + 4, -Math.PI / 2);
+    place("jet787", TT.x + TT.w / 2 + 70, TT.doorsE[2][0] + 4, -Math.PI / 2);
+    place("crj", TT.x + TT.w / 2 + 50, TT.doorsE[1][0] + 4, -Math.PI / 2);
+    place("jet787", 1720, 300, -Math.PI / 2);
+    place("bizjet", 1700, -480, -Math.PI / 2);
+    place("bizjet", 1700, -540, -Math.PI / 2);
+    place("crj", 1720, 160, -Math.PI / 2);
+    place("dauphin", 1640, -720, 0); place("griffon", 1690, -720, 0); place("huey", 1740, -720, 0);
     W.hangars.forEach(function (h2) { place("hangar", h2.x, h2.z, Math.PI / 2); });
     // army base
     if (A) {
