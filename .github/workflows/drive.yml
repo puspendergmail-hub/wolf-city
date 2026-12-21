@@ -30,10 +30,10 @@ jobs:
             echo "== $title"
             curl -sSL --retry 3 -o raw.glb "https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t" || { echo "FAIL download $title" | tee -a ../manifest.txt; continue; }
             if [ "$(head -c 4 raw.glb)" != "glTF" ]; then echo "FAIL notglb $title $(stat -c%s raw.glb)" | tee -a ../manifest.txt; continue; fi
-            tris=$(python3 -I ../tools/glbtool.py info raw.glb 2>/dev/null | grep -oE "tris=[0-9]+" | head -1 | cut -d= -f2); tris=${tris:-0}
+            tris=$(python3 ../tools/glbtool.py info raw.glb 2>/dev/null | grep -oE "tris=[0-9]+" | head -1 | cut -d= -f2); tris=${tris:-0}
             r=$(python3 -c "t=$tris; print(1.0 if t<=0 else min(1.0, round(250000/t,3)))")
             gltfpack -i raw.glb -o gp.glb -si $r -noq -km >/dev/null 2>&1 || cp raw.glb gp.glb
-            python3 -I ../tools/glbtool.py shrink gp.glb "$name.glb" 1024 >/dev/null 2>&1 || cp gp.glb "$name.glb"
+            python3 ../tools/glbtool.py shrink gp.glb "$name.glb" 1024 >/dev/null 2>&1 || cp gp.glb "$name.glb"
             echo "OK $name raw=$(stat -c%s raw.glb) tris=$tris out=$(stat -c%s $name.glb)" | tee -a ../manifest.txt
             gh release upload drive-import "$name.glb" --clobber
             rm -f raw.glb gp.glb "$name.glb"
