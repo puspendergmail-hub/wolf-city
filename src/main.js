@@ -5182,7 +5182,7 @@
       const job = libQueue.shift(); libActive++;
       BABYLON.SceneLoader.LoadAssetContainerAsync(job.dir, job.file, scene).then(function (c) {
         c.meshes.forEach(function (m) { m.isPickable = false; }); job.ok(c);
-      }).catch(job.bad).then(function () { libActive--; libPump(); });
+      }).catch(function (e) { console.warn("model failed", job.dir + job.file, e && e.message); job.bad(e); }).then(function () { libActive--; libPump(); });
     }
   }
   function libLoad(key) {

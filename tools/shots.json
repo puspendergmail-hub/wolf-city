@@ -1,11 +1,12 @@
 [
  {
-  "name": "m1_army_warehouses",
+  "name": "n1_army_warehouses",
   "car": [
    1100,
    1000,
    0
   ],
+  "js": "setTimeout(function(){console.error('LIBSTATE '+JSON.stringify(Object.keys(window.WC_LIBDBG||{})))},100000)",
   "cam": [
    1120,
    40,
@@ -14,10 +15,10 @@
    5,
    1100
   ],
-  "wait": 35000
+  "wait": 120000
  },
  {
-  "name": "m2_army_garages",
+  "name": "n2_army_garages",
   "car": [
    1100,
    760,
@@ -31,57 +32,6 @@
    5,
    690
   ],
-  "wait": 20000
- },
- {
-  "name": "m3_hangar_fighters",
-  "car": [
-   1270,
-   1020,
-   0
-  ],
-  "cam": [
-   1300,
-   20,
-   1020,
-   1230,
-   5,
-   970
-  ],
-  "wait": 20000
- },
- {
-  "name": "m4_army_overview",
-  "car": [
-   1100,
-   610,
-   0
-  ],
-  "cam": [
-   1170,
-   330,
-   380,
-   1170,
-   0,
-   930
-  ],
-  "wait": 20000
- },
- {
-  "name": "m5_terrain",
-  "car": [
-   700,
-   332,
-   1.5708
-  ],
-  "cam": [
-   640,
-   90,
-   200,
-   1000,
-   0,
-   700
-  ],
-  "wait": 20000
+  "wait": 15000
  }
 ]
