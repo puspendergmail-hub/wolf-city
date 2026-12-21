@@ -1,8 +1,6 @@
 [
- {"name":"a1_traffic","car":[0,-150,0],"cam":[-30,14,-200,10,2,-120],"wait":25000},
- {"name":"a2_airport","car":[1700,-600,0],"cam":[1560,40,-300,1700,5,150],"wait":25000},
- {"name":"a3_army","car":[1386,640,0],"cam":[1050,45,690,1200,4,860],"wait":25000},
- {"name":"a4_helis","car":[1386,640,0],"cam":[1880,30,720,1950,4,790],"wait":20000},
- {"name":"a5_police","car":[158.5,380,3.1416],"js":"window.WC_DEBUG.addWanted(3)","wait":20000},
- {"name":"a6_drive","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='vulkan'; if(D.save.cars.indexOf('vulkan')<0) D.save.cars.push('vulkan'); D.applyCar();})()","wait":20000}
+ {"name":"b1_vulkan","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='vulkan'; if(D.save.cars.indexOf('vulkan')<0) D.save.cars.push('vulkan'); D.applyCar(); setTimeout(function(){console.error('STATE '+JSON.stringify(D.state())+' cam '+JSON.stringify([D.st.x,D.st.y,D.st.z]));},15000);})()","wait":20000},
+ {"name":"b2_vulkan_close","car":[181.5,-300,0],"cam":[188,3,-308,181.5,1,-300],"wait":8000},
+ {"name":"b3_police","car":[158.5,380,3.1416],"js":"window.WC_DEBUG.addWanted(3)","cam":[158,30,300,158,2,380],"wait":20000},
+ {"name":"b4_airport","car":[1700,-600,0],"cam":[1600,30,150,1700,5,260],"wait":25000}
 ]

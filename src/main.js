@@ -4731,7 +4731,7 @@
     apache: { f: "air/apache.glb", len: 17.7, flip: true }, blackhawk: { f: "air/blackhawk.glb", len: 19.8, flip: true }, chinook: { f: "air/chinook.glb", len: 30 },
     osprey: { f: "air/osprey.glb", len: 19 }, dauphin: { f: "air/dauphin.glb", len: 13.7, flip: true }, griffon: { f: "air/griffon.glb", len: 17.1, flip: true }, huey: { f: "air/huey.glb", len: 17.4 },
     abrams: { f: "army/abrams.glb", len: 9.8 }, t90: { f: "army/t90.glb", len: 9.6 }, leopard: { f: "army/leopard.glb", len: 10, flip: true }, patriot: { f: "army/patriot.glb", len: 11, flip: true },
-    watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
+    watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
   };
   const libCont = {};
   function libLoad(key) {
@@ -4813,6 +4813,11 @@
       const hp = A.helipads || [];
       ["apache", "blackhawk", "chinook"].forEach(function (k, i) { if (hp[i]) place(k, hp[i][0], hp[i][1], Math.PI, A.h + 0.2, true); });
       place("osprey", (A.x0 + A.x1) / 2 + 280, A.z0 + 140, Math.PI, A.h);
+      // guards at the gate and around the base
+      [[A.gateX - 7, A.z0 - 4, Math.PI], [A.gateX + 9, A.z0 - 4, Math.PI], [A.gateX - 7, A.z0 + 8, Math.PI], [1300, 1010, 0], [1520, 1010, 0], [1120, 830, Math.PI], [1900, 805, Math.PI]].forEach(function (g, i) {
+        place(i % 2 ? "guardB" : "guardA", g[0], g[1], g[2], A.h);
+        W.addCollider({ x: g[0], z: g[1], r: 0.4, kind: "pillar" });
+      });
     }
     // aircraft carrier out at sea
     place("carrier", 300, -1760, Math.PI / 2, W.WATER - 9);
