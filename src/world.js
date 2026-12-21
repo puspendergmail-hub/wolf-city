@@ -1268,6 +1268,9 @@
     A.tanksPark = [[1080, 760], [1110, 760], [1140, 760], [1170, 760], [1080, 800], [1110, 800], [1140, 800]];
     A.patriot = [[1240, 780], [1270, 800]];
     A.jets = [[1190, 995, Math.PI / 2], [1250, 885, Math.PI / 2]];
+    A.vehPark = []; ["armytruck", "tiger", "tunguska", "bmp3", "jaguar", "type10", "radartruck", "md84"].forEach(function (k, i) { A.vehPark.push([1050 + i * 16, 852, k]); W.addCollider({ x: 1050 + i * 16, z: 852, hw: 2, hd: 5, kind: "building" }); });
+    A.fighters = [[1080, 1048, "f16"], [1105, 1048, "kf21"]];
+    A.extraHelis = [[1890, 838, "seahawk"], [1955, 838, "comanche"]];
     A.tanksPark.forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2, hd: 5, kind: "building" }); });
     A.hangars.forEach(function (hg) { W.addCollider({ x: hg.x - hg.w / 2, z: hg.z, hw: 0.6, hd: hg.d / 2, kind: "building" }); W.addCollider({ x: hg.x + hg.w / 2, z: hg.z, hw: 0.6, hd: hg.d / 2, kind: "building" }); W.addCollider({ x: hg.x, z: hg.z - hg.d / 2, hw: hg.w / 2, hd: 0.6, kind: "building" }); });
     A.barracks.forEach(function (b) { W.addCollider({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2, kind: "building" }); });

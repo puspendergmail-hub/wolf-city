@@ -1,8 +1,11 @@
 [
- {"name":"c1_terminal_out","car":[1440,-140,3.1416],"cam":[1400,30,-40,1500,8,-120],"wait":25000},
- {"name":"c2_terminal_in","car":[1520,-150,0],"cam":[1505,3.5,-235,1530,4,-80],"wait":15000},
- {"name":"c3_gates_planes","car":[1700,-400,0],"cam":[1780,45,-330,1620,5,-120],"wait":20000},
- {"name":"c4_runways","car":[1700,-600,0],"cam":[1700,160,-950,1930,0,-150],"wait":15000},
- {"name":"c5_expressway_river","car":[1300,150,1.5708],"cam":[1330,40,230,1395,3,150],"wait":20000},
- {"name":"c6_air_metro","car":[1000,163,1.5708],"cam":[960,14,180,1010,3,150],"wait":20000}
+ {"name":"d1_terminal_sign","car":[1440,-140,3.1416],"cam":[1380,25,-120,1495,22,-120],"wait":25000},
+ {"name":"d2_terminal_in","car":[1520,-150,0],"cam":[1508,3.5,-250,1530,6,-130],"wait":15000},
+ {"name":"d3_runways","car":[1700,-600,0],"cam":[1930,120,-950,1940,0,-300],"wait":15000},
+ {"name":"d4_army_park","car":[1100,900,0],"cam":[1110,22,895,1105,6,852],"wait":25000},
+ {"name":"d5_fighters_helis","car":[1150,1000,0],"cam":[1060,16,1010,1095,7,1048],"wait":15000},
+ {"name":"d6_metro_train","car":[1000,175,1.5708],"cam":[1000,30,200,1000,2,150],"js":"setTimeout(function(){},1)","wait":30000},
+ {"name":"d7_police","car":[158.5,380,3.1416],"js":"window.WC_DEBUG.addWanted(3)","cam":[158,30,300,158,2,380],"wait":25000},
+ {"name":"d8_new_car","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar();})()","cam":[188,3,-308,181.5,1,-300],"wait":20000},
+ {"name":"d9_a320_heli","car":[1650,-560,0],"cam":[1640,30,-520,1720,3,-660],"wait":20000}
 ]

@@ -681,7 +681,9 @@
     // second runway + a taxiway joining the two
     const R2 = W.runway2;
     if (R2) {
-      const rw2M = rwMat.clone("rw2Mat"); rw2M.albedoTexture = rwMat.albedoTexture.clone(); rw2M.albedoTexture.vScale = R2.len / 60;
+      const rw2M = pbr("rw2Mat", new BABYLON.Color3(1, 1, 1), 0.85); rw2M.zOffset = -2;
+      rw2M.albedoTexture = noiseTex("rw2Tex", 512, [52, 52, 55], 20, function (ctx, s2) { ctx.fillStyle = "#eeeeee"; ctx.fillRect(s2 * 0.48, 0, s2 * 0.04, s2 * 0.5); ctx.fillRect(s2 * 0.03, 0, s2 * 0.015, s2); ctx.fillRect(s2 * 0.955, 0, s2 * 0.015, s2); });
+      rw2M.albedoTexture.vScale = R2.len / 60;
       const r2 = BABYLON.MeshBuilder.CreateGround("runway2", { width: R2.w, height: R2.len }, scene);
       r2.position.set(R2.x, 0.36, R2.z); r2.material = rw2M; r2.receiveShadows = true;
       const tw = BABYLON.MeshBuilder.CreateGround("taxi2", { width: R2.x - R.x, height: 900 }, scene);
@@ -709,8 +711,8 @@
     const tFrame = pbr("tFrame", new BABYLON.Color3(0.82, 0.84, 0.86), 0.3, 0.85);
     const tFloor = pbr("tFloor", new BABYLON.Color3(0.86, 0.85, 0.82), 0.18);
     tFloor.albedoTexture = noiseTex("tFloorT", 256, [222, 220, 214], 6, function (ctx, s2) { ctx.strokeStyle = "rgba(120,120,120,0.35)"; ctx.lineWidth = 2; for (let i = 0; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * s2 / 4, 0); ctx.lineTo(i * s2 / 4, s2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i * s2 / 4); ctx.lineTo(s2, i * s2 / 4); ctx.stroke(); } });
-    tFloor.albedoTexture.uScale = T.w / 8; tFloor.albedoTexture.vScale = T.d / 8; tFloor.emissiveColor = new BABYLON.Color3(0.22, 0.22, 0.21);
-    const tWhite = pbr("tWhite", new BABYLON.Color3(0.93, 0.93, 0.92), 0.5); tWhite.emissiveColor = new BABYLON.Color3(0.15, 0.15, 0.15);
+    tFloor.albedoTexture.uScale = T.w / 8; tFloor.albedoTexture.vScale = T.d / 8; tFloor.emissiveColor = new BABYLON.Color3(0.06, 0.06, 0.06);
+    const tWhite = pbr("tWhite", new BABYLON.Color3(0.93, 0.93, 0.92), 0.5); tWhite.emissiveColor = new BABYLON.Color3(0.04, 0.04, 0.04);
     const tDark = pbr("tDark", new BABYLON.Color3(0.12, 0.13, 0.15), 0.4, 0.3);
     const tBlue = pbr("tBlue", new BABYLON.Color3(0.1, 0.3, 0.6), 0.4); tBlue.emissiveColor = new BABYLON.Color3(0.03, 0.08, 0.16);
     const tWood = pbr("tWood", new BABYLON.Color3(0.55, 0.38, 0.22), 0.55);
@@ -757,7 +759,7 @@
       W.addCollider({ x: sx, z: sz, hw: 11, hd: 6, kind: "building" });
       const st = new BABYLON.DynamicTexture("shopT" + i, { width: 512, height: 96 }, scene, true), sc = st.getContext();
       sc.fillStyle = "#111"; sc.fillRect(0, 0, 512, 96); sc.fillStyle = "#ffd54f"; sc.font = "bold 52px Arial"; sc.textAlign = "center"; sc.textBaseline = "middle"; sc.fillText(n, 256, 50); st.update();
-      const sm2 = new BABYLON.StandardMaterial("shopM" + i, scene); sm2.emissiveTexture = st; sm2.diffuseColor = new BABYLON.Color3(0, 0, 0); sm2.disableLighting = true;
+      const sm2 = new BABYLON.StandardMaterial("shopM" + i, scene); sm2.diffuseTexture = st; sm2.emissiveTexture = st; sm2.specularColor = new BABYLON.Color3(0, 0, 0);
       const sp = BABYLON.MeshBuilder.CreatePlane("shopS", { width: 10, height: 1.9 }, scene); sp.material = sm2; sp.position.set(sx, gy + 5.4, sz + (i < 2 ? 6.6 : -6.6)); sp.rotation.y = i < 2 ? Math.PI : 0;
     });
     // departures board (hangs over the hall, readable from both sides)
@@ -769,13 +771,16 @@
       fc.fillStyle = f[4] === "DELAYED" ? "#ff5252" : f[4] === "BOARDING" ? "#69f0ae" : "#80d8ff"; fc.fillText(f[4], 820, y2);
     });
     fb.update();
-    const fbm = new BABYLON.StandardMaterial("flightBoardM", scene); fbm.emissiveTexture = fb; fbm.diffuseColor = new BABYLON.Color3(0, 0, 0); fbm.disableLighting = true; fbm.backFaceCulling = false;
-    [T.z - 60, T.z + 60].forEach(function (bz) { const bp = BABYLON.MeshBuilder.CreatePlane("fboard", { width: 16, height: 8, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); bp.material = fbm; bp.position.set(T.x, gy + 11, bz); bp.rotation.y = Math.PI / 2; box("dark", 0.6, 8.6, 16.6, T.x, 11, bz); });
+    const fbm = new BABYLON.StandardMaterial("flightBoardM", scene); fbm.diffuseTexture = fb; fbm.emissiveTexture = fb; fbm.specularColor = new BABYLON.Color3(0, 0, 0);
+    [T.z - 60, T.z + 60].forEach(function (bz) {
+      [-1, 1].forEach(function (sd) { const bp = BABYLON.MeshBuilder.CreatePlane("fboard", { width: 16, height: 8 }, scene); bp.material = fbm; bp.position.set(T.x + sd * 0.36, gy + 11, bz); bp.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2; });
+      box("dark", 0.6, 8.6, 16.6, T.x, 11, bz);
+    });
     // big sign on the kerb side
     const ts = new BABYLON.DynamicTexture("termSign", { width: 2048, height: 160 }, scene, true), tc = ts.getContext();
     tc.fillStyle = "#0d3b66"; tc.fillRect(0, 0, 2048, 160); tc.fillStyle = "#fff"; tc.font = "bold 92px Arial"; tc.textAlign = "center"; tc.textBaseline = "middle"; tc.fillText("WOLF CITY INTERNATIONAL AIRPORT", 1024, 84); ts.update();
-    const tsm = new BABYLON.StandardMaterial("termSignM", scene); tsm.emissiveTexture = ts; tsm.diffuseColor = new BABYLON.Color3(0, 0, 0); tsm.disableLighting = true;
-    const tsp = BABYLON.MeshBuilder.CreatePlane("termSignP", { width: 110, height: 8.6 }, scene); tsp.material = tsm; tsp.position.set(tx0 - 8.2, gy + T.h + 4.2, T.z); tsp.rotation.y = Math.PI / 2;
+    const tsm = new BABYLON.StandardMaterial("termSignM", scene); tsm.diffuseTexture = ts; tsm.emissiveTexture = ts; tsm.specularColor = new BABYLON.Color3(0, 0, 0);
+    const tsp = BABYLON.MeshBuilder.CreatePlane("termSignP", { width: 110, height: 8.6 }, scene); tsp.material = tsm; tsp.position.set(tx0 - 8.4, gy + T.h + 4.2, T.z); tsp.rotation.y = Math.PI / 2;
     box("dark", 0.5, 9.2, 111, tx0 - 8, T.h + 4.2, T.z);
     // kerb canopy over the entrance doors
     box("white", 10, 0.6, T.d - 40, tx0 - 5, 6, T.z);
@@ -1757,7 +1762,7 @@
   })();
   // ---------- Airport Metro: track in the expressway median, three stations, a 4-car train ----------
   const airRd = W.roads.find(function (r) { return r.airMetro; });
-  const airCars = [];
+  const airCars = [], airTrain = { o: null };
   (function () {
     if (!airRd) return;
     const P = airRd.pts, H = airRd.h, bal = [], rails = [], sleepers = [];
@@ -1792,6 +1797,7 @@
     tm.albedoTexture = noiseTex("amTrainT", 256, [235, 238, 240], 4, function (ctx) { ctx.fillStyle = "#1565c0"; ctx.fillRect(0, 170, 256, 22); ctx.fillStyle = "#1b2430"; for (let i = 0; i < 6; i++) ctx.fillRect(10 + i * 41, 70, 30, 70); });
     tm.metallic = 0.3; tm.roughness = 0.35;
     for (let i = 0; i < 4; i++) { const c = BABYLON.MeshBuilder.CreateBox("amcar" + i, { width: 2.9, height: 3.5, depth: 18.5 }, scene); c.material = tm; airCars.push(c); }
+    setTimeout(function () { libSpawn("metro").then(function (o) { airTrain.o = o; airCars.forEach(function (c) { c.isVisible = false; }); }).catch(function () {}); }, 4000);
   })();
   function pathAt(P, cum, s) {
     let lo = 0, hi = cum.length - 1;
@@ -1814,6 +1820,7 @@
     if (airRd && airCars.length) {
       moveShuttle(shuttle.air, airCum[airCum.length - 1], 20, dt, 4 * 19);
       airCars.forEach(function (c, i) { const p = pathAt(airRd.pts, airCum, shuttle.air.s - i * 19); const h = airRd.h[p.i] + (airRd.h[Math.min(airRd.h.length - 1, p.i + 1)] - airRd.h[p.i]) * p.t; c.position.set(p.x, h + 2.2, p.z); c.rotation.y = p.ang; });
+      if (airTrain.o) { const p = pathAt(airRd.pts, airCum, shuttle.air.s - 28.5); const h = airRd.h[p.i]; airTrain.o.node.position.set(p.x, h + 0.35, p.z); airTrain.o.node.rotation.y = p.ang; }
     }
     moveShuttle(shuttle.metro, metroCum[metroCum.length - 1], 14, dt, 3 * 17);
     metroCars.forEach(function (c, i) { const p = pathAt(W.metro, metroCum, shuttle.metro.s - i * 17); c.position.set(p.x, W.cityH(p.x, p.z) + 2.15, p.z); c.rotation.y = p.ang; });
@@ -2517,7 +2524,8 @@
       fit();
       // merged models: front direction checked by hand (1 = front at +z, -1 = front at -z)
       const FRONT = { "cars/baleno.glb": -1, "cars/ciaz.glb": -1, "cars/fortuner.glb": -1, "cars/safari.glb": -1, "veh/taxi.glb": -1, "veh/cyber_car.glb": -1, "veh/firetruck.glb": -1 };
-      ["policecar", "g63b", "ambulance1", "bus", "bus_nagoya", "racecar12", "vulcan"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = 1; });
+      ["polestar", "raptor", "raptor_pd", "rrsport", "mustang_pd"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = -1; });
+      ["policecar", "g63b", "ambulance1", "bus", "bus_nagoya", "racecar12", "vulcan", "m5cs", "m8", "gt500", "escalade", "ghost", "supramk4", "maybach", "z370", "diablo", "m5e34", "tahoe_pd", "charger_pd"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = 1; });
       ["thar", "supralb", "f1gt", "f1gtr", "g63", "s450", "sclass", "roma", "p1", "tuatara", "mgt3", "sian", "tourbillon", "bolide", "m4", "m3gtr", "p911", "fenomeno"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = 1; });
       const front = FRONT[file] !== undefined ? null : res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
       if (FRONT[file] === -1) { holder.rotation.y += Math.PI; fit(); }
@@ -4496,6 +4504,21 @@
     { id: "wambu", name: "Wolf Ambulance", file: "veh/ambulance1.glb", len: 6.7, price: 15000, cur: "gold", speed: 0.95, accel: 0.95, grip: 1.0, paint: null, desc: "Emergency van" },
     { id: "wbus", name: "Wolf City Bus", file: "veh/bus_nagoya.glb", len: 10.9, price: 18000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Big city bus" },
     { id: "wfire", name: "Wolf Fire Truck", file: "veh/firetruck.glb", len: 10.0, price: 22000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Fire brigade truck" },
+    { id: "m5x", name: "Wolf M-Five CS", file: "veh/m5cs.glb", len: 4.98, price: 48000, cur: "gold", speed: 1.38, accel: 1.42, grip: 1.22, paint: null, desc: "Super sedan" },
+    { id: "m8x", name: "Wolf M-Eight Coupe", file: "veh/m8.glb", len: 4.87, price: 62000, cur: "gold", speed: 1.42, accel: 1.45, grip: 1.25, paint: null, desc: "Big GT coupe" },
+    { id: "shelby", name: "Wolf Stallion 500", file: "veh/gt500.glb", len: 4.82, price: 52000, cur: "gold", speed: 1.4, accel: 1.48, grip: 1.15, paint: null, desc: "American muscle" },
+    { id: "escal", name: "Wolf Escala", file: "veh/escalade.glb", len: 5.38, price: 42000, cur: "gold", speed: 1.12, accel: 1.15, grip: 1.08, paint: null, desc: "Full-size luxury SUV" },
+    { id: "ghostr", name: "Wolf Phantom Ghost", file: "veh/ghost.glb", len: 5.55, price: 180, cur: "dia", speed: 1.3, accel: 1.25, grip: 1.15, paint: null, desc: "Ultra luxury saloon" },
+    { id: "zebra", name: "Wolf Zebra GT", file: "veh/polestar.glb", len: 4.59, price: 160, cur: "dia", speed: 1.45, accel: 1.5, grip: 1.35, paint: null, desc: "Zebra-wrap drift coupe" },
+    { id: "rmk4", name: "Wolf R-Sport Mk4", file: "veh/supramk4.glb", len: 4.51, price: 38000, cur: "gold", speed: 1.38, accel: 1.45, grip: 1.22, paint: null, desc: "90s tuner legend" },
+    { id: "mayba", name: "Wolf Mayba 600", file: "veh/maybach.glb", len: 5.21, price: 75000, cur: "gold", speed: 1.2, accel: 1.18, grip: 1.12, paint: null, desc: "VIP luxury SUV" },
+    { id: "rrs", name: "Wolf Rover Sport", file: "veh/rrsport.glb", len: 4.88, price: 46000, cur: "gold", speed: 1.22, accel: 1.25, grip: 1.15, paint: null, desc: "Sporty luxury SUV" },
+    { id: "zed", name: "Wolf Zed Nismo", file: "veh/z370.glb", len: 4.33, price: 34000, cur: "gold", speed: 1.32, accel: 1.4, grip: 1.25, paint: null, desc: "Light sports coupe" },
+    { id: "diab", name: "Wolf Diablo SV", file: "veh/diablo.glb", len: 4.47, price: 82000, cur: "gold", speed: 1.52, accel: 1.5, grip: 1.28, paint: null, desc: "Classic V12 supercar" },
+    { id: "raptr", name: "Wolf Raptor 4x4", file: "veh/raptor.glb", len: 5.89, price: 36000, cur: "gold", speed: 1.15, accel: 1.22, grip: 1.12, paint: null, desc: "Off-road pickup" },
+    { id: "m5old", name: "Wolf M-Five Classic", file: "veh/m5e34.glb", len: 4.72, price: 22000, cur: "gold", speed: 1.22, accel: 1.25, grip: 1.15, paint: null, desc: "90s sports sedan" },
+    { id: "pdcharger", name: "Wolf Interceptor", file: "veh/charger_pd.glb", len: 5.1, price: 40000, cur: "gold", speed: 1.35, accel: 1.38, grip: 1.18, paint: null, desc: "Police muscle sedan" },
+    { id: "pdraptor", name: "Wolf Police Raptor", file: "veh/raptor_pd.glb", len: 5.9, price: 44000, cur: "gold", speed: 1.18, accel: 1.22, grip: 1.12, paint: null, desc: "Police off-road pickup" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Fast and sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
@@ -4878,6 +4901,13 @@
     apache: { f: "air/apache.glb", len: 17.7, flip: true }, blackhawk: { f: "air/blackhawk.glb", len: 19.8, flip: true }, chinook: { f: "air/chinook.glb", len: 30 },
     osprey: { f: "air/osprey.glb", len: 19 }, dauphin: { f: "air/dauphin.glb", len: 13.7, flip: true }, griffon: { f: "air/griffon.glb", len: 17.1, flip: true }, huey: { f: "air/huey.glb", len: 17.4 },
     abrams: { f: "army/abrams.glb", len: 9.8 }, t90: { f: "army/t90.glb", len: 9.6 }, leopard: { f: "army/leopard.glb", len: 10, flip: true }, patriot: { f: "army/patriot.glb", len: 11, flip: true },
+    m5cs: { f: "veh/m5cs.glb", len: 4.98 }, escalade: { f: "veh/escalade.glb", len: 5.38 }, ghost: { f: "veh/ghost.glb", len: 5.55 }, maybach: { f: "veh/maybach.glb", len: 5.21 },
+    rrsport: { f: "veh/rrsport.glb", len: 4.88, flip: true }, raptor: { f: "veh/raptor.glb", len: 5.89, flip: true }, m5e34: { f: "veh/m5e34.glb", len: 4.72 }, z370: { f: "veh/z370.glb", len: 4.33 },
+    tahoe: { f: "veh/tahoe_pd.glb", len: 5.35 }, charger: { f: "veh/charger_pd.glb", len: 5.1 }, raptorpd: { f: "veh/raptor_pd.glb", len: 5.9, flip: true }, mustangpd: { f: "veh/mustang_pd.glb", len: 4.9, flip: true }, harley: { f: "veh/harley_pd.glb", len: 2.5 },
+    armytruck: { f: "army/armytruck.glb", len: 8.5 }, tiger: { f: "army/tiger.glb", len: 5.7 }, tunguska: { f: "army/tunguska.glb", len: 7.9 }, bmp3: { f: "army/bmp3.glb", len: 7.2 },
+    jaguar: { f: "army/jaguar.glb", len: 7.8 }, type10: { f: "army/type10.glb", len: 9.4 }, radartruck: { f: "army/radartruck.glb", len: 10.5 }, md84: { f: "army/md84.glb", len: 6.4 },
+    f16: { f: "air/f16.glb", len: 15.1 }, kf21: { f: "air/kf21.glb", len: 16.9 }, a320: { f: "air/a320.glb", len: 37.6 }, seahawk: { f: "air/seahawk.glb", len: 19.8 }, comanche: { f: "air/comanche.glb", len: 14.3 }, skycrane: { f: "air/skycrane.glb", len: 27 },
+    metro: { f: "props/metrotrain.glb", len: 76 }, enterprise: { f: "props/enterprise.glb", len: 342 },
     watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
   };
   const libCont = {};
@@ -4923,8 +4953,8 @@
     for (let i = 0; i < o.rotors.length; i++) { const r = o.rotors[i].n; if (o.rotors[i].axis === "y") r.rotation.y += rotorSpeed * dt; else r.rotation.x += rotorSpeed * 1.6 * dt; }
   }
   // traffic gets real models (the old box cars stay as a fallback until a model is ready)
-  const TRAFFIC_MODELS = ["taxi", "gblack", "busA", "taxi", "cyber", "ambulance", "busB", "gblack", "taxi", "busC", "vulkan", "bus", "fire", "taxi", "gblack", "cyber"];
-  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "busB", "cyber", "taxi", "gblack"];
+  const TRAFFIC_MODELS = ["taxi", "gblack", "busA", "m5cs", "cyber", "ambulance", "escalade", "busB", "z370", "taxi", "busC", "ghost", "vulkan", "rrsport", "bus", "fire", "m5e34", "taxi", "maybach", "raptor", "gblack", "cyber"];
+  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "cyber", "m5cs", "raptor", "rrsport", "ghost", "armytruck"];
   setTimeout(function () {
     traffic.forEach(function (t, i) {
       const key = t.path ? HWY_MODELS[i % HWY_MODELS.length] : TRAFFIC_MODELS[i % TRAFFIC_MODELS.length];
@@ -4952,6 +4982,9 @@
     place("bizjet", 1700, -480, -Math.PI / 2);
     place("bizjet", 1700, -540, -Math.PI / 2);
     place("crj", 1720, 160, -Math.PI / 2);
+    place("a320", 1700, -620, -Math.PI / 2);
+    place("skycrane", 1795, -720, 0, undefined, true);
+    place("harley", 1486, -200, 0.4); place("harley", 1486, -196, 0.4); place("tahoe", 1470, -150, 0); place("charger", 1470, -165, 0);
     place("dauphin", 1640, -720, 0); place("griffon", 1690, -720, 0); place("huey", 1740, -720, 0);
     W.hangars.forEach(function (h2) { place("hangar", h2.x, h2.z, Math.PI / 2); });
     // army base
@@ -4963,6 +4996,9 @@
       const hp = A.helipads || [];
       ["apache", "blackhawk", "chinook"].forEach(function (k, i) { if (hp[i]) place(k, hp[i][0], hp[i][1], Math.PI, A.h + 0.2, true); });
       place("osprey", (A.x0 + A.x1) / 2 + 280, A.z0 + 140, Math.PI, A.h);
+      (A.vehPark || []).forEach(function (v) { place(v[2], v[0], v[1], Math.PI, A.h); });
+      (A.fighters || []).forEach(function (v) { place(v[2], v[0], v[1], Math.PI / 2, A.h); });
+      (A.extraHelis || []).forEach(function (v) { place(v[2], v[0], v[1], Math.PI, A.h + 0.2, true); });
       // guards at the gate and around the base
       [[A.gateX - 7, A.z0 - 4, Math.PI], [A.gateX + 9, A.z0 - 4, Math.PI], [A.gateX - 7, A.z0 + 8, Math.PI], [1300, 1010, 0], [1520, 1010, 0], [1120, 830, Math.PI], [1900, 805, Math.PI]].forEach(function (g, i) {
         place(i % 2 ? "guardB" : "guardA", g[0], g[1], g[2], A.h);
@@ -4971,6 +5007,7 @@
     }
     // aircraft carrier out at sea
     place("carrier", 300, -1760, Math.PI / 2, W.WATER - 9);
+    place("enterprise", -200, -1800, Math.PI / 2, W.WATER - 9);
     // flying: an airliner circling high, helicopters over the city and the army base
     const fly = function (key, cx, cz, rad, y, speed, rotor) {
       libSpawn(key).then(function (o) { flyers.push({ o: o, cx: cx, cz: cz, rad: rad, y: y, w: speed / rad, a: Math.random() * 6.28, rotor: rotor }); }).catch(function () {});
@@ -5022,7 +5059,12 @@
     const b = BABYLON.MeshBuilder.CreateBox("sb", { width: 0.45, height: 0.15, depth: 0.3 }, scene); b.material = sirenB; b.parent = inst; b.position.set(0.3, 1.62, -0.25);
     const cop = { m: inst, x: x, z: z, h: Math.atan2(p.x - x, p.z - z), v: 0, hp: 100, stuck: 0, lights: [r, b] };
     cops.push(cop);
-    libSpawn("police", inst).then(function (o) { cop.vis = o; inst.isVisible = false; r.position.y = 1.68; b.position.y = 1.68; }).catch(function () {});
+    const COPM = ["police", "charger", "tahoe", "raptorpd", "mustangpd", "police"];
+    libSpawn(COPM[(Math.random() * COPM.length) | 0], inst).then(function (o) {
+      cop.vis = o; inst.isVisible = false;
+      inst.computeWorldMatrix(true); const bb = o.node.getHierarchyBoundingVectors(true), top = bb.max.y - inst.position.y + 0.08;
+      r.position.y = top; b.position.y = top;
+    }).catch(function () {});
   }
   function addWanted(n, why) {
     if (inMenu || mission) return;
