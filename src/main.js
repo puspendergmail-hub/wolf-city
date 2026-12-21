@@ -2101,6 +2101,117 @@
     car.interior = root;
     return root;
   }
+  // ---------- Airliner cabin: board a parked airliner, walk the aisle, take a seat, visit the cockpit ----------
+  // The cabin is built once, high above the airport (the windows show the real sky and the city far below).
+  const CABIN = { x: 1760, y: 420, z: 200 };
+  let cabinBuilt = false;
+  function buildCabin() {
+    if (cabinBuilt) return; cabinBuilt = true;
+    const C = CABIN, L = { shell: [], floor: [], seatA: [], seatB: [], bin: [], light: [], win: [], wall: [], dash: [], screen: [], red: [] };
+    const box = function (k, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("cb", { width: w, height: h, depth: d }, scene); b.position.set(C.x + x, C.y + y, C.z + z); L[k].push(b); return b; };
+    // fuselage: a tube seen from inside, floor cuts it
+    const tube = BABYLON.MeshBuilder.CreateCylinder("cbTube", { diameter: 6, height: 44, tessellation: 36, sideOrientation: BABYLON.Mesh.BACKSIDE, cap: BABYLON.Mesh.NO_CAP }, scene);
+    tube.rotation.x = Math.PI / 2; tube.position.set(C.x, C.y + 1.6, C.z + 2); L.shell.push(tube);
+    box("floor", 5.2, 0.1, 44, 0, -0.05, 2);
+    box("red", 0.7, 0.02, 34, 0, 0.01, 0);                                  // aisle carpet
+    // windows on both sides (glass: the real sky outside)
+    for (let z = -16; z <= 17; z += 0.86) [-1, 1].forEach(function (sd) { const w = BABYLON.MeshBuilder.CreatePlane("cbw", { width: 0.28, height: 0.42 }, scene); w.position.set(C.x + sd * 2.62, C.y + 1.25, C.z + z); w.rotation.y = sd * Math.PI / 2; w.rotation.z = sd * 0.25; L.win.push(w); });
+    // 3-3 seat rows
+    for (let r = 0; r < 36; r++) {
+      const z = -15.5 + r * 0.86, prem = r < 4;
+      [-1, 1].forEach(function (sd) {
+        [0.62, 1.14, 1.66].forEach(function (xo) {
+          const k = prem ? "seatB" : "seatA", x = sd * xo;
+          box(k, 0.46, 0.12, 0.46, x, 0.45, z);                             // cushion
+          box(k, 0.46, 0.62, 0.1, x, 0.82, z - 0.24);                        // back
+          box("wall", 0.46, 0.18, 0.12, x, 1.18, z - 0.25);                  // head rest
+          box("dash", 0.36, 0.4, 0.04, x, 0.2, z);                           // leg
+        });
+        box("wall", 0.06, 0.25, 0.46, sd * 1.9, 0.62, z);                    // arm rest
+      });
+    }
+    // overhead bins and light strips
+    [-1, 1].forEach(function (sd) { box("bin", 0.85, 0.45, 34, sd * 1.75, 2.35, 0.5); box("light", 0.08, 0.03, 34, sd * 1.25, 2.6, 0.5); });
+    box("light", 0.6, 0.03, 34, 0, 2.95, 0.5);
+    // rear wall with lavatories, front galley wall with the cockpit door
+    box("wall", 5.2, 3.2, 0.1, 0, 1.55, -17.6); box("red", 0.8, 2.0, 0.12, -1.0, 1.0, -17.5); box("red", 0.8, 2.0, 0.12, 1.0, 1.0, -17.5);
+    box("wall", 1.9, 3.2, 0.1, -1.6, 1.55, 17.6); box("wall", 1.9, 3.2, 0.1, 1.6, 1.55, 17.6); box("wall", 0.8, 0.9, 0.1, 0, 2.6, 17.6);
+    box("bin", 1.2, 1.0, 0.6, -1.9, 0.5, 16.9); box("bin", 1.2, 1.0, 0.6, 1.9, 0.5, 16.9);   // galley units
+    // cockpit
+    box("dash", 2.6, 0.6, 1.0, 0, 0.95, 22.3); box("screen", 0.5, 0.35, 0.05, -0.75, 1.3, 21.75); box("screen", 0.5, 0.35, 0.05, -0.2, 1.3, 21.75);
+    box("screen", 0.5, 0.35, 0.05, 0.35, 1.3, 21.75); box("screen", 0.5, 0.35, 0.05, 0.9, 1.3, 21.75); box("dash", 0.4, 0.5, 0.9, 0, 0.55, 21.2);
+    [-0.6, 0.6].forEach(function (x) { box("seatB", 0.55, 0.15, 0.55, x, 0.5, 20.2); box("seatB", 0.55, 0.85, 0.12, x, 0.95, 19.9); box("dash", 0.07, 0.35, 0.07, x, 1.05, 20.9); });
+    for (let i = -2; i <= 2; i++) { const w = BABYLON.MeshBuilder.CreatePlane("cbw", { width: 0.7, height: 0.55 }, scene); w.position.set(C.x + i * 0.62, C.y + 1.85, C.z + 23.0 - Math.abs(i) * 0.25); w.rotation.y = Math.PI + i * 0.32; w.rotation.x = -0.35; L.win.push(w); }
+    box("wall", 3.2, 0.1, 4.6, 0, 2.55, 20.3);                              // cockpit ceiling
+    [-1, 1].forEach(function (sd) { box("wall", 0.1, 2.6, 4.6, sd * 1.45, 1.3, 20.3); });
+    const mats = {
+      shell: pbr("cbShell", new BABYLON.Color3(0.93, 0.93, 0.92), 0.6, 0), floor: pbr("cbFloor", new BABYLON.Color3(0.25, 0.28, 0.36), 0.95, 0),
+      seatA: pbr("cbSeatA", new BABYLON.Color3(0.14, 0.2, 0.42), 0.8, 0), seatB: pbr("cbSeatB", new BABYLON.Color3(0.35, 0.22, 0.14), 0.5, 0.1),
+      bin: pbr("cbBin", new BABYLON.Color3(0.88, 0.89, 0.9), 0.4, 0.05), wall: pbr("cbWall", new BABYLON.Color3(0.8, 0.8, 0.82), 0.6, 0),
+      dash: pbr("cbDash", new BABYLON.Color3(0.12, 0.12, 0.13), 0.6, 0.2), red: pbr("cbRed", new BABYLON.Color3(0.55, 0.12, 0.16), 0.9, 0),
+      light: new BABYLON.StandardMaterial("cbLight", scene), screen: new BABYLON.StandardMaterial("cbScreen", scene), win: pbr("cbWin", new BABYLON.Color3(0.6, 0.75, 0.9), 0.05, 0.2)
+    };
+    mats.light.emissiveColor = new BABYLON.Color3(1, 0.97, 0.88); mats.light.disableLighting = true;
+    mats.screen.emissiveColor = new BABYLON.Color3(0.15, 0.55, 0.9); mats.screen.disableLighting = true;
+    mats.win.alpha = 0.25; mats.win.backFaceCulling = false;
+    const made = [];
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = L[k].length > 1 ? BABYLON.Mesh.MergeMeshes(L[k], true, true) : L[k][0]; m.material = mats[k]; m.freezeWorldMatrix(); m.receiveShadows = true; made.push(m); });
+    // a cabin light so it is never dark inside (lights only the cabin and the player)
+    const lt = new BABYLON.PointLight("cbLamp", new BABYLON.Vector3(C.x, C.y + 2.6, C.z + 2), scene); lt.intensity = 1.2; lt.range = 40;
+    lt.includedOnlyMeshes = made.concat(person.getChildMeshes(false));
+    (W.basements = W.basements || []).push({ x0: C.x - 2.6, x1: C.x + 2.6, z0: C.z - 17.6, z1: C.z + 22.6, y0: C.y, top: C.y });
+  }
+  let cabinFrom = null;
+  function planeSpots() {
+    const out = [];
+    (W.terminals || []).forEach(function (TT, ti) { [[0, ti ? 78 : 70], [2, 70], [1, 50]].forEach(function (g) { if (TT.doorsE && TT.doorsE[g[0]]) out.push({ x: TT.x + TT.w / 2 + g[1], z: TT.doorsE[g[0]][0] + 4 }); }); });
+    out.push({ x: 1730, z: 330 }, { x: 1740, z: 1060 }, { x: 1700, z: -620 });
+    return out;
+  }
+  let planeList = null;
+  function nearPlane() {
+    if (!planeList) planeList = planeSpots();
+    if (pl.y > W.groundH(pl.x, pl.z) + 3) return null;
+    let best = null, bd = 26;
+    planeList.forEach(function (q) { const d = Math.hypot(q.x - pl.x, q.z - pl.z); if (d < bd) { bd = d; best = q; } });
+    return best;
+  }
+  function inCabin() { return cabinBuilt && Math.abs(pl.x - CABIN.x) < 3 && pl.z > CABIN.z - 18 && pl.z < CABIN.z + 23 && Math.abs(pl.y - CABIN.y) < 4; }
+  function nearCabinDoor() { return pl.z > CABIN.z + 15.5 && pl.z < CABIN.z + 18; }
+  function cabinClamp() {
+    const dz = pl.z - CABIN.z;
+    let half = 0.32;                                       // the aisle between the seats
+    if (dz > 15.2) half = dz > 17.4 ? 0.5 : 2.2;           // galley at the front; narrow cockpit door
+    if (dz > 18.6) half = 1.2;                             // cockpit
+    if (dz < -15.6) half = 2.2;                            // rear galley
+    pl.x = Math.max(CABIN.x - half, Math.min(CABIN.x + half, pl.x));
+    pl.z = Math.max(CABIN.z - 17.2, Math.min(CABIN.z + 21.0, pl.z));
+    pl.y = CABIN.y; person.position.set(pl.x, pl.y, pl.z);
+  }
+  function cabinBoard(q) {
+    buildCabin(); cabinFrom = q;
+    pl.x = CABIN.x; pl.z = CABIN.z + 16.5; pl.y = CABIN.y; pl.vy = 0; pl.heading = Math.PI; footYaw = Math.PI; camYaw = 0;
+    person.position.set(pl.x, pl.y, pl.z);
+    toast("Welcome on board ✈ Find a seat or visit the cockpit");
+  }
+  function cabinLeave() {
+    const q = cabinFrom || { x: 1730, z: 330 };
+    pl.x = q.x; pl.z = q.z + 9; pl.y = W.groundH(pl.x, pl.z); pl.vy = 0; footYaw = pl.heading = 0;
+    person.position.set(pl.x, pl.y, pl.z);
+  }
+  function cabinSit() {
+    const dz = pl.z - CABIN.z;
+    if (dz < -15.8 || dz > 15.2) { toast("Walk to a seat row"); return; }
+    if (dz > 18.6) return;
+    const r = Math.max(0, Math.min(35, Math.round((dz + 15.5) / 0.86)));
+    const side = pl.x >= CABIN.x ? 1 : -1;
+    ride = { cabin: true, hp: 1, v: 0, x: pl.x, z: pl.z, h: 0, seat: new BABYLON.Vector3(CABIN.x + side * 0.62, CABIN.y + 0.62, CABIN.z - 15.5 + r * 0.86 - 0.02) };
+    pl.seat = "pass"; camMode = 3; camYaw = 0; camPitch = 0; setMode("ride");
+  }
+  function cabinStand() {
+    pl.x = CABIN.x; pl.z = ride.seat.z + 0.4; pl.y = CABIN.y; ride = null; pl.seat = null; camMode = 0; setMode("foot");
+    person.position.set(pl.x, pl.y, pl.z);
+  }
   function nearMetro() {
     let best = null, bd = 7;
     ringTrains.forEach(function (T) {
@@ -3317,6 +3428,18 @@
     if (intro) { introCamera(dt); return; }
     if (inMenu) { menuCamera(dt); return; }
     if (mode === "foot" || (seq && (seq.kind === "in" ? seq.phase === "walk" : seq.kind === "rideIn"))) { footCamera(dt); return; }
+    if (mode === "ride" && ride && ride.cabin) {
+      const m2 = CAM_MODES[camMode], sp = ride.seat;
+      camera.minZ = 0.05;
+      if (m2.fp) {
+        camera.position.set(sp.x, sp.y + 0.72, sp.z + 0.1); camPos.copyFrom(camera.position);
+        camera.setTarget(new BABYLON.Vector3(sp.x + Math.sin(camYaw) * 10, sp.y + 0.6 - camPitch * 4, sp.z + Math.cos(camYaw) * 10));
+      } else {
+        camera.position.set(CABIN.x, sp.y + 1.5, sp.z - 2.4); camPos.copyFrom(camera.position);
+        camera.setTarget(new BABYLON.Vector3(sp.x, sp.y + 0.5, sp.z + 1));
+      }
+      return;
+    }
     if (mode === "ride" && ride && ride.metro) {
       const m2 = CAM_MODES[camMode], c = ride.m;
       const f = { x: c.position.x, y: c.position.y, z: c.position.z, h: c.rotation.y };
@@ -3328,8 +3451,9 @@
         return;
       }
       camera.minZ = 0.3;
-      const hh = c.rotation.y + camYaw, dist = (m2.dist || 7.5) + 10, fx = Math.sin(hh), fz = Math.cos(hh);
-      camTarget.set(c.position.x - fx * dist, c.position.y + 4 + camPitch * 6, c.position.z - fz * dist);
+      // from the side of the train (behind would be inside the next car)
+      const hh = c.rotation.y + camYaw, dist = (m2.dist || 7.5) + 6, rx2 = Math.cos(hh), rz2 = -Math.sin(hh);
+      camTarget.set(c.position.x - rx2 * dist, c.position.y + 3 + camPitch * 6, c.position.z - rz2 * dist);
       if (BABYLON.Vector3.Distance(camPos, camTarget) > 25) camPos.copyFrom(camTarget);
       BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * 6), camPos);
       camera.position.copyFrom(camPos); camera.setTarget(new BABYLON.Vector3(c.position.x, c.position.y, c.position.z));
@@ -3408,6 +3532,10 @@
     const tx = pl.x - fx * dist * cp + rx * 0.6, tz = pl.z - fz * dist * cp + rz * 0.6;
     const ty = Math.max(pl.y + 1.7 + Math.sin(camPitch) * dist, W.groundH(tx, tz) + 0.5);
     camTarget.set(tx, ty, tz);
+    if (inCabin()) {   // stay inside the plane: close behind the player, never through the walls
+      camTarget.set(Math.max(CABIN.x - 1.3, Math.min(CABIN.x + 1.3, pl.x - fx * 2.0)), CABIN.y + 1.75, Math.max(CABIN.z - 17.5, Math.min(CABIN.z + 21.5, pl.z - fz * 2.0)));
+      camera.minZ = 0.05;
+    }
     BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * 12), camPos);
     camera.position.copyFrom(camPos);
     if (camShake > 0) { camera.position.y += (Math.random() - 0.5) * camShake * 0.2; camShake = Math.max(0, camShake - dt * 3); }
@@ -3923,6 +4051,14 @@
   const BOY_AIM = [["LeftShoulder", "LeftArm"], ["LeftArm", "LeftForeArm"], ["LeftForeArm", "LeftHand"], ["RightShoulder", "RightArm"], ["RightArm", "RightForeArm"], ["RightForeArm", "RightHand"],
     ["LeftUpLeg", "LeftLeg"], ["LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg"], ["RightLeg", "RightFoot"]];
   const boy = { ready: false, pairs: [], meshes: [], obs: null };
+  function rotM(n) { const m = n.getWorldMatrix().clone(); m.setTranslationFromFloats(0, 0, 0); return m; }
+  function quatOfM(m) {
+    const a = m.m;   // normalise the three rows (row-vector matrices), then read the rotation
+    const r = [0, 4, 8].map(function (o) { const l = Math.hypot(a[o], a[o + 1], a[o + 2]) || 1; return [a[o] / l, a[o + 1] / l, a[o + 2] / l]; });
+    const q = new BABYLON.Matrix();
+    BABYLON.Matrix.FromValuesToRef(r[0][0], r[0][1], r[0][2], 0, r[1][0], r[1][1], r[1][2], 0, r[2][0], r[2][1], r[2][2], 0, 0, 0, 0, 1, q);
+    return BABYLON.Quaternion.FromRotationMatrix(q);
+  }
   function setHeroBody(useBoy) {
     boy.on = !!useBoy && boy.ready;
     if (hero.soldierMeshes) hero.soldierMeshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) m.isVisible = !(useBoy && boy.ready); });
@@ -3969,9 +4105,11 @@
       boy.pairs = [];
       BOY_ORDER.forEach(function (k2) {
         const t = nodes[k2]; if (!t) return;
-        const qs = wq(src[k2]), qt = wq(t);
+        wq(src[k2]); wq(t);
         if (!t.rotationQuaternion) t.rotationQuaternion = BABYLON.Quaternion.FromEulerVector(t.rotation);
-        boy.pairs.push({ s: src[k2], t: t, off: BABYLON.Quaternion.Inverse(qs).multiply(qt), hips: k2 === "Hips" });
+        // matrices, not quaternions: the glTF roots are mirrored (scale z = -1) and that must cancel out
+        const off = rotM(t).multiply(rotM(src[k2]).invert());
+        boy.pairs.push({ s: src[k2], t: t, off: off, hips: k2 === "Hips" });
       });
       saved.forEach(function (r) { if (r.q) r.n.rotationQuaternion = r.q; r.n.position.copyFrom(r.p); });
       person.position.copyFrom(savedPerson.p); person.rotation.copyFrom(savedPerson.r);
@@ -3983,10 +4121,10 @@
         person.computeWorldMatrix(true);
         for (let i = 0; i < boy.pairs.length; i++) {
           const p = boy.pairs[i];
-          const qs = wq(p.s);
+          wq(p.s);
           const par = p.t.parent; par.computeWorldMatrix(true);
-          const qp = par.absoluteRotationQuaternion;
-          p.t.rotationQuaternion.copyFrom(BABYLON.Quaternion.Inverse(qp).multiply(qs.multiply(p.off)));
+          const lt = p.off.multiply(rotM(p.s)).multiply(rotM(par).invert());
+          p.t.rotationQuaternion.copyFrom(quatOfM(lt));
           if (p.hips) {
             par.getWorldMatrix().invertToRef(tmpM);
             p.t.position.copyFrom(BABYLON.Vector3.TransformCoordinates(p.s.getAbsolutePosition(), tmpM));
@@ -4074,13 +4212,14 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (mode === "car" || mode === "ride") startExit(); else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (mode === "car" || mode === "ride") startExit(); else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
     if (Math.hypot(pl.x - st.x, pl.z - st.z) < 5) { startEnter("pass"); return; }
     const t = nearTraffic(); if (t) { seq = { kind: "rideIn", car: t, t: 0 }; return; }
-    const mt = nearMetro(); if (mt) metroBoard(mt);
+    const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
+    const np = nearPlane(); if (np) cabinBoard(np);
   });
   function setMode(m) {
     mode = m;
@@ -4189,6 +4328,7 @@
   function startExit() {
     if (seq) return;
     if (mode === "ride" && ride && ride.metro) { metroExit(); return; }
+    if (mode === "ride" && ride && ride.cabin) { cabinStand(); return; }
     if (mode === "ride") { seq = { kind: "outRide", t: 0, phase: "open" }; return; }
     if (Math.hypot(st.vx, st.vz) > 4) { toast("Stop the car first"); return; }
     seq = { kind: "out", seat: pl.seat || "driver", t: 0, phase: "open" };
@@ -4300,6 +4440,12 @@
     if (seq) { runSeq(dt); return; }
     if (mode === "ride") {
       if (!ride || ride.hp <= 0) { ride = null; setMode("foot"); return; }
+      if (ride.cabin) {
+        person.position.set(ride.seat.x, ride.seat.y - (hero.hipH || 0.95), ride.seat.z); person.rotation.set(0, 0, 0);
+        if (hero.ready) { sitPose(0, false); snapHips(ride.seat); }
+        actBtn.style.display = "block"; actBtn.textContent = "STAND 🚶"; actBtn2.style.display = "none";
+        return;
+      }
       if (ride.metro) {
         const c = ride.m; ride.x = c.position.x; ride.z = c.position.z; ride.h = c.rotation.y;
         const f = { x: ride.x, y: c.position.y, z: ride.z, h: ride.h };
@@ -4445,6 +4591,14 @@
     const nm = dCar < 5 || nt ? null : nearMetro();
     actBtn2.style.display = dCar < 5 || nt || nm ? "block" : "none";
     actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : nt ? "RIDE 🚕" : "METRO 🚇";
+    if (inCabin()) {
+      cabinClamp();
+      actBtn.style.display = "block"; actBtn.textContent = nearCabinDoor() ? "EXIT ✈" : "SIT 💺";
+      actBtn2.style.display = "none";
+    } else if (dCar >= 5 && !nt && !nm) {
+      const np = nearPlane();
+      if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
+    }
     // shooting
     if (reloading > 0) { reloading -= dt; if (reloading <= 0) finishReload(); }
     if (firing && weapon && inSafe && clock >= nextShot) { toast("No shooting in the safe zone 🛡"); nextShot = clock + 1.5; }
@@ -6210,7 +6364,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
