@@ -397,7 +397,7 @@
     W.armyJunctions = [[860, 345], [975, 520], [A.gateX, 600]];
     // roads inside the base: main avenue from the gate, four cross streets, the taxiway road
     W.roads.push({ pts: catmull([[A.gateX, A.z0], [A.gateX, A.z0 + 150], [A.gateX, A.z0 + 300], [A.gateX, A.z1 - 30]], 4), w: 14, kind: "rural", army: true });
-    [A.z0 + 120, A.z0 + 260, A.z0 + 400, A.z1 - 40].forEach(function (z) {
+    [A.z0 + 120, A.z0 + 235, A.z0 + 380, A.z1 - 20].forEach(function (z) {
       W.roads.push({ pts: catmull([[A.x0 + 18, z], [A.gateX, z], [A.x1 - 110, z]], 4), w: 10, kind: "rural", army: true });
     });
     W.roads.push({ pts: catmull([[A.x1 - 110, A.z0 + 60], [A.x1 - 110, A.z0 + 300], [A.x1 - 110, A.z1 - 40]], 4), w: 10, kind: "rural", army: true });
@@ -1341,27 +1341,31 @@
     A.runway = { x: x1 - 42, z: (z0 + z1) / 2 + 20, w: 44, len: 520, alongZ: true };
     A.taxi = { x: x1 - 80, z: (z0 + z1) / 2 + 20, w: 18, len: 440, alongZ: true };
     A.hq = { x: x0 + 70, z: z0 + 60, w: 70, d: 40, h: 12, name: "ARMY HEADQUARTERS" };
-    A.barracks = [{ x: x0 + 45, z: z0 + 175, w: 60, d: 16, h: 7 }, { x: x0 + 45, z: z0 + 205, w: 60, d: 16, h: 7 }, { x: g - 40, z: z0 + 175, w: 50, d: 16, h: 7 }, { x: g - 40, z: z0 + 205, w: 50, d: 16, h: 7 }];
-    A.garages = []; for (let i = 0; i < 4; i++) A.garages.push({ x: g + 40 + i * 30, z: z0 + 60, w: 26, d: 22, h: 8 });
-    A.stores = [{ x: x0 + 45, z: z1 - 90, w: 50, d: 30, h: 9 }, { x: g - 40, z: z1 - 90, w: 40, d: 30, h: 9 }, { x: x0 + 45, z: z1 - 160, w: 50, d: 24, h: 8 }];
+    // real models from the Drive: barracks compound, vehicle workshops, warehouses (big and small)
+    A.barracks = [];
+    A.compound = { x: x0 + 70, z: z0 + 177, w: 80, d: 55, key: "milpack" };
+    A.garages = []; A.garageM = [[g + 45, z0 + 50], [g + 95, z0 + 50], [g + 145, z0 + 50]];
+    A.stores = [];
+    A.warehouses = [{ x: x0 + 55, z: z0 + 420, key: "whBig", w: 52, d: 60 }, { x: x0 + 55, z: z0 + 495, key: "whBig", w: 52, d: 60 }, { x: g - 30, z: z0 + 415, key: "whSmall", w: 18, d: 24 }, { x: g - 30, z: z0 + 495, key: "whSmall", w: 18, d: 24 }];
     A.hangarsM = [[x1 - 150, z0 + 330], [x1 - 150, z0 + 440]];
-    A.helipads = [[g + 45, z0 + 180], [g + 95, z0 + 180], [g + 145, z0 + 180]];
-    A.extraHelis = [[g + 45, z0 + 215, "seahawk"], [g + 95, z0 + 215, "comanche"]];
-    A.osprey = [g + 145, z0 + 215];
+    A.helipads = [[g + 40, z0 + 175], [g + 80, z0 + 175], [g + 120, z0 + 175], [g + 160, z0 + 175], [g + 160, z0 + 212]];
+    A.extraHelis = [[g + 160, z0 + 175, "seahawk"], [g + 160, z0 + 212, "comanche"]];
+    A.osprey = [g + 60, z0 + 207];
     A.command = [g + 70, z1 - 95];                     // the "small military base" model (fort, towers)
-    A.tanksPark = []; for (let i = 0; i < 7; i++) A.tanksPark.push([x0 + 25 + (i % 4) * 22, z0 + 320 + Math.floor(i / 4) * 26]);
-    A.vehPark = []; ["armytruck", "tiger", "tunguska", "bmp3", "jaguar", "type10", "radartruck", "md84"].forEach(function (k, i) { A.vehPark.push([g - 70 + (i % 4) * 16, z0 + 312 + Math.floor(i / 4) * 30, k]); });
+    A.tanksPark = []; for (let i = 0; i < 7; i++) A.tanksPark.push([x0 + 25 + (i % 4) * 22, z0 + 255 + Math.floor(i / 4) * 26]);
+    A.vehPark = []; ["armytruck", "tiger", "tunguska", "bmp3", "jaguar", "type10", "radartruck", "md84"].forEach(function (k, i) { A.vehPark.push([x0 + 25 + (i % 4) * 20, z0 + 318 + Math.floor(i / 4) * 28, k]); });
     A.patriot = [[g + 30, z1 - 150], [g + 60, z1 - 150]];
     A.jets = [[x1 - 75, z0 + 120, 0], [x1 - 75, z0 + 200, 0]];
-    A.fighters = [[x1 - 160, z0 + 385, "f16"], [x1 - 130, z0 + 385, "kf21"]];
+    A.fighters = [[x1 - 150, z0 + 325, "f16"], [x1 - 150, z0 + 435, "kf21"]];      // parked inside the hangars
     A.towers = [[x0 + 6, z0 + 6], [x1 - 6, z0 + 6], [x0 + 6, z1 - 6], [x1 - 6, z1 - 6], [x0 + 6, (z0 + z1) / 2], [x1 - 6, (z0 + z1) / 2], [g - 40, z0 + 6], [g + 40, z0 + 6], [(x0 + x1) / 2, z1 - 6]];
     A.guards = [[g - 9, z0 - 5, Math.PI], [g + 9, z0 - 5, Math.PI], [g - 9, z0 + 8, Math.PI], [A.hq.x, A.hq.z - 26, Math.PI], [g + 5, z0 + 260, 0], [x1 - 110, z0 + 200, -Math.PI / 2], [g - 20, z1 - 60, Math.PI]];
-    A.lotIn = { x: g + 80, z: z0 + 112, w: 120, d: 28 };      // vehicle parking inside the gate
+    A.lotIn = { x: g + 80, z: z0 + 99, w: 120, d: 24 };      // vehicle parking inside the gate
     A.parking = { x: g - 75, z: z0 - 30, w: 70, d: 34 };      // visitor car park outside the gate
     A.walks = [[g - 10.5, z0, g - 10.5, z1 - 40], [g + 10.5, z0, g + 10.5, z1 - 40]];
     W.lots.push({ x: A.lotIn.x, z: A.lotIn.z, w: A.lotIn.w, d: A.lotIn.d }, { x: A.parking.x, z: A.parking.z, w: A.parking.w, d: A.parking.d });
     const box = function (o) { W.addCollider({ x: o.x, z: o.z, hw: o.w / 2, hd: o.d / 2, kind: "building" }); };
-    [A.hq].concat(A.barracks, A.garages, A.stores).forEach(box);
+    [A.hq, A.compound].concat(A.warehouses).forEach(box);
+    A.garageM.forEach(function (q) { W.addCollider({ x: q[0], z: q[1], hw: 12, hd: 15, kind: "building" }); });
     W.addCollider({ x: A.command[0], z: A.command[1], hw: 33, hd: 33, kind: "building" });
     A.tanksPark.concat(A.vehPark).forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2, hd: 5, kind: "building" }); });
     A.patriot.forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2, hd: 5.5, kind: "building" }); });
@@ -1375,7 +1379,6 @@
     W.addCollider({ x: x0, z: (z0 + z1) / 2, hw: 0.4, hd: (z1 - z0) / 2, kind: "building" });
     W.addCollider({ x: x1, z: (z0 + z1) / 2, hw: 0.4, hd: (z1 - z0) / 2, kind: "building" });
     W.addCollider({ x: g + 16, z: z0 - 4, hw: 2, hd: 2, kind: "building" });       // guard booth
-    W.placements.push({ model: "heliport", x: g + 95, z: z0 + 197, rot: 0, y: A.h + 0.04, hw: 1, hd: 1 });
     W.trees = W.trees.filter(function (t) { return rectDist(t.x, t.z, A) > 14 && Math.hypot(t.x - A.parking.x, t.z - A.parking.z) > 40; });
     // street lights along the Army Highway, both sides
     const P = W.armyHwy;

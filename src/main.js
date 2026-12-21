@@ -85,7 +85,8 @@
     // more aircraft and props
     a340: { f: "air/a340.glb", len: 75 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
     bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
-    md84b: { f: "army/md84.glb", len: 6.6 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
+    md84b: { f: "army/md84.glb", len: 6.6 }, whBig: { f: "army/warehouse_big.glb", len: 60 }, whSmall: { f: "army/warehouse_small.glb", len: 24 },
+    garageCar: { f: "army/garage_car.glb", len: 30 }, milpack: { f: "army/milpack.glb", len: 0, scale: 1.5 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
     watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
   };
   const libCont = {};
@@ -147,12 +148,13 @@
     return t;
   }
   // real photo textures from Poly Haven (CC0, free to use)
+  const PHRES = QUALITY[quality].res >= 0.85 ? "2k" : "1k";     // sharper ground, road and wall textures on High / Ultra
   function ph(id, u, v, bump) {
-    const base = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/" + id + "/" + id;
-    const t = new BABYLON.Texture(base + "_diff_1k.jpg", scene);
+    const base = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/" + PHRES + "/" + id + "/" + id;
+    const t = new BABYLON.Texture(base + "_diff_" + PHRES + ".jpg", scene);
     t.uScale = u || 1; t.vScale = v || 1; t.anisotropicFilteringLevel = 8;
     if (bump) {
-      const n = new BABYLON.Texture(base + "_nor_gl_1k.jpg", scene);
+      const n = new BABYLON.Texture(base + "_nor_gl_" + PHRES + ".jpg", scene);
       n.uScale = t.uScale; n.vScale = t.vScale; n.level = bump;
       t._wcBump = n;
     }
@@ -161,7 +163,7 @@
   function usePh(mat, id, u, v, bump, rough) {
     const t = ph(id, u, v, bump);
     if (rough) {
-      const r = new BABYLON.Texture("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/" + id + "/" + id + "_rough_1k.jpg", scene);
+      const r = new BABYLON.Texture("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/" + PHRES + "/" + id + "/" + id + "_rough_" + PHRES + ".jpg", scene);
       r.uScale = t.uScale; r.vScale = t.vScale;
       mat.metallicTexture = r; mat.useRoughnessFromMetallicTextureGreen = true; mat.useMetallnessFromMetallicTextureBlue = false;
       mat.useRoughnessFromMetallicTextureAlpha = false; mat.metallic = 0; mat.roughness = 1;
@@ -201,6 +203,11 @@
         let sand = Math.max(W.desertF(x, z), 1 - W.sstep(W.WATER + 1, W.WATER + (z < -850 ? 5 : 2.5), h));
         let rock = Math.min(1, W.sstep(0.4, 0.8, slope) + W.sstep(160, 230, h));
         rock *= 1 - sand * 0.7;
+        // natural variation: dry soil patches and stony spots in the grass (large soft noise)
+        const nz = 0.5 + 0.25 * Math.sin(x * 0.0061 + Math.sin(z * 0.0043) * 2.1) + 0.25 * Math.sin(z * 0.0057 + Math.sin(x * 0.0071) * 1.7);
+        const soil = Math.max(0, nz - 0.62) * 1.1 * (1 - rock) * (W.cityH(x, z) > 0 || (Math.abs(x) < 620 && Math.abs(z) < 620) ? 0 : 1);
+        sand = Math.min(1, sand + soil * 0.55);
+        rock = Math.min(1, rock + Math.max(0, 0.18 - Math.abs(nz - 0.35)) * 0.6);
         let grass = Math.max(0, 1 - sand - rock);
         const sum = grass + rock + sand || 1;
         const i = (py * MIX + px) * 4;
@@ -218,15 +225,16 @@
       const img = new Image(); img.crossOrigin = "anonymous";
       img.onload = function () {
         try {
-          const g = new BABYLON.DynamicTexture("grassGreen", { width: 512, height: 512 }, scene, true);
-          const c = g.getContext(); c.drawImage(img, 0, 0, 512, 512);
-          c.globalCompositeOperation = "multiply"; c.fillStyle = "rgb(140,205,105)"; c.fillRect(0, 0, 512, 512);
-          c.globalCompositeOperation = "source-over"; c.fillStyle = "rgba(60,110,40,0.18)"; c.fillRect(0, 0, 512, 512);
+          const GS = PHRES === "2k" ? 1024 : 512;
+          const g = new BABYLON.DynamicTexture("grassGreen", { width: GS, height: GS }, scene, true);
+          const c = g.getContext(); c.drawImage(img, 0, 0, GS, GS);
+          c.globalCompositeOperation = "multiply"; c.fillStyle = "rgb(140,205,105)"; c.fillRect(0, 0, GS, GS);
+          c.globalCompositeOperation = "source-over"; c.fillStyle = "rgba(60,110,40,0.18)"; c.fillRect(0, 0, GS, GS);
           g.update(); g.uScale = rep; g.vScale = rep; g.wrapU = g.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
           terrainMat.diffuseTexture1 = g;
         } catch (e) { /* keep the original */ }
       };
-      img.src = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_grass_rock/aerial_grass_rock_diff_1k.jpg";
+      img.src = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/" + PHRES + "/aerial_grass_rock/aerial_grass_rock_diff_" + PHRES + ".jpg";
     })();
     if (QUALITY[quality].res >= 0.6) { terrainMat.bumpTexture1 = t1._wcBump; terrainMat.bumpTexture2 = t2._wcBump; terrainMat.bumpTexture3 = t3._wcBump; }
     terrainMat.specularColor = new BABYLON.Color3(0.03, 0.03, 0.03);
@@ -988,6 +996,9 @@
     const ap2 = BABYLON.MeshBuilder.CreateGround("armyApron2", { width: 60, height: 150 }, scene);
     ap2.position.set(A.x1 - 75, y + 0.055, A.z0 + 160); ap2.material = portMat; ap2.receiveShadows = true;
     chunkOf(R.x, R.z).meshes.push(rw, tx, ap, ap2);
+    [[A.x0 + 75, A.z0 + 457, 150, 150], [A.gateX + 95, A.z0 + 50, 160, 44], [A.x0 + 60, A.z0 + 290, 110, 110], [A.gateX + 100, A.z0 + 195, 170, 75]].forEach(function (yd, i) {
+      const g2 = BABYLON.MeshBuilder.CreateGround("armyYard" + i, { width: yd[2], height: yd[3] }, scene); g2.position.set(yd[0], y + 0.045, yd[1]); g2.material = portMat; g2.receiveShadows = true;
+    });
     const thr = [];
     [-1, 1].forEach(function (sd) {
       for (let k = 0; k < 7; k++) B(1.6, 0.05, 10, R.x - R.w / 2 + 4 + k * 6, y + 0.1, R.z + sd * (R.len / 2 - 12), thr);
@@ -5276,6 +5287,11 @@
       (A.extraHelis || []).forEach(function (v) { place(v[2], v[0], v[1], Math.PI, A.h + 0.2, true); });
       (A.hangarsM || []).forEach(function (h2) { place("hangar", h2[0], h2[1], Math.PI / 2, A.h); });
       if (A.command) place("milbase", A.command[0], A.command[1], 0, A.h);
+      if (A.compound) place(A.compound.key, A.compound.x, A.compound.z, 0, A.h);
+      (A.garageM || []).forEach(function (q) { place("garageCar", q[0], q[1], 0, A.h); });
+      (A.warehouses || []).forEach(function (w) { place(w.key, w.x, w.z, Math.PI, A.h); });
+      // trucks and vehicles parked at the warehouses' loading areas
+      (A.warehouses || []).forEach(function (w, i) { if (w.key === "whBig") place(i ? "md84" : "armytruck", w.x + 12, w.z - w.d / 2 - 8, Math.PI, A.h); });
       (A.guards || []).forEach(function (g, i) {
         place(i % 3 === 2 ? "pSoldier" : i % 2 ? "guardB" : "guardA", g[0], g[1], g[2], A.h);
         W.addCollider({ x: g[0], z: g[1], r: 0.4, kind: "pillar" });
