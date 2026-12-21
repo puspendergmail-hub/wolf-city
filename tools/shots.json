@@ -1,6 +1,6 @@
 [
  {
-  "name": "w1_bus_inside",
+  "name": "x1_bus_inside",
   "car": [
    181.5,
    -300,
@@ -10,17 +10,7 @@
   "wait": 42000
  },
  {
-  "name": "w2_bus_pass",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_DEBUG.pl.seat='pass';",
-  "wait": 5000
- },
- {
-  "name": "w3_diab_inside",
+  "name": "x2_diab_inside",
   "car": [
    181.5,
    -300,
@@ -30,13 +20,23 @@
   "wait": 42000
  },
  {
-  "name": "w4_ride",
+  "name": "x3_fortun_inside",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.exitCar(); setTimeout(function(){console.log('RIDE '+JSON.stringify(window.WC_DEBUG.rideNow())); window.WC_CAM=null; window.WC_DEBUG.setCam(0);},2500);",
-  "wait": 9000
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='fortun'; if(D.save.cars.indexOf('fortun')<0) D.save.cars.push('fortun'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();setTimeout(function(){window.WC_CAM=null; window.WC_DEBUG.setCam(3);},33000);",
+  "wait": 42000
+ },
+ {
+  "name": "x4_fortun_outside",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "window.WC_DEBUG.setCam(0);",
+  "wait": 5000
  }
 ]

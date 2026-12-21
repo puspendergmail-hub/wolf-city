@@ -3216,6 +3216,8 @@
     if (eyeCache[key]) return eyeCache[key];
     const sl = seatLocal(carDims, seat);
     const e = new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12);
+    // buses and trucks: the cab sits right at the front, high up
+    if (carDims.L > 8) { e.set(sl.x * 0.8, carDims.H * 0.6, carDims.L / 2 - 1.1); eyeCache[key] = e; return e; }
     if (!carModel) return e;
     const own = carModel.meshes;
     const fwd = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(0, 0, 1), wm).normalize();
@@ -3228,7 +3230,24 @@
     eyeCache[key] = e;
     return e;
   }
+  // from the inside, tinted car glass is made lighter so the road can be seen
+  let glassOn = false, glassModel = null;
+  function carGlassView(on) {
+    if (carModel !== glassModel) { glassOn = false; glassModel = carModel; }
+    if (!carModel || on === glassOn) return;
+    glassOn = on;
+    carModel.meshes.forEach(function (m) {
+      const mt = m.material; if (!mt) return;
+      const isGlass = /glass|window|windscreen|windshield|cristal|vidrio/i.test(mt.name + " " + m.name) || (mt.alpha !== undefined && mt.alpha < 0.95);
+      if (!isGlass) return;
+      if (mt._wcA === undefined) mt._wcA = mt.alpha;
+      mt.alpha = on ? Math.min(mt._wcA, 0.18) : mt._wcA;
+      if (on && mt.transparencyMode !== undefined && mt.transparencyMode === 0) { mt._wcT = 0; mt.transparencyMode = 2; }
+      else if (!on && mt._wcT === 0) mt.transparencyMode = 0;
+    });
+  }
   function updateCamera(dt) {
+    if (mode !== "car") carGlassView(false);
     if (window.WC_CAM) { const c = window.WC_CAM; camera.position.set(c[0], c[1], c[2]); camera.setTarget(new BABYLON.Vector3(c[3], c[4], c[5])); return; }
     if (intro) { introCamera(dt); return; }
     if (inMenu) { menuCamera(dt); return; }
@@ -3255,6 +3274,7 @@
     }
     if (drone) { droneCamera(dt); return; }
     const m = CAM_MODES[camMode];
+    carGlassView(!!m.fp && mode === "car");
     if (m.fp) {
       // inside the car, driver's seat
       carBody.computeWorldMatrix(true);
