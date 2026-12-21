@@ -6,7 +6,7 @@
    -300,
    0
   ],
-  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},3000);setTimeout(function(){window.WC_DEBUG.exitCar();},16000);setTimeout(function(){window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);},26000);",
+  "js": "setTimeout(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},5000);setTimeout(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},25000);setTimeout(function(){window.WC_DEBUG.exitCar();},16000);",
   "cam": [
    178,
    1.5,
@@ -15,6 +15,6 @@
    0.8,
    -300
   ],
-  "wait": 36000
+  "wait": 30000
  }
 ]
