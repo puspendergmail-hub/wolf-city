@@ -1,12 +1,13 @@
 [
  {
-  "name": "j1",
+  "name": "k1",
+  "url": "?hero=soldier",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},1500);setTimeout(function(){window.WC_DEBUG.exitCar();},14000);setTimeout(function(){window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);},20000);",
+  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},1500);setTimeout(function(){window.WC_DEBUG.exitCar();},8000);setTimeout(function(){window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);},14000);",
   "cam": [
    178,
    1.5,
@@ -15,6 +16,25 @@
    0.8,
    -300
   ],
-  "wait": 28000
+  "wait": 20000
+ },
+ {
+  "name": "k2",
+  "url": "?hero=boy",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},1500);",
+  "cam": [
+   178,
+   1.5,
+   -297,
+   181.5,
+   0.8,
+   -300
+  ],
+  "wait": 12000
  }
 ]
