@@ -2062,6 +2062,71 @@
       });
     });
   }
+  // ---------- Riding the ring metro: a real coach interior inside the second car ----------
+  const METRO_SEAT = new BABYLON.Vector3(-0.95, -1.2, 2.2);   // on the left bench, facing across the coach
+  let coachMats = null;
+  function coachInterior(car) {
+    if (car.interior) return car.interior;
+    if (!coachMats) {
+      const mk = function (n, c, r, m) { return pbr(n, c, r, m); };
+      coachMats = { floor: mk("coFloor", new BABYLON.Color3(0.32, 0.33, 0.35), 0.8, 0), wall: mk("coWall", new BABYLON.Color3(0.86, 0.87, 0.88), 0.5, 0.1),
+        seat: mk("coSeat", new BABYLON.Color3(0.12, 0.32, 0.62), 0.7, 0), pole: mk("coPole", new BABYLON.Color3(0.85, 0.86, 0.88), 0.2, 1),
+        glass: mk("coGlass", new BABYLON.Color3(0.55, 0.7, 0.8), 0.05, 0.3), light: new BABYLON.StandardMaterial("coLight", scene),
+        red: mk("coRed", new BABYLON.Color3(0.78, 0.16, 0.16), 0.5, 0.1), door: mk("coDoor", new BABYLON.Color3(0.6, 0.62, 0.65), 0.4, 0.5) };
+      coachMats.glass.alpha = 0.18; coachMats.light.emissiveColor = new BABYLON.Color3(1, 0.98, 0.9); coachMats.light.disableLighting = true;
+    }
+    const M = coachMats, root = new BABYLON.TransformNode("coach", scene); root.parent = car;
+    const L = { floor: [], wall: [], seat: [], pole: [], glass: [], light: [], red: [], door: [] };
+    const box = function (k, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("co", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); L[k].push(b); return b; };
+    const cyl = function (k, h, x, y, z, rx) { const b = BABYLON.MeshBuilder.CreateCylinder("co", { height: h, diameter: 0.05, tessellation: 8 }, scene); b.position.set(x, y, z); if (rx) b.rotation.x = Math.PI / 2; L[k].push(b); return b; };
+    const y0 = -1.65, len = 18.2, hw = 1.36;
+    box("floor", 2.75, 0.08, len, 0, y0, 0);
+    box("wall", 2.75, 0.08, len, 0, y0 + 2.45, 0);                        // ceiling
+    [-1, 1].forEach(function (sd) {
+      box("wall", 0.06, 0.95, len, sd * hw, y0 + 0.5, 0);                 // under the windows
+      box("red", 0.065, 0.12, len, sd * hw, y0 + 1.0, 0);                  // red stripe
+      box("glass", 0.04, 0.95, len, sd * hw, y0 + 1.55, 0);                // windows
+      box("wall", 0.06, 0.45, len, sd * hw, y0 + 2.25, 0);                 // above the windows
+      for (let z = -8; z <= 8; z += 2.7) box("wall", 0.08, 0.95, 0.18, sd * (hw - 0.01), y0 + 1.55, z);  // window posts
+      [-4.6, 4.6].forEach(function (dz) { box("door", 0.07, 2.0, 1.3, sd * (hw - 0.02), y0 + 1.04, dz); });
+      // benches along the walls between the doors
+      [[-8.6, -5.4], [-3.8, 3.8], [5.4, 8.6]].forEach(function (r) { const zc = (r[0] + r[1]) / 2, ln = r[1] - r[0];
+        box("seat", 0.5, 0.12, ln, sd * (hw - 0.3), y0 + 0.45, zc); box("seat", 0.1, 0.5, ln, sd * (hw - 0.08), y0 + 0.75, zc); box("pole", 0.45, 0.38, ln, sd * (hw - 0.3), y0 + 0.2, zc); });
+      cyl("pole", len - 0.4, sd * 0.75, y0 + 2.05, 0, true);              // hand rails
+      box("light", 0.25, 0.03, len - 1, sd * 0.45, y0 + 2.4, 0);           // light strips
+    });
+    for (let z = -6; z <= 6; z += 3) cyl("pole", 2.4, 0, y0 + 1.2, z);    // poles in the middle
+    [-1, 1].forEach(function (e) { box("wall", 2.75, 2.45, 0.08, 0, y0 + 1.22, e * len / 2); box("door", 0.9, 2.0, 0.1, 0, y0 + 1.04, e * (len / 2 - 0.05)); });
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.material = M[k]; m.parent = root; m.receiveShadows = true; });
+    car.interior = root;
+    return root;
+  }
+  function nearMetro() {
+    let best = null, bd = 7;
+    ringTrains.forEach(function (T) {
+      if (!(T.wait > 1.5 && T.at >= 0)) return;
+      const c = T.cars[1]; const fy = c.position.y - 2.15 + 1.1;
+      if (Math.abs(pl.y - fy) > 2.5) return;
+      const d = Math.hypot(c.position.x - pl.x, c.position.z - pl.z); if (d < bd) { bd = d; best = T; }
+    });
+    return best;
+  }
+  function metroBoard(T) {
+    const c = T.cars[1]; coachInterior(c); c.interior.setEnabled(true);
+    ride = { metro: T, m: c, x: c.position.x, z: c.position.z, h: c.rotation.y, hp: 1, v: 0 };
+    pl.seat = "pass"; camMode = 3; camYaw = 0; camPitch = 0; setMode("ride");
+    toast("Metro: wait for the next station to get out");
+  }
+  function metroExit() {
+    const T = ride.metro, c = ride.m;
+    if (!(T.wait > 0 && T.at >= 0)) { toast("Wait for the next station"); return; }
+    const S2 = W.ringStations.find(function (q) { return Math.abs(T.cum[q.i] - T.at) < 30; }) || W.ringStations[0];
+    const ca = Math.cos(c.rotation.y), sa = Math.sin(c.rotation.y);
+    const side = -1;   // the bench is on the left: step out to the left platform
+    pl.x = c.position.x + ca * side * 4.4; pl.z = c.position.z - sa * side * 4.4; pl.y = c.position.y - 2.15 + 1.1;
+    ride = null; pl.seat = null; camMode = 0; setMode("foot");
+    person.position.set(pl.x, pl.y, pl.z);
+  }
   function pathAt(P, cum, s) {
     let lo = 0, hi = cum.length - 1;
     s = Math.max(0, Math.min(cum[hi], s));
@@ -3252,6 +3317,24 @@
     if (intro) { introCamera(dt); return; }
     if (inMenu) { menuCamera(dt); return; }
     if (mode === "foot" || (seq && (seq.kind === "in" ? seq.phase === "walk" : seq.kind === "rideIn"))) { footCamera(dt); return; }
+    if (mode === "ride" && ride && ride.metro) {
+      const m2 = CAM_MODES[camMode], c = ride.m;
+      const f = { x: c.position.x, y: c.position.y, z: c.position.z, h: c.rotation.y };
+      if (m2.fp) {
+        const eye = toWorld(f, new BABYLON.Vector3(METRO_SEAT.x + 0.15, METRO_SEAT.y + 0.72, METRO_SEAT.z));
+        const ya = camYaw;
+        const ahead = toWorld(f, new BABYLON.Vector3(METRO_SEAT.x + 0.15 + Math.cos(ya) * 10, METRO_SEAT.y + 0.6 - camPitch * 4, METRO_SEAT.z - Math.sin(ya) * 10));
+        camera.position.copyFrom(eye); camPos.copyFrom(eye); camera.setTarget(ahead); camera.minZ = 0.05;
+        return;
+      }
+      camera.minZ = 0.3;
+      const hh = c.rotation.y + camYaw, dist = (m2.dist || 7.5) + 10, fx = Math.sin(hh), fz = Math.cos(hh);
+      camTarget.set(c.position.x - fx * dist, c.position.y + 4 + camPitch * 6, c.position.z - fz * dist);
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 25) camPos.copyFrom(camTarget);
+      BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * 6), camPos);
+      camera.position.copyFrom(camPos); camera.setTarget(new BABYLON.Vector3(c.position.x, c.position.y, c.position.z));
+      return;
+    }
     if (mode === "ride" && ride) {
       const m2 = CAM_MODES[camMode];
       ride.m.computeWorldMatrix(true);
@@ -3798,6 +3881,8 @@
       top.parent = fit;
       person.computeWorldMatrix(true); fit.computeWorldMatrix(true);
       res.animationGroups.forEach(function (g) { g.stop(); hero.groups[g.name] = g; });
+      // remember the rest pose (T-pose) of every bone, used to match the boy's body to this skeleton
+      hero.rest = res.transformNodes.map(function (n) { return { n: n, q: n.rotationQuaternion ? n.rotationQuaternion.clone() : BABYLON.Quaternion.FromEulerVector(n.rotation), p: n.position.clone() }; });
       if (hero.groups.Idle) hero.groups.Idle.start(true);
       const bb = top.getHierarchyBoundingVectors(true);
       const hgt = Math.max(0.1, bb.max.y - bb.min.y), k = 1.78 / hgt;
@@ -3871,7 +3956,9 @@
       if (!nodes.Hips || !nodes.LeftUpLeg || !nodes.LeftArm) { console.warn("boy rig not found"); return; }
       // soldier in its rest (T) pose for the calibration
       Object.keys(hero.groups).forEach(function (g) { hero.groups[g].stop(); });
-      if (hero.groups.TPose) { hero.groups.TPose.start(false); hero.groups.TPose.goToFrame(0); hero.groups.TPose.stop(); }
+      const saved = (hero.rest || []).map(function (r) { return { n: r.n, q: r.n.rotationQuaternion ? r.n.rotationQuaternion.clone() : null, p: r.n.position.clone() }; });
+      const savedPerson = { p: person.position.clone(), r: person.rotation.clone() };
+      (hero.rest || []).forEach(function (r) { r.n.rotationQuaternion = r.q.clone(); r.n.position.copyFrom(r.p); });
       const wq = function (n) { const c = []; let q = n; while (q) { c.unshift(q); q = q.parent; } c.forEach(function (x) { x.computeWorldMatrix(true); }); return n.absoluteRotationQuaternion.clone(); };
       // bend the boy's limbs into the same pose as the soldier
       BOY_AIM.forEach(function (pq) {
@@ -3886,6 +3973,8 @@
         if (!t.rotationQuaternion) t.rotationQuaternion = BABYLON.Quaternion.FromEulerVector(t.rotation);
         boy.pairs.push({ s: src[k2], t: t, off: BABYLON.Quaternion.Inverse(qs).multiply(qt), hips: k2 === "Hips" });
       });
+      saved.forEach(function (r) { if (r.q) r.n.rotationQuaternion = r.q; r.n.position.copyFrom(r.p); });
+      person.position.copyFrom(savedPerson.p); person.rotation.copyFrom(savedPerson.r);
       boy.meshes = res.meshes;
       res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) { shadowCasters.push(m); m.receiveShadows = true; if (shadowGen) shadowGen.addShadowCaster(m, false); } });
       const tmpM = new BABYLON.Matrix();
@@ -3990,7 +4079,8 @@
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
     if (Math.hypot(pl.x - st.x, pl.z - st.z) < 5) { startEnter("pass"); return; }
-    const t = nearTraffic(); if (t) seq = { kind: "rideIn", car: t, t: 0 };
+    const t = nearTraffic(); if (t) { seq = { kind: "rideIn", car: t, t: 0 }; return; }
+    const mt = nearMetro(); if (mt) metroBoard(mt);
   });
   function setMode(m) {
     mode = m;
@@ -4098,6 +4188,7 @@
   }
   function startExit() {
     if (seq) return;
+    if (mode === "ride" && ride && ride.metro) { metroExit(); return; }
     if (mode === "ride") { seq = { kind: "outRide", t: 0, phase: "open" }; return; }
     if (Math.hypot(st.vx, st.vz) > 4) { toast("Stop the car first"); return; }
     seq = { kind: "out", seat: pl.seat || "driver", t: 0, phase: "open" };
@@ -4177,7 +4268,7 @@
   }
   // riding in a taxi, bus or any car of the traffic as a passenger (the driver keeps driving)
   let ride = null;
-  function rideDims(t) { const L = (t.vis && LIB[t.visKey] && LIB[t.visKey].len) || 5; return { W: L > 8 ? 2.5 : 1.9, H: L > 8 ? 3.1 : 1.5, L: L }; }
+  function rideDims(t) { if (t.metro) return { W: 2.9, H: 3.5, L: 18.5 }; const L = (t.vis && LIB[t.visKey] && LIB[t.visKey].len) || 5; return { W: L > 8 ? 2.5 : 1.9, H: L > 8 ? 3.1 : 1.5, L: L }; }
   function nearTraffic() {
     let best = null, bd = 6;
     traffic.forEach(function (t) { if (!t.m || t.hp <= 0) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd && Math.abs(t.v || 0) < 4) { bd = d; best = t; } });
@@ -4209,6 +4300,18 @@
     if (seq) { runSeq(dt); return; }
     if (mode === "ride") {
       if (!ride || ride.hp <= 0) { ride = null; setMode("foot"); return; }
+      if (ride.metro) {
+        const c = ride.m; ride.x = c.position.x; ride.z = c.position.z; ride.h = c.rotation.y;
+        const f = { x: ride.x, y: c.position.y, z: ride.z, h: ride.h };
+        const sp = toWorld(f, METRO_SEAT);
+        person.position.set(sp.x, sp.y - (hero.hipH || 0.95), sp.z); person.rotation.set(0, ride.h + Math.PI / 2, 0);
+        if (hero.ready) { sitPose(ride.h + Math.PI / 2, false); snapHips(sp); }
+        pl.x = ride.x; pl.z = ride.z; pl.y = c.position.y - 2.15;
+        const stopped = ride.metro.wait > 0 && ride.metro.at >= 0;
+        actBtn.style.display = stopped ? "block" : "none"; actBtn.textContent = "GET OUT 🚶";
+        actBtn2.style.display = "none";
+        return;
+      }
       placeOnSeat(rideFrame(ride), rideDims(ride), "pass", ride.h);
       pl.x = ride.x; pl.z = ride.z;
       actBtn.style.display = Math.abs(ride.v || 0) < 4 ? "block" : "none"; actBtn.textContent = "GET OUT 🚶";
@@ -4339,8 +4442,9 @@
     actBtn.style.display = dCar < 5 ? "block" : "none";
     actBtn.textContent = "DRIVE 🚗";
     const nt = dCar < 5 ? null : nearTraffic();
-    actBtn2.style.display = dCar < 5 || nt ? "block" : "none";
-    actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : "RIDE 🚕";
+    const nm = dCar < 5 || nt ? null : nearMetro();
+    actBtn2.style.display = dCar < 5 || nt || nm ? "block" : "none";
+    actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : nt ? "RIDE 🚕" : "METRO 🚇";
     // shooting
     if (reloading > 0) { reloading -= dt; if (reloading <= 0) finishReload(); }
     if (firing && weapon && inSafe && clock >= nextShot) { toast("No shooting in the safe zone 🛡"); nextShot = clock + 1.5; }
@@ -6106,7 +6210,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+  window.WC_DEBUG = { metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
