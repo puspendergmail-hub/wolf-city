@@ -3532,9 +3532,11 @@
     const tx = pl.x - fx * dist * cp + rx * 0.6, tz = pl.z - fz * dist * cp + rz * 0.6;
     const ty = Math.max(pl.y + 1.7 + Math.sin(camPitch) * dist, W.groundH(tx, tz) + 0.5);
     camTarget.set(tx, ty, tz);
+    camera.minZ = 0.3;
     if (inCabin()) {   // stay inside the plane: close behind the player, never through the walls
       camTarget.set(Math.max(CABIN.x - 1.3, Math.min(CABIN.x + 1.3, pl.x - fx * 2.0)), CABIN.y + 1.75, Math.max(CABIN.z - 17.5, Math.min(CABIN.z + 21.5, pl.z - fz * 2.0)));
       camera.minZ = 0.05;
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 3) camPos.copyFrom(camTarget);
     }
     BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * 12), camPos);
     camera.position.copyFrom(camPos);
@@ -4094,7 +4096,7 @@
       Object.keys(hero.groups).forEach(function (g) { hero.groups[g].stop(); });
       const saved = (hero.rest || []).map(function (r) { return { n: r.n, q: r.n.rotationQuaternion ? r.n.rotationQuaternion.clone() : null, p: r.n.position.clone() }; });
       const savedPerson = { p: person.position.clone(), r: person.rotation.clone() };
-      (hero.rest || []).forEach(function (r) { r.n.rotationQuaternion = r.q.clone(); r.n.position.copyFrom(r.p); });
+      (hero.rest || []).forEach(function (r) { if (r.n.rotationQuaternion) r.n.rotationQuaternion.copyFrom(r.q); else r.n.rotationQuaternion = r.q.clone(); r.n.position.copyFrom(r.p); });
       const wq = function (n) { const c = []; let q = n; while (q) { c.unshift(q); q = q.parent; } c.forEach(function (x) { x.computeWorldMatrix(true); }); return n.absoluteRotationQuaternion.clone(); };
       // bend the boy's limbs into the same pose as the soldier
       BOY_AIM.forEach(function (pq) {
@@ -4111,7 +4113,7 @@
         const off = rotM(t).multiply(rotM(src[k2]).invert());
         boy.pairs.push({ s: src[k2], t: t, off: off, hips: k2 === "Hips" });
       });
-      saved.forEach(function (r) { if (r.q) r.n.rotationQuaternion = r.q; r.n.position.copyFrom(r.p); });
+      saved.forEach(function (r) { if (r.q) r.n.rotationQuaternion.copyFrom(r.q); r.n.position.copyFrom(r.p); });
       person.position.copyFrom(savedPerson.p); person.rotation.copyFrom(savedPerson.r);
       boy.meshes = res.meshes;
       res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) { shadowCasters.push(m); m.receiveShadows = true; if (shadowGen) shadowGen.addShadowCaster(m, false); } });
@@ -4261,7 +4263,8 @@
     const axis = BABYLON.Vector3.Cross(a, t); if (axis.lengthSquared() < 1e-10) return; axis.normalize();
     const dq = BABYLON.Quaternion.RotationAxis(axis, Math.acos(d));
     const q0 = b.rotationQuaternion || BABYLON.Quaternion.FromEulerVector(b.rotation);
-    b.rotationQuaternion = dq.multiply(q0);
+    // write into the same quaternion object: the running animations keep a reference to it
+    if (b.rotationQuaternion) b.rotationQuaternion.copyFrom(dq.multiply(q0)); else b.rotationQuaternion = dq.multiply(q0);
     b.computeWorldMatrix(true);
   }
   // seated pose (driver: hands on the wheel; passenger: hands on the lap)

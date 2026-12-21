@@ -1,27 +1,60 @@
 [
  {
-  "name": "f1_boy_idle",
+  "name": "g1_boy_idle",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "setTimeout(function(){window.WC_DEBUG.exitCar();},20000);setTimeout(function(){console.log('CUR '+window.WC_DEBUG.heroCur()+' mode');window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-3.2,p.y+1.2,p.z+0.3,p.x,p.y+0.9,p.z];},100);},24000);",
+  "js": "setTimeout(function(){window.WC_DEBUG.exitCar();},20000);setTimeout(function(){window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-3.2,p.y+1.2,p.z+0.3,p.x,p.y+0.9,p.z];},100);},24000);",
   "wait": 34000
  },
  {
-  "name": "f2_soldier_idle",
-  "js": "console.log('CUR '+window.WC_DEBUG.heroCur()+' mode');window.WC_DEBUG.body(false);",
+  "name": "g2_boy_walk",
+  "js": "window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);",
   "wait": 4000
  },
  {
-  "name": "f3_soldier_walk",
-  "js": "window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);setTimeout(function(){console.log('CUR '+window.WC_DEBUG.heroCur()+' mode');},2000);",
-  "wait": 5000
+  "name": "g3_boy_run",
+  "js": "clearInterval(window.__w);window.__w=setInterval(function(){window.WC_DEBUG.anim('Run');},50);window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-2.5,p.y+1.4,p.z+-2.5,p.x,p.y+0.9,p.z];},100);",
+  "wait": 4000
  },
  {
-  "name": "f4_boy_walk",
-  "js": "window.WC_DEBUG.body(true);console.log('CUR '+window.WC_DEBUG.heroCur()+' mode');",
-  "wait": 4000
+  "name": "g4_boy_car_top",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "clearInterval(window.__w);clearInterval(window.__f);(function(){const D=window.WC_DEBUG; D.pl.seat='driver'; D.enterCar(true);})();",
+  "cam": [
+   180.0,
+   7,
+   -304.5,
+   181.5,
+   0.3,
+   -300
+  ],
+  "wait": 6000
+ },
+ {
+  "name": "g5_cabin_board",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.planeNow();},1500);",
+  "wait": 9000
+ },
+ {
+  "name": "g6_boy_exit_idle",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+3,p.y+1.4,p.z+2,p.x,p.y+0.9,p.z];},100);},1500);",
+  "wait": 8000
  }
 ]
