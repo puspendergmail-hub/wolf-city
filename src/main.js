@@ -5,8 +5,8 @@
   "use strict";
   const W = window.WC_WORLD;
   let stageN = 0;
-  const TIPS = ["Tip: DRIFT button dabakar mod par car ghumaiye", "Tip: Hare gole par ghar khareed sakte hain", "Tip: Phone se apni car turant bula sakte hain",
-    "Tip: Laal gola = Gun Shop", "Tip: Peele gole par Delivery aur Taxi ka kaam milta hai", "Tip: Screen ko ungli se kheench kar camera ghumaiye"];
+  const TIPS = ["Tip: Hold DRIFT in corners to slide", "Tip: Buy houses at the green circles", "Tip: Call your car anytime from the Phone",
+    "Tip: Red circle = Gun Shop", "Tip: Delivery and Taxi jobs start at the yellow circles", "Tip: Drag on the screen to turn the camera"];
   function stage(msg) {
     setMsg(msg);
     stageN++;
@@ -137,7 +137,7 @@
   }
 
   // ---------- Terrain (chunks) ----------
-  await stage("Zameen ban rahi hai...");
+  await stage("Building the terrain...");
   const CH = 300;                         // chunk size in metres
   const CHN = W.SIZE / CH;                // chunks per side
   const CELLS = CH / W.CELL;              // grid cells per chunk
@@ -1087,7 +1087,7 @@
     const inside = x > A.x0 && x < A.x1 && z > A.z0 && z < A.z1;
     if (!inside) { armyT = 0; armyWarned = false; return; }
     armyT += dt;
-    if (!armyWarned) { armyWarned = true; toast("⚠ Army Base! Restricted area - jaldi bahar niklo"); }
+    if (!armyWarned) { armyWarned = true; toast("⚠ Army Base! Restricted area - leave now"); }
     if (armyT > 10 && wanted < 3) { addWanted(3 - wanted, "army"); armyT = 0; }
   }
   function updateRaceway() {
@@ -1095,7 +1095,7 @@
     const x = mode === "foot" ? pl.x : st.x, z = mode === "foot" ? pl.z : st.z;
     if (W.rectDist(x, z, M.rect) > 1500) return;
     raceway.loading = true;
-    toast("Wolf Raceway load ho raha hai...");
+    toast("Loading Wolf Raceway...");
     BABYLON.SceneLoader.ImportMeshAsync("", "models/track/", "motegi.glb", scene).then(function (res) {
       const root = res.meshes[0], k = M.S / 1000;
       root.rotationQuaternion = BABYLON.Quaternion.Identity(); root.rotation.set(0, 0, 0);
@@ -2342,7 +2342,7 @@
     const def = curCarDef();
     file = file || params.get("car") || def.file; len = len || def.len || 4.8;
     loadingCarFile = file;
-    setMsg("Car load ho rahi hai...");
+    setMsg("Loading car...");
     return BABYLON.SceneLoader.ImportMeshAsync("", "models/", file, scene, function (ev) {
       setMsg(ev.lengthComputable ? "Car " + Math.round(ev.loaded / ev.total * 100) + "%" : "Car " + (ev.loaded / 1048576).toFixed(1) + " MB");
     }).then(function (res) {
@@ -2523,13 +2523,13 @@
 
     if (st.sink > 0 || (g < W.WATER - 0.9 && st.y < W.WATER + 0.6)) {
       // car drives into deep water: it floats a moment, then sinks, then we go back to the road
-      if (!st.sink) { st.sink = 0.001; toast("Car paani mein doob rahi hai! 🌊"); splash(); }
+      if (!st.sink) { st.sink = 0.001; toast("Your car is sinking! 🌊"); splash(); }
       st.sink += dt;
       st.vx *= Math.exp(-dt * 2.5); st.vz *= Math.exp(-dt * 2.5);
       st.air = false; st.vy = 0;
       st.y = Math.max(g, W.WATER - 0.4 - st.sink * 0.9);
       st.pitch += (0.25 - st.pitch) * dt;
-      if (st.sink > 3.5) { st.sink = 0; toast("Car wapas road par 🚗"); repairCar(); respawn(lastSafe); }
+      if (st.sink > 3.5) { st.sink = 0; toast("Car back on the road 🚗"); repairCar(); respawn(lastSafe); }
     } else if (!st.air && Math.random() < 0.02 && g > W.WATER + 1) {
       lastSafe = { x: st.x, z: st.z, heading: st.heading };
     }
@@ -2607,7 +2607,7 @@
   function damage(v) {
     const before = st.hp;
     st.hp = Math.max(0, st.hp - v);
-    if (before > 0 && st.hp <= 0) toast("Car toot gayi! Repair dabaiye.");
+    if (before > 0 && st.hp <= 0) toast("Car wrecked! Tap Repair.");
   }
   let lastHit = 0;
   function hit(impact, normal, point) {
@@ -2672,7 +2672,7 @@
     if (!n.rotationQuaternion) n.rotationQuaternion = BABYLON.Quaternion.FromEulerAngles(n.rotation.x, n.rotation.y, n.rotation.z);
     looseParts.push({ n: n, vx: st.vx * 0.6 - normal.x * 3, vz: st.vz * 0.6 - normal.z * 3, vy: 3, w: 3 + Math.random() * 3,
       ax: new BABYLON.Vector3(Math.random() - 0.5, Math.random(), Math.random() - 0.5).normalize(), rest: false });
-    toast(pt.name.indexOf("door") === 0 ? "Darwaza toot gaya!" : (pt.name.indexOf("bump") === 0 ? "Bumper gir gaya!" : "Car ka hissa toot gaya!"));
+    toast(pt.name.indexOf("door") === 0 ? "A door broke off!" : (pt.name.indexOf("bump") === 0 ? "Bumper fell off!" : "A car part broke off!"));
   }
   function updateParts(dt) {
     looseParts.forEach(function (lp) {
@@ -3083,7 +3083,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["CITY", 0, 0], ["PORT", 980, -830], ["REGISTAN", -1150, -800], ["JHEEL", 700, 760], ["NADI", -1000, 100], ["AIRPORT", 1730, 620], ["EAST TOWN", 1100, -330], ["STATION", 1100, 560], ["PAHAAD", 150, 1320], ["SAMUNDAR", 0, -1350]].forEach(function (t) {
+    [["CITY", 0, 0], ["PORT", 980, -830], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["EAST TOWN", 1100, -330], ["STATION", 1100, 560], ["HILLS", 150, 1320], ["SAMUNDAR", 0, -1350]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -3121,25 +3121,25 @@
     const txt = document.getElementById("buytext");
     if (m.kind === "house") {
       const own = !!save.owned[m.id];
-      txt.textContent = own ? "Ye ghar aapka hai ✓" : ("Keemat: 🪙 " + m.price.toLocaleString());
+      txt.textContent = own ? "You own this house ✓" : ("Keemat: 🪙 " + m.price.toLocaleString());
       btn.style.display = own ? "none" : "inline-block";
       btn.disabled = save.gold < m.price;
-      btn.textContent = save.gold < m.price ? "Gold kam hai" : "BUY";
+      btn.textContent = save.gold < m.price ? "Not enough gold" : "BUY";
     } else if (m.kind === "gunshop") {
-      txt.textContent = "Guns aur goliyan yahan milti hain";
+      txt.textContent = "Guns and ammo are sold here";
       btn.textContent = "SHOP";
     } else if (m.kind === "clothes") {
-      txt.textContent = "Naye kapde, ladka ya ladki look";
-      btn.textContent = "KAPDE";
+      txt.textContent = "New clothes, male or female look";
+      btn.textContent = "CLOTHES";
     } else if (m.kind === "carshop") {
-      txt.textContent = "Nayi cars khareedo";
+      txt.textContent = "Buy new cars";
       btn.textContent = "CARS";
     } else if (m.kind === "garage") {
-      txt.textContent = "Apni car badlo, modify karo, repair karo";
+      txt.textContent = "Change, modify and repair your car";
       btn.textContent = "GARAGE";
     } else {
       const busy = !!job;
-      txt.textContent = busy ? "Pehle abhi wala kaam poora karo" : (mode === "foot" ? "Car mein baith kar aao" : (m.kind === "taxi" ? "Sawari ko le jao, kiraya kamao" : "Saamaan pahunchao, Gold kamao"));
+      txt.textContent = busy ? "Finish your current job first" : (mode === "foot" ? "Come back in a car" : (m.kind === "taxi" ? "Drive passengers, earn fares" : "Deliver goods, earn Gold"));
       btn.textContent = "START";
       btn.disabled = busy || mode === "foot";
     }
@@ -3152,7 +3152,7 @@
       if (save.owned[m.id] || save.gold < m.price) return;
       save.gold -= m.price; save.owned[m.id] = true; writeSave();
       setMarkerLook(nearMarker);
-      toast("Badhai ho! " + m.name + " ab aapka hai 🏠");
+      toast("Congratulations! " + m.name + " is now yours 🏠");
     } else if (m.kind === "gunshop") {
       openShop();
     } else if (m.kind === "clothes") {
@@ -3191,7 +3191,7 @@
       const row = document.createElement("div"); row.className = "row";
       const lv = (save.gunLv || {})[k] || 0;
       const statBar = function (label, v) { return "<small>" + label + "</small><div class='bar'><i style='width:" + Math.round(Math.min(1, v) * 100) + "%'></i></div>"; };
-      row.innerHTML = "<span style='flex:1'><b>" + w.name + (own ? " · Lv " + lv : "") + "</b><br><small>" + (own ? "Goliyan: " + save.guns[k] : money(w.price)) + "</small>" +
+      row.innerHTML = "<span style='flex:1'><b>" + w.name + (own ? " · Lv " + lv : "") + "</b><br><small>" + (own ? "Ammo: " + save.guns[k] : money(w.price)) + "</small>" +
         statBar("Damage", w.dmg * w.pellets * (1 + 0.15 * lv) / 100) + statBar("Speed", 0.08 / w.rate * 1.2) + statBar("Range", w.range / 250) + "</span>";
       if (own && lv < 5) {
         const up = document.createElement("button"); const cost = Math.round(w.price * 0.4 * (lv + 1));
@@ -3202,9 +3202,9 @@
       }
       const b = document.createElement("button");
       if (!own) { b.textContent = "BUY"; b.disabled = save.gold < w.price; if (b.disabled) b.className = "gray"; }
-      else { b.textContent = "+" + w.mag * 2 + " goli " + money(w.ammoPrice); if (save.gold < w.ammoPrice) { b.disabled = true; b.className = "gray"; } }
+      else { b.textContent = "+" + w.mag * 2 + " ammo " + money(w.ammoPrice); if (save.gold < w.ammoPrice) { b.disabled = true; b.className = "gray"; } }
       b.addEventListener("click", function () {
-        if (!own) { if (save.gold < w.price) return; save.gold -= w.price; save.guns[k] = w.mag * 3; equip(k); toast(w.name + " khareed li! 🔫"); }
+        if (!own) { if (save.gold < w.price) return; save.gold -= w.price; save.guns[k] = w.mag * 3; equip(k); toast(w.name + " purchased! 🔫"); }
         else { if (save.gold < w.ammoPrice) return; save.gold -= w.ammoPrice; save.guns[k] += w.mag * 2; }
         writeSave(); openShop();
       });
@@ -3221,13 +3221,13 @@
   }
   function switchWeapon() {
     const list = ownedGuns();
-    if (!list.length) { toast("Koi gun nahi hai. Gun Shop jao (map par laal gola)"); return; }
+    if (!list.length) { toast("No gun. Go to the Gun Shop (red circle on the map)"); return; }
     if (weapon) save.guns[weapon] += clip;
     clip = 0;
     const i = weapon ? list.indexOf(weapon) : -1;
     const nk = i + 1 < list.length ? list[i + 1] : null;
     equip(nk);
-    toast(nk ? WEAPONS[nk].name : "Haath khaali");
+    toast(nk ? WEAPONS[nk].name : "Unarmed");
   }
 
   // ---------- Player on foot (character made with code) ----------
@@ -3387,12 +3387,12 @@
       const a = -Math.PI / 2 + i / list.length * Math.PI * 2;
       const b = document.createElement("div");
       b.className = "wb" + (k === weapon ? " sel" : "");
-      b.innerHTML = (k ? "🔫<br>" + WEAPONS[k].name + "<br><small>" + (save.guns[k] + (k === weapon ? clip : 0)) + "</small>" : "✊<br>Haath");
+      b.innerHTML = (k ? "🔫<br>" + WEAPONS[k].name + "<br><small>" + (save.guns[k] + (k === weapon ? clip : 0)) + "</small>" : "✊<br>Unarmed");
       b.style.left = "calc(50% + " + Math.round(Math.cos(a) * R) + "px)"; b.style.top = "calc(50% + " + Math.round(Math.sin(a) * R) + "px)";
       b.addEventListener("click", function (e) { e.stopPropagation(); if (weapon) save.guns[weapon] += clip; clip = 0; equip(k); wh.style.display = "none"; });
       wh.appendChild(b);
     });
-    if (list.length === 1) { const t = document.createElement("div"); t.className = "wb"; t.style.left = "50%"; t.style.top = "50%"; t.style.width = "220px"; t.style.marginLeft = "-110px"; t.style.borderRadius = "14px"; t.innerHTML = "Koi gun nahi<br><small>Gun Shop (laal gola) se khareedo</small>"; wh.appendChild(t); }
+    if (list.length === 1) { const t = document.createElement("div"); t.className = "wb"; t.style.left = "50%"; t.style.top = "50%"; t.style.width = "220px"; t.style.marginLeft = "-110px"; t.style.borderRadius = "14px"; t.innerHTML = "No gun<br><small>Buy one at the Gun Shop (red circle)</small>"; wh.appendChild(t); }
     wh.onclick = function () { wh.style.display = "none"; };
     wh.style.display = "block";
   }
@@ -3418,7 +3418,7 @@
     shownMarker = undefined;
   }
   function exitCar() {
-    if (Math.hypot(st.vx, st.vz) > 4) { toast("Pehle car roko"); return; }
+    if (Math.hypot(st.vx, st.vz) > 4) { toast("Stop the car first"); return; }
     const lx = Math.cos(st.heading), lz = -Math.sin(st.heading);
     pl.x = st.x - lx * 1.9; pl.z = st.z - lz * 1.9; pl.heading = st.heading;
     pl.y = W.groundH(pl.x, pl.z); pl.vy = 0;
@@ -3514,7 +3514,7 @@
       }
     }
     else { if (g < pl.y - 0.5) { pl.air = true; } else pl.y = g; }
-    if (g < W.WATER - 0.9) { toast("Paani gehra hai!"); pl.x -= vx * dt * 3; pl.z -= vz * dt * 3; }
+    if (g < W.WATER - 0.9) { toast("The water is too deep!"); pl.x -= vx * dt * 3; pl.z -= vz * dt * 3; }
     person.position.set(pl.x, pl.y, pl.z);
     person.rotation.y = pl.heading;
     // falling over and getting up
@@ -3555,7 +3555,7 @@
     actBtn.textContent = "ENTER 🚗";
     // shooting
     if (reloading > 0) { reloading -= dt; if (reloading <= 0) finishReload(); }
-    if (firing && weapon && inSafe && clock >= nextShot) { toast("Safe zone mein goli nahi chala sakte 🛡"); nextShot = clock + 1.5; }
+    if (firing && weapon && inSafe && clock >= nextShot) { toast("No shooting in the safe zone 🛡"); nextShot = clock + 1.5; }
     if (firing && weapon && !inSafe && clock >= nextShot && reloading <= 0) shoot();
     document.getElementById("cross").style.display = weapon ? "block" : "none";
     const ammoEl = document.getElementById("ammo");
@@ -3583,7 +3583,7 @@
   function shoot() {
     const w = WEAPONS[weapon];
     if (clip <= 0) {
-      if (save.guns[weapon] > 0) { reloading = w.reload; toast("Reload..."); } else toast("Goliyan khatam! Gun Shop jao");
+      if (save.guns[weapon] > 0) { reloading = w.reload; toast("Reload..."); } else toast("Out of ammo! Go to the Gun Shop");
       nextShot = clock + 0.4;
       return;
     }
@@ -3649,13 +3649,13 @@
         const t = traffic[k];
         if (Math.abs(p.x - t.x) < 2.4 && Math.abs(p.z - t.z) < 2.4 && p.y < 1.6) {
           const tf = Math.sin(t.h), tc = Math.cos(t.h), ex = p.x - t.x, ez = p.z - t.z;
-          if (Math.abs(ex * tf + ez * tc) < 2.2 && Math.abs(ex * tc - ez * tf) < 0.95) { t.hp -= dmg; t.hit = 3; if (t.hp < 50 && t.hp + dmg >= 50) addWanted(1, "gaadi todi"); return p.clone(); }
+          if (Math.abs(ex * tf + ez * tc) < 2.2 && Math.abs(ex * tc - ez * tf) < 0.95) { t.hp -= dmg; t.hit = 3; if (t.hp < 50 && t.hp + dmg >= 50) addWanted(1, "car destroyed"); return p.clone(); }
         }
       }
       for (let k = 0; k < cops.length; k++) {
         const c = cops[k];
         if (Math.abs(p.x - c.x) < 2.4 && Math.abs(p.z - c.z) < 2.4 && p.y < 1.7) {
-          c.hp -= dmg; if (wanted < 3) addWanted(3 - wanted, "police par goli"); else if (c.hp <= 0 && c.hp + dmg > 0) addWanted(1, "police car tabaah");
+          c.hp -= dmg; if (wanted < 3) addWanted(3 - wanted, "shot at police"); else if (c.hp <= 0 && c.hp + dmg > 0) addWanted(1, "police car destroyed");
           return p.clone();
         }
       }
@@ -3696,7 +3696,7 @@
     t.down = 3; t.board.rotation.x = -1.4;
     targetScore++;
     save.gold += 10; writeSave();
-    toast("Nishana laga! +🪙10 (" + targetScore + ")");
+    toast("Target hit! +🪙10 (" + targetScore + ")");
   }
   function updateTargets(dt) { targets.forEach(function (t) { if (t.down > 0) { t.down -= dt; if (t.down <= 0) t.board.rotation.x = 0; } }); }
 
@@ -3729,7 +3729,7 @@
     job = { type: "taxi", stage: 0, from: p, time: 90, reward: 0 };
     setJobMarker(p);
     passenger.position.set(p.x + 2, 0.15, p.z);
-    toast("🚕 Sawari ko uthao (peela gola)");
+    toast("🚕 Pick up the passenger (yellow circle)");
   }
   function endJob(msg) {
     job = null; jobEl.style.display = "none";
@@ -3744,8 +3744,8 @@
     const p = me();
     const d = Math.hypot(target.x - p.x, target.z - p.z);
     jobEl.style.display = "block";
-    jobEl.textContent = (job.type === "taxi" ? (job.stage === 0 ? "🚕 Sawari uthao" : "🚕 " + job.to.name) : "📦 " + job.to.name) + " · " + Math.round(d) + " m · " + Math.max(0, Math.ceil(job.time)) + " s";
-    if (job.time <= 0) { endJob("⏰ Samay khatam! Kaam fail ho gaya"); return; }
+    jobEl.textContent = (job.type === "taxi" ? (job.stage === 0 ? "🚕 Pick up passenger" : "🚕 " + job.to.name) : "📦 " + job.to.name) + " · " + Math.round(d) + " m · " + Math.max(0, Math.ceil(job.time)) + " s";
+    if (job.time <= 0) { endJob("⏰ Time's up! Job failed"); return; }
     if (d < 4 && p.car && Math.abs(st.vF) < 2.5) {
       if (job.type === "taxi" && job.stage === 0) {
         passenger.setEnabled(false);
@@ -3753,11 +3753,11 @@
         const dist = Math.hypot(to.x - st.x, to.z - st.z);
         job.stage = 1; job.to = to; job.time = Math.round(dist / 10 + 45); job.reward = Math.round(100 + dist * 0.7);
         setJobMarker(to);
-        toast("Sawari baith gayi! " + to.name + " le chalo");
+        toast("Passenger on board! Drive to " + to.name);
       } else {
         const bonus = Math.round(job.reward * (st.hp / 100));
         save.gold += bonus; writeSave();
-        endJob((job.type === "taxi" ? "🚕 Kiraya mila: " : "📦 Delivery ho gayi! ") + "+🪙" + bonus);
+        endJob((job.type === "taxi" ? "🚕 Fare paid: " : "📦 Delivered! ") + "+🪙" + bonus);
       }
     }
   }
@@ -3773,18 +3773,18 @@
       const b = document.createElement("button"); b.textContent = btnText; if (disabled) { b.disabled = true; b.className = "gray"; }
       b.addEventListener("click", fn); r.appendChild(b); body.appendChild(r);
     }
-    const hc = document.createElement("div"); hc.innerHTML = "<b>🚚 Meri car mangwao</b>" + (mode === "foot" ? "" : "<br><small>(pehle car se utriye)</small>"); body.appendChild(hc);
+    const hc = document.createElement("div"); hc.innerHTML = "<b>🚚 Deliver my car</b>" + (mode === "foot" ? "" : "<br><small>(get out of the car first)</small>"); body.appendChild(hc);
     [[5, 1000, "⚡ Premium · 5 second"], [30, 500, "Fast · 30 second"], [60, 100, "Normal · 1 minute"]].forEach(function (o) {
       row(o[2], "", money(o[1]), function () { orderCar(o[0], o[1]); closeP(); }, mode !== "foot" || save.gold < o[1] || !!carDelivery);
     });
-    const h = document.createElement("div"); h.innerHTML = "<br><b>🚕 Cab book karo</b>"; body.appendChild(h);
+    const h = document.createElement("div"); h.innerHTML = "<br><b>🚕 Book a cab</b>"; body.appendChild(h);
     W.cabSpots.forEach(function (c) {
       const dist = Math.round(Math.hypot(c.x - me().x, c.z - me().z));
       row(c.name, dist + " m", money(c.price), function () { bookCab(c); closeP(); }, save.gold < c.price);
     });
-    row("🚁 Drone", "Upar se shehar dekho", "UDAO", function () { closeP(); startDrone(); }, !!drone);
-    row("📷 Camera (gaadi ke andar)", "Car mein Camera button se bhi", "BADLO", function () { camMode = (camMode + 1) % CAM_MODES.length; closeP(); }, mode === "foot");
-    if (job) row("❌ Abhi wala kaam chhodo", "", "CHHODO", function () { endJob("Kaam chhod diya"); closeP(); });
+    row("🚁 Drone", "See the city from above", "UDAO", function () { closeP(); startDrone(); }, !!drone);
+    row("📷 Camera (in-car view)", "Also with the Camera button in the car", "CHANGE", function () { camMode = (camMode + 1) % CAM_MODES.length; closeP(); }, mode === "foot");
+    if (job) row("❌ Cancel current job", "", "CANCEL", function () { endJob("Job cancelled"); closeP(); });
     document.getElementById("phone").style.display = "block";
     function closeP() { document.getElementById("phone").style.display = "none"; }
   }
@@ -3797,16 +3797,16 @@
       const blocked = near2.some(function (c) { return c.hw !== undefined ? Math.abs(x - c.x) < c.hw + 2.5 && Math.abs(z - c.z) < c.hd + 2.5 : Math.hypot(x - c.x, z - c.z) < c.r + 2.5; });
       if (blocked || W.groundH(x, z) < W.WATER) continue;
       respawn({ x: x, z: z, heading: ang + Math.PI / 2 });
-      toast("🚗 Aapki car aa gayi!");
+      toast("🚗 Your car has arrived!");
       return;
     }
-    toast("Yahan car nahi aa sakti, khuli jagah par jao");
+    toast("Your car can't reach here, go to an open area");
   }
   function bookCab(c) {
     if (save.gold < c.price) return;
     save.gold -= c.price; writeSave();
     const fade = document.getElementById("fade");
-    fade.textContent = "🚕 Cab se " + c.name + " ja rahe ho...";
+    fade.textContent = "🚕 Taking a cab to " + c.name + "...";
     fade.style.opacity = 1;
     setTimeout(function () {
       if (mode === "foot") {
@@ -3814,7 +3814,7 @@
         callCar();
       } else respawn({ x: c.x, z: c.z, heading: 0 });
       lastStream = -10;
-      setTimeout(function () { fade.style.opacity = 0; toast("Pahunch gaye: " + c.name); }, 900);
+      setTimeout(function () { fade.style.opacity = 0; toast("Arrived: " + c.name); }, 900);
     }, 900);
   }
 
@@ -3859,7 +3859,7 @@
   document.getElementById("rbtn").addEventListener("click", function () {
     repairCar();
     if (Math.hypot(st.vx, st.vz) < 2) respawn({ x: st.x, z: st.z, heading: st.heading });
-    toast("Car repair ho gayi 🔧");
+    toast("Car repaired 🔧");
   });
   function respawn(p) {
     st.x = p.x; st.z = p.z; st.heading = p.heading;
@@ -4092,7 +4092,7 @@
   document.getElementById("playbtn").addEventListener("click", function () { goFull(); openChapters(curCat === "free" ? "story" : curCat); });
   document.getElementById("shopbtn").addEventListener("click", function () {
     info("🛒 Shop", "<div class='row'><span><b>🚗 Cars</b></span><button id='s1'>OPEN</button></div><div class='row'><span><b>🔫 Guns</b></span><button id='s2'>OPEN</button></div>" +
-      "<div class='row'><span><b>👕 Kapde</b></span><button id='s3'>OPEN</button></div><div class='row'><span><b>🎁 Crates</b></span><button id='s4'>OPEN</button></div><div class='row'><span><b>🏠 Real Estate</b></span><button id='s5'>OPEN</button></div>");
+      "<div class='row'><span><b>👕 Clothes</b></span><button id='s3'>OPEN</button></div><div class='row'><span><b>🎁 Crates</b></span><button id='s4'>OPEN</button></div><div class='row'><span><b>🏠 Real Estate</b></span><button id='s5'>OPEN</button></div>");
     document.getElementById("s1").onclick = openCarShop; document.getElementById("s2").onclick = openShop;
     document.getElementById("s3").onclick = openWardrobe; document.getElementById("s4").onclick = openCrates; document.getElementById("s5").onclick = openEstate;
   });
@@ -4110,7 +4110,7 @@
   function openEstate() {
     let h = "";
     W.markers.filter(function (m) { return m.kind === "house"; }).forEach(function (m) {
-      h += "<div class='row'><span><b>" + m.name + "</b><br><small>🪙 " + m.price.toLocaleString() + "</small></span><span>" + (save.owned[m.id] ? "✅ Aapka" : "Map par hara gola") + "</span></div>";
+      h += "<div class='row'><span><b>" + m.name + "</b><br><small>🪙 " + m.price.toLocaleString() + "</small></span><span>" + (save.owned[m.id] ? "✅ Owned" : "Green circle on the map") + "</span></div>";
     });
     info("🏠 Real Estate", h);
   }
@@ -4118,10 +4118,10 @@
   document.getElementById("m_settings").addEventListener("click", function () {
     info("⚙️ Settings", "<div class='row'><span>Graphics</span><button id='setQ'>" + quality + "</button></div>" +
       "<div class='row'><span>Awaaz</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
-      "<div class='row'><span>Progress mitao</span><button class='gray' id='setR'>RESET</button></div>");
+      "<div class='row'><span>Reset progress</span><button class='gray' id='setR'>RESET</button></div>");
     document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
-    document.getElementById("setR").onclick = function () { if (confirm("Saara progress mit jayega. Pakka?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
+    document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
   });
   let soundOn = true;
 
@@ -4153,11 +4153,11 @@
     }
     info("🔧 Modify Car", "<div class='row'><span><b>Paint</b> · 🪙300</span></div>" + sw(PAINTS, M.paint, "paint", 300) +
       "<div class='row'><span><b>Alloy rims</b> · 🪙400</span></div>" + sw(["#c9ccd1", "#1a1a1a", "#c8a24a", "#b3121a", "#1b3fa8"], M.rim, "rim", 400) +
-      "<div class='row'><span><b>Kaale shishe (tint)</b> · 🪙200</span><span><button data-t='0'>0%</button> <button data-t='0.5'>50%</button> <button data-t='0.9'>90%</button></span></div>" +
-      "<div class='row'><span><b>Suspension (neeche)</b> · 🪙250</span><span><button data-l='0'>Normal</button> <button data-l='0.05'>Low</button> <button data-l='0.1'>Very low</button></span></div>" +
-      (usingModel ? "" : "<small>Car model load hone ke baad dikhega</small>"));
+      "<div class='row'><span><b>Window tint</b> · 🪙200</span><span><button data-t='0'>0%</button> <button data-t='0.5'>50%</button> <button data-t='0.9'>90%</button></span></div>" +
+      "<div class='row'><span><b>Lowered suspension</b> · 🪙250</span><span><button data-l='0'>Normal</button> <button data-l='0.05'>Low</button> <button data-l='0.1'>Very low</button></span></div>" +
+      (usingModel ? "" : "<small>Shown after the car model loads</small>"));
     const box = document.getElementById("minfoB");
-    function pay(p) { if (save.gold < p) { toast("Gold kam hai"); return false; } save.gold -= p; return true; }
+    function pay(p) { if (save.gold < p) { toast("Not enough gold"); return false; } save.gold -= p; return true; }
     box.querySelectorAll(".swatch").forEach(function (e) { e.onclick = function () { if (!pay(+e.dataset.p)) return; M[e.dataset.k] = e.dataset.c; writeSave(); applyMods(); openModify(); }; });
     box.querySelectorAll("[data-t]").forEach(function (e) { e.onclick = function () { if (!pay(200)) return; M.tint = +e.dataset.t; writeSave(); applyMods(); }; });
     box.querySelectorAll("[data-l]").forEach(function (e) { e.onclick = function () { if (!pay(250)) return; M.low = +e.dataset.l; writeSave(); applyMods(); }; });
@@ -4167,16 +4167,16 @@
   function openWardrobe() {
     const L = save.look;
     function sw(list, key) { return list.map(function (c) { return "<span class='swatch" + (c === L[key] ? " on" : "") + "' data-k='" + key + "' data-c='" + c + "' style='background:" + c + "'></span>"; }).join(""); }
-    info("👕 Wardrobe", "<div class='row'><span><b>Character</b></span><span><button data-g='0'>Ladka</button> <button data-g='1'>Ladki</button></span></div>" +
+    info("👕 Wardrobe", "<div class='row'><span><b>Character</b></span><span><button data-g='0'>Male</button> <button data-g='1'>Female</button></span></div>" +
       "<div class='row'><span><b>Shirt / Jacket</b> · 🪙150</span></div>" + sw(["#14474f", "#0b0b0d", "#f2f2f2", "#b3121a", "#e8b10f", "#2d5a27", "#7a2fd0", "#d9a5b3"], "shirt") +
       "<div class='row'><span><b>Pant</b> · 🪙150</span></div>" + sw(["#1f294d", "#0b0b0d", "#6b5a45", "#8c9196", "#f2f2f2"], "jeans") +
-      "<div class='row'><span><b>Baal</b> · free</span></div>" + sw(["#100c0a", "#5a3a1e", "#c9a35c", "#8a1f1f", "#e6e6e6"], "hair") +
+      "<div class='row'><span><b>Hair</b> · free</span></div>" + sw(["#100c0a", "#5a3a1e", "#c9a35c", "#8a1f1f", "#e6e6e6"], "hair") +
       "<div class='row'><span><b>Skin</b> · free</span></div>" + sw(["#f0c8a8", "#d8a47f", "#b8856a", "#8d5a3c", "#5c3a24"], "skin"));
     const box = document.getElementById("minfoB");
     box.querySelectorAll(".swatch").forEach(function (e) {
       e.onclick = function () {
         const k = e.dataset.k, paid = k === "shirt" || k === "jeans";
-        if (paid) { if (save.gold < 150) { toast("Gold kam hai"); return; } save.gold -= 150; }
+        if (paid) { if (save.gold < 150) { toast("Not enough gold"); return; } save.gold -= 150; }
         L[k] = e.dataset.c; writeSave(); applyLook(); openWardrobe();
       };
     });
@@ -4186,20 +4186,20 @@
 
   // ---------- Crates (loot boxes paid with diamonds) ----------
   function openCrates() {
-    info("🎁 Crates", "<div class='row'><span><b>Wolf Crate</b><br><small>Gold, Diamond ya Gun mil sakti hai</small></span><button id='cr1'>💎 10</button></div>" +
-      "<div class='row'><span><b>Gold Crate</b><br><small>Bada inaam: 1000-5000 Gold</small></span><button id='cr2'>💎 25</button></div><div id='crres' style='text-align:center;font-size:20px;padding:12px'></div>");
+    info("🎁 Crates", "<div class='row'><span><b>Wolf Crate</b><br><small>Win Gold, Diamonds or a Gun</small></span><button id='cr1'>💎 10</button></div>" +
+      "<div class='row'><span><b>Gold Crate</b><br><small>Big prize: 1000-5000 Gold</small></span><button id='cr2'>💎 25</button></div><div id='crres' style='text-align:center;font-size:20px;padding:12px'></div>");
     document.getElementById("cr1").onclick = function () { openCrate(10, false); };
     document.getElementById("cr2").onclick = function () { openCrate(25, true); };
   }
   function openCrate(cost, big) {
     const res = document.getElementById("crres");
-    if (save.dia < cost) { res.textContent = "Diamond kam hain 💎"; return; }
+    if (save.dia < cost) { res.textContent = "Not enough diamonds 💎"; return; }
     save.dia -= cost;
     let msg;
     const r = Math.random();
     const notOwned = Object.keys(WEAPONS).filter(function (k) { return save.guns[k] === undefined; });
     if (big) { const g = 1000 + Math.floor(Math.random() * 40) * 100; save.gold += g; msg = "🪙 " + g + " Gold!"; }
-    else if (r < 0.15 && notOwned.length) { const k = pick(notOwned); save.guns[k] = WEAPONS[k].mag * 2; msg = "🔫 " + WEAPONS[k].name + " mili!"; }
+    else if (r < 0.15 && notOwned.length) { const k = pick(notOwned); save.guns[k] = WEAPONS[k].mag * 2; msg = "🔫 " + WEAPONS[k].name + " won!"; }
     else if (r < 0.3) { const d = 5 + Math.floor(Math.random() * 16); save.dia += d; msg = "💎 " + d + " Diamond!"; }
     else { const g = 200 + Math.floor(Math.random() * 18) * 100; save.gold += g; msg = "🪙 " + g + " Gold!"; }
     writeSave();
@@ -4216,14 +4216,14 @@
     const day = ((save.dailyDay || 0) % 7) + 1;
     const ready = now - last > 20 * 3600 * 1000;
     let h = "<div style='display:flex;gap:6px;flex-wrap:wrap'>";
-    for (let d = 1; d <= 7; d++) h += "<div class='card' style='width:62px;text-align:center" + (d === day && ready ? ";border-color:#ffd24a" : "") + "'>Din " + d + "<br>" + (d === 7 ? "💎10" : "🪙" + d * 200) + "</div>";
-    h += "</div><br>" + (ready ? "<button id='dclaim'>LO 🎁</button>" : "<small>Agla inaam " + Math.ceil((20 * 3600 * 1000 - (now - last)) / 3600000) + " ghante baad</small>");
+    for (let d = 1; d <= 7; d++) h += "<div class='card' style='width:62px;text-align:center" + (d === day && ready ? ";border-color:#ffd24a" : "") + "'>Day " + d + "<br>" + (d === 7 ? "💎10" : "🪙" + d * 200) + "</div>";
+    h += "</div><br>" + (ready ? "<button id='dclaim'>CLAIM 🎁</button>" : "<small>Next reward in " + Math.ceil((20 * 3600 * 1000 - (now - last)) / 3600000) + " hours</small>");
     info("📅 Daily Reward", h);
     const b = document.getElementById("dclaim");
     if (b) b.onclick = function () {
       if (day === 7) save.dia += 10; else save.gold += day * 200;
       save.dailyDay = day; save.lastDaily = Date.now(); writeSave();
-      toast("Din " + day + " ka inaam mila! 🎁"); openDaily();
+      toast("Day " + day + " reward collected! 🎁"); openDaily();
       updateMoneyUI();
     };
   }
@@ -4235,7 +4235,7 @@
   function updateZone() {
     const p = me();
     const s2 = Math.hypot(p.x - W.showroom.x, p.z - W.showroom.z) < 75;
-    if (s2 !== inSafe) { inSafe = s2; zoneEl.style.display = s2 && !inMenu ? "block" : "none"; if (!inMenu) toast(s2 ? "🛡 Aap safe zone mein ho" : "Aap safe zone se bahar ho"); }
+    if (s2 !== inSafe) { inSafe = s2; zoneEl.style.display = s2 && !inMenu ? "block" : "none"; if (!inMenu) toast(s2 ? "🛡 You are in the safe zone" : "You left the safe zone"); }
     if (inMenu) zoneEl.style.display = "none";
   }
 
@@ -4303,25 +4303,25 @@
 
   // ---------- Car shop + garage (different cars = different performance and paint) ----------
   const CARS = [
-    { id: "ranger", name: "Wolf Ranger", file: "car.glb", len: 4.8, price: 0, cur: "gold", speed: 1, accel: 1, grip: 1, paint: null, desc: "Shuru wali SUV" },
-    { id: "hatch", name: "Wolf Hatch", file: "cars/wagonr.glb", len: 3.6, price: 3000, cur: "gold", speed: 0.92, accel: 1.05, grip: 1.05, paint: null, desc: "Chhoti city car" },
+    { id: "ranger", name: "Wolf Ranger", file: "car.glb", len: 4.8, price: 0, cur: "gold", speed: 1, accel: 1, grip: 1, paint: null, desc: "Starter SUV" },
+    { id: "hatch", name: "Wolf Hatch", file: "cars/wagonr.glb", len: 3.6, price: 3000, cur: "gold", speed: 0.92, accel: 1.05, grip: 1.05, paint: null, desc: "Small city car" },
     { id: "sedan", name: "Wolf Sedan", file: "cars/superb.glb", len: 4.86, price: 12000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.1, paint: null, desc: "Luxury sedan" },
-    { id: "rsport", name: "Wolf R-Sport", file: "cars/supra.glb", len: 4.5, price: 25000, cur: "gold", speed: 1.32, accel: 1.5, grip: 1.22, paint: null, desc: "Sports car, sabse tez" },
-    { id: "mini", name: "Wolf Mini 800", file: "cars/mini800.glb", len: 3.34, price: 1500, cur: "gold", speed: 0.85, accel: 0.95, grip: 1.0, paint: null, desc: "Purani yaadon wali chhoti car" },
+    { id: "rsport", name: "Wolf R-Sport", file: "cars/supra.glb", len: 4.5, price: 25000, cur: "gold", speed: 1.32, accel: 1.5, grip: 1.22, paint: null, desc: "Sports car, very fast" },
+    { id: "mini", name: "Wolf Mini 800", file: "cars/mini800.glb", len: 3.34, price: 1500, cur: "gold", speed: 0.85, accel: 0.95, grip: 1.0, paint: null, desc: "Classic small car" },
     { id: "brezo", name: "Wolf Brezo", file: "cars/brezo.glb", len: 4.0, price: 9000, cur: "gold", speed: 1.05, accel: 1.1, grip: 1.08, paint: null, desc: "Compact SUV" },
     { id: "family", name: "Wolf Family 7", file: "cars/family7.glb", len: 4.4, price: 10000, cur: "gold", speed: 1.02, accel: 1.02, grip: 1.04, paint: null, desc: "7-seater family car" },
     { id: "gt", name: "Wolf GT Sedan", file: "cars/gtsedan.glb", len: 4.56, price: 15000, cur: "gold", speed: 1.2, accel: 1.25, grip: 1.12, paint: null, desc: "Sporty sedan" },
-    { id: "scorp", name: "Wolf Scorp-N", file: "cars/scorpn.glb", len: 4.66, price: 20000, cur: "gold", speed: 1.15, accel: 1.2, grip: 1.1, paint: null, desc: "Badi taqatwar SUV" },
+    { id: "scorp", name: "Wolf Scorp-N", file: "cars/scorpn.glb", len: 4.66, price: 20000, cur: "gold", speed: 1.15, accel: 1.2, grip: 1.1, paint: null, desc: "Big powerful SUV" },
     { id: "royal", name: "Wolf Royal Van", file: "cars/royalvan.glb", len: 4.94, price: 100, cur: "dia", speed: 1.1, accel: 1.1, grip: 1.08, paint: null, desc: "Luxury VIP van" },
-    { id: "f1classic", name: "Wolf F1 Classic", file: "cars/mclarenf1.glb", len: 4.29, price: 40000, cur: "gold", speed: 1.35, accel: 1.35, grip: 1.2, paint: null, desc: "90s ki legend supercar" },
+    { id: "f1classic", name: "Wolf F1 Classic", file: "cars/mclarenf1.glb", len: 4.29, price: 40000, cur: "gold", speed: 1.35, accel: 1.35, grip: 1.2, paint: null, desc: "90s legend supercar" },
     { id: "mcoupe", name: "Wolf M-Coupe Wide", file: "cars/m4.glb", len: 4.8, price: 45000, cur: "gold", speed: 1.35, accel: 1.4, grip: 1.22, paint: null, desc: "Widebody sports coupe" },
-    { id: "gtrlegend", name: "Wolf GTR Legend", file: "cars/m3gtr.glb", len: 4.5, price: 55000, cur: "gold", speed: 1.4, accel: 1.4, grip: 1.3, paint: null, desc: "Race livery wali legend" },
-    { id: "nineeleven", name: "Wolf 9-Eleven RS", file: "cars/p911.glb", len: 4.57, price: 60000, cur: "gold", speed: 1.45, accel: 1.5, grip: 1.32, paint: null, desc: "Track ke liye bani" },
-    { id: "tourbo", name: "Wolf Tourbo X", file: "cars/tourbillon.glb", len: 4.67, price: 80000, cur: "gold", speed: 1.6, accel: 1.55, grip: 1.3, paint: null, desc: "Hypercar, sabse tez" },
+    { id: "gtrlegend", name: "Wolf GTR Legend", file: "cars/m3gtr.glb", len: 4.5, price: 55000, cur: "gold", speed: 1.4, accel: 1.4, grip: 1.3, paint: null, desc: "Legend in race livery" },
+    { id: "nineeleven", name: "Wolf 9-Eleven RS", file: "cars/p911.glb", len: 4.57, price: 60000, cur: "gold", speed: 1.45, accel: 1.5, grip: 1.32, paint: null, desc: "Built for the track" },
+    { id: "tourbo", name: "Wolf Tourbo X", file: "cars/tourbillon.glb", len: 4.67, price: 80000, cur: "gold", speed: 1.6, accel: 1.55, grip: 1.3, paint: null, desc: "Hypercar, the fastest" },
     { id: "fenomo", name: "Wolf Fenomo", file: "cars/fenomeno.glb", len: 4.95, price: 90000, cur: "gold", speed: 1.55, accel: 1.6, grip: 1.3, paint: null, desc: "V12 supercar" },
     { id: "siano", name: "Wolf Siano Hybrid", file: "cars/sian.glb", len: 4.98, price: 250, cur: "dia", speed: 1.55, accel: 1.6, grip: 1.3, paint: null, desc: "Hybrid hypercar" },
-    { id: "boltrack", name: "Wolf Bolt Track", file: "cars/bolide.glb", len: 4.76, price: 300, cur: "dia", speed: 1.65, accel: 1.7, grip: 1.45, paint: null, desc: "Sirf track ki hypercar" },
-    { id: "f1long", name: "Wolf F1 Longtail", file: "cars/f1gt.glb", len: 4.29, price: 50000, cur: "gold", speed: 1.4, accel: 1.38, grip: 1.25, paint: null, desc: "Lambi poonch wali classic" },
+    { id: "boltrack", name: "Wolf Bolt Track", file: "cars/bolide.glb", len: 4.76, price: 300, cur: "dia", speed: 1.65, accel: 1.7, grip: 1.45, paint: null, desc: "Track-only hypercar" },
+    { id: "f1long", name: "Wolf F1 Longtail", file: "cars/f1gt.glb", len: 4.29, price: 50000, cur: "gold", speed: 1.4, accel: 1.38, grip: 1.25, paint: null, desc: "Long-tail classic" },
     { id: "f1racer", name: "Wolf F1 Racer", file: "cars/f1gtr.glb", len: 4.29, price: 70000, cur: "gold", speed: 1.45, accel: 1.45, grip: 1.35, paint: null, desc: "Le Mans race livery" },
     { id: "gwagon", name: "Wolf G-Wagon 63", file: "cars/g63.glb", len: 4.87, price: 65000, cur: "gold", speed: 1.25, accel: 1.3, grip: 1.15, paint: null, desc: "Luxury off-road SUV" },
     { id: "royalew", name: "Wolf Royale White", file: "cars/s450.glb", len: 5.47, price: 60000, cur: "gold", speed: 1.2, accel: 1.2, grip: 1.15, paint: null, desc: "VIP luxury sedan" },
@@ -4330,11 +4330,11 @@
     { id: "pone", name: "Wolf P-One", file: "cars/p1.glb", len: 4.59, price: 85000, cur: "gold", speed: 1.55, accel: 1.58, grip: 1.32, paint: null, desc: "Hybrid hypercar" },
     { id: "tuatar", name: "Wolf Tuatar", file: "cars/tuatara.glb", len: 4.68, price: 95000, cur: "gold", speed: 1.65, accel: 1.55, grip: 1.3, paint: null, desc: "Top speed king" },
     { id: "tridentgt3", name: "Wolf Trident GT3", file: "cars/mgt3.glb", len: 4.78, price: 200, cur: "dia", speed: 1.5, accel: 1.5, grip: 1.45, paint: null, desc: "GT3 race car" },
-    { id: "thar3", name: "Wolf Thar 4x4", file: "cars/thar.glb", len: 3.98, price: 14000, cur: "gold", speed: 1.05, accel: 1.12, grip: 1.12, paint: null, desc: "Off-road ka raja" },
+    { id: "thar3", name: "Wolf Thar 4x4", file: "cars/thar.glb", len: 3.98, price: 14000, cur: "gold", speed: 1.05, accel: 1.12, grip: 1.12, paint: null, desc: "King of off-road" },
     { id: "balen", name: "Wolf Balen", file: "cars/baleno.glb", len: 3.99, price: 7000, cur: "gold", speed: 1.0, accel: 1.08, grip: 1.06, paint: null, desc: "Premium hatchback" },
-    { id: "safar", name: "Wolf Safar", file: "cars/safari.glb", len: 4.66, price: 19000, cur: "gold", speed: 1.12, accel: 1.15, grip: 1.08, paint: null, desc: "Badi 7-seater SUV" },
+    { id: "safar", name: "Wolf Safar", file: "cars/safari.glb", len: 4.66, price: 19000, cur: "gold", speed: 1.12, accel: 1.15, grip: 1.08, paint: null, desc: "Big 7-seater SUV" },
     { id: "ciazo", name: "Wolf Ciazo", file: "cars/ciaz.glb", len: 4.49, price: 8500, cur: "gold", speed: 1.05, accel: 1.08, grip: 1.06, paint: null, desc: "Comfort sedan" },
-    { id: "fortun", name: "Wolf Fortun", file: "cars/fortuner.glb", len: 4.8, price: 24000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "Taqatwar full-size SUV" },
+    { id: "fortun", name: "Wolf Fortun", file: "cars/fortuner.glb", len: 4.8, price: 24000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "Powerful full-size SUV" },
     { id: "supralbw", name: "Wolf R-Sport LB", file: "cars/supralb.glb", len: 4.6, price: 150, cur: "dia", speed: 1.45, accel: 1.55, grip: 1.3, paint: null, desc: "Liberty-walk widebody" },
     { id: "vulkan", name: "Wolf Vulkan GT", file: "veh/vulcan.glb", len: 4.73, price: 220, cur: "dia", speed: 1.55, accel: 1.55, grip: 1.45, paint: null, desc: "Track-only V12 monster" },
     { id: "formularc", name: "Wolf Formula RC", file: "veh/racecar12.glb", len: 5.0, price: 260, cur: "dia", speed: 1.6, accel: 1.7, grip: 1.6, paint: null, desc: "Open-wheel race car" },
@@ -4343,9 +4343,9 @@
     { id: "wcab", name: "Wolf City Cab", file: "veh/taxi.glb", len: 5.3, price: 6000, cur: "gold", speed: 1.0, accel: 1.0, grip: 1.05, paint: null, desc: "Yellow city taxi" },
     { id: "wpatrol", name: "Wolf Patrol Car", file: "veh/policecar.glb", len: 5.3, price: 30000, cur: "gold", speed: 1.2, accel: 1.2, grip: 1.12, paint: null, desc: "Police interceptor" },
     { id: "wambu", name: "Wolf Ambulance", file: "veh/ambulance1.glb", len: 6.7, price: 15000, cur: "gold", speed: 0.95, accel: 0.95, grip: 1.0, paint: null, desc: "Emergency van" },
-    { id: "wbus", name: "Wolf City Bus", file: "veh/bus_nagoya.glb", len: 10.9, price: 18000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Badi city bus" },
+    { id: "wbus", name: "Wolf City Bus", file: "veh/bus_nagoya.glb", len: 10.9, price: 18000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Big city bus" },
     { id: "wfire", name: "Wolf Fire Truck", file: "veh/firetruck.glb", len: 10.0, price: 22000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Fire brigade truck" },
-    { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Tez aur sporty" },
+    { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Fast and sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
   if (save.car === "rangerrs") save.car = "rangergt";
@@ -4369,10 +4369,10 @@
     document.getElementById("minfoB").querySelectorAll("[data-car]").forEach(function (b) {
       b.onclick = function () {
         const c = CARS.find(function (x) { return x.id === b.dataset.car; });
-        if (c.cur === "dia") { if (save.dia < c.price) { toast("Diamond kam hain"); return; } save.dia -= c.price; }
-        else { if (save.gold < c.price) { toast("Gold kam hai"); return; } save.gold -= c.price; }
+        if (c.cur === "dia") { if (save.dia < c.price) { toast("Not enough diamonds"); return; } save.dia -= c.price; }
+        else { if (save.gold < c.price) { toast("Not enough gold"); return; } save.gold -= c.price; }
         save.cars.push(c.id); save.car = c.id; save.mod = { paint: c.paint, rim: null, tint: 0, low: 0 }; writeSave(); applyCar();
-        toast("🎉 " + c.name + " aapki hui!"); openCarShop();
+        toast("🎉 " + c.name + " is yours!"); openCarShop();
       };
     });
   }
@@ -4380,17 +4380,17 @@
     let h = "";
     save.cars.forEach(function (id) {
       const c = CARS.find(function (x) { return x.id === id; });
-      h += "<div class='row'><span><b>" + c.name + "</b></span>" + (save.car === id ? "<span>🚗 Chal rahi</span>" : "<button data-use='" + id + "'>CHALAO</button>") + "</div>";
+      h += "<div class='row'><span><b>" + c.name + "</b></span>" + (save.car === id ? "<span>🚗 In use</span>" : "<button data-use='" + id + "'>DRIVE</button>") + "</div>";
     });
-    h += "<div class='row'><span><b>🔧 Wolf Customs</b><br><small>Paint, rims, shishe, suspension</small></span><button id='gmod'>MODIFY</button></div>";
+    h += "<div class='row'><span><b>🔧 Wolf Customs</b><br><small>Paint, rims, tint, suspension</small></span><button id='gmod'>MODIFY</button></div>";
     h += "<div class='row'><span><b>🛠 Repair</b><br><small>Health " + Math.round(st.hp) + "%</small></span><button id='grep'>🪙 100</button></div>";
     info("🏁 Garage", h);
     const box = document.getElementById("minfoB");
     box.querySelectorAll("[data-use]").forEach(function (b) {
-      b.onclick = function () { save.car = b.dataset.use; const c = CARS.find(function (x) { return x.id === save.car; }); save.mod = { paint: c.paint, rim: null, tint: 0, low: 0 }; writeSave(); applyCar(); openGarage(); toast(c.name + " aa rahi hai..."); };
+      b.onclick = function () { save.car = b.dataset.use; const c = CARS.find(function (x) { return x.id === save.car; }); save.mod = { paint: c.paint, rim: null, tint: 0, low: 0 }; writeSave(); applyCar(); openGarage(); toast(c.name + " is on the way..."); };
     });
     document.getElementById("gmod").onclick = openModify;
-    document.getElementById("grep").onclick = function () { if (save.gold < 100) { toast("Gold kam hai"); return; } save.gold -= 100; writeSave(); repairCar(); openGarage(); };
+    document.getElementById("grep").onclick = function () { if (save.gold < 100) { toast("Not enough gold"); return; } save.gold -= 100; writeSave(); repairCar(); openGarage(); };
   }
   document.getElementById("m_garage").addEventListener("click", openGarage);
 
@@ -4670,7 +4670,7 @@
         const sp2 = Math.hypot(st.vx, st.vz);
         if (sp2 > 3 && Math.hypot(p.x - st.x, p.z - st.z) < 2) {
           p.down = 8; p.vx = st.vx * 0.5; p.vz = st.vz * 0.5; p.vy = 3; p.y = 0.15;
-          addWanted(1, "logon ko maara");
+          addWanted(1, "hit people");
           st.vx *= 0.92; st.vz *= 0.92; crashSound(0.3);
         }
       }
@@ -4940,7 +4940,7 @@
       const fine = Math.round(save.gold * 0.1);
       save.gold -= fine; writeSave();
       clearWanted();
-      const fade = document.getElementById("fade"); fade.textContent = "🚔 BUSTED! Jurmana: 🪙" + fine; fade.style.opacity = 1;
+      const fade = document.getElementById("fade"); fade.textContent = "🚔 BUSTED! Fine: 🪙" + fine; fade.style.opacity = 1;
       setTimeout(function () {
         if (mode === "foot") setMode("car");
         repairCar(); respawn({ x: W.policeHQ.x, z: W.policeHQ.z, heading: 0 });
@@ -4949,7 +4949,7 @@
       return;
     }
     // escape: stay far from police for a while
-    if (nearest > 220) { wantedCool += dt; if (wantedCool > 14) { wanted--; wantedCool = 0; toast(wanted ? "Police door hai... " + "★".repeat(wanted) : "😎 Aap bach gaye!"); if (!wanted) clearWanted(); } }
+    if (nearest > 220) { wantedCool += dt; if (wantedCool > 14) { wanted--; wantedCool = 0; toast(wanted ? "Police are far away... " + "★".repeat(wanted) : "😎 You escaped!"); if (!wanted) clearWanted(); } }
     else wantedCool = 0;
   }
 
@@ -4962,7 +4962,7 @@
     R("m2", "story", "Sprint Race", "race", { x: -167, z: -140, heading: 0 }, [[-170, 170], [-170, 450], [170, 450], [170, 170], [170, -170], [-170, -170], [-170, -150]], 80, 600),
     R("m3", "story", "Airport Dash", "time", { x: 181.5, z: -60, heading: 0 }, [[170, 170], [450, 170], [545, 150], [860, 150], [1460, 150], [1610, 300]], 90, 800),
     { id: "m4", cat: "story", name: "Drift King", type: "drift", time: 60, reward: 800, goal: 2500, start: { x: 1700, z: 0, heading: 0 } },
-    R("m5", "story", "Pahaad Climb", "time", { x: 0, z: 548, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 150, 1200),
+    R("m5", "story", "Hill Climb", "time", { x: 0, z: 548, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 150, 1200),
     Object.assign(R("m6", "story", "Port Rush", "time", { x: 200, z: -167, heading: Math.PI / 2 }, [[450, -170], [545, -300], [820, -420], [900, -600], [880, -700]], 75, 900), { maxDamage: 40 }),
     R("m7", "story", "Highway Lap", "race", { x: 545, z: 0, heading: 0 }, [[540, 480], [0, 545], [-540, 480], [-545, 0], [-480, -545], [480, -545], [545, -60]], 110, 1300),
     R("m8", "story", "Villa Run", "time", { x: 453, z: 400, heading: 0 }, [[300, 545], [300, 610], [330, 680], [560, 690]], 45, 1000),
@@ -4972,7 +4972,7 @@
     { id: "p2", cat: "park", name: "Bank Parking", type: "park", time: 50, reward: 250, start: { x: 158.5, z: 60, heading: Math.PI }, target: { x: W.lots[0].x, z: W.lots[0].z } },
     { id: "p3", cat: "park", name: "Airport Apron", type: "park", time: 70, reward: 350, start: { x: 1300, z: 145, heading: Math.PI / 2 }, target: { x: 1660, z: 120 } },
     { id: "p4", cat: "park", name: "Port Yard", type: "park", time: 70, reward: 350, start: { x: 700, z: -716, heading: Math.PI / 2 }, target: { x: 1150, z: -760 } },
-    { id: "p5", cat: "park", name: "Pahaad Chowk", type: "park", time: 80, reward: 450, start: { x: 200, z: 1060, heading: 0 }, target: { x: 150, z: 1170 } },
+    { id: "p5", cat: "park", name: "Hilltop Square", type: "park", time: 80, reward: 450, start: { x: 200, z: 1060, heading: 0 }, target: { x: 150, z: 1170 } },
     { id: "p6", cat: "park", name: "Showroom Door", type: "park", time: 60, reward: 300, start: { x: -167, z: 150, heading: Math.PI }, target: { x: SR.x - 4, z: SR.z } },
     // skill tests
     { id: "k1", cat: "skill", name: "Drift 1500", type: "drift", time: 50, reward: 300, goal: 1500, start: { x: 1700, z: 0, heading: 0 } },
@@ -4982,7 +4982,7 @@
     { id: "k5", cat: "skill", name: "180 km/h", type: "speed", time: 25, reward: 600, goal: 180, start: { x: 1830, z: -260, heading: 0 } },
     { id: "k6", cat: "skill", name: "200 km/h", type: "speed", time: 25, reward: 1000, goal: 200, start: { x: 1830, z: -260, heading: 0 } },
     (function () { const J = W.jumpHw, A = J.all, s0 = A[Math.max(0, J.a0 - 40)], s1 = A[Math.max(1, J.a0 - 39)];
-      return R("k7", "skill", "Nadi Jump", "time", { x: s0[0], z: s0[1], heading: Math.atan2(s1[0] - s0[0], s1[1] - s0[1]) }, [A[J.g0 - 3], A[J.g1 + 4], A[J.b1]].map(function (p) { return [p[0], p[1]]; }), 45, 1500); })(),
+      return R("k7", "skill", "River Jump", "time", { x: s0[0], z: s0[1], heading: Math.atan2(s1[0] - s0[0], s1[1] - s0[1]) }, [A[J.g0 - 3], A[J.g1 + 4], A[J.b1]].map(function (p) { return [p[0], p[1]]; }), 45, 1500); })(),
     (function () { const T = W.track.pts, n = T.length, cps = [];
       for (let k = 1; k <= 12; k++) { const p = T[Math.floor(k * (n - 1) / 12)]; cps.push([p[0], p[1]]); }
       return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 170, 2500); })(),
@@ -5125,7 +5125,7 @@
         mission.cp++;
         crashSound(0.15);
         if (mission.cp >= m.cps.length) {
-          if (m.maxDamage && 100 - st.hp > m.maxDamage) { endMission(false, "Car zyada toot gayi"); return; }
+          if (m.maxDamage && 100 - st.hp > m.maxDamage) { endMission(false, "Car badly damaged"); return; }
           endMission(true); return;
         }
         showCp();
@@ -5146,34 +5146,34 @@
     }
     missionEl.style.display = "block";
     missionEl.innerHTML = "<span class='mt'>" + mm + ":" + (ss < 10 ? "0" : "") + ss + "</span>" + sub;
-    if (mission.t <= 0) endMission(false, "Samay khatam");
+    if (mission.t <= 0) endMission(false, "Time's up");
   }
 
   // ---------- Premium car delivery (phone) ----------
   let carDelivery = null;
   function orderCar(sec, price) {
-    if (save.gold < price) { toast("Gold kam hai"); return; }
+    if (save.gold < price) { toast("Not enough gold"); return; }
     save.gold -= price; writeSave();
     carDelivery = { t: sec };
-    toast(sec <= 5 ? "⚡ Premium delivery! Car " + sec + " second mein aayegi" : "🚗 Car " + sec + " second mein aayegi");
+    toast(sec <= 5 ? "⚡ Premium delivery! Car arrives in " + sec + " seconds" : "🚗 Car arrives in " + sec + " seconds");
   }
   function updateCarDelivery(dt) {
     if (!carDelivery) return;
     carDelivery.t -= dt;
     missionEl.style.display = "block";
-    missionEl.textContent = "🚚 Car aa rahi hai: " + Math.max(0, Math.ceil(carDelivery.t)) + "s";
+    missionEl.textContent = "🚚 Car arriving: " + Math.max(0, Math.ceil(carDelivery.t)) + "s";
     if (carDelivery.t <= 0) {
       carDelivery = null; missionEl.style.display = "none";
-      if (mode === "foot") callCar(); else toast("Car aa gayi");
+      if (mode === "foot") callCar(); else toast("Your car is here");
     }
   }
 
   // ---------- Start ----------
-  await stage("Shuru...");
+  await stage("Starting...");
   st.y = W.groundH(st.x, st.z);
   applyQuality();
   stream();
-  setMsg("Graphics taiyaar ho rahe hain...");
+  setMsg("Preparing graphics...");
   let started = false;
   function hideLoading() {
     if (started) return; started = true;
@@ -5226,7 +5226,7 @@
     if (avg < 24 && qi > 0) {
       quality = QNAMES[qi - 1]; autoDone++;
       applyQuality();
-      toast("Game smooth chalane ke liye quality: " + quality);
+      toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
   window.WC_DEBUG = { respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };

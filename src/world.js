@@ -106,7 +106,7 @@
   };
   W.TOWNS = [
     { name: "Beach Town", x0: -60, x1: 280, z0: -960, z1: -850 },
-    { name: "Nadi Paar Gaon", x0: -1230, x1: -960, z0: 230, z1: 480 },
+    { name: "Riverside Village", x0: -1230, x1: -960, z0: 230, z1: 480 },
     { name: "East Town", x0: 900, x1: 1330, z0: -230, z1: 400 }
   ];
   W.STATION = { x0: 960, x1: 1240, z0: 440, z1: 520 };         // railway station
@@ -718,7 +718,7 @@
   const cityHouse = placeC("house", 230, 250, 2); placeC("house", 290, 250, 2);
   // --- south-west: homes with driveways and empty plots for sale ---
   const homes = [];
-  [[-210, -330, "Khaali Plot 1", 3000], [400, 250, "Khaali Plot 3 (VIP)", 9000]].forEach(function (pl, i) {
+  [[-210, -330, "Empty Plot 1", 3000], [400, 250, "Empty Plot 3 (VIP)", 9000]].forEach(function (pl, i) {
     W.plots.push({ x: pl[0], z: pl[1], w: 30, d: 30 });
     sell("plot" + i, pl[0], pl[1], pl[2], pl[3]);
   });
@@ -733,7 +733,7 @@
   W.addCollider({ x: W.PLAZA.cx, z: W.PLAZA.cz, r: W.PLAZA.R - 7, kind: "building" });   // fountain island
   // ---------- Market (south-west block): shops, temple, petrol pump ----------
   W.shops = []; W.temples = []; W.churches = []; W.graveyards = [];
-  const SHOPN = ["WOLF MART", "CHAI POINT", "MOBILE ZONE", "KAPDA GHAR", "MEDICAL", "PIZZA HUB", "JEWELLERS", "SWEETS", "HARDWARE", "BAKERY", "SALON", "BOOK STORE"];
+  const SHOPN = ["WOLF MART", "CHAI POINT", "MOBILE ZONE", "CLOTHING STORE", "MEDICAL", "PIZZA HUB", "JEWELLERS", "SWEETS", "HARDWARE", "BAKERY", "SALON", "BOOK STORE"];
   const shopCols = ["#c0392b", "#2471a3", "#27ae60", "#d68910", "#8e44ad", "#16a085", "#b03a2e", "#ca6f1e"];
   let shopK = 0;
   function shopRow(x0, z, n, rot) {   // rot 0: front faces +z, 2: front faces -z
@@ -844,7 +844,7 @@
   W.markers.push({ id: "taxi", x: 170 + W.BLVD.half + 3, z: -100, y: 0.2, kind: "taxi", name: "Taxi Stand" });
   W.dropSpots = [];
   W.markers.forEach(function (m) { if (m.kind === "house") W.dropSpots.push({ x: m.x, z: m.z, name: m.name }); });
-  [[1610, 300, "Airport Terminal"], [1090, 465, "Railway Station"], [1150, 60, "East Town"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Pahaad Chowk"],
+  [[1610, 300, "Airport Terminal"], [1090, 465, "Railway Station"], [1150, 60, "East Town"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Hilltop Square"],
    [880, -700, "Port"], [W.showroom.x + W.showroom.w / 2 + 12, W.showroom.z, "Wolf Motors"], [W.mall.x, W.mall.z - W.mall.d / 2 - 15, "Wolf Mall"]].forEach(function (d) {
     W.dropSpots.push({ x: d[0], z: d[1], name: d[2] });
   });
@@ -858,7 +858,7 @@
     { name: "East Town", x: 1150, z: 165, price: 180 },
     { name: "Port", x: 850, z: -690, price: 150 },
     { name: "Villa District", x: 450, z: 700, price: 200 },
-    { name: "Pahaad (Hilltop)", x: 150, z: 1140, price: 300 },
+    { name: "Hilltop", x: 150, z: 1140, price: 300 },
     { name: "Military Base", x: 1160, z: 610, price: 200 },
     { name: "Wolf Mall", x: W.mall.x, z: W.mall.z - W.mall.d / 2 - 20, price: 50 },
     { name: "Gun Shop", x: W.gunshop.x, z: W.gunshop.z + W.gunshop.d / 2 + 8, price: 50 }
@@ -915,7 +915,7 @@
   W.markers.push({ id: "garage", x: W.showroom.x + W.showroom.w / 2 + 10, z: W.showroom.z + W.showroom.d / 2 + 8, y: 0.2, kind: "garage", name: "Garage & Wolf Customs" });
 
   // clothes shop inside the mall entrance, police station spot for "busted"
-  W.markers.push({ id: "clothes", x: W.mall.x + 30, z: W.mall.z - W.mall.d / 2 - 6, y: 0.2, kind: "clothes", name: "WOLF STYLE - Kapde" });
+  W.markers.push({ id: "clothes", x: W.mall.x + 30, z: W.mall.z - W.mall.d / 2 - 6, y: 0.2, kind: "clothes", name: "WOLF STYLE - Clothing" });
   W.policeHQ = (function () { const p = W.placements.find(function (q) { return q.model === "police"; }); return p ? { x: p.x, z: p.z - p.hd - 10 } : { x: 0, z: 0 }; })();
 
   // ---------- Gas stations (beside the highways) ----------
@@ -978,10 +978,10 @@
   // ---------- Hilltop houses with green "buy" circles ----------
   const hh = W.HILLTOP;
   [
-    { name: "mansion", dx: -60, dz: 40, rot: 2, price: 12000, title: "Pahaad Mansion" },
-    { name: "house", dx: 20, dz: 70, rot: 2, price: 4000, title: "Pahaad Ghar 1" },
-    { name: "house", dx: 70, dz: 20, rot: 3, price: 4500, title: "Pahaad Ghar 2" },
-    { name: "house", dx: -10, dz: -60, rot: 0, price: 3500, title: "Pahaad Ghar 3" }
+    { name: "mansion", dx: -60, dz: 40, rot: 2, price: 12000, title: "Hill Mansion" },
+    { name: "house", dx: 20, dz: 70, rot: 2, price: 4000, title: "Hill House 1" },
+    { name: "house", dx: 70, dz: 20, rot: 3, price: 4500, title: "Hill House 2" },
+    { name: "house", dx: -10, dz: -60, rot: 0, price: 3500, title: "Hill House 3" }
   ].forEach(function (o, i) {
     const p = place(o.name, hh.x + o.dx, hh.z + o.dz, o.rot, hh.h + 0.05);
     const vx = -o.dx, vz = -o.dz, vl = Math.hypot(vx, vz) || 1;
@@ -989,7 +989,7 @@
     W.markers.push({ id: "hill" + i, x: p.x + vx / vl * off, z: p.z + vz / vl * off, y: hh.h, kind: "house", name: o.title, price: o.price });
   });
   // city house for sale (on the sidewalk in front of it)
-  W.markers.push({ id: "city0", x: cityHouse.x, z: cityHouse.z - cityHouse.hd - 4, y: W.cityH(cityHouse.x, cityHouse.z - cityHouse.hd - 4) + 0.15, kind: "house", name: "Shehar Ghar", price: 2500 });
+  W.markers.push({ id: "city0", x: cityHouse.x, z: cityHouse.z - cityHouse.hd - 4, y: W.cityH(cityHouse.x, cityHouse.z - cityHouse.hd - 4) + 0.15, kind: "house", name: "City House", price: 2500 });
 
 
   // ---------- Towns outside the city (buildings spread over the map) ----------
@@ -1021,7 +1021,7 @@
     W.addCollider({ x: 1250, z: 330, hw: 13, hd: 13, kind: "building" });
     shopRow(960, 110, 8, 2); shopRow(960, 190, 8, 0);
     lot(1110, 60, 80, 40);
-    sell("biz_easttown", 1000, 98, "Business: East Town Bazaar", 20000);
+    sell("biz_easttown", 1000, 98, "Business: East Town Market", 20000);
   })();
   // Beach Town shops
   (function () { shopRow(-30, -880, 4, 2); })();
@@ -1120,7 +1120,7 @@
       W.kiosks.push({ x: k[0], z: k[1], name: k[2], y: y });
       W.addCollider({ x: k[0], z: k[1], hw: 2, hd: 1.6, kind: "building" });
     });
-    sell("biz_nagar", -170 + 12, -700, "Ghar: Wolf Nagar Flat", 6000);
+    sell("biz_nagar", -170 + 12, -700, "Home: Wolf Nagar Flat", 6000);
   })();
   // ---------- Concrete pads under every building outside the city, parking next to businesses ----------
   W.pads = [];
