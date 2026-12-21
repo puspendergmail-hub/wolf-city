@@ -1,12 +1,11 @@
 [
  {
-  "name": "n1_army_warehouses",
+  "name": "p1_army_warehouses",
   "car": [
    1100,
    1000,
    0
   ],
-  "js": "setTimeout(function(){console.error('LIBSTATE '+JSON.stringify(Object.keys(window.WC_LIBDBG||{})))},100000)",
   "cam": [
    1120,
    40,
@@ -15,10 +14,10 @@
    5,
    1100
   ],
-  "wait": 120000
+  "wait": 170000
  },
  {
-  "name": "n2_army_garages",
+  "name": "p2_army_garages",
   "car": [
    1100,
    760,
@@ -32,6 +31,40 @@
    5,
    690
   ],
-  "wait": 15000
+  "wait": 10000
+ },
+ {
+  "name": "p3_compound",
+  "car": [
+   1100,
+   760,
+   0
+  ],
+  "cam": [
+   1080,
+   40,
+   760,
+   1030,
+   3,
+   820
+  ],
+  "wait": 10000
+ },
+ {
+  "name": "p4_hangar",
+  "car": [
+   1270,
+   1020,
+   0
+  ],
+  "cam": [
+   1300,
+   20,
+   1020,
+   1230,
+   5,
+   970
+  ],
+  "wait": 10000
  }
 ]

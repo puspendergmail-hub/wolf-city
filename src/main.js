@@ -5178,7 +5178,7 @@
   // each file is loaded once; copies share geometry. Wheels (wheel_*) spin, rotors (rotor_*) turn.
   // the player's car loads first; the shared models wait for it, then load two at a time (keeps the phone smooth)
   function libPump() {
-    while (libActive < 2 && libQueue.length) {
+    while (libActive < 4 && libQueue.length) {
       const job = libQueue.shift(); libActive++;
       BABYLON.SceneLoader.LoadAssetContainerAsync(job.dir, job.file, scene).then(function (c) {
         c.meshes.forEach(function (m) { m.isPickable = false; }); job.ok(c);
