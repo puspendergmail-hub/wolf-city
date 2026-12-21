@@ -852,6 +852,61 @@
     // hangars: the real hangar model is placed later (see the airport props)
   })();
 
+  // ---------- Government centre: Government HQ (dome), City Hall, Police HQ, Courthouse, Treasury ----------
+  (function () {
+    if (!W.civic) return;
+    const L = { wall: [], white: [], dark: [], gold: [], blue: [], roof: [] };
+    W.civic.forEach(function (c) {
+      // local frame: lx along the front, lz towards the front (face 0 = +z, 1 = +x, 2 = -z, 3 = -x)
+      const P2 = function (lx, lz) { return [[c.x + lx, c.z + lz], [c.x + lz, c.z - lx], [c.x - lx, c.z - lz], [c.x - lz, c.z + lx]][c.face]; };
+      const along = c.face % 2 ? c.d : c.w, deep = c.face % 2 ? c.w : c.d;
+      const bx = function (k, lx, lz, w, h, d, y) { const q = P2(lx, lz); const b = BABYLON.MeshBuilder.CreateBox("cv", { width: c.face % 2 ? d : w, height: h, depth: c.face % 2 ? w : d }, scene); b.position.set(q[0], c.y + y, q[1]); L[k].push(b); return b; };
+      bx("white", 0, 0, along + 6, 1.2, deep + 6, 0.6);                                   // podium
+      bx("wall", 0, -3, along, c.h, deep - 6, 1.2 + c.h / 2);                             // main block
+      bx("roof", 0, -3, along + 1.5, 0.9, deep - 4.5, 1.2 + c.h + 0.45);
+      const n = Math.max(6, Math.floor(along / 7));
+      for (let k = 0; k < n; k++) bx("white", -along / 2 + 4 + k * (along - 8) / (n - 1), deep / 2 - 1.5, 1.3, c.h - 1, 1.3, 1.2 + (c.h - 1) / 2);   // colonnade
+      bx("white", 0, deep / 2 - 1.5, along - 2, 1.4, 2.6, 1.2 + c.h - 0.3);                // entablature
+      for (let k = 0; k < 4; k++) bx("white", 0, deep / 2 + 1.5 + k * 1.2, along * 0.45, 0.3 * (4 - k), 1.2, 0.15 * (4 - k));   // steps
+      for (let r = 0; r < 2; r++) for (let k = 0; k < n - 1; k++) {                         // windows on the sides and back
+        bx("dark", -along / 2 + 6 + k * (along - 12) / Math.max(1, n - 2), -deep / 2 + 2.9, 2.2, 2.6, 0.2, 4 + r * (c.h / 2));
+      }
+      if (c.dome) {
+        const q = P2(0, -3);
+        const drum = BABYLON.MeshBuilder.CreateCylinder("cvDrum", { diameter: 22, height: 5, tessellation: 32 }, scene); drum.position.set(q[0], c.y + 1.2 + c.h + 3.4, q[1]); L.white.push(drum);
+        const dome = BABYLON.MeshBuilder.CreateSphere("cvDome", { diameter: 21, slice: 0.5, segments: 20 }, scene); dome.position.set(q[0], c.y + 1.2 + c.h + 5.8, q[1]); L.gold.push(dome);
+        const pole = BABYLON.MeshBuilder.CreateCylinder("cvPole", { diameter: 0.4, height: 9, tessellation: 8 }, scene); pole.position.set(q[0], c.y + c.h + 21, q[1]); L.white.push(pole);
+      } else if (!c.police) {
+        // pediment over the columns
+        const q = P2(0, deep / 2 - 1.5);
+        const ped = BABYLON.MeshBuilder.CreateCylinder("cvPed", { diameter: 7, height: along - 2, tessellation: 3 }, scene);
+        ped.rotation.z = Math.PI / 2; ped.rotation.y = c.face % 2 ? Math.PI / 2 : 0; ped.scaling.set(1, 1, 0.5); ped.position.set(q[0], c.y + 1.2 + c.h + 1.2, q[1]); L.roof.push(ped);
+      } else {
+        bx("blue", 0, deep / 2 - 1.4, along - 2, 1.6, 2.8, 1.2 + c.h + 1.4);                // police blue band
+      }
+      // name plate over the entrance
+      const t = new BABYLON.DynamicTexture("cvSign" + c.id, { width: 1024, height: 128 }, scene, true), cx = t.getContext();
+      cx.fillStyle = c.police ? "#0d2b6b" : "#3b3123"; cx.fillRect(0, 0, 1024, 128); cx.fillStyle = c.police ? "#ffffff" : "#f3d98b"; cx.font = "bold 76px Georgia"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText(c.name, 512, 68); t.update();
+      const m = new BABYLON.StandardMaterial("cvSignM" + c.id, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.specularColor = new BABYLON.Color3(0, 0, 0);
+      const q = P2(0, deep / 2 + 0.2), pl = BABYLON.MeshBuilder.CreatePlane("cvSignP", { width: Math.min(along - 6, 30), height: Math.min(along - 6, 30) / 8 }, scene);
+      pl.material = m; pl.position.set(q[0], c.y + 1.2 + c.h - 0.3, q[1]); pl.rotation.y = [Math.PI, -Math.PI / 2, 0, Math.PI / 2][c.face];
+      c.front = P2(0, deep / 2 + 9);
+    });
+    const cols = { wall: null, white: pbr("cvWhite", new BABYLON.Color3(0.95, 0.94, 0.9), 0.6), dark: pbr("cvWin", new BABYLON.Color3(0.12, 0.17, 0.22), 0.15, 0.6), gold: pbr("cvGold", new BABYLON.Color3(0.86, 0.68, 0.25), 0.35, 0.8), blue: pbr("cvBlue", new BABYLON.Color3(0.1, 0.25, 0.65), 0.4), roof: pbr("cvRoof", new BABYLON.Color3(0.82, 0.78, 0.68), 0.7) };
+    cols.wall = pbr("cvWall", new BABYLON.Color3(0.9, 0.86, 0.76), 0.75);
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const mm = BABYLON.Mesh.MergeMeshes(L[k], true, true); mm.name = "civic_" + k; mm.material = cols[k]; mm.receiveShadows = true; mm.freezeWorldMatrix(); });
+    // police cars and officers at the Police HQ, staff at the courthouse and city hall
+    setTimeout(function () {
+      const put = function (k, x, z, h) { libSpawn(k).then(function (o) { o.node.position.set(x, W.cityH(x, z) + 0.15, z); o.node.rotation.y = h; }).catch(function () {}); };
+      W.civic.forEach(function (c) {
+        const f = c.front; if (!f) return;
+        const side = c.face % 2 ? [0, 1] : [1, 0];
+        if (c.police) { ["charger", "tahoe", "cvPolice", "mustangpd"].forEach(function (k, i) { put(k, f[0] + side[0] * (i - 1.5) * 7, f[1] + side[1] * (i - 1.5) * 7, (c.face + 2) * Math.PI / 2 + Math.PI / 2); }); put("pCop", f[0] + 3, f[1] - 3, 0); put("pCopF", f[0] - 3, f[1] - 3, 0); }
+        else { put(c.id === "court" ? "pExec1" : "pExec2", f[0] + side[0] * 4, f[1] + side[1] * 4, (c.face) * Math.PI / 2); put("pDress", f[0] - side[0] * 5, f[1] - side[1] * 5, (c.face) * Math.PI / 2); }
+      });
+    }, 7000);
+  })();
+
   // ---------- Wolf Central Bank: deck with the bank on top, cash-van garage underneath ----------
   (function () {
     const B = W.bankHQ; if (!B) return;
@@ -916,8 +971,8 @@
     const glass = pbr("armyGlass", new BABYLON.Color3(0.2, 0.32, 0.4), 0.05, 0.9);
     const white = pbr("armyWhite", new BABYLON.Color3(0.9, 0.9, 0.88), 0.6);
     const yel = pbr("armyYel", new BABYLON.Color3(0.9, 0.7, 0.1), 0.6);
-    // runway (along x) and taxiway with markings
-    const R = A.runway;
+    // runway (along z, by the east fence), taxiway and apron
+    const R = A.runway, T = A.taxi;
     const rwM = pbr("armyRw", new BABYLON.Color3(1, 1, 1), 0.85);
     rwM.albedoTexture = noiseTex("armyRwTex", 512, [48, 49, 52], 18, function (ctx, s2) {
       ctx.fillStyle = "#eeeeee"; ctx.fillRect(s2 * 0.48, 0, s2 * 0.04, s2 * 0.5);
@@ -925,22 +980,46 @@
     });
     rwM.albedoTexture.vScale = R.len / 60; rwM.zOffset = -2;
     const rw = BABYLON.MeshBuilder.CreateGround("armyRunway", { width: R.w, height: R.len }, scene);
-    rw.rotation.y = Math.PI / 2; rw.position.set(R.x, y + 0.07, R.z); rw.material = rwM; rw.receiveShadows = true;
-    const T = A.taxi, AP = A.apron;
+    rw.position.set(R.x, y + 0.07, R.z); rw.material = rwM; rw.receiveShadows = true;
     const tx = BABYLON.MeshBuilder.CreateGround("armyTaxi", { width: T.w, height: T.len }, scene);
-    tx.rotation.y = Math.PI / 2; tx.position.set(T.x, y + 0.06, T.z); tx.material = portMat; tx.receiveShadows = true;
-    const ap = BABYLON.MeshBuilder.CreateGround("armyApron", { width: AP.w, height: AP.d }, scene);
-    ap.position.set(AP.x, y + 0.055, AP.z); ap.material = portMat; ap.receiveShadows = true;
-    const hgA = BABYLON.MeshBuilder.CreateGround("armyHangarApron", { width: 560, height: 60 }, scene);
-    hgA.position.set(A.x0 + 330, y + 0.055, A.z0 + 215); hgA.material = portMat; hgA.receiveShadows = true;
-    chunkOf(R.x, R.z).meshes.push(rw, tx, ap, hgA);
+    tx.position.set(T.x, y + 0.06, T.z); tx.material = portMat; tx.receiveShadows = true;
+    const ap = BABYLON.MeshBuilder.CreateGround("armyApron", { width: 120, height: 260 }, scene);
+    ap.position.set(A.x1 - 150, y + 0.055, A.z0 + 385); ap.material = portMat; ap.receiveShadows = true;
+    const ap2 = BABYLON.MeshBuilder.CreateGround("armyApron2", { width: 60, height: 150 }, scene);
+    ap2.position.set(A.x1 - 75, y + 0.055, A.z0 + 160); ap2.material = portMat; ap2.receiveShadows = true;
+    chunkOf(R.x, R.z).meshes.push(rw, tx, ap, ap2);
     const thr = [];
     [-1, 1].forEach(function (sd) {
-      for (let k = 0; k < 8; k++) B(10, 0.05, 1.6, R.x + sd * (R.len / 2 - 12), y + 0.1, R.z - R.w / 2 + 4 + k * 5.2, thr);   // threshold bars
-      B(T.w, 0.05, T.z - R.z, R.x + sd * (T.len / 2 - 10), y + 0.07, (R.z + T.z) / 2, thr);                                     // links
+      for (let k = 0; k < 7; k++) B(1.6, 0.05, 10, R.x - R.w / 2 + 4 + k * 6, y + 0.1, R.z + sd * (R.len / 2 - 12), thr);
+      B(R.x - T.x, 0.05, 18, (R.x + T.x) / 2, y + 0.07, T.z + sd * (T.len / 2 - 10), thr);
     });
     merge(thr, white, "armyMarks");
-    // helipads by the sea
+    // walkways (pale concrete) along the main avenue, kerb lines
+    const wk = [];
+    A.walks.forEach(function (w) { B(3, 0.18, w[3] - w[1], w[0], y + 0.09, (w[1] + w[3]) / 2, wk); });
+    merge(wk, pbr("armyWalk", new BABYLON.Color3(0.78, 0.76, 0.7), 0.9), "armyWalks");
+    // headquarters, barracks, garages, stores (low army buildings with windows, flat roofs)
+    const bw = [], br = [], bg = [], gd = [];
+    const bld = function (o, wallList, doors) {
+      B(o.w, o.h, o.d, o.x, y + o.h / 2, o.z, wallList);
+      B(o.w + 1.2, 0.5, o.d + 1.2, o.x, y + o.h + 0.25, o.z, br);
+      const n = Math.max(2, Math.floor(o.w / 7));
+      for (let k = 0; k < n; k++) { const xx = o.x - o.w / 2 + (k + 0.5) * o.w / n; B(2.6, 1.4, 0.2, xx, y + o.h * 0.62, o.z - o.d / 2 - 0.05, bg); B(2.6, 1.4, 0.2, xx, y + o.h * 0.62, o.z + o.d / 2 + 0.05, bg); }
+      if (doors) for (let k = 0; k < doors; k++) B(o.w / doors - 3, o.h * 0.65, 0.25, o.x - o.w / 2 + (k + 0.5) * o.w / doors, y + o.h * 0.33, o.z - o.d / 2 - 0.1, gd);
+      else B(2.4, 3, 0.25, o.x, y + 1.5, o.z - o.d / 2 - 0.1, gd);
+    };
+    bld(A.hq, bw); A.barracks.forEach(function (o) { bld(o, bw); }); A.stores.forEach(function (o) { bld(o, bw, 2); });
+    const gw = []; A.garages.forEach(function (o) { bld(o, gw, 1); });
+    merge(bw, armyTan, "armyBuildings"); merge(gw, metal, "armyGarages"); merge(br, armyGreen, "armyRoofs"); merge(bg, glass, "armyWin"); merge(gd, dark, "armyDoors");
+    // HQ portico, flag pole and sign
+    const hq = A.hq, hp0 = [];
+    for (let k = 0; k < 6; k++) B(0.8, hq.h - 1, 0.8, hq.x - 15 + k * 6, y + (hq.h - 1) / 2, hq.z - hq.d / 2 - 4, hp0);
+    B(36, 0.8, 6, hq.x, y + hq.h - 0.4, hq.z - hq.d / 2 - 3.5, hp0);
+    B(0.3, 16, 0.3, hq.x - 26, y + 8, hq.z - hq.d / 2 - 10, hp0);
+    merge(hp0, white, "armyHQ");
+    const flag = BABYLON.MeshBuilder.CreatePlane("armyFlag", { width: 5, height: 3, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    flag.position.set(hq.x - 23.4, y + 14.3, hq.z - hq.d / 2 - 10); flag.material = pbr("flagM", new BABYLON.Color3(0.22, 0.33, 0.16), 0.8);
+    // helipads
     const hp = [];
     A.helipads.forEach(function (p) { const d = BABYLON.MeshBuilder.CreateCylinder("pad", { height: 0.2, diameter: 26, tessellation: 32 }, scene); d.position.set(p[0], y + 0.1, p[1]); hp.push(d); });
     merge(hp, concreteMat, "armyPads");
@@ -950,7 +1029,7 @@
       const ring = BABYLON.MeshBuilder.CreateTorus("hring", { diameter: 20, thickness: 0.8, tessellation: 40 }, scene); ring.scaling.y = 0.05; ring.position.set(p[0], y + 0.22, p[1]); hpl.push(ring);
     });
     merge(hpl, yel, "armyPadMarks");
-    // perimeter fence: posts, chain-link mesh and barbed wire on top (gate on the south / z1 side)
+    // perimeter fence: posts, chain-link and barbed wire (gate on the south side, z0)
     const posts = [], wires = [];
     const linkTex = new BABYLON.DynamicTexture("chainTex", { width: 128, height: 128 }, scene, true);
     (function () { const c = linkTex.getContext(); c.clearRect(0, 0, 128, 128); c.strokeStyle = "rgba(190,195,200,0.95)"; c.lineWidth = 3;
@@ -958,8 +1037,8 @@
       linkTex.hasAlpha = true; linkTex.update(); })();
     const linkMat = new BABYLON.StandardMaterial("chainMat", scene);
     linkMat.diffuseTexture = linkTex; linkMat.useAlphaFromDiffuseTexture = true; linkMat.backFaceCulling = false; linkMat.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
-    const g0 = A.gateX - 10, g1 = A.gateX + 10, FH = 4, GZ = A.z1;
-    const sides = [[A.x0, GZ, g0, GZ], [g1, GZ, A.x1, GZ], [A.x1, GZ, A.x1, A.z0], [A.x1, A.z0, A.x0, A.z0], [A.x0, A.z0, A.x0, GZ]];
+    const g0 = A.gateX - 12, g1 = A.gateX + 12, FH = 4, GZ = A.z0;
+    const sides = [[A.x0, GZ, g0, GZ], [g1, GZ, A.x1, GZ], [A.x1, GZ, A.x1, A.z1], [A.x1, A.z1, A.x0, A.z1], [A.x0, A.z1, A.x0, GZ]];
     sides.forEach(function (sd, i) {
       const len = Math.hypot(sd[2] - sd[0], sd[3] - sd[1]), ang = Math.atan2(sd[2] - sd[0], sd[3] - sd[1]);
       const n = Math.max(1, Math.round(len / 4));
@@ -972,26 +1051,47 @@
       [0.2, 0.55].forEach(function (o) { const wv = B(0.06, 0.06, len, (sd[0] + sd[2]) / 2, y + FH + o, (sd[1] + sd[3]) / 2, wires); wv.rotation.y = ang; });
     });
     merge(posts, metal, "armyPosts"); merge(wires, dark, "armyWire");
-    // gate: guard booth, boom barrier, sign (all outside, facing the road)
+    // big entrance gate: two concrete towers with a beam over the road, guard booth, boom barrier, sign
     const gb = [], gs = [];
-    B(4, 3, 4, A.gateX + 14, y + 1.5, GZ + 4, gb); B(5, 0.4, 5, A.gateX + 14, y + 3.2, GZ + 4, gs);
-    B(0.6, 1.2, 0.6, A.gateX - 9, y + 0.6, GZ + 2, gs);
+    [-1, 1].forEach(function (sd) { B(5, 11, 5, A.gateX + sd * 15, y + 5.5, GZ - 2, gb); B(6, 0.6, 6, A.gateX + sd * 15, y + 11.3, GZ - 2, gs); });
+    B(36, 2.4, 3, A.gateX, y + 10, GZ - 2, gb);
+    B(4, 3, 4, A.gateX + 16, y + 1.5, GZ - 8, gb); B(5, 0.4, 5, A.gateX + 16, y + 3.2, GZ - 8, gs);
     const boom = BABYLON.MeshBuilder.CreateBox("boom", { width: 17, height: 0.25, depth: 0.25 }, scene);
-    boom.position.set(A.gateX - 0.5, y + 1.15, GZ + 2);
+    boom.position.set(A.gateX - 0.5, y + 1.15, GZ - 4);
     const boomM = pbr("boomM", new BABYLON.Color3(0.85, 0.1, 0.1), 0.6); boom.material = boomM;
-    merge(gb, armyTan, "armyBooth"); merge(gs, armyGreen, "armyBoothRoof");
+    merge(gb, armyTan, "armyGate"); merge(gs, armyGreen, "armyGateRoof");
     const tex = new BABYLON.DynamicTexture("armySignTex", { width: 1024, height: 192 }, scene, true);
     const cx = tex.getContext(); cx.fillStyle = "#2d3a24"; cx.fillRect(0, 0, 1024, 192); cx.fillStyle = "#e8d9a0"; cx.font = "bold 84px Arial"; cx.textAlign = "center"; cx.textBaseline = "middle";
     cx.fillText("WOLF ARMY BASE", 512, 72); cx.font = "bold 40px Arial"; cx.fillStyle = "#ff5040"; cx.fillText("RESTRICTED AREA - NO ENTRY", 512, 148); tex.update();
     const sm = new BABYLON.StandardMaterial("armySign", scene); sm.diffuseTexture = tex; sm.emissiveTexture = tex; sm.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4); sm.specularColor = new BABYLON.Color3(0, 0, 0);
-    const sp = BABYLON.MeshBuilder.CreatePlane("armySign", { width: 14, height: 2.6 }, scene);
-    sp.material = sm; sp.position.set(A.gateX - 22, y + 4.2, GZ + 1.2); sp.rotation.y = 0;
-    const sl = []; B(0.3, 5.5, 0.3, A.gateX - 28.5, y + 2.75, GZ + 1, sl); B(0.3, 5.5, 0.3, A.gateX - 15.5, y + 2.75, GZ + 1, sl); merge(sl, metal, "armySignPosts");
-    // car park outside the gate: asphalt with white bays
-    const PK = A.parking, gy2 = W.groundH(PK.x, PK.z);
-    const pk = BABYLON.MeshBuilder.CreateGround("armyParking", { width: PK.w, height: PK.d }, scene); pk.position.set(PK.x, gy2 + 0.06, PK.z); pk.material = portMat; pk.receiveShadows = true;
-    const bays = []; for (let k = 0; k <= 12; k++) { B(0.15, 0.03, 6, PK.x - PK.w / 2 + 6 + k * 4, gy2 + 0.09, PK.z - PK.d / 2 + 4, bays); B(0.15, 0.03, 6, PK.x - PK.w / 2 + 6 + k * 4, gy2 + 0.09, PK.z + PK.d / 2 - 4, bays); }
-    merge(bays, white, "armyBays");
+    const sp = BABYLON.MeshBuilder.CreatePlane("armySign", { width: 22, height: 2.2 }, scene);
+    sp.material = sm; sp.position.set(A.gateX, y + 10, GZ - 3.6); sp.rotation.y = 0;
+    // visitor car park outside the gate and vehicle park inside: asphalt with white bays
+    [A.parking, A.lotIn].forEach(function (PK, n) {
+      const gy2 = n ? y : W.groundH(PK.x, PK.z);
+      const pk = BABYLON.MeshBuilder.CreateGround("armyParking" + n, { width: PK.w, height: PK.d }, scene); pk.position.set(PK.x, gy2 + 0.06, PK.z); pk.material = portMat; pk.receiveShadows = true;
+      const bays = []; for (let k = 0; k <= Math.floor((PK.w - 8) / 4); k++) { B(0.15, 0.03, 6, PK.x - PK.w / 2 + 4 + k * 4, gy2 + 0.09, PK.z - PK.d / 2 + 4, bays); B(0.15, 0.03, 6, PK.x - PK.w / 2 + 4 + k * 4, gy2 + 0.09, PK.z + PK.d / 2 - 4, bays); }
+      merge(bays, white, "armyBays" + n);
+    });
+    // roundabouts / junction islands on the Army Highway and big direction signs
+    (W.armyJunctions || []).forEach(function (j, i) {
+      const jy = W.groundH(j[0], j[1]);
+      const d = BABYLON.MeshBuilder.CreateCylinder("rbA", { height: 0.2, diameter: 44, tessellation: 40 }, scene); d.position.set(j[0], jy + 0.05, j[1]); d.material = portMat;
+      const isl = BABYLON.MeshBuilder.CreateCylinder("rbI", { height: 0.5, diameter: 16, tessellation: 32 }, scene); isl.position.set(j[0], jy + 0.25, j[1]); isl.material = pbr("rbGrass", new BABYLON.Color3(0.3, 0.55, 0.22), 0.9);
+      const kerb = BABYLON.MeshBuilder.CreateTorus("rbK", { diameter: 16, thickness: 0.5, tessellation: 32 }, scene); kerb.position.set(j[0], jy + 0.35, j[1]); kerb.material = white;
+      W.addCollider({ x: j[0], z: j[1], r: 8, kind: "pillar" });
+    });
+    const hs = function (text, sub, x, z, ry) {
+      const t = new BABYLON.DynamicTexture("hwySign" + text + x, { width: 512, height: 192 }, scene, true), c = t.getContext();
+      c.fillStyle = "#0b6b3a"; c.fillRect(0, 0, 512, 192); c.strokeStyle = "#ffffff"; c.lineWidth = 8; c.strokeRect(8, 8, 496, 176);
+      c.fillStyle = "#fff"; c.font = "bold 54px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, 256, 72); c.font = "bold 34px Arial"; c.fillText(sub, 256, 140); t.update();
+      const m = new BABYLON.StandardMaterial("hwySignM" + text + x, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.specularColor = new BABYLON.Color3(0, 0, 0); m.backFaceCulling = false;
+      const gy3 = W.groundH(x, z), pl = BABYLON.MeshBuilder.CreatePlane("hwySign", { width: 8, height: 3 }, scene); pl.material = m; pl.position.set(x, gy3 + 6.5, z); pl.rotation.y = ry;
+      const pp = []; B(0.35, 6.5, 0.35, x - Math.cos(ry) * 3.6, gy3 + 3.25, z + Math.sin(ry) * 3.6, pp); B(0.35, 6.5, 0.35, x + Math.cos(ry) * 3.6, gy3 + 3.25, z - Math.sin(ry) * 3.6, pp); merge(pp, metal, "hwyPosts");
+    };
+    hs("ARMY BASE", "ARMY HIGHWAY  >>", 600, 345, Math.PI / 2);
+    hs("ARMY BASE", "2 KM  ^", 880, 385, 0.6);
+    hs("CITY CENTRE", "<<  RING ROAD", 1080, 575, -Math.PI / 2 - 0.6);
     W.armyBoom = boom;
   })();
 
@@ -1254,7 +1354,7 @@
   function updateArmy(dt) {
     const A = W.ARMY; if (!A) return;
     const x = mode === "foot" ? pl.x : st.x, z = mode === "foot" ? pl.z : st.z;
-    if (W.armyBoom) { const near = Math.hypot(x - A.gateX, z - A.z1) < 25; const r = W.armyBoom.rotation.z; W.armyBoom.rotation.z = r + ((near ? 1.4 : 0) - r) * Math.min(1, dt * 3); W.armyBoom.position.x = A.gateX - 0.5 - 8.5 * (1 - Math.cos(W.armyBoom.rotation.z)); W.armyBoom.position.y = A.h + 1.15 + 8.5 * Math.sin(W.armyBoom.rotation.z); }
+    if (W.armyBoom) { const near = Math.hypot(x - A.gateX, z - A.z0) < 25; const r = W.armyBoom.rotation.z; W.armyBoom.rotation.z = r + ((near ? 1.4 : 0) - r) * Math.min(1, dt * 3); W.armyBoom.position.x = A.gateX - 0.5 - 8.5 * (1 - Math.cos(W.armyBoom.rotation.z)); W.armyBoom.position.y = A.h + 1.15 + 8.5 * Math.sin(W.armyBoom.rotation.z); }
     const inside = x > A.x0 && x < A.x1 && z > A.z0 && z < A.z1;
     if (!inside) { armyT = 0; armyWarned = false; return; }
     armyT += dt;
@@ -3396,7 +3496,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["CITY", 0, 0], ["PORT", 980, -830], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["EAST TOWN", 1100, -330], ["STATION", 1100, 560], ["HILLS", 150, 1320], ["SEA", 0, -1350], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40]].forEach(function (t) {
+    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);

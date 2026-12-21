@@ -1,72 +1,122 @@
 [
  {
-  "name": "j1_tourbo",
+  "name": "k1_army_overview",
   "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='tourbo'; if(D.save.cars.indexOf('tourbo')<0) D.save.cars.push('tourbo'); D.applyCar();})()",
-  "cam": [
-   188,
-   3,
-   -308,
-   181.5,
-   1,
-   -300
-  ],
-  "wait": 30000
- },
- {
-  "name": "j2_diab",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar();})()",
-  "cam": [
-   188,
-   3,
-   -308,
-   181.5,
-   1,
-   -300
-  ],
-  "wait": 30000
- },
- {
-  "name": "j3_traffic",
-  "car": [
-   -150,
-   -140,
+   1100,
+   610,
    0
   ],
   "cam": [
-   -120,
-   25,
-   -120,
-   -170,
+   1170,
+   330,
+   380,
+   1170,
    0,
-   -200
+   930
   ],
-  "wait": 30000
+  "wait": 35000
  },
  {
-  "name": "j4_bank",
+  "name": "k2_army_gate_highway",
   "car": [
-   930,
-   335,
+   1100,
+   600,
+   0
+  ],
+  "cam": [
+   1040,
+   40,
+   540,
+   1100,
+   6,
+   650
+  ],
+  "wait": 20000
+ },
+ {
+  "name": "k3_army_inside",
+  "car": [
+   1100,
+   800,
+   0
+  ],
+  "cam": [
+   1030,
+   45,
+   780,
+   1200,
+   5,
+   960
+  ],
+  "wait": 20000
+ },
+ {
+  "name": "k4_highway",
+  "car": [
+   700,
+   332,
    1.5708
   ],
   "cam": [
-   926,
-   7.2,
-   338,
-   975,
-   5,
-   322
+   640,
+   60,
+   290,
+   880,
+   4,
+   380
   ],
-  "wait": 30000
+  "wait": 20000
+ },
+ {
+  "name": "k5_residential",
+  "car": [
+   -200,
+   300,
+   -1.5708
+  ],
+  "cam": [
+   -170,
+   45,
+   240,
+   -280,
+   10,
+   350
+  ],
+  "wait": 25000
+ },
+ {
+  "name": "k6_gov_centre",
+  "car": [
+   0,
+   -60,
+   0
+  ],
+  "cam": [
+   0,
+   60,
+   -170,
+   0,
+   10,
+   60
+  ],
+  "wait": 25000
+ },
+ {
+  "name": "k7_map",
+  "car": [
+   0,
+   -60,
+   0
+  ],
+  "js": "setTimeout(function(){try{document.querySelector('#mapBtn,#bigMapBtn,[data-map]').click()}catch(e){}},5000)",
+  "cam": [
+   0,
+   60,
+   -170,
+   0,
+   10,
+   60
+  ],
+  "wait": 15000
  }
 ]
