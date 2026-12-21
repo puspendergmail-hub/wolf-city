@@ -3393,16 +3393,8 @@
     const sl = seatLocal(carDims, seat);
     const e = new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12);
     // buses and trucks: the cab sits right at the front, high up
-    if (carDims.L > 8) { e.set(sl.x * 0.8, carDims.H * 0.6, carDims.L / 2 - 1.1); eyeCache[key] = e; return e; }
-    if (!carModel) return e;
-    const own = carModel.meshes;
-    const fwd = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(0, 0, 1), wm).normalize();
-    let ok = false;
-    for (let i = 0; i < 6 && !ok; i++) {
-      const o = BABYLON.Vector3.TransformCoordinates(e, wm);
-      const hit = scene.pickWithRay(new BABYLON.Ray(o, fwd, 0.7), function (m) { return own.indexOf(m) >= 0; }, false);
-      if (hit && hit.hit) { e.z -= 0.35; } else ok = true;
-    }
+    // the bus model's windows are painted (not glass), so its "inside" view sits just in front of the windscreen
+    if (carDims.L > 8) { e.set(sl.x * 0.5, carDims.H * 0.62, carDims.L / 2 + 0.35); eyeCache[key] = e; return e; }
     eyeCache[key] = e;
     return e;
   }

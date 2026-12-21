@@ -1,6 +1,16 @@
 [
  {
-  "name": "m1_bus_driver",
+  "name": "n1_diablo",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(3);},30000);})();",
+  "wait": 40000
+ },
+ {
+  "name": "n2_bus",
   "car": [
    181.5,
    -300,
@@ -10,43 +20,26 @@
   "wait": 40000
  },
  {
-  "name": "m2_bus_pass",
-  "js": "window.WC_DEBUG.pl.seat='pass';",
-  "wait": 5000
- },
- {
-  "name": "m3_metro_inside",
+  "name": "n3_ciaz",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.metroNow();},1500);",
-  "wait": 9000
- },
- {
-  "name": "m4_metro_side",
-  "js": "window.WC_DEBUG.setCam(0);",
-  "wait": 6000
- },
- {
-  "name": "m5_cockpit",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.planeNow();setTimeout(function(){const p=window.WC_DEBUG.pl;p.z=200+20.6;window.WC_DEBUG.setCam(0);},1500);},1500);",
-  "wait": 9000
- },
- {
-  "name": "m6_diablo",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(3);},30000);})();",
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='ciazo'; if(D.save.cars.indexOf('ciazo')<0) D.save.cars.push('ciazo'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(3);},30000);})();",
   "wait": 40000
+ },
+ {
+  "name": "n4_ciaz_side",
+  "js": "window.WC_DEBUG.setCam(0);",
+  "cam": [
+   178.4,
+   1.6,
+   -299.0,
+   181.5,
+   0.7,
+   -300.2
+  ],
+  "wait": 5000
  }
 ]
