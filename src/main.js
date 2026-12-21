@@ -428,7 +428,7 @@
   });
   // dashed centre line on the country roads and highways
   W.roads.forEach(function (rd) {
-    if (rd.kind === "city" || rd.kind === "rail" || rd.dirt || rd.track) return;
+    if (rd.kind === "city" || rd.kind === "rail" || rd.dirt || rd.track || rd.drive) return;
     for (let i = 0; i < rd.pts.length - 2; i += 3) {
       const a = rd.pts[i], b = rd.pts[i + 1];
       const ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
@@ -706,7 +706,8 @@
     })();
     const glassMat = pbr("glassMat", new BABYLON.Color3(0.25, 0.4, 0.5), 0.08, 0.9);
     // ----- terminal: walk-in glass hall with check-in islands, departures board, seating, shops and jet bridges -----
-    const T = W.terminal, tx0 = T.x - T.w / 2, tx1 = T.x + T.w / 2, tz0 = T.z - T.d / 2, tz1 = T.z + T.d / 2, gy = W.groundH(T.x, T.z);
+    W.terminals.forEach(function (T, ti) {
+    const tx0 = T.x - T.w / 2, tx1 = T.x + T.w / 2, tz0 = T.z - T.d / 2, tz1 = T.z + T.d / 2, gy = W.groundH(T.x, T.z);
     const tGlass = pbr("tGlass", new BABYLON.Color3(0.55, 0.72, 0.8), 0.05, 0.6); tGlass.alpha = 0.32; tGlass.backFaceCulling = false;
     const tFrame = pbr("tFrame", new BABYLON.Color3(0.82, 0.84, 0.86), 0.3, 0.85);
     const tFloor = pbr("tFloor", new BABYLON.Color3(0.86, 0.85, 0.82), 0.18);
@@ -778,7 +779,7 @@
     });
     // big sign on the kerb side
     const ts = new BABYLON.DynamicTexture("termSign", { width: 2048, height: 160 }, scene, true), tc = ts.getContext();
-    tc.fillStyle = "#0d3b66"; tc.fillRect(0, 0, 2048, 160); tc.fillStyle = "#fff"; tc.font = "bold 92px Arial"; tc.textAlign = "center"; tc.textBaseline = "middle"; tc.fillText("WOLF CITY INTERNATIONAL AIRPORT", 1024, 84); ts.update();
+    tc.fillStyle = "#0d3b66"; tc.fillRect(0, 0, 2048, 160); tc.fillStyle = "#fff"; tc.font = "bold 92px Arial"; tc.textAlign = "center"; tc.textBaseline = "middle"; tc.fillText("WOLF CITY AIRPORT - " + T.name, 1024, 84); ts.update();
     const tsm = new BABYLON.StandardMaterial("termSignM", scene); tsm.diffuseTexture = ts; tsm.emissiveTexture = ts; tsm.specularColor = new BABYLON.Color3(0, 0, 0);
     const tsp = BABYLON.MeshBuilder.CreatePlane("termSignP", { width: 110, height: 8.6 }, scene); tsp.material = tsm; tsp.position.set(tx0 - 8.4, gy + T.h + 4.2, T.z); tsp.rotation.y = Math.PI / 2;
     box("dark", 0.5, 9.2, 111, tx0 - 8, T.h + 4.2, T.z);
@@ -789,6 +790,8 @@
     T.doorsE.forEach(function (d) { const zz = (d[0] + d[1]) / 2; box("frame", 34, 4, 4.2, tx1 + 17, 6.5, zz); box("dark", 1.2, 6, 1.2, tx1 + 30, 3, zz); box("glass", 34, 1.2, 4.3, tx1 + 17, 7.2, zz); });
     const matOf = { glass: tGlass, frame: tFrame, white: tWhite, dark: tDark, blue: tBlue, wood: tWood, light: lightM };
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true, undefined, false, false); m.name = "term_" + k; m.material = matOf[k]; m.receiveShadows = k !== "light" && k !== "glass"; m.freezeWorldMatrix(); chunkOf(T.x, T.z).meshes.push(m); });
+    });
+    const T = W.terminal, tz1 = T.z + T.d / 2;
     // control tower north of the terminal
     const tower = BABYLON.MeshBuilder.CreateCylinder("ctower", { height: 44, diameter: 6, tessellation: 20 }, scene);
     tower.position.set(T.x, 22.3, tz1 + 45); tower.material = concreteMat;
@@ -807,6 +810,56 @@
     // hangars: the real hangar model is placed later (see the airport props)
   })();
 
+  // ---------- Wolf Central Bank: deck with the bank on top, cash-van garage underneath ----------
+  (function () {
+    const B = W.bankHQ; if (!B) return;
+    const L = { con: [], dark: [], glass: [], light: [], yel: [], money: [] };
+    const box = function (k, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("bk", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); L[k].push(b); return b; };
+    const y0 = B.y0, H = B.H;
+    // deck slab (roof of the garage, floor of the bank plaza)
+    box("con", B.w + 2, 0.8, B.d + 2, B.x, B.top - 0.4, B.z);
+    // outer walls of the garage with the door on the west side, a dark band of slits for air
+    const d0 = B.door.z - B.door.w / 2, d1 = B.door.z + B.door.w / 2;
+    box("con", B.w, H - 0.8, 0.6, B.x, y0 + (H - 0.8) / 2, B.z0); box("con", B.w, H - 0.8, 0.6, B.x, y0 + (H - 0.8) / 2, B.z1);
+    box("con", 0.6, H - 0.8, B.d, B.x1, y0 + (H - 0.8) / 2, B.z);
+    box("con", 0.6, H - 0.8, d0 - B.z0, B.x0, y0 + (H - 0.8) / 2, (B.z0 + d0) / 2); box("con", 0.6, H - 0.8, B.z1 - d1, B.x0, y0 + (H - 0.8) / 2, (d1 + B.z1) / 2);
+    box("con", 0.6, 2.2, B.door.w, B.x0, y0 + H - 1.9, B.door.z);                        // lintel over the door
+    box("yel", 0.7, 0.4, B.door.w, B.x0 - 0.05, y0 + H - 3.1, B.door.z);                 // yellow height bar
+    // glass railing around the deck
+    [[B.x, B.z0, B.w, 0.12], [B.x, B.z1, B.w, 0.12], [B.x0, B.z, 0.12, B.d], [B.x1, B.z, 0.12, B.d]].forEach(function (r) { box("glass", r[2], 1.1, r[3], r[0], B.top + 0.55, r[1]); });
+    // garage inside: floor, pillars, lights, lane markings, cash cage, money pallets
+    const fl = BABYLON.MeshBuilder.CreateGround("bkFloor", { width: B.w - 1, height: B.d - 1 }, scene); fl.position.set(B.x, y0 + 0.03, B.z);
+    fl.material = pbr("bkFloorM", new BABYLON.Color3(0.45, 0.46, 0.47), 0.6); fl.material.emissiveColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+    B.pillars.forEach(function (p) { box("con", 1.1, H - 0.8, 1.1, p[0], y0 + (H - 0.8) / 2, p[1]); box("yel", 1.15, 0.8, 1.15, p[0], y0 + 0.4, p[1]); });
+    for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) box("light", 3, 0.1, 0.5, B.x0 + 10 + i * 14, y0 + H - 0.86, B.z0 + 10 + k * 16);
+    for (let i = 0; i < 9; i++) box("yel", 0.15, 0.02, 5, B.x0 + 8 + i * 7, y0 + 0.06, B.z1 - 6);
+    box("dark", 14, 3, 0.15, B.x0 + 38, y0 + 1.5, B.z0 + 22);                            // cash cage wall
+    B.pallets.forEach(function (p) { box("dark", 1.3, 0.2, 1.3, p[0], y0 + 0.1, p[1]); for (let k = 0; k < 6; k++) box("money", 0.5, 0.4, 0.5, p[0] - 0.3 + (k % 2) * 0.6, y0 + 0.4 + Math.floor(k / 2) * 0.42, p[1]); });
+    const mats = { con: concreteMat, dark: pbr("bkDark", new BABYLON.Color3(0.1, 0.11, 0.12), 0.5, 0.3), glass: pbr("bkGlass", new BABYLON.Color3(0.5, 0.7, 0.8), 0.05, 0.5), yel: pbr("bkYel", new BABYLON.Color3(0.95, 0.75, 0.1), 0.6) };
+    mats.glass.alpha = 0.4;
+    mats.light = new BABYLON.StandardMaterial("bkLight", scene); mats.light.emissiveColor = new BABYLON.Color3(1, 0.97, 0.85); mats.light.disableLighting = true;
+    mats.money = new BABYLON.PBRMaterial("bkMoney", scene);
+    mats.money.albedoTexture = noiseTex("bkMoneyT", 64, [70, 125, 60], 18, function (ctx) { ctx.fillStyle = "#e8f0d0"; ctx.fillRect(0, 26, 64, 12); ctx.fillStyle = "#2e5a26"; ctx.font = "bold 16px Arial"; ctx.fillText("$", 26, 38); }); mats.money.roughness = 0.8;
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.name = "bank_" + k; m.material = mats[k]; m.receiveShadows = k !== "light"; m.freezeWorldMatrix(); chunkOf(B.x, B.z).meshes.push(m); });
+    // signs: one over the garage door, one on the deck facing the expressway
+    const sign = function (text, sub, w, x, y, z, ry, col) {
+      const t = new BABYLON.DynamicTexture("bkSign" + text, { width: 1024, height: 160 }, scene, true), c = t.getContext();
+      c.fillStyle = col; c.fillRect(0, 0, 1024, 160); c.fillStyle = "#ffd54f"; c.font = "bold 70px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, 512, sub ? 60 : 82);
+      if (sub) { c.fillStyle = "#fff"; c.font = "bold 36px Arial"; c.fillText(sub, 512, 128); } t.update();
+      const m = new BABYLON.StandardMaterial("bkSignM" + text, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.specularColor = new BABYLON.Color3(0, 0, 0);
+      const pl = BABYLON.MeshBuilder.CreatePlane("bkSignP", { width: w, height: w * 0.156 }, scene); pl.material = m; pl.position.set(x, y, z); pl.rotation.y = ry;
+    };
+    sign("BANK PARKING", "CASH VANS ONLY - SECURITY", 12, B.x0 - 0.4, y0 + H - 0.5, B.door.z, Math.PI / 2, "#0d2b4a");
+    sign("WOLF CENTRAL BANK", null, 30, B.x, B.top + 9, B.z0 - 0.5, 0, "#0d2b4a");
+    // armoured cash vans with guards and staff loading money
+    setTimeout(function () {
+      const put = function (k, x, z, h, y) { return libSpawn(k).then(function (o) { o.node.position.set(x, y, z); o.node.rotation.y = h; return o; }).catch(function () {}); };
+      B.vans.forEach(function (v) { put("md84b", v[0], v[1], v[2], y0); });
+      put("pCop", B.x0 + 30, B.z0 + 15, Math.PI, y0); put("pExec1", B.x0 + 33, B.z0 + 20, -2.5, y0); put("pCop", B.x0 + 46, B.z0 + 15, Math.PI, y0);
+      put("pExec2", B.x0 + 20, B.z0 + 26, 1.2, B.top); put("pDress", B.x + 4, B.z0 + 6, 0, B.top); put("pCop", B.x - 4, B.z0 + 3, 0, B.top);
+    }, 5500);
+  })();
+
   // ---------- Wolf Army Base (GTA 5 Fort Zancudo style) ----------
   (function () {
     const A = W.ARMY; if (!A) return;
@@ -821,7 +874,7 @@
     const glass = pbr("armyGlass", new BABYLON.Color3(0.2, 0.32, 0.4), 0.05, 0.9);
     const white = pbr("armyWhite", new BABYLON.Color3(0.9, 0.9, 0.88), 0.6);
     const yel = pbr("armyYel", new BABYLON.Color3(0.9, 0.7, 0.1), 0.6);
-    // runway and taxiway with markings
+    // runway (along x) and taxiway with markings
     const R = A.runway;
     const rwM = pbr("armyRw", new BABYLON.Color3(1, 1, 1), 0.85);
     rwM.albedoTexture = noiseTex("armyRwTex", 512, [48, 49, 52], 18, function (ctx, s2) {
@@ -831,47 +884,23 @@
     rwM.albedoTexture.vScale = R.len / 60; rwM.zOffset = -2;
     const rw = BABYLON.MeshBuilder.CreateGround("armyRunway", { width: R.w, height: R.len }, scene);
     rw.rotation.y = Math.PI / 2; rw.position.set(R.x, y + 0.07, R.z); rw.material = rwM; rw.receiveShadows = true;
-    const T = A.taxi;
+    const T = A.taxi, AP = A.apron;
     const tx = BABYLON.MeshBuilder.CreateGround("armyTaxi", { width: T.w, height: T.len }, scene);
     tx.rotation.y = Math.PI / 2; tx.position.set(T.x, y + 0.06, T.z); tx.material = portMat; tx.receiveShadows = true;
+    const ap = BABYLON.MeshBuilder.CreateGround("armyApron", { width: AP.w, height: AP.d }, scene);
+    ap.position.set(AP.x, y + 0.055, AP.z); ap.material = portMat; ap.receiveShadows = true;
+    const hgA = BABYLON.MeshBuilder.CreateGround("armyHangarApron", { width: 560, height: 60 }, scene);
+    hgA.position.set(A.x0 + 330, y + 0.055, A.z0 + 215); hgA.material = portMat; hgA.receiveShadows = true;
+    chunkOf(R.x, R.z).meshes.push(rw, tx, ap, hgA);
     const thr = [];
     [-1, 1].forEach(function (sd) {
       for (let k = 0; k < 8; k++) B(10, 0.05, 1.6, R.x + sd * (R.len / 2 - 12), y + 0.1, R.z - R.w / 2 + 4 + k * 5.2, thr);   // threshold bars
-      B(T.w, 0.05, 30, R.x + sd * (T.len / 2 - 10), y + 0.07, (R.z + T.z) / 2, thr);                                         // links
+      B(T.w, 0.05, T.z - R.z, R.x + sd * (T.len / 2 - 10), y + 0.07, (R.z + T.z) / 2, thr);                                     // links
     });
     merge(thr, white, "armyMarks");
-    // hangars: curved metal roof, back wall, big open front with a yellow line
-    const hm = [], hw2 = [], hl = [];
-    A.hangars.forEach(function (h) {
-      const c = BABYLON.MeshBuilder.CreateCylinder("armyHangar", { height: h.d, diameter: h.w, tessellation: 28, arc: 0.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
-      c.rotation.z = Math.PI / 2; c.rotation.y = Math.PI / 2; c.position.set(h.x, y, h.z); hm.push(c);
-      for (let k = 0; k < 6; k++) { const yy = (k + 0.5) / 6 * h.w / 2; B(2 * Math.sqrt(Math.max(0, (h.w / 2) * (h.w / 2) - yy * yy)), h.w / 12, 0.4, h.x, y + yy, h.z - h.d / 2, hw2); }
-      B(h.w, 0.04, 0.5, h.x, y + 0.09, h.z + h.d / 2 - 1, hl);
-      B(6, 2.2, 0.3, h.x, y + h.w / 2 - 4, h.z + h.d / 2 - 0.5, hl);
-    });
-    merge(hm, metal, "armyHangars"); merge(hw2, armyGreen, "armyHangarWall"); merge(hl, yel, "armyLines");
-    // barracks: long low buildings with windows and a flat roof
-    const bw = [], br = [], bg = [];
-    A.barracks.forEach(function (b) {
-      B(b.w, b.h, b.d, b.x, y + b.h / 2, b.z, bw);
-      B(b.w + 1.2, 0.5, b.d + 1.2, b.x, y + b.h + 0.25, b.z, br);
-      for (let k = 0; k < 9; k++) { B(3, 1.4, 0.2, b.x - b.w / 2 + 6 + k * 7.8, y + 4.4, b.z + b.d / 2 + 0.05, bg); B(3, 1.4, 0.2, b.x - b.w / 2 + 6 + k * 7.8, y + 4.4, b.z - b.d / 2 - 0.05, bg); }
-      B(2.4, 3, 0.25, b.x, y + 1.5, b.z + b.d / 2 + 0.1, br);
-    });
-    merge(bw, armyTan, "armyBarracks"); merge(br, armyGreen, "armyRoofs"); merge(bg, glass, "armyWin");
-    // control tower
-    const tw = [], tg = [];
-    B(8, 22, 8, A.tower.x, y + 11, A.tower.z, tw);
-    B(12, 0.8, 12, A.tower.x, y + 22.4, A.tower.z, tw);
-    B(11, 4, 11, A.tower.x, y + 24.8, A.tower.z, tg);
-    B(13, 0.8, 13, A.tower.x, y + 27.2, A.tower.z, tw);
-    B(0.4, 6, 0.4, A.tower.x, y + 30.6, A.tower.z, tw);
-    merge(tw, armyTan, "armyTower"); merge(tg, glass, "armyTowerGlass");
-    // helipads
+    // helipads by the sea
     const hp = [];
-    A.helipads.forEach(function (p) {
-      const d = BABYLON.MeshBuilder.CreateCylinder("pad", { height: 0.2, diameter: 26, tessellation: 32 }, scene); d.position.set(p[0], y + 0.1, p[1]); hp.push(d);
-    });
+    A.helipads.forEach(function (p) { const d = BABYLON.MeshBuilder.CreateCylinder("pad", { height: 0.2, diameter: 26, tessellation: 32 }, scene); d.position.set(p[0], y + 0.1, p[1]); hp.push(d); });
     merge(hp, concreteMat, "armyPads");
     const hpl = [];
     A.helipads.forEach(function (p) {
@@ -879,16 +908,7 @@
       const ring = BABYLON.MeshBuilder.CreateTorus("hring", { diameter: 20, thickness: 0.8, tessellation: 40 }, scene); ring.scaling.y = 0.05; ring.position.set(p[0], y + 0.22, p[1]); hpl.push(ring);
     });
     merge(hpl, yel, "armyPadMarks");
-    // fuel tanks and radar
-    const ft = [], rd = [];
-    A.tanks.forEach(function (t) { const c = BABYLON.MeshBuilder.CreateCylinder("fuel", { height: 9, diameter: 12, tessellation: 24 }, scene); c.position.set(t[0], y + 4.5, t[1]); ft.push(c); });
-    merge(ft, white, "armyFuel");
-    B(1.2, 10, 1.2, A.radar[0], y + 5, A.radar[1], rd);
-    merge(rd, white, "armyRadarMast");
-    const radar = new BABYLON.TransformNode("armyRadar", scene); radar.position.set(A.radar[0], y + 11, A.radar[1]);
-    const dish = BABYLON.MeshBuilder.CreateSphere("dish", { diameter: 9, slice: 0.4, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
-    dish.rotation.x = -Math.PI / 2.6; dish.parent = radar; dish.material = white;
-    // perimeter fence: posts, chain-link mesh and barbed wire on top
+    // perimeter fence: posts, chain-link mesh and barbed wire on top (gate on the south / z1 side)
     const posts = [], wires = [];
     const linkTex = new BABYLON.DynamicTexture("chainTex", { width: 128, height: 128 }, scene, true);
     (function () { const c = linkTex.getContext(); c.clearRect(0, 0, 128, 128); c.strokeStyle = "rgba(190,195,200,0.95)"; c.lineWidth = 3;
@@ -896,28 +916,26 @@
       linkTex.hasAlpha = true; linkTex.update(); })();
     const linkMat = new BABYLON.StandardMaterial("chainMat", scene);
     linkMat.diffuseTexture = linkTex; linkMat.useAlphaFromDiffuseTexture = true; linkMat.backFaceCulling = false; linkMat.specularColor = new BABYLON.Color3(0.2, 0.2, 0.2);
-    const g0 = A.gateX - 10, g1 = A.gateX + 10, FH = 4;
-    const sides = [[A.x0, A.z0, g0, A.z0], [g1, A.z0, A.x1, A.z0], [A.x1, A.z0, A.x1, A.z1], [A.x1, A.z1, A.x0, A.z1], [A.x0, A.z1, A.x0, A.z0]];
+    const g0 = A.gateX - 10, g1 = A.gateX + 10, FH = 4, GZ = A.z1;
+    const sides = [[A.x0, GZ, g0, GZ], [g1, GZ, A.x1, GZ], [A.x1, GZ, A.x1, A.z0], [A.x1, A.z0, A.x0, A.z0], [A.x0, A.z0, A.x0, GZ]];
     sides.forEach(function (sd, i) {
       const len = Math.hypot(sd[2] - sd[0], sd[3] - sd[1]), ang = Math.atan2(sd[2] - sd[0], sd[3] - sd[1]);
       const n = Math.max(1, Math.round(len / 4));
       for (let k = 0; k <= n; k++) B(0.15, FH + 0.6, 0.15, sd[0] + (sd[2] - sd[0]) * k / n, y + (FH + 0.6) / 2, sd[1] + (sd[3] - sd[1]) * k / n, posts);
       const pl2 = BABYLON.MeshBuilder.CreatePlane("chain" + i, { width: len, height: FH }, scene);
       pl2.position.set((sd[0] + sd[2]) / 2, y + FH / 2, (sd[1] + sd[3]) / 2); pl2.rotation.y = ang + Math.PI / 2; pl2.material = linkMat;
-      if (i === 0) { linkTex.uScale = 1; }
-      pl2.scaling.x = 1; pl2.freezeWorldMatrix();
+      pl2.freezeWorldMatrix();
       chunkOf(pl2.position.x, pl2.position.z).meshes.push(pl2);
-      // the chain texture repeats every 2 m
       const uv = pl2.getVerticesData(BABYLON.VertexBuffer.UVKind); if (uv) { for (let q = 0; q < uv.length; q += 2) { uv[q] *= len / 2; uv[q + 1] *= FH / 2; } pl2.setVerticesData(BABYLON.VertexBuffer.UVKind, uv); }
       [0.2, 0.55].forEach(function (o) { const wv = B(0.06, 0.06, len, (sd[0] + sd[2]) / 2, y + FH + o, (sd[1] + sd[3]) / 2, wires); wv.rotation.y = ang; });
     });
     merge(posts, metal, "armyPosts"); merge(wires, dark, "armyWire");
-    // gate: guard booth, boom barrier, sign
+    // gate: guard booth, boom barrier, sign (all outside, facing the road)
     const gb = [], gs = [];
-    B(4, 3, 4, A.gateX + 13, y + 1.5, A.z0 - 3, gb); B(5, 0.4, 5, A.gateX + 13, y + 3.2, A.z0 - 3, gs);
-    B(0.6, 1.2, 0.6, A.gateX - 9, y + 0.6, A.z0 - 2, gs);
+    B(4, 3, 4, A.gateX + 14, y + 1.5, GZ + 4, gb); B(5, 0.4, 5, A.gateX + 14, y + 3.2, GZ + 4, gs);
+    B(0.6, 1.2, 0.6, A.gateX - 9, y + 0.6, GZ + 2, gs);
     const boom = BABYLON.MeshBuilder.CreateBox("boom", { width: 17, height: 0.25, depth: 0.25 }, scene);
-    boom.position.set(A.gateX - 0.5, y + 1.15, A.z0 - 2);
+    boom.position.set(A.gateX - 0.5, y + 1.15, GZ + 2);
     const boomM = pbr("boomM", new BABYLON.Color3(0.85, 0.1, 0.1), 0.6); boom.material = boomM;
     merge(gb, armyTan, "armyBooth"); merge(gs, armyGreen, "armyBoothRoof");
     const tex = new BABYLON.DynamicTexture("armySignTex", { width: 1024, height: 192 }, scene, true);
@@ -925,15 +943,14 @@
     cx.fillText("WOLF ARMY BASE", 512, 72); cx.font = "bold 40px Arial"; cx.fillStyle = "#ff5040"; cx.fillText("RESTRICTED AREA - NO ENTRY", 512, 148); tex.update();
     const sm = new BABYLON.StandardMaterial("armySign", scene); sm.diffuseTexture = tex; sm.emissiveTexture = tex; sm.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4); sm.specularColor = new BABYLON.Color3(0, 0, 0);
     const sp = BABYLON.MeshBuilder.CreatePlane("armySign", { width: 14, height: 2.6 }, scene);
-    sp.material = sm; sp.position.set(A.gateX - 22, y + 4.2, A.z0 - 1.2); sp.rotation.y = Math.PI;
-    const sl = []; B(0.3, 5.5, 0.3, A.gateX - 28.5, y + 2.75, A.z0 - 1, sl); B(0.3, 5.5, 0.3, A.gateX - 15.5, y + 2.75, A.z0 - 1, sl); merge(sl, metal, "armySignPosts");
-    // sandbag walls near the gate and the towers
-    const sb = [];
-    [[A.gateX - 14, A.z0 + 6, 0], [A.gateX + 14, A.z0 + 6, 0], [A.tower.x + 10, A.tower.z, Math.PI / 2]].forEach(function (p) {
-      for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const b = BABYLON.MeshBuilder.CreateSphere("sb", { diameter: 1, segments: 4 }, scene); b.scaling.set(1.1, 0.45, 0.6); b.position.set(p[0] + (k - 2.5) * 1.0 + (r % 2) * 0.5, y + 0.25 + r * 0.42, p[1]); if (p[2]) { const dx = b.position.x - p[0]; b.position.x = p[0]; b.position.z = p[1] + dx; b.rotation.y = p[2]; } sb.push(b); }
-    });
-    merge(sb, armyTan, "armySandbags");
-    W.armyBoom = boom; W.armyRadar = radar;
+    sp.material = sm; sp.position.set(A.gateX - 22, y + 4.2, GZ + 1.2); sp.rotation.y = 0;
+    const sl = []; B(0.3, 5.5, 0.3, A.gateX - 28.5, y + 2.75, GZ + 1, sl); B(0.3, 5.5, 0.3, A.gateX - 15.5, y + 2.75, GZ + 1, sl); merge(sl, metal, "armySignPosts");
+    // car park outside the gate: asphalt with white bays
+    const PK = A.parking, gy2 = W.groundH(PK.x, PK.z);
+    const pk = BABYLON.MeshBuilder.CreateGround("armyParking", { width: PK.w, height: PK.d }, scene); pk.position.set(PK.x, gy2 + 0.06, PK.z); pk.material = portMat; pk.receiveShadows = true;
+    const bays = []; for (let k = 0; k <= 12; k++) { B(0.15, 0.03, 6, PK.x - PK.w / 2 + 6 + k * 4, gy2 + 0.09, PK.z - PK.d / 2 + 4, bays); B(0.15, 0.03, 6, PK.x - PK.w / 2 + 6 + k * 4, gy2 + 0.09, PK.z + PK.d / 2 - 4, bays); }
+    merge(bays, white, "armyBays");
+    W.armyBoom = boom;
   })();
 
   // ---------- Bridges over the river ----------
@@ -1194,9 +1211,8 @@
   let armyT = 0, armyWarned = false;
   function updateArmy(dt) {
     const A = W.ARMY; if (!A) return;
-    if (W.armyRadar) W.armyRadar.rotation.y += dt * 0.6;
     const x = mode === "foot" ? pl.x : st.x, z = mode === "foot" ? pl.z : st.z;
-    if (W.armyBoom) { const near = Math.hypot(x - A.gateX, z - A.z0) < 25; const r = W.armyBoom.rotation.z; W.armyBoom.rotation.z = r + ((near ? 1.4 : 0) - r) * Math.min(1, dt * 3); W.armyBoom.position.x = A.gateX - 0.5 - 8.5 * (1 - Math.cos(W.armyBoom.rotation.z)); W.armyBoom.position.y = A.h + 1.15 + 8.5 * Math.sin(W.armyBoom.rotation.z); }
+    if (W.armyBoom) { const near = Math.hypot(x - A.gateX, z - A.z1) < 25; const r = W.armyBoom.rotation.z; W.armyBoom.rotation.z = r + ((near ? 1.4 : 0) - r) * Math.min(1, dt * 3); W.armyBoom.position.x = A.gateX - 0.5 - 8.5 * (1 - Math.cos(W.armyBoom.rotation.z)); W.armyBoom.position.y = A.h + 1.15 + 8.5 * Math.sin(W.armyBoom.rotation.z); }
     const inside = x > A.x0 && x < A.x1 && z > A.z0 && z < A.z1;
     if (!inside) { armyT = 0; armyWarned = false; return; }
     armyT += dt;
@@ -1799,6 +1815,100 @@
     for (let i = 0; i < 4; i++) { const c = BABYLON.MeshBuilder.CreateBox("amcar" + i, { width: 2.9, height: 3.5, depth: 18.5 }, scene); c.material = tm; airCars.push(c); }
     setTimeout(function () { libSpawn("metro").then(function (o) { airTrain.o = o; airCars.forEach(function (c) { c.isVisible = false; }); }).catch(function () {}); }, 4000);
   })();
+  // ---------- Ring Metro: ground-level loop around the city with 8 stations, two trains that stop at every station ----------
+  const ringRd = W.roads.find(function (r) { return r.ringMetro; });
+  const ringTrains = [];
+  const PEOPLE = ["pTrek", "pDress", "pVarsity", "pWarrior", "pGirl", "pExec1", "pCyber2", "pMale7", "pExec2", "pBoy", "pCyber1", "pScifi"];
+  (function () {
+    if (!ringRd) return;
+    const P = ringRd.pts, H = ringRd.h, n = P.length;
+    // ribbon helper: a flat strip along the path at lateral offsets a..b, height dy above the track bed
+    const strip = function (a, b, dy, name) {
+      const pos = [], idx = [], uv = []; let dist = 0;
+      for (let i = 0; i < n; i++) {
+        const q0 = P[Math.max(0, i - 1)], q1 = P[Math.min(n - 1, i + 1)];
+        let dx = q1[0] - q0[0], dz = q1[1] - q0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        if (i) dist += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+        const y = H[i] + dy;
+        pos.push(P[i][0] + dz * a, y, P[i][1] - dx * a, P[i][0] + dz * b, y, P[i][1] - dx * b);
+        uv.push(0, dist / 3, 1, dist / 3);
+        if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+      }
+      const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(), nrm = [];
+      vd.positions = pos; vd.indices = idx; vd.uvs = uv; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm; vd.applyToMesh(m);
+      m.freezeWorldMatrix(); m.receiveShadows = true; return m;
+    };
+    const bal = strip(-2.6, 2.6, 0.12, "ringBallast"); bal.material = pbr("ringBal", new BABYLON.Color3(0.42, 0.4, 0.37), 0.95); bal.material.zOffset = -2;
+    const slp = new BABYLON.PBRMaterial("ringSleeper", scene); slp.albedoTexture = noiseTex("ringSlT", 128, [92, 70, 52], 10, function (ctx, s2) { ctx.fillStyle = "rgba(0,0,0,0)"; }); slp.roughness = 0.9;
+    const rm = pbr("ringRail", new BABYLON.Color3(0.6, 0.61, 0.63), 0.3, 0.9);
+    [-0.75, 0.75].forEach(function (o, k) { const r = strip(o - 0.07, o + 0.07, 0.32, "ringRail" + k); r.material = rm; });
+    // stations: platform, canopy, name board, benches
+    const plat = [], roof = [], post = [];
+    W.ringStations.forEach(function (S2, si) {
+      const y = H[S2.i], ca = Math.cos(S2.ang), sa = Math.sin(S2.ang);
+      // platform on both sides along the track direction
+      [-1, 1].forEach(function (sd) {
+        const p2 = BABYLON.MeshBuilder.CreateBox("rmp", { width: 3.4, height: 1.1, depth: 70 }, scene);
+        p2.position.set(S2.x + ca * sd * 4.5, y + 0.55, S2.z - sa * sd * 4.5); p2.rotation.y = S2.ang; plat.push(p2);
+        W.addCollider({ x: p2.position.x, z: p2.position.z, r: 1.7, kind: "pillar" });
+      });
+      const r2 = BABYLON.MeshBuilder.CreateBox("rmroof", { width: 13, height: 0.3, depth: 66 }, scene); r2.position.set(S2.x, y + 5.3, S2.z); r2.rotation.y = S2.ang; roof.push(r2);
+      for (let k = -3; k <= 3; k++) [-1, 1].forEach(function (sd) {
+        const c = BABYLON.MeshBuilder.CreateBox("rmc", { width: 0.35, height: 4.2, depth: 0.35 }, scene);
+        c.position.set(S2.x + ca * sd * 5.8 + sa * k * 9.5, y + 3.2, S2.z - sa * sd * 5.8 + ca * k * 9.5); post.push(c);
+      });
+      const tex = new BABYLON.DynamicTexture("rmSign" + si, { width: 512, height: 96 }, scene, true), cx = tex.getContext();
+      cx.fillStyle = "#b71c1c"; cx.fillRect(0, 0, 512, 96); cx.fillStyle = "#fff"; cx.font = "bold 44px Arial"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText("Ⓜ " + S2.name, 256, 50); tex.update();
+      const sm = new BABYLON.StandardMaterial("rmSignM" + si, scene); sm.diffuseTexture = tex; sm.emissiveTexture = tex; sm.specularColor = new BABYLON.Color3(0, 0, 0);
+      [-1, 1].forEach(function (sd) { const pl2 = BABYLON.MeshBuilder.CreatePlane("rmsp", { width: 9, height: 1.7 }, scene); pl2.material = sm; pl2.position.set(S2.x + ca * sd * 6.4, y + 4.3, S2.z - sa * sd * 6.4); pl2.rotation.y = S2.ang + (sd > 0 ? Math.PI / 2 : -Math.PI / 2); });
+      // people waiting on the platforms
+      S2.people = [];
+      for (let k = 0; k < 4; k++) {
+        const sd = k % 2 ? 1 : -1, along = -18 + k * 11;
+        const px = S2.x + ca * sd * 4.6 + sa * along, pz = S2.z - sa * sd * 4.6 + ca * along;
+        setTimeout(function () { libSpawn(PEOPLE[(si * 4 + k) % PEOPLE.length]).then(function (o) { o.node.position.set(px, y + 1.1, pz); o.node.rotation.y = S2.ang + (sd > 0 ? -Math.PI / 2 : Math.PI / 2); S2.people.push(o); }).catch(function () {}); }, 6000 + si * 300);
+      }
+    });
+    const m1 = BABYLON.Mesh.MergeMeshes(plat, true, true); m1.material = concreteMat; m1.freezeWorldMatrix();
+    const m2 = BABYLON.Mesh.MergeMeshes(roof, true, true); m2.material = pbr("rmRoof", new BABYLON.Color3(0.75, 0.2, 0.18), 0.4, 0.3); m2.freezeWorldMatrix();
+    const m3 = BABYLON.Mesh.MergeMeshes(post, true, true); m3.material = pbr("rmPost", new BABYLON.Color3(0.85, 0.86, 0.88), 0.3, 0.8); m3.freezeWorldMatrix();
+    // two trains, each 4 cars, red stripe
+    const tmR = new BABYLON.PBRMaterial("rmTrain", scene);
+    tmR.albedoTexture = noiseTex("rmTrainT", 256, [238, 238, 240], 4, function (ctx) { ctx.fillStyle = "#c62828"; ctx.fillRect(0, 170, 256, 22); ctx.fillStyle = "#1b2430"; for (let i = 0; i < 6; i++) ctx.fillRect(10 + i * 41, 70, 30, 70); });
+    tmR.metallic = 0.3; tmR.roughness = 0.35;
+    const cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const total = cum[n - 1];
+    const stopS = W.ringStations.map(function (S2) { return cum[S2.i]; }).sort(function (a, b) { return a - b; });
+    for (let t = 0; t < 2; t++) {
+      const cars = [];
+      for (let i = 0; i < 4; i++) { const c = BABYLON.MeshBuilder.CreateBox("rmcar", { width: 2.9, height: 3.5, depth: 18.5 }, scene); c.material = tmR; cars.push(c); }
+      ringTrains.push({ cars: cars, s: stopS[t * 4] + 1, v: 0, wait: 3 + t * 4, total: total, cum: cum, stops: stopS, at: -1 });
+    }
+  })();
+  function updateRingTrains(dt) {
+    if (!ringRd) return;
+    const P = ringRd.pts, H = ringRd.h;
+    ringTrains.forEach(function (T) {
+      if (T.wait > 0) {
+        T.wait -= dt;
+        // passengers board: people at this station disappear while the doors are open, new ones come later
+        if (T.at >= 0) { const S2 = W.ringStations.find(function (q) { return Math.abs(T.cum[q.i] - T.at) < 1; }); if (S2 && S2.people) S2.people.forEach(function (o, k) { if (k % 2 === 0) o.node.setEnabled(T.wait > 6); }); }
+        if (T.wait <= 0 && T.at >= 0) { const at = T.at; setTimeout(function () { W.ringStations.forEach(function (q) { if (Math.abs(T.cum[q.i] - at) < 1 && q.people) q.people.forEach(function (o) { o.node.setEnabled(true); }); }); }, 25000); }
+      } else {
+        // distance to the next stop ahead
+        let ds = 1e9;
+        T.stops.forEach(function (sp) { const d = ((sp - T.s) % T.total + T.total) % T.total; if (d > 0.5 && d < ds) ds = d; });
+        const target = Math.min(19, Math.sqrt(2 * 1.1 * Math.max(0, ds - 0.5)) + 0.6);
+        T.v += Math.max(-3 * dt, Math.min(1.4 * dt, target - T.v));
+        T.s = (T.s + T.v * dt) % T.total;
+        if (ds < 1.2) { T.s = (T.s + ds) % T.total; T.v = 0; T.wait = 9; T.at = T.s; }
+      }
+      T.cars.forEach(function (c, i) {
+        const ss = ((T.s - i * 19) % T.total + T.total) % T.total;
+        const p = pathAt(P, T.cum, ss); c.position.set(p.x, H[p.i] + 2.15, p.z); c.rotation.y = p.ang;
+      });
+    });
+  }
   function pathAt(P, cum, s) {
     let lo = 0, hi = cum.length - 1;
     s = Math.max(0, Math.min(cum[hi], s));
@@ -1817,6 +1927,7 @@
     if (o.s < len + 5) { o.s = len + 5; o.dir = 1; o.wait = 6; }
   }
   function updateTrains2(dt) {
+    updateRingTrains(dt);
     if (airRd && airCars.length) {
       moveShuttle(shuttle.air, airCum[airCum.length - 1], 20, dt, 4 * 19);
       airCars.forEach(function (c, i) { const p = pathAt(airRd.pts, airCum, shuttle.air.s - i * 19); const h = airRd.h[p.i] + (airRd.h[Math.min(airRd.h.length - 1, p.i + 1)] - airRd.h[p.i]) * p.t; c.position.set(p.x, h + 2.2, p.z); c.rotation.y = p.ang; });
@@ -2524,8 +2635,8 @@
       fit();
       // merged models: front direction checked by hand (1 = front at +z, -1 = front at -z)
       const FRONT = { "cars/baleno.glb": -1, "cars/ciaz.glb": -1, "cars/fortuner.glb": -1, "cars/safari.glb": -1, "veh/taxi.glb": -1, "veh/cyber_car.glb": -1, "veh/firetruck.glb": -1 };
-      ["polestar", "raptor", "raptor_pd", "rrsport", "mustang_pd"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = -1; });
-      ["policecar", "g63b", "ambulance1", "bus", "bus_nagoya", "racecar12", "vulcan", "m5cs", "m8", "gt500", "escalade", "ghost", "supramk4", "maybach", "z370", "diablo", "m5e34", "tahoe_pd", "charger_pd"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = 1; });
+      ["polestar", "raptor", "raptor_pd", "rrsport", "mustang_pd", "rc10", "rc14"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = -1; });
+      ["policecar", "g63b", "ambulance1", "bus", "bus_nagoya", "racecar12", "vulcan", "m5cs", "m8", "gt500", "escalade", "ghost", "supramk4", "maybach", "z370", "diablo", "m5e34", "tahoe_pd", "charger_pd", "brabus", "rr23", "e46"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = 1; });
       ["thar", "supralb", "f1gt", "f1gtr", "g63", "s450", "sclass", "roma", "p1", "tuatara", "mgt3", "sian", "tourbillon", "bolide", "m4", "m3gtr", "p911", "fenomeno"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = 1; });
       const front = FRONT[file] !== undefined ? null : res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
       if (FRONT[file] === -1) { holder.rotation.y += Math.PI; fit(); }
@@ -2970,7 +3081,7 @@
     const fx = Math.sin(dirH), fz = Math.cos(dirH);
     const cp = Math.cos(camPitch);
     const tx = st.x - fx * m.dist * cp, tz = st.z - fz * m.dist * cp;
-    const ty = Math.max(st.y + m.h + Math.sin(camPitch) * m.dist, W.groundH(tx, tz) + 1.2);
+    const ty = Math.max(st.y + m.h + Math.sin(camPitch) * m.dist, W.groundH(tx, tz, st.y) + 1.2);
     camTarget.set(tx, ty, tz);
     BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * (dragId !== null ? 14 : 5)), camPos);
     camera.position.copyFrom(camPos);
@@ -3242,7 +3353,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["CITY", 0, 0], ["PORT", 980, -830], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["EAST TOWN", 1100, -330], ["STATION", 1100, 560], ["HILLS", 150, 1320], ["SEA", 0, -1350]].forEach(function (t) {
+    [["CITY", 0, 0], ["PORT", 980, -830], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["EAST TOWN", 1100, -330], ["STATION", 1100, 560], ["HILLS", 150, 1320], ["SEA", 0, -1350], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -3641,6 +3752,7 @@
     for (let k = 0; k < near2.length; k++) {
       const c = near2[k];
       if (c.broken) continue;
+      if ((c.top !== undefined && pl.y > c.top) || (c.bot !== undefined && pl.y < c.bot)) continue;
       let nx, nz, pen;
       if (c.hw !== undefined) {
         const qx = Math.max(c.x - c.hw, Math.min(c.x + c.hw, pl.x)), qz = Math.max(c.z - c.hd, Math.min(c.z + c.hd, pl.z));
@@ -3663,7 +3775,7 @@
       pl.x += cc * push * Math.sign(side || 1); pl.z -= cf * push * Math.sign(side || 1);
     }
     // gravity / ground
-    const g = W.groundH(pl.x, pl.z);
+    const g = W.groundH(pl.x, pl.z, pl.y);
     if (pl.air) {
       pl.vy -= 14 * dt; pl.y += pl.vy * dt;
       if (pl.y <= g) {
@@ -4518,6 +4630,11 @@
     { id: "raptr", name: "Wolf Raptor 4x4", file: "veh/raptor.glb", len: 5.89, price: 36000, cur: "gold", speed: 1.15, accel: 1.22, grip: 1.12, paint: null, desc: "Off-road pickup" },
     { id: "m5old", name: "Wolf M-Five Classic", file: "veh/m5e34.glb", len: 4.72, price: 22000, cur: "gold", speed: 1.22, accel: 1.25, grip: 1.15, paint: null, desc: "90s sports sedan" },
     { id: "pdcharger", name: "Wolf Interceptor", file: "veh/charger_pd.glb", len: 5.1, price: 40000, cur: "gold", speed: 1.35, accel: 1.38, grip: 1.18, paint: null, desc: "Police muscle sedan" },
+    { id: "brabx", name: "Wolf G-Wagon Brabo", file: "veh/brabus.glb", len: 4.9, price: 210, cur: "dia", speed: 1.3, accel: 1.35, grip: 1.15, paint: null, desc: "Widebody luxury 4x4" },
+    { id: "rr23", name: "Wolf Rover Sport 23", file: "veh/rr23.glb", len: 4.95, price: 58000, cur: "gold", speed: 1.25, accel: 1.28, grip: 1.15, paint: null, desc: "New luxury SUV" },
+    { id: "rc10", name: "Wolf RC-10 Racer", file: "veh/rc10.glb", len: 4.8, price: 280, cur: "dia", speed: 1.62, accel: 1.72, grip: 1.6, paint: null, desc: "Formula race car" },
+    { id: "rc14", name: "Wolf RC-14 Racer", file: "veh/rc14.glb", len: 4.6, price: 240, cur: "dia", speed: 1.6, accel: 1.7, grip: 1.6, paint: null, desc: "Formula race car" },
+    { id: "m3e46", name: "Wolf M-Three Night", file: "veh/e46.glb", len: 4.49, price: 32000, cur: "gold", speed: 1.33, accel: 1.38, grip: 1.22, paint: null, desc: "Night-rider tuner coupe" },
     { id: "pdraptor", name: "Wolf Police Raptor", file: "veh/raptor_pd.glb", len: 5.9, price: 44000, cur: "gold", speed: 1.18, accel: 1.22, grip: 1.12, paint: null, desc: "Police off-road pickup" },
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 8000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Fast and sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
@@ -4664,7 +4781,7 @@
     }
     return BABYLON.Mesh.MergeMeshes(P, true, true, undefined, false, true);
   }
-  const TRAFFIC_N = 16;
+  const TRAFFIC_N = 20;
   const traffic = [];
   (function () {
     const colors = ["#d8d8d8", "#1a1a1a", "#8a1010", "#14306e", "#6b6f74", "#c9a227", "#f2f2f2", "#2d5a27"];
@@ -4758,6 +4875,20 @@
         const ahead = ox * fx + oz * fz, side = Math.abs(ox * fz - oz * fx);
         if (ahead > 0 && ahead < 14 && side < 2.2) target = Math.min(target, Math.max(0, (ahead - 6) * 0.9));
       }
+      // buses pull up at the bus stops on their street for a few seconds
+      if (t.bus) {
+        if (t.busWait > 0) { t.busWait -= dt; target = 0; }
+        else {
+          const pos = t.axis === 0 ? t.z : t.x;
+          for (let b = 0; b < W.busStops.length; b++) {
+            const bs = W.busStops[b];
+            if (bs.axis !== t.axis || bs.line !== t.line || bs.dir !== t.dir || bs === t.lastStop) continue;
+            const ahead2 = (bs.along - pos) * t.dir;
+            if (ahead2 > -1 && ahead2 < 30) { target = Math.min(target, Math.max(0, ahead2 * 0.5)); if (ahead2 < 1.2) { t.busWait = 6; t.lastStop = bs; } }
+          }
+        }
+      }
+      if (t.lights) { const f = Math.floor(clock * 6) % 2; t.lights[0].isVisible = !!f; t.lights[1].isVisible = !f; }
       if (t.hp <= 0) target = 0;
       t.v += Math.max(-12 * dt, Math.min(4 * dt, target - t.v));
       if (d < 2.5 && !(w.stop && target < 0.5)) { t.wps.shift(); return; }
@@ -4909,6 +5040,22 @@
     jaguar: { f: "army/jaguar.glb", len: 7.8 }, type10: { f: "army/type10.glb", len: 9.4 }, radartruck: { f: "army/radartruck.glb", len: 10.5 }, md84: { f: "army/md84.glb", len: 6.4 },
     f16: { f: "air/f16.glb", len: 15.1 }, kf21: { f: "air/kf21.glb", len: 16.9 }, a320: { f: "air/a320.glb", len: 37.6 }, seahawk: { f: "air/seahawk.glb", len: 19.8 }, comanche: { f: "air/comanche.glb", len: 14.3 }, skycrane: { f: "air/skycrane.glb", len: 27 },
     metro: { f: "props/metrotrain.glb", len: 76 }, enterprise: { f: "props/enterprise.glb", len: 342 },
+    // low-poly city cars (traffic, buses, police patrols)
+    cvTruck: { f: "lite/civ0.glb", len: 5.3 }, cvPolice: { f: "lite/civ1.glb", len: 5.2 }, cvTaxi: { f: "lite/civ2.glb", len: 5.1 }, cvTow: { f: "lite/civ3.glb", len: 7 },
+    cvVan: { f: "lite/civ4.glb", len: 5.4 }, cvAmbu: { f: "lite/civ6.glb", len: 6.9 }, cvBus: { f: "lite/civ8.glb", len: 11 },
+    gPick: { f: "lite/gen0.glb", len: 5.2, flip: true }, gHatch: { f: "lite/gen1.glb", len: 4, flip: true }, gSport: { f: "lite/gen2.glb", len: 4.4, flip: true },
+    gCoupe: { f: "lite/gen5.glb", len: 4.3, flip: true }, gMini: { f: "lite/gen8.glb", len: 3.4, flip: true }, gSedan: { f: "lite/gen9.glb", len: 4.6, flip: true },
+    // people (standing), two of them animated
+    pCop: { f: "people/cop.glb", h: 1.82 }, pExec1: { f: "people/exec1.glb", h: 1.72 }, pExec2: { f: "people/exec2.glb", h: 1.8 }, pTrek: { f: "people/trekker.glb", h: 1.78 },
+    pDress: { f: "people/dress.glb", h: 1.7 }, pWarrior: { f: "people/warrior.glb", h: 1.8 }, pVarsity: { f: "people/varsity.glb", h: 1.76 }, pScifi: { f: "people/scifi.glb", h: 1.75 },
+    pGirl: { f: "people/animegirl.glb", h: 1.6 }, pFire: { f: "people/fireman.glb", h: 1.8 }, pDriver: { f: "people/fdriver.glb", h: 1.0 },
+    pCopF: { f: "people/copf.glb", h: 1.72 }, pSoldier: { f: "people/soldier.glb", h: 1.82 }, pCyber1: { f: "people/cyber1.glb", h: 1.85 }, pCyber2: { f: "people/cyber2.glb", h: 1.75 },
+    pMale7: { f: "people/male7.glb", h: 1.78 }, pRaceDrv: { f: "people/racedrv.glb", h: 1.8 },
+    pDancer: { f: "people/dancer.glb", h: 1.8, anim: true }, pBoy: { f: "people/schoolboy.glb", h: 1.72, anim: true },
+    // more aircraft and props
+    a340: { f: "air/a340.glb", len: 75 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
+    bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
+    md84b: { f: "army/md84.glb", len: 6.6 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
     watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
   };
   const libCont = {};
@@ -4935,10 +5082,12 @@
       if (L.flip) mid.rotation.y = Math.PI;
       const bb = root.getHierarchyBoundingVectors(true);
       const sz = bb.max.subtract(bb.min);
-      const k = L.len ? L.len / Math.max(0.001, sz.z) : (L.scale || 1);
+      const k = L.h ? L.h / Math.max(0.001, sz.y) : L.len ? L.len / Math.max(0.001, sz.z) : (L.scale || 1);
       hold.scaling.setAll(k);
       root.position.y = -bb.min.y;
       const out = { node: hold, wheels: [], rotors: [], k: k, dir: L.flip ? -1 : 1 };
+      if (L.anim && inst.animationGroups) inst.animationGroups.forEach(function (g) { g.play(true); });
+      else if (inst.animationGroups) inst.animationGroups.forEach(function (g) { g.stop(); });
       root.getChildTransformNodes(false).forEach(function (n) {
         if (/^wheel/.test(n.name)) { const b2 = n.getHierarchyBoundingVectors(true); out.wheels.push({ n: n, r: Math.max(0.15, (b2.max.y - b2.min.y) / 2) }); }
         else if (/^rotor_/.test(n.name)) out.rotors.push({ n: n, axis: n.name.charAt(6) });
@@ -4954,12 +5103,21 @@
     for (let i = 0; i < o.rotors.length; i++) { const r = o.rotors[i].n; if (o.rotors[i].axis === "y") r.rotation.y += rotorSpeed * dt; else r.rotation.x += rotorSpeed * 1.6 * dt; }
   }
   // traffic gets real models (the old box cars stay as a fallback until a model is ready)
-  const TRAFFIC_MODELS = ["taxi", "gblack", "busA", "m5cs", "cyber", "ambulance", "escalade", "busB", "z370", "taxi", "busC", "ghost", "vulkan", "rrsport", "bus", "fire", "m5e34", "taxi", "z370", "gblack", "cyber"];
+  // city cars (first TRAFFIC_N), then the highway / mountain cars use HWY_MODELS; buses stop at the bus stops
+  const TRAFFIC_MODELS = ["taxi", "gSedan", "busA", "cvPolice", "gHatch", "cvAmbu", "gPick", "cvBus", "cvVan", "cvTaxi", "busC", "gSport", "cvPolice", "gCoupe", "busB", "gMini", "m5cs", "cvTruck", "escalade", "cvTow"];
   const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "cyber", "m5cs", "escalade", "rrsport", "ghost", "armytruck"];
   setTimeout(function () {
     traffic.forEach(function (t, i) {
       const key = t.path ? HWY_MODELS[i % HWY_MODELS.length] : TRAFFIC_MODELS[i % TRAFFIC_MODELS.length];
-      libSpawn(key, t.m).then(function (o) { t.vis = o; t.m.isVisible = false; }).catch(function (e) { console.warn("traffic model", key, e); });
+      if (!t.path && /^bus|cvBus/.test(key)) t.bus = true;
+      if (!t.path && key === "cvPolice") t.patrol = true;
+      libSpawn(key, t.m).then(function (o) {
+        t.vis = o; t.m.isVisible = false;
+        if (t.patrol) {    // flashing light bar on the patrol cars
+          const lr = BABYLON.MeshBuilder.CreateBox("plr", { width: 0.4, height: 0.12, depth: 0.25 }, scene), lb = lr.clone("plb");
+          lr.material = sirenR; lb.material = sirenB; lr.parent = t.m; lb.parent = t.m; lr.position.set(-0.3, 1.93, -0.3); lb.position.set(0.3, 1.93, -0.3); t.lights = [lr, lb];
+        }
+      }).catch(function (e) { console.warn("traffic model", key, e); });
     });
   }, 1500);
 
@@ -4974,21 +5132,23 @@
       }).catch(function (e) { console.warn("prop", key, e); });
     };
     const R = W.runway, A = W.ARMY;
-    // airport
-    const TT = W.terminal;
-    place("jet787", TT.x + TT.w / 2 + 70, TT.doorsE[0][0] + 4, -Math.PI / 2);
-    place("jet787", TT.x + TT.w / 2 + 70, TT.doorsE[2][0] + 4, -Math.PI / 2);
-    place("crj", TT.x + TT.w / 2 + 50, TT.doorsE[1][0] + 4, -Math.PI / 2);
-    place("jet787", 1720, 300, -Math.PI / 2);
+    // airport: airliners at the gates of both terminals, cargo and business jets, heliport
+    W.terminals.forEach(function (TT, ti) {
+      place(ti ? "a340" : "jet787", TT.x + TT.w / 2 + (ti ? 78 : 70), TT.doorsE[0][0] + 4, -Math.PI / 2);
+      place(ti ? "a320" : "jet787", TT.x + TT.w / 2 + 70, TT.doorsE[2][0] + 4, -Math.PI / 2);
+      place("crj", TT.x + TT.w / 2 + 50, TT.doorsE[1][0] + 4, -Math.PI / 2);
+    });
+    place("jet787", 1730, 330, -Math.PI / 2);
+    place("a340", 1740, 1060, -Math.PI / 2);
     place("bizjet", 1700, -480, -Math.PI / 2);
     place("bizjet", 1700, -540, -Math.PI / 2);
-    place("crj", 1720, 160, -Math.PI / 2);
     place("a320", 1700, -620, -Math.PI / 2);
     place("skycrane", 1795, -720, 0, undefined, true);
     place("harley", 1486, -200, 0.4); place("harley", 1486, -196, 0.4); place("tahoe", 1470, -150, 0); place("charger", 1470, -165, 0);
     place("dauphin", 1640, -720, 0); place("griffon", 1690, -720, 0); place("huey", 1740, -720, 0);
+    place("heli1", 1640, -800, 0); [1640, 1690, 1740].forEach(function (hx) { place("helipadM", hx, -800, 0, W.groundH(hx, -800) + 0.42); });
     W.hangars.forEach(function (h2) { place("hangar", h2.x, h2.z, Math.PI / 2); });
-    // army base
+    // army base: everything parked on the base ground (y = A.h)
     if (A) {
       (A.tanksPark || []).forEach(function (t, i) { place(["abrams", "t90", "leopard"][i % 3], t[0], t[1], Math.PI, A.h); });
       (A.patriot || []).forEach(function (t) { place("patriot", t[0], t[1], Math.PI, A.h); });
@@ -4996,16 +5156,37 @@
       (A.towers || []).forEach(function (t) { place("watchtower", t[0], t[1], 0, A.h); });
       const hp = A.helipads || [];
       ["apache", "blackhawk", "chinook"].forEach(function (k, i) { if (hp[i]) place(k, hp[i][0], hp[i][1], Math.PI, A.h + 0.2, true); });
-      place("osprey", (A.x0 + A.x1) / 2 + 280, A.z0 + 140, Math.PI, A.h);
+      if (A.osprey) place("osprey", A.osprey[0], A.osprey[1], Math.PI, A.h);
       (A.vehPark || []).forEach(function (v) { place(v[2], v[0], v[1], Math.PI, A.h); });
       (A.fighters || []).forEach(function (v) { place(v[2], v[0], v[1], Math.PI / 2, A.h); });
       (A.extraHelis || []).forEach(function (v) { place(v[2], v[0], v[1], Math.PI, A.h + 0.2, true); });
-      // guards at the gate and around the base
-      [[A.gateX - 7, A.z0 - 4, Math.PI], [A.gateX + 9, A.z0 - 4, Math.PI], [A.gateX - 7, A.z0 + 8, Math.PI], [1300, 1010, 0], [1520, 1010, 0], [1120, 830, Math.PI], [1900, 805, Math.PI]].forEach(function (g, i) {
-        place(i % 2 ? "guardB" : "guardA", g[0], g[1], g[2], A.h);
+      (A.hangarsM || []).forEach(function (h2) { place("hangar", h2[0], h2[1], Math.PI / 2, A.h); });
+      if (A.command) place("milbase", A.command[0], A.command[1], 0, A.h);
+      (A.guards || []).forEach(function (g, i) {
+        place(i % 3 === 2 ? "pSoldier" : i % 2 ? "guardB" : "guardA", g[0], g[1], g[2], A.h);
         W.addCollider({ x: g[0], z: g[1], r: 0.4, kind: "pillar" });
       });
+      // cars in the car park outside the gate
+      const PK = A.parking;
+      if (PK) ["gPick", "gSedan", "cvVan", "gHatch", "tiger"].forEach(function (k, i) { place(k, PK.x - PK.w / 2 + 8 + i * 8, PK.z - PK.d / 2 + 4, 0); });
     }
+    // bus stops with people waiting, traffic police at the busy crossings, people around town
+    const PPL = ["pTrek", "pDress", "pMale7", "pVarsity", "pWarrior", "pCyber2", "pGirl", "pExec1", "pExec2", "pCyber1", "pScifi"];
+    (W.busStops || []).forEach(function (b, i) {
+      const face = b.axis === 0 ? (b.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (b.dir > 0 ? 0 : Math.PI);
+      const y = W.cityH(b.x, b.z) + 0.15;
+      place("busstopM", b.x, b.z, face + Math.PI, y);
+      if (i % 2 === 0) place(PPL[i % PPL.length], b.x + (b.axis === 1 ? 2.5 : 0), b.z + (b.axis === 0 ? 2.5 : 0), face, y);
+    });
+    (W.copPosts || []).forEach(function (c, i) { place(i % 2 ? "pCopF" : "pCop", c.x, c.z, c.h, W.cityH(c.x, c.z) + 0.15); W.addCollider({ x: c.x, z: c.z, r: 0.4, kind: "pillar" }); });
+    (W.bumps || []).forEach(function (b) { place("bumpM", b.x, b.z, b.axis === 0 ? 0 : Math.PI / 2, W.cityH(b.x, b.z) + 0.02); });
+    const fs = W.placements.find(function (p) { return p.model === "firestation"; });
+    if (fs) { place("pFire", fs.x + fs.hw + 3, fs.z + 4, -Math.PI / 2, 0.15); place("pFire", fs.x + fs.hw + 3, fs.z - 2, -Math.PI / 2, 0.15); }
+    place("pDancer", W.PLAZA.cx + 6, W.PLAZA.cz - W.PLAZA.R - 6, Math.PI, W.cityH(W.PLAZA.cx, W.PLAZA.cz - W.PLAZA.R - 6) + 0.15);
+    place("pBoy", W.PLAZA.cx - 5, W.PLAZA.cz - W.PLAZA.R - 7, 2.6, W.cityH(W.PLAZA.cx, W.PLAZA.cz - W.PLAZA.R - 7) + 0.15);
+    place("pScifi", W.showroom.x + W.showroom.w / 2 + 6, W.showroom.z + 10, -Math.PI / 2, 0.2);
+    place("pExec2", W.showroom.x - 10, W.showroom.z - 6, Math.PI / 2, 0.2);
+    if (W.MOTEGI && W.MOTEGI.line) { const q = W.MOTEGI.line[0]; place("pDriver", q[0] + 14, q[1] + 6, 0); place("pRaceDrv", q[0] + 12, q[1] + 9, 0.5); place("rc14", q[0] + 18, q[1] + 6, 0); }
     // aircraft carrier out at sea
     place("carrier", 300, -1760, Math.PI / 2, W.WATER - 9);
     place("enterprise", -200, -1800, Math.PI / 2, W.WATER - 9);

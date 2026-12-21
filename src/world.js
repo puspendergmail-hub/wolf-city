@@ -45,12 +45,12 @@
   W.RING = 545;              // highway ring around the city
   W.CITY = { x0: -620, x1: 620, z0: -620, z1: 620 };
   W.PORT = { x0: 650, x1: 1300, z0: -1120, z1: -600 };
-  W.AIRPORT = { x0: 1440, x1: 2080, z0: -900, z1: 560 };
+  W.AIRPORT = { x0: 1440, x1: 2080, z0: -1040, z1: 1150 };
   W.HILLTOP = { x: 150, z: 1180, r: 150 };
   W.LAKE = { x: 760, z: 760, r: 120 };
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
-  W.ARMY = { x0: 1000, x1: 2060, z0: 680, z1: 1180, h: 6, gateX: 1386 };
+  W.ARMY = { x0: -2040, x1: -1060, z0: -2040, z1: -1300, h: 6, gateX: -1450 };   // north-west, by the sea, gate on the south (z1) side
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
   // ---------- City levels ----------
   // the north half of the city sits higher; roads climb between z = 20 and 150.
@@ -374,8 +374,8 @@
     [[860, 150], [871, -150], [1050, -250], [1300, -250]],
     // road up to the villa district
     [[300, W.RING], [300, 610], [330, 680], [600, 690]],
-    // road from the airport to the military base gate
-    [[860, 150], [900, 420], [1000, 590], [1160, 625]]
+    // road from the expressway to the railway station
+    [[860, 150], [900, 420], [1000, 590], [1100, 600]]
   ];
   RURAL.forEach(function (ctrl, i) {
     W.roads.push({ pts: catmull(ctrl, 4), w: i === 1 ? 16 : i < 3 ? 16 : 11, kind: "rural", linear: i === 0, lanes4: i === 1, expressway: i === 1 });
@@ -385,14 +385,18 @@
   W.airMetro = catmull([[600, 150], [700, 150], [860, 150], [1200, 150], [1500, 150], [1540, 160]], 4);
   W.roads.push({ pts: W.airMetro, w: 6, kind: "rail", airMetro: true });
   W.airMetroStations = [{ x: 640, z: 150, name: "CITY EAST" }, { x: 1000, z: 150, name: "EAST TOWN" }, { x: 1520, z: 154, name: "AIRPORT" }];
-  // road to the army base gate and the roads inside the base
-  W.roads.push({ pts: catmull([[1160, 625], [1250, 632], [1340, 640], [1380, 662], [1386, 700]], 4), w: 12, kind: "rural" });
-  W.roads.push({ pts: catmull([[1386, 700], [1386, 800], [1386, 860], [1400, 960], [1430, 1030]], 4), w: 12, kind: "rural", army: true });
-  W.roads.push({ pts: catmull([[1386, 860], [1600, 860], [1800, 860], [2010, 860]], 4), w: 12, kind: "rural", army: true });
-  // airport service road and the road on to the far east
+  // road to the army base (north-west, past the stunt park) and the roads inside the base
+  (function () {
+    const A = W.ARMY;
+    W.roads.push({ pts: catmull([[-1092, -810], [-1070, -950], [-1100, -1100], [-1250, -1215], [A.gateX, -1262], [A.gateX, A.z1 + 2]], 4), w: 12, kind: "rural" });
+    W.roads.push({ pts: catmull([[A.gateX, A.z1], [A.gateX, A.z1 - 200], [A.gateX, A.z1 - 400], [A.gateX, A.z1 - 470]], 4), w: 12, kind: "rural", army: true, linear: true });
+    W.roads.push({ pts: catmull([[A.x0 + 60, A.z1 - 470], [A.gateX - 200, A.z1 - 470], [A.gateX, A.z1 - 470], [A.gateX + 200, A.z1 - 470], [A.x1 - 60, A.z1 - 470]], 4), w: 12, kind: "rural", army: true, linear: true });
+  })();
+  // airport service road along both terminals
   W.roads.push({ pts: catmull([[1460, 150], [1462, 60], [1462, -120], [1462, -330], [1470, -520]], 4), w: 14, kind: "rural" });
-  // railway line (ground level): far east -> railway station -> port freight yard
-  W.railway = catmull([[2080, 640], [1760, 610], [1420, 540], [1240, 480], [960, 480], [800, 400], [770, 250], [745, 100], [730, -60], [720, -380], [700, -560]], 4);
+  W.roads.push({ pts: catmull([[1460, 150], [1462, 300], [1462, 500], [1462, 700], [1466, 860]], 4), w: 14, kind: "rural" });
+  // railway line (ground level): east end by the airport -> railway station -> port freight yard
+  W.railway = catmull([[1330, 500], [1240, 480], [960, 480], [800, 400], [770, 250], [745, 100], [730, -60], [720, -380], [700, -560]], 4);
   W.roads.push({ pts: W.railway, w: 7, kind: "rail" });
   // roundabout in the city centre with three spokes (north side is the waterfall wall)
   (function () {
@@ -614,7 +618,11 @@
     modtower:    { file: "modtower.glb",    F: 48,  size: [47.67, 27.02, 47.69] },
     crane:       { file: "crane.glb",       F: 57,  size: [4.77, 42.77, 57.24] },
     parking:     { file: "parking.glb",     F: 55,  size: [51.99, 10.94, 61.46] },
-    nymetro:     { file: "nymetro.glb",     F: 9,   size: [4.72, 5.81, 8.57] }
+    nymetro:     { file: "nymetro.glb",     F: 9,   size: [4.72, 5.81, 8.57] },
+    supermarket: { file: "supermarket.glb", F: 60,  size: [516.5, 191.02, 480.5] },
+    garage:      { file: "garage.glb",      F: 9,   size: [7.53, 3.08, 9.07] },
+    stairs:      { file: "stairs.glb",      F: 16,  size: [1612.28, 756.6, 1584.19] },
+    heliport:    { file: "heliport.glb",    F: 70,  size: [3727.94, 235.26, 3727.94] }
   };
   W.footprint = function (name, rot) {
     const m = W.MODELS[name];
@@ -689,6 +697,8 @@
     }
     W.addCollider({ x: x0 + 8, z: S.z, hw: 2, hd: 5, kind: "building" });   // reception desk
   })();
+  // one-lane drive from the showroom door out to the boulevard (like a GTA dealership, set back from the main road)
+  W.showroomDrive = { x: (W.showroom.x + W.showroom.w / 2 + 149) / 2, z: W.showroom.z, w: 149 - (W.showroom.x + W.showroom.w / 2), d: 16 };
   // gun shop next to the showroom
   W.gunshop = { x: 95, z: -215, w: 36, d: 24, h: 8 };
   (function () {
@@ -772,7 +782,7 @@
       if (W.placements.some(function (p) { return Math.abs(p.x - x) < p.hw + hw + m && Math.abs(p.z - z) < p.hd + hd + m; })) return true;
       if (W.lots.some(function (l) { return Math.abs(l.x - x) < l.w / 2 + hw + 4 && Math.abs(l.z - z) < l.d / 2 + hd + 4; })) return true;
       if (W.plots.some(function (l) { return Math.abs(l.x - x) < l.w / 2 + hw + 6 && Math.abs(l.z - z) < l.d / 2 + hd + 6; })) return true;
-      if ([W.showroom, W.mall, W.gunshop].some(function (S) { return Math.abs(S.x - x) < S.w / 2 + hw + 10 && Math.abs(S.z - z) < S.d / 2 + hd + 10; })) return true;
+      if ([W.showroom, W.mall, W.gunshop, W.showroomDrive].some(function (S) { return Math.abs(S.x - x) < S.w / 2 + hw + 10 && Math.abs(S.z - z) < S.d / 2 + hd + 10; })) return true;
       if (W.towers.some(function (t) { return Math.abs(t.x - x) < t.w / 2 + hw + 10 && Math.abs(t.z - z) < t.d / 2 + hd + 10; })) return true;
       if (Math.abs(x) < W.PLAZA.wallX + 14 && z > -175 && z < 175) return true;          // centre plaza block
       if (Math.abs(x - W.BLVD.x) < W.BLVD.half + hw + 6) return true;                      // boulevard
@@ -971,12 +981,14 @@
 
   // ---------- Airport ----------
   // two runways, a long apron and a walk-in terminal (glass walls, doors on the kerb side, gates on the apron side)
-  W.runway = { x: 1860, z: -170, w: 70, len: 1400 };
-  W.runway2 = { x: 2012, z: -200, w: 50, len: 1150 };
-  W.terminal = { x: 1530, z: -120, w: 70, d: 300, h: 22 };
-  W.apron = { x: 1700, z: -170, w: 240, d: 1400 };
-  (function () {
-    const T = W.terminal, x0 = T.x - T.w / 2, x1 = T.x + T.w / 2, z0 = T.z - T.d / 2, z1 = T.z + T.d / 2;
+  W.runway = { x: 1860, z: 50, w: 70, len: 2100 };
+  W.runway2 = { x: 2012, z: 60, w: 54, len: 1800 };
+  W.terminal = { x: 1530, z: -120, w: 70, d: 300, h: 22, name: "TERMINAL 1" };
+  W.terminal2 = { x: 1530, z: 640, w: 70, d: 260, h: 20, name: "TERMINAL 2" };
+  W.terminals = [W.terminal, W.terminal2];
+  W.apron = { x: 1700, z: 50, w: 240, d: 2100 };
+  W.terminals.forEach(function (T) {
+    const x0 = T.x - T.w / 2, x1 = T.x + T.w / 2, z0 = T.z - T.d / 2, z1 = T.z + T.d / 2;
     // openings (z ranges) in the long walls: entrance doors on the west, gate doors on the east
     T.doorsW = [[T.z - 70, T.z - 58], [T.z - 6, T.z + 6], [T.z + 58, T.z + 70]];
     T.doorsE = [[T.z - 116, T.z - 108], [T.z - 4, T.z + 4], [T.z + 108, T.z + 116]];
@@ -986,8 +998,8 @@
     });
     W.addCollider({ x: T.x, z: z0, hw: T.w / 2, hd: 0.6, kind: "building" });
     W.addCollider({ x: T.x, z: z1, hw: T.w / 2, hd: 0.6, kind: "building" });
-  })();
-  W.hangars = [{ x: 1530, z: -360, w: 60, d: 45, h: 16 }, { x: 1530, z: -430, w: 60, d: 45, h: 16 }];
+  });
+  W.hangars = [{ x: 1530, z: -360, w: 60, d: 45, h: 16 }, { x: 1530, z: -430, w: 60, d: 45, h: 16 }, { x: 1530, z: 900, w: 60, d: 45, h: 16 }, { x: 1530, z: 970, w: 60, d: 45, h: 16 }, { x: 1530, z: 1040, w: 60, d: 45, h: 16 }];
   W.hangars.forEach(function (h) { W.addCollider({ x: h.x, z: h.z, hw: h.w / 2, hd: h.d / 2, kind: "building" }); });
   // East Town: construction site (tower + crane), multi-storey car park, metro entrance by the expressway
   (function () {
@@ -995,10 +1007,12 @@
     place("modtower", 1130, -300, 0, gh(1130, -300));
     W.placements.push({ model: "crane", x: 1166, z: -300, rot: 0, y: gh(1166, -300), hw: 2.4, hd: 28.6 });
     W.addCollider({ x: 1166, z: -286, r: 2.6, kind: "pillar" });
-    place("parking", 1050, 520, 0, gh(1050, 520));
     place("nymetro", 660, 183, 0, gh(660, 183));
+    place("supermarket", 910, -60, 1, gh(910, -60));
+    place("parking", 1170, 75, 0, gh(1170, 75));
+    W.markers.push({ id: "smart", x: 875, z: -60, y: gh(875, -60), kind: "house", name: "Business: Wolf Supermarket", price: 25000 });
     const clear = function (x, z, r) { W.trees = W.trees.filter(function (t) { return Math.hypot(t.x - x, t.z - z) > r; }); };
-    clear(1130, -300, 40); clear(1050, 520, 42); clear(660, 183, 8);
+    clear(1130, -300, 40); clear(660, 183, 8); clear(910, -60, 45); clear(1170, 75, 42);
   })();
 
   // ---------- Port ----------
@@ -1268,44 +1282,59 @@
   }
   W.trees.forEach(function (t) { W.addCollider({ x: t.x, z: t.z, r: 0.5 * t.s + 0.2, kind: "tree" }); });
 
-  // ---------- Wolf Army Base layout ----------
+  // ---------- Wolf Army Base layout (north-west by the sea) ----------
+  // runway along the north edge, hangars and aircraft apron south of it, vehicle parks, helipads by the sea,
+  // command buildings in the middle, gate on the south side with a small car park and two houses outside.
   (function () {
-    const A = W.ARMY, y = A.h;
-    A.runway = { x: 1540, z: 1118, w: 64, len: 960 };
-    A.taxi = { x: 1560, z: 1048, w: 24, len: 880 };
-    A.hangars = []; for (let i = 0; i < 6; i++) A.hangars.push({ x: 1360 + i * 105, z: 985, w: 52, d: 56 });
-    A.barracks = []; for (let i = 0; i < 6; i++) A.barracks.push({ x: 1470 + (i % 3) * 100, z: i < 3 ? 775 : 820, w: 74, d: 20, h: 7 });
-    A.tower = { x: 1090, z: 990 };
-    A.helipads = [[1890, 780], [1955, 780], [2020, 780]];
-    A.tanks = [[2010, 930], [2030, 960]];
-    A.radar = [1990, 1000];
-    A.towers = [[1006, 686], [2054, 686], [1006, 1174], [2054, 1174], [1530, 686], [1530, 1174], [1006, 930], [2054, 930], [1270, 1174], [1790, 1174]];
-    A.tanksPark = [[1080, 760], [1110, 760], [1140, 760], [1170, 760], [1080, 800], [1110, 800], [1140, 800]];
-    A.patriot = [[1240, 780], [1270, 800]];
-    A.jets = [[1190, 995, Math.PI / 2], [1250, 885, Math.PI / 2]];
-    A.vehPark = []; ["armytruck", "tiger", "tunguska", "bmp3", "jaguar", "type10", "radartruck", "md84"].forEach(function (k, i) { A.vehPark.push([1050 + i * 16, 852, k]); W.addCollider({ x: 1050 + i * 16, z: 852, hw: 2, hd: 5, kind: "building" }); });
-    A.fighters = [[1080, 1048, "f16"], [1105, 1048, "kf21"]];
-    A.extraHelis = [[1890, 838, "seahawk"], [1955, 838, "comanche"]];
-    A.tanksPark.forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2, hd: 5, kind: "building" }); });
-    A.hangars.forEach(function (hg) { W.addCollider({ x: hg.x - hg.w / 2, z: hg.z, hw: 0.6, hd: hg.d / 2, kind: "building" }); W.addCollider({ x: hg.x + hg.w / 2, z: hg.z, hw: 0.6, hd: hg.d / 2, kind: "building" }); W.addCollider({ x: hg.x, z: hg.z - hg.d / 2, hw: hg.w / 2, hd: 0.6, kind: "building" }); });
-    A.barracks.forEach(function (b) { W.addCollider({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2, kind: "building" }); });
-    W.addCollider({ x: A.tower.x, z: A.tower.z, hw: 5, hd: 5, kind: "building" });
+    const A = W.ARMY, cx = (A.x0 + A.x1) / 2;
+    A.runway = { x: cx, z: A.z0 + 85, w: 64, len: 900 };
+    A.taxi = { x: cx, z: A.z0 + 160, w: 26, len: 820 };
+    A.apron = { x: cx + 230, z: A.z0 + 215, w: 380, d: 80 };
+    A.hangarsM = []; for (let i = 0; i < 5; i++) A.hangarsM.push([A.x0 + 120 + i * 105, A.z0 + 245]);
+    A.command = [cx - 40, A.z1 - 270];                                   // the "small military base" model (barracks, offices)
+    W.addCollider({ x: A.command[0], z: A.command[1], hw: 33, hd: 33, kind: "building" });
+    A.helipads = [[A.x1 - 180, A.z1 - 330], [A.x1 - 120, A.z1 - 330], [A.x1 - 60, A.z1 - 330]];
+    A.extraHelis = [[A.x1 - 180, A.z1 - 260, "seahawk"], [A.x1 - 120, A.z1 - 260, "comanche"]];
+    A.osprey = [A.x1 - 60, A.z1 - 255];
+    A.towers = [[A.x0 + 6, A.z0 + 6], [A.x1 - 6, A.z0 + 6], [A.x0 + 6, A.z1 - 6], [A.x1 - 6, A.z1 - 6], [cx, A.z0 + 6], [A.x0 + 6, (A.z0 + A.z1) / 2], [A.x1 - 6, (A.z0 + A.z1) / 2], [A.gateX - 40, A.z1 - 6], [A.gateX + 200, A.z1 - 6]];
+    A.tanksPark = []; for (let i = 0; i < 7; i++) A.tanksPark.push([A.x0 + 90 + (i % 4) * 30, A.z1 - 150 + Math.floor(i / 4) * 40]);
+    A.vehPark = []; ["armytruck", "tiger", "tunguska", "bmp3", "jaguar", "type10", "radartruck", "md84"].forEach(function (k, i) { A.vehPark.push([A.x0 + 90 + i * 18, A.z1 - 60, k]); });
+    A.patriot = [[A.x0 + 300, A.z1 - 120], [A.x0 + 340, A.z1 - 90]];
+    A.jets = [[cx + 120, A.apron.z, Math.PI / 2], [cx + 240, A.apron.z, Math.PI / 2]];
+    A.fighters = [[cx + 330, A.apron.z - 10, "f16"], [cx + 370, A.apron.z - 10, "kf21"]];
+    A.guards = [[A.gateX - 9, A.z1 + 5, 0], [A.gateX + 9, A.z1 + 5, 0], [A.gateX - 9, A.z1 - 8, 0], [cx, A.z1 - 200, 0], [A.x1 - 200, A.z1 - 300, Math.PI], [cx - 200, A.z0 + 300, Math.PI], [cx + 120, A.z0 + 290, Math.PI]];
+    A.tanksPark.concat(A.vehPark).forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2, hd: 5, kind: "building" }); });
+    A.patriot.forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2, hd: 5.5, kind: "building" }); });
+    A.hangarsM.forEach(function (h) { W.addCollider({ x: h[0], z: h[1] + 22, hw: 38, hd: 3, kind: "building" }); W.addCollider({ x: h[0] - 37, z: h[1], hw: 1.5, hd: 24, kind: "building" }); W.addCollider({ x: h[0] + 37, z: h[1], hw: 1.5, hd: 24, kind: "building" }); });
     A.towers.forEach(function (t) { W.addCollider({ x: t[0], z: t[1], hw: 2.4, hd: 2.4, kind: "building" }); });
-    A.tanks.forEach(function (t) { W.addCollider({ x: t[0], z: t[1], r: 7, kind: "building" }); });
     // perimeter fence with a gate on the south side
     const g0 = A.gateX - 10, g1 = A.gateX + 10;
-    W.addCollider({ x: (A.x0 + g0) / 2, z: A.z0, hw: (g0 - A.x0) / 2, hd: 0.4, kind: "building" });
-    W.addCollider({ x: (g1 + A.x1) / 2, z: A.z0, hw: (A.x1 - g1) / 2, hd: 0.4, kind: "building" });
-    W.addCollider({ x: (A.x0 + A.x1) / 2, z: A.z1, hw: (A.x1 - A.x0) / 2, hd: 0.4, kind: "building" });
+    W.addCollider({ x: (A.x0 + g0) / 2, z: A.z1, hw: (g0 - A.x0) / 2, hd: 0.4, kind: "building" });
+    W.addCollider({ x: (g1 + A.x1) / 2, z: A.z1, hw: (A.x1 - g1) / 2, hd: 0.4, kind: "building" });
+    W.addCollider({ x: (A.x0 + A.x1) / 2, z: A.z0, hw: (A.x1 - A.x0) / 2, hd: 0.4, kind: "building" });
     W.addCollider({ x: A.x0, z: (A.z0 + A.z1) / 2, hw: 0.4, hd: (A.z1 - A.z0) / 2, kind: "building" });
     W.addCollider({ x: A.x1, z: (A.z0 + A.z1) / 2, hw: 0.4, hd: (A.z1 - A.z0) / 2, kind: "building" });
-    W.addCollider({ x: A.gateX + 13, z: A.z0 - 3, hw: 2, hd: 2, kind: "building" });     // guard booth
-    W.markers = W.markers || [];
+    W.addCollider({ x: A.gateX + 14, z: A.z1 + 4, hw: 2, hd: 2, kind: "building" });     // guard booth
+    // outside the gate: a small car park and two walk-in houses by the sea
+    A.parking = { x: A.gateX - 70, z: A.z1 + 45, w: 60, d: 34 };
+    W.lots.push({ x: A.parking.x, z: A.parking.z, w: A.parking.w, d: A.parking.d });
+    [{ dx: 260, dz: 70, rot: 2, price: 6000, title: "Seaside House 1" }, { dx: 330, dz: 95, rot: 2, price: 6500, title: "Seaside House 2" }].forEach(function (o, i) {
+      const x = A.gateX + o.dx, z = A.z1 + o.dz, y = W.terrainH(x, z) + 0.05;
+      const p = place("house", x, z, o.rot, y);
+      W.markers.push({ id: "sea" + i, x: p.x, z: p.z + p.hd + 3, y: y, kind: "house", name: o.title, price: o.price });
+    });
+    place("garage", A.gateX + 295, A.z1 + 78, 2, W.terrainH(A.gateX + 295, A.z1 + 78) + 0.05);
+    W.placements.push({ model: "heliport", x: A.x1 - 120, z: A.z0 + 330, rot: 0, y: A.h + 0.05, hw: 35, hd: 35 });
+    W.trees = W.trees.filter(function (t) { return rectDist(t.x, t.z, A) > 20 && Math.hypot(t.x - A.parking.x, t.z - A.parking.z) > 45 && Math.hypot(t.x - A.gateX - 295, t.z - A.z1 - 82) > 60; });
   })();
 
   // ground height including sidewalks (car rides up on them)
   W.groundH = function (x, z, yRef) {
     let h = gridH(x, z);
+    if (W.basements) for (let b = 0; b < W.basements.length; b++) {
+      const B = W.basements[b];
+      if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) return (yRef !== undefined && yRef > B.y0 + 3.6) ? B.top : B.y0;
+    }
     if (x < -1090 && W.MOTEGI) { const mh = W.motegiH(x, z, yRef); if (mh !== null) h = mh; }
     if (yRef !== undefined) {
       for (let e = 0; e < W.elevList.length; e++) {
@@ -1387,6 +1416,87 @@
   // markers in the city follow the city levels
   W.markers.forEach(function (m) { if (Math.abs(m.x) < 560 && Math.abs(m.z) < 560) m.y = Math.max(m.y, W.cityH(m.x, m.z) + 0.2); });
   W.lots.forEach(function (l) { l.y = W.groundH(l.x, l.z) + 0.02; });
+  // ---------- Showroom drive, Central Bank with parking under it, bus stops, ring metro, traffic police ----------
+  (function () {
+    const S = W.showroom, D = W.showroomDrive;
+    W.roads.push({ pts: catmull([[S.x + S.w / 2 + 1, S.z], [D.x, S.z], [149, S.z]], 4), w: 8, kind: "rural", drive: true });
+  })();
+  // Wolf Central Bank (East Town): the bank stands on a raised deck; the cash-van garage is under the deck.
+  (function () {
+    const B = W.bankHQ = { x: 960, z: 335, w: 76, d: 52, H: 7.2 };
+    B.y0 = W.terrainH(B.x, B.z) + 0.05; B.top = B.y0 + B.H;
+    B.x0 = B.x - B.w / 2; B.x1 = B.x + B.w / 2; B.z0 = B.z - B.d / 2; B.z1 = B.z + B.d / 2;
+    B.door = { z: B.z, w: 12 };                      // garage door on the west side
+    W.basements = [B];
+    const top = B.top + 0.5;
+    // walls (only low down: the deck above has no walls), gap for the garage door
+    const wall = function (x, z, hw, hd) { W.addCollider({ x: x, z: z, hw: hw, hd: hd, kind: "building", top: top }); };
+    wall(B.x, B.z0, B.w / 2, 0.5); wall(B.x, B.z1, B.w / 2, 0.5); wall(B.x1, B.z, 0.5, B.d / 2);
+    const d0 = B.door.z - B.door.w / 2, d1 = B.door.z + B.door.w / 2;
+    wall(B.x0, (B.z0 + d0) / 2, 0.5, (d0 - B.z0) / 2); wall(B.x0, (d1 + B.z1) / 2, 0.5, (B.z1 - d1) / 2);
+    // edge railing on the deck (only above it)
+    [[B.x, B.z0, B.w / 2, 0.3], [B.x, B.z1, B.w / 2, 0.3], [B.x0, B.z, 0.3, B.d / 2], [B.x1, B.z, 0.3, B.d / 2]].forEach(function (c) { W.addCollider({ x: c[0], z: c[1], hw: c[2], hd: c[3], kind: "building", bot: B.top - 0.5 }); });
+    // pillars in the garage
+    B.pillars = []; for (let i = 1; i < 4; i++) for (let k = 1; k < 3; k++) { const px = B.x0 + i * B.w / 4, pz = B.z0 + k * B.d / 3; if (Math.abs(pz - B.door.z) < 3 && i === 1) continue; B.pillars.push([px, pz]); W.addCollider({ x: px, z: pz, r: 0.6, kind: "pillar", top: top }); }
+    // cash vans and the money pallets
+    B.vans = [[B.x0 + 30, B.z0 + 10, 0], [B.x0 + 46, B.z0 + 10, 0]];
+    B.vans.forEach(function (v) { W.addCollider({ x: v[0], z: v[1], hw: 1.5, hd: 3.3, kind: "building", top: top }); });
+    B.pallets = [[B.x0 + 30, B.z0 + 18], [B.x0 + 34, B.z0 + 18], [B.x0 + 46, B.z0 + 18]];
+    B.pallets.forEach(function (p) { W.addCollider({ x: p[0], z: p[1], hw: 0.7, hd: 0.7, kind: "prop", top: top }); });
+    // bank building on the deck, stairs up on the south side, drive from the road to the garage door
+    place("bank", B.x + 6, B.z + 4, 0, B.top);
+    W.ramps.push({ x: B.x - 10, z: B.z0 - 20, ang: 0, len: 20, w: 10, h: B.H, y: B.y0 });
+    B.stairs = { x: B.x - 10, z: B.z0 - 10 };
+    W.placements.push({ model: "stairs", x: B.x - 10, z: B.z0 - 10, rot: 0, y: B.y0, hw: 5, hd: 10 });
+    W.roads.push({ pts: catmull([[B.x0 - 1, B.door.z], [B.x0 - 25, B.door.z], [B.x0 - 52, B.door.z]], 4), w: 8, kind: "rural", drive: true });
+    W.markers.push({ id: "bankhq", x: B.x0 + 20, z: B.z0 + 26, y: B.y0, kind: "house", name: "Business: Wolf Central Bank", price: 40000 });
+    W.trees = W.trees.filter(function (t) { return !(t.x > B.x0 - 60 && t.x < B.x1 + 8 && t.z > B.z0 - 30 && t.z < B.z1 + 8); });
+  })();
+  // bus stops: on the right-hand side of the inner streets, half way along each block
+  W.busStops = [];
+  (function () {
+    const L = W.cityLines, side = W.ROAD_W / 2 + 2.2;
+    [[0, -170], [1, -170], [1, 170], [0, 450], [0, -450], [1, 450], [1, -450]].forEach(function (q) {
+      const axis = q[0], line = q[1];
+      [-310, 310, -40].forEach(function (along) {
+        [1, -1].forEach(function (dir) {
+          if (axis === 0 && Math.abs(along) < 175 && Math.abs(line) < 175) return;
+          const lane = axis === 0 ? 4 * dir : -4 * dir;          // same right-hand lane rule as the traffic
+          const off = axis === 0 ? side * dir : -side * dir;
+          const x = axis === 0 ? line + off : along + dir * 4, z = axis === 0 ? along + dir * 4 : line + off;
+          if (Math.abs(x) > W.CITY_R + 5 || Math.abs(z) > W.CITY_R + 5) return;
+          W.busStops.push({ axis: axis, line: line, dir: dir, along: along, x: x, z: z, lane: lane });
+        });
+      });
+    });
+  })();
+  // ring metro: a ground-level loop just outside the highway ring, stations all around the city
+  (function () {
+    const R = W.RING + 32;
+    W.metroRing = ringPts(R, 70, 4);
+    W.metroRing.push(W.metroRing[0]);
+    const names = ["HARBOUR", "PORT LINK", "EAST PARK", "LAKE VIEW", "VILLA HILLS", "MOUNTAIN ROAD", "RIVERSIDE", "OLD TOWN"];
+    const n = W.metroRing.length - 1, cand = [];
+    for (let k = 0; k < 8; k++) cand.push(Math.round(n * (k + 0.5) / 8));
+    // keep stations away from road crossings
+    const nearRoad = function (p) { return W.roads.some(function (r) { if (r.kind === "rail" || r.highway || r.ringMetro) return false; return r.pts.some(function (q) { return Math.hypot(q[0] - p[0], q[1] - p[1]) < 45; }); }); };
+    W.ringStations = [];
+    cand.forEach(function (i, k) {
+      let j = i, tries = 0;
+      while (nearRoad(W.metroRing[j]) && tries < 30) { j = (j + 3) % n; tries++; }
+      const p = W.metroRing[j], q = W.metroRing[(j + 1) % n];
+      W.ringStations.push({ x: p[0], z: p[1], i: j, ang: Math.atan2(q[0] - p[0], q[1] - p[1]), name: names[k] });
+    });
+    W.roads.push({ pts: W.metroRing, w: 6, kind: "rail", ringMetro: true });
+  })();
+  // traffic police at the busy crossings
+  W.copPosts = [];
+  [[-170, -170], [170, -170], [-170, 170], [170, 170], [-450, -170], [450, 170], [-170, 450], [170, -450]].forEach(function (c, i) {
+    W.copPosts.push({ x: c[0] + 11, z: c[1] + 11, h: Math.PI * 1.25 });
+  });
+
+  // roads added after the terrain pass simply follow the ground
+  W.roads.forEach(function (r) { if (!r.h) r.h = r.pts.map(function (p) { return gridH(p[0], p[1]); }); });
   W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;
 })();
