@@ -6450,6 +6450,9 @@
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     if (!window.WC_REC) autoQuality(dt);
+    // Babylon waits for every pending file before it starts the animation clock; the city streams
+    // models all the time, so start the clock ourselves (otherwise the characters stand frozen)
+    if (!scene._animationTimeLast) scene._animationTimeLast = (BABYLON.PrecisionDate ? BABYLON.PrecisionDate.Now : performance.now());
     scene.render();
   }
   window.addEventListener("resize", function () { engine.resize(); });

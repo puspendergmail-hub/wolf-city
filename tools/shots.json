@@ -1,40 +1,68 @@
 [
  {
-  "name": "k1",
-  "url": "?hero=soldier",
+  "name": "l1_boy_idle",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},1500);setTimeout(function(){window.WC_DEBUG.exitCar();},8000);setTimeout(function(){window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);},14000);",
-  "cam": [
-   178,
-   1.5,
-   -297,
-   181.5,
-   0.8,
-   -300
-  ],
-  "wait": 20000
+  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},3000);setTimeout(function(){window.WC_DEBUG.exitCar();},16000);setTimeout(function(){window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-3.2,p.y+1.2,p.z+0.3,p.x,p.y+0.9,p.z];},100);},18000);",
+  "wait": 26000
  },
  {
-  "name": "k2",
-  "url": "?hero=boy",
+  "name": "l2_boy_walk",
+  "js": "window.__w=setInterval(function(){window.WC_DEBUG.anim('Walk');},50);",
+  "wait": 4000
+ },
+ {
+  "name": "l3_boy_run",
+  "js": "clearInterval(window.__w);window.__w=setInterval(function(){window.WC_DEBUG.anim('Run');},50);window.__f&&clearInterval(window.__f);window.__f=setInterval(function(){const p=window.WC_DEBUG.pl;window.WC_CAM=[p.x+-2.5,p.y+1.4,p.z+-2.5,p.x,p.y+0.9,p.z];},100);",
+  "wait": 4000
+ },
+ {
+  "name": "l4_boy_driver",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "setInterval(function(){try{console.log('LEG '+window.WC_DEBUG.dbgLeg())}catch(e){console.log('LEGERR '+e)}},1500);",
+  "js": "clearInterval(window.__w);clearInterval(window.__f);(function(){const D=window.WC_DEBUG; D.pl.seat='driver'; D.enterCar(true);})();",
   "cam": [
-   178,
-   1.5,
-   -297,
+   178.6,
+   1.6,
+   -299.0,
    181.5,
-   0.8,
-   -300
+   0.7,
+   -300.2
   ],
-  "wait": 12000
+  "wait": 6000
+ },
+ {
+  "name": "l5_boy_pass",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.pl.seat='pass'; D.enterCar(true);})();",
+  "cam": [
+   184.4,
+   1.6,
+   -299.0,
+   181.5,
+   0.7,
+   -300.2
+  ],
+  "wait": 6000
+ },
+ {
+  "name": "l6_plane_seat",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.planeNow();window.WC_DEBUG.pl.z-=10;setTimeout(function(){window.WC_DEBUG.cabinSit();window.WC_DEBUG.setCam(0);},1500);},1500);",
+  "wait": 9000
  }
 ]
