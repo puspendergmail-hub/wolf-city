@@ -1,8 +1,5 @@
 [
- {"name":"f1_army_base","car":[-1450,-1260,3.1416],"cam":[-1500,300,-1050,-1500,0,-1700],"wait":35000},
- {"name":"f2_army_inside","car":[-1450,-1600,3.1416],"cam":[-1380,40,-1560,-1600,3,-1790],"wait":25000},
- {"name":"f3_army_gate","car":[-1450,-1260,3.1416],"cam":[-1370,40,-1170,-1430,5,-1290],"wait":20000},
- {"name":"f4_bank_garage","car":[930,335,1.5708],"cam":[926,7.2,338,975,5,322],"wait":20000},
- {"name":"f5_ring_station","car":[-260,-545,0],"cam":[-195,22,-535,-228,2,-577],"wait":30000},
- {"name":"f6_city_traffic","car":[-150,-140,0],"cam":[-60,60,-60,-170,0,-250],"wait":20000}
+ {"name":"g1_car","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='tourbo'; if(D.save.cars.indexOf('tourbo')<0) D.save.cars.push('tourbo'); D.applyCar();})()","cam":[188,3,-308,181.5,1,-300],"wait":20000},
+ {"name":"g2_traffic","car":[-150,-140,0],"cam":[-120,25,-120,-170,0,-200],"wait":25000},
+ {"name":"g3_airport_t1","car":[1700,-400,0],"cam":[1780,45,-330,1620,5,-120],"wait":25000}
 ]
