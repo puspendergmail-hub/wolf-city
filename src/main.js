@@ -4040,6 +4040,10 @@
       if (save.look.hero !== "soldier") loadBoy();
     }).catch(function (e) { console.warn("character failed", e); });
   })();
+  scene.onAfterAnimationsObservable.add(function () {
+    if (boy.copy) { try { boy.copy(); } catch (e) { boy.on = false; console.warn("boy copy", e); } }
+    try { applySit(); } catch (e) { console.warn("sit", e); }
+  });
   // ---------- The boy: a second body that copies the soldier skeleton every frame ----------
   // The soldier rig (mixamo) keeps playing the walk / run / sit poses but is hidden; the boy's own
   // rig (rigify DEF bones) is turned to match it bone by bone, so every animation works for both.
@@ -4116,6 +4120,7 @@
       saved.forEach(function (r) { if (r.q) r.n.rotationQuaternion.copyFrom(r.q); r.n.position.copyFrom(r.p); });
       person.position.copyFrom(savedPerson.p); person.rotation.copyFrom(savedPerson.r);
       boy.meshes = res.meshes;
+      boy.bones = {}; Object.keys(nodes).forEach(function (k2) { nodes[k2]._wcOwn = true; boy.bones[k2] = nodes[k2]; });
       res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) { shadowCasters.push(m); m.receiveShadows = true; if (shadowGen) shadowGen.addShadowCaster(m, false); } });
       const tmpM = new BABYLON.Matrix();
       boy.copy = function () {
@@ -4134,7 +4139,7 @@
           p.t.computeWorldMatrix(true);
         }
       };
-      boy.obs = scene.onBeforeRenderObservable.add(function () { try { boy.copy(); } catch (e) { boy.on = false; console.warn("boy copy", e); } });
+      boy.obs = true;
       boy.ready = true; boy.on = true;
       if (hero.groups.Idle) { hero.cur = null; heroAnim("Idle", 1); }
       setHeroBody(save.look.hero !== "soldier");
@@ -4264,13 +4269,22 @@
     const dq = BABYLON.Quaternion.RotationAxis(axis, Math.acos(d));
     const q0 = b.rotationQuaternion || BABYLON.Quaternion.FromEulerVector(b.rotation);
     // write into the same quaternion object: the running animations keep a reference to it
-    if (b.rotationQuaternion) b.rotationQuaternion.copyFrom(dq.multiply(q0)); else b.rotationQuaternion = dq.multiply(q0);
+    if (b._wcOwn && b.rotationQuaternion) b.rotationQuaternion.copyFrom(dq.multiply(q0)); else b.rotationQuaternion = dq.multiply(q0);
     b.computeWorldMatrix(true);
   }
   // seated pose (driver: hands on the wheel; passenger: hands on the lap)
+  // the seated pose is laid over the running idle animation right after the animations are applied
+  // (the animations are never stopped for it, so walking and running always come back)
   function sitPose(h, driver) {
-    const B = hero.bones; if (!B) return;
-    Object.keys(hero.groups).forEach(function (k) { hero.groups[k].stop(); }); hero.cur = null;
+    if (!hero.bones) return;
+    if (hero.cur !== "Idle") heroAnim("Idle", 1);
+    hero.sitReq = { h: h, driver: driver };
+  }
+  function applySit() {
+    const req = hero.sitReq; hero.sitReq = null;
+    if (!req) return;
+    // the boy's body is posed directly; the hidden soldier skeleton keeps its animations untouched
+    const B = (boy.on && boy.bones) ? boy.bones : hero.bones, h = req.h, driver = req.driver;
     const F = new BABYLON.Vector3(Math.sin(h), 0, Math.cos(h)), U = new BABYLON.Vector3(0, 1, 0), R = new BABYLON.Vector3(Math.cos(h), 0, -Math.sin(h));
     const mix = function (a, ka, b, kb, c, kc) { return a.scale(ka).add(b.scale(kb)).add(c ? c.scale(kc) : BABYLON.Vector3.Zero()); };
     aimBone(B.Spine, B.Spine2 || B.Neck, mix(U, 1, F, -0.12));
