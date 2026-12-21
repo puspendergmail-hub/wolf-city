@@ -34,7 +34,7 @@
   const QUALITY = {
     low:    { res: 0.5, shadows: 0,    fxaa: true, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
     medium: { res: 0.6, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
-    high:   { res: 0.78, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 900 },
+    high:   { res: 0.85, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 1000 },
     ultra:  { res: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1200 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];

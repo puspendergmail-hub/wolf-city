@@ -610,7 +610,11 @@
     showroom:    { file: "showroom.glb",    F: 60,  size: [12.36, 3.49, 9.32] },
     apartment:   { file: "apartment.glb",   F: 40,  size: [1128, 1260, 1050] },
     busstop:     { file: "busstop.glb",     F: 6,   size: [5.73, 3.36, 5.73] },
-    military:    { file: "military.glb",    F: 150, size: [53.09, 8.29, 37.03] }
+    military:    { file: "military.glb",    F: 150, size: [53.09, 8.29, 37.03] },
+    modtower:    { file: "modtower.glb",    F: 48,  size: [47.67, 27.02, 47.69] },
+    crane:       { file: "crane.glb",       F: 57,  size: [4.77, 42.77, 57.24] },
+    parking:     { file: "parking.glb",     F: 55,  size: [51.99, 10.94, 61.46] },
+    nymetro:     { file: "nymetro.glb",     F: 9,   size: [4.72, 5.81, 8.57] }
   };
   W.footprint = function (name, rot) {
     const m = W.MODELS[name];
@@ -985,6 +989,17 @@
   })();
   W.hangars = [{ x: 1530, z: -360, w: 60, d: 45, h: 16 }, { x: 1530, z: -430, w: 60, d: 45, h: 16 }];
   W.hangars.forEach(function (h) { W.addCollider({ x: h.x, z: h.z, hw: h.w / 2, hd: h.d / 2, kind: "building" }); });
+  // East Town: construction site (tower + crane), multi-storey car park, metro entrance by the expressway
+  (function () {
+    const gh = function (x, z) { return W.terrainH(x, z) + 0.05; };
+    place("modtower", 1130, -300, 0, gh(1130, -300));
+    W.placements.push({ model: "crane", x: 1166, z: -300, rot: 0, y: gh(1166, -300), hw: 2.4, hd: 28.6 });
+    W.addCollider({ x: 1166, z: -286, r: 2.6, kind: "pillar" });
+    place("parking", 1050, 520, 0, gh(1050, 520));
+    place("nymetro", 660, 183, 0, gh(660, 183));
+    const clear = function (x, z, r) { W.trees = W.trees.filter(function (t) { return Math.hypot(t.x - x, t.z - z) > r; }); };
+    clear(1130, -300, 40); clear(1050, 520, 42); clear(660, 183, 8);
+  })();
 
   // ---------- Port ----------
   place("factory2", 760, -650, 0, 0.4);

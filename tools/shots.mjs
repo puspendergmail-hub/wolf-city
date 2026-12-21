@@ -11,7 +11,7 @@ page.on("pageerror", (e) => log.push("PAGEERROR: " + e.message));
 await page.goto("http://localhost:8080/index.html", { timeout: 180000 });
 await page.waitForFunction(() => window.WC_DEBUG, null, { timeout: 900000 });
 await page.waitForTimeout(10000);
-await page.screenshot({ path: "out/00_lobby.jpg", type: "jpeg", quality: 85 });
+await page.screenshot({ path: "out/00_lobby.jpg", type: "jpeg", quality: 85, timeout: 180000 }).catch(function (e) { console.log("lobby shot", e.message); });
 await page.evaluate(() => { try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
 for (const s of shots) {
   try {
