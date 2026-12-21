@@ -4901,9 +4901,10 @@
     apache: { f: "air/apache.glb", len: 17.7, flip: true }, blackhawk: { f: "air/blackhawk.glb", len: 19.8, flip: true }, chinook: { f: "air/chinook.glb", len: 30 },
     osprey: { f: "air/osprey.glb", len: 19 }, dauphin: { f: "air/dauphin.glb", len: 13.7, flip: true }, griffon: { f: "air/griffon.glb", len: 17.1, flip: true }, huey: { f: "air/huey.glb", len: 17.4 },
     abrams: { f: "army/abrams.glb", len: 9.8 }, t90: { f: "army/t90.glb", len: 9.6 }, leopard: { f: "army/leopard.glb", len: 10, flip: true }, patriot: { f: "army/patriot.glb", len: 11, flip: true },
-    m5cs: { f: "veh/m5cs.glb", len: 4.98 }, escalade: { f: "veh/escalade.glb", len: 5.38 }, ghost: { f: "veh/ghost.glb", len: 5.55 }, maybach: { f: "veh/maybach.glb", len: 5.21 },
-    rrsport: { f: "veh/rrsport.glb", len: 4.88, flip: true }, raptor: { f: "veh/raptor.glb", len: 5.89, flip: true }, m5e34: { f: "veh/m5e34.glb", len: 4.72 }, z370: { f: "veh/z370.glb", len: 4.33 },
-    tahoe: { f: "veh/tahoe_pd.glb", len: 5.35 }, charger: { f: "veh/charger_pd.glb", len: 5.1 }, raptorpd: { f: "veh/raptor_pd.glb", len: 5.9, flip: true }, mustangpd: { f: "veh/mustang_pd.glb", len: 4.9, flip: true }, harley: { f: "veh/harley_pd.glb", len: 2.5 },
+    // traffic / police copies use the lighter "lite" versions (fewer triangles, same look from a distance)
+    m5cs: { f: "lite/m5cs.glb", len: 4.98 }, escalade: { f: "lite/escalade.glb", len: 5.38 }, ghost: { f: "lite/ghost.glb", len: 5.55 },
+    rrsport: { f: "lite/rrsport.glb", len: 4.88, flip: true }, m5e34: { f: "lite/m5e34.glb", len: 4.72 }, z370: { f: "lite/z370.glb", len: 4.33 },
+    tahoe: { f: "lite/tahoe_pd.glb", len: 5.35 }, charger: { f: "lite/charger_pd.glb", len: 5.1 }, mustangpd: { f: "lite/mustang_pd.glb", len: 4.9, flip: true }, harley: { f: "veh/harley_pd.glb", len: 2.5 },
     armytruck: { f: "army/armytruck.glb", len: 8.5 }, tiger: { f: "army/tiger.glb", len: 5.7 }, tunguska: { f: "army/tunguska.glb", len: 7.9 }, bmp3: { f: "army/bmp3.glb", len: 7.2 },
     jaguar: { f: "army/jaguar.glb", len: 7.8 }, type10: { f: "army/type10.glb", len: 9.4 }, radartruck: { f: "army/radartruck.glb", len: 10.5 }, md84: { f: "army/md84.glb", len: 6.4 },
     f16: { f: "air/f16.glb", len: 15.1 }, kf21: { f: "air/kf21.glb", len: 16.9 }, a320: { f: "air/a320.glb", len: 37.6 }, seahawk: { f: "air/seahawk.glb", len: 19.8 }, comanche: { f: "air/comanche.glb", len: 14.3 }, skycrane: { f: "air/skycrane.glb", len: 27 },
@@ -4953,8 +4954,8 @@
     for (let i = 0; i < o.rotors.length; i++) { const r = o.rotors[i].n; if (o.rotors[i].axis === "y") r.rotation.y += rotorSpeed * dt; else r.rotation.x += rotorSpeed * 1.6 * dt; }
   }
   // traffic gets real models (the old box cars stay as a fallback until a model is ready)
-  const TRAFFIC_MODELS = ["taxi", "gblack", "busA", "m5cs", "cyber", "ambulance", "escalade", "busB", "z370", "taxi", "busC", "ghost", "vulkan", "rrsport", "bus", "fire", "m5e34", "taxi", "maybach", "raptor", "gblack", "cyber"];
-  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "cyber", "m5cs", "raptor", "rrsport", "ghost", "armytruck"];
+  const TRAFFIC_MODELS = ["taxi", "gblack", "busA", "m5cs", "cyber", "ambulance", "escalade", "busB", "z370", "taxi", "busC", "ghost", "vulkan", "rrsport", "bus", "fire", "m5e34", "taxi", "z370", "gblack", "cyber"];
+  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "cyber", "m5cs", "escalade", "rrsport", "ghost", "armytruck"];
   setTimeout(function () {
     traffic.forEach(function (t, i) {
       const key = t.path ? HWY_MODELS[i % HWY_MODELS.length] : TRAFFIC_MODELS[i % TRAFFIC_MODELS.length];
@@ -5059,7 +5060,7 @@
     const b = BABYLON.MeshBuilder.CreateBox("sb", { width: 0.45, height: 0.15, depth: 0.3 }, scene); b.material = sirenB; b.parent = inst; b.position.set(0.3, 1.62, -0.25);
     const cop = { m: inst, x: x, z: z, h: Math.atan2(p.x - x, p.z - z), v: 0, hp: 100, stuck: 0, lights: [r, b] };
     cops.push(cop);
-    const COPM = ["police", "charger", "tahoe", "raptorpd", "mustangpd", "police"];
+    const COPM = ["police", "charger", "tahoe", "mustangpd", "police"];
     libSpawn(COPM[(Math.random() * COPM.length) | 0], inst).then(function (o) {
       cop.vis = o; inst.isVisible = false;
       inst.computeWorldMatrix(true); const bb = o.node.getHierarchyBoundingVectors(true), top = bb.max.y - inst.position.y + 0.08;
