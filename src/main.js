@@ -89,6 +89,10 @@
     watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
   };
   const libCont = {};
+  let carReadyResolve = null;
+  const carReadyP = new Promise(function (r) { carReadyResolve = r; });
+  setTimeout(function () { carReadyResolve(); }, 30000);
+  const libQueue = []; let libActive = 0;
   scene.clearColor = new BABYLON.Color4(0.65, 0.76, 0.9, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
   scene.fogColor = new BABYLON.Color3(0.7, 0.78, 0.88);
@@ -2726,6 +2730,7 @@
       });
       usingModel = true;
       applyCar(true);
+      if (carReadyResolve) carReadyResolve();
       if (shadowGen) res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) shadowGen.addShadowCaster(m, false); });
     }).catch(function (e) { console.warn("car model failed", e); });
   }
@@ -5060,13 +5065,21 @@
 
   // ---------- Real vehicle, aircraft and army models (shared, many copies) ----------
   // each file is loaded once; copies share geometry. Wheels (wheel_*) spin, rotors (rotor_*) turn.
+  // the player's car loads first; the shared models wait for it, then load two at a time (keeps the phone smooth)
+  function libPump() {
+    while (libActive < 2 && libQueue.length) {
+      const job = libQueue.shift(); libActive++;
+      BABYLON.SceneLoader.LoadAssetContainerAsync(job.dir, job.file, scene).then(function (c) {
+        c.meshes.forEach(function (m) { m.isPickable = false; }); job.ok(c);
+      }).catch(job.bad).then(function () { libActive--; libPump(); });
+    }
+  }
   function libLoad(key) {
     const L = LIB[key];
     if (!libCont[key]) {
       const i = L.f.lastIndexOf("/");
-      libCont[key] = BABYLON.SceneLoader.LoadAssetContainerAsync("models/" + L.f.slice(0, i + 1), L.f.slice(i + 1), scene).then(function (c) {
-        c.meshes.forEach(function (m) { m.isPickable = false; });
-        return c;
+      libCont[key] = carReadyP.then(function () {
+        return new Promise(function (ok, bad) { libQueue.push({ dir: "models/" + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }); libPump(); });
       });
     }
     return libCont[key];

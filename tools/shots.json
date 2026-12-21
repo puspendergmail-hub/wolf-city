@@ -1,6 +1,24 @@
 [
  {
-  "name": "i1_diab",
+  "name": "j1_tourbo",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='tourbo'; if(D.save.cars.indexOf('tourbo')<0) D.save.cars.push('tourbo'); D.applyCar();})()",
+  "cam": [
+   188,
+   3,
+   -308,
+   181.5,
+   1,
+   -300
+  ],
+  "wait": 30000
+ },
+ {
+  "name": "j2_diab",
   "car": [
    181.5,
    -300,
@@ -18,57 +36,37 @@
   "wait": 30000
  },
  {
-  "name": "i2_tourbo",
+  "name": "j3_traffic",
   "car": [
-   181.5,
-   -300,
+   -150,
+   -140,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='tourbo'; if(D.save.cars.indexOf('tourbo')<0) D.save.cars.push('tourbo'); D.applyCar();})()",
   "cam": [
-   188,
-   3,
-   -308,
-   181.5,
-   1,
-   -300
+   -120,
+   25,
+   -120,
+   -170,
+   0,
+   -200
   ],
-  "wait": 60000
+  "wait": 30000
  },
  {
-  "name": "i3_siano",
+  "name": "j4_bank",
   "car": [
-   181.5,
-   -300,
-   0
+   930,
+   335,
+   1.5708
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='siano'; if(D.save.cars.indexOf('siano')<0) D.save.cars.push('siano'); D.applyCar();})()",
   "cam": [
-   188,
-   3,
-   -308,
-   181.5,
-   1,
-   -300
+   926,
+   7.2,
+   338,
+   975,
+   5,
+   322
   ],
-  "wait": 60000
- },
- {
-  "name": "i4_gwagon",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='gwagon'; if(D.save.cars.indexOf('gwagon')<0) D.save.cars.push('gwagon'); D.applyCar();})()",
-  "cam": [
-   188,
-   3,
-   -308,
-   181.5,
-   1,
-   -300
-  ],
-  "wait": 50000
+  "wait": 30000
  }
 ]
