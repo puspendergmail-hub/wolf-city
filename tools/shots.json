@@ -1,53 +1,66 @@
 [
  {
-  "name": "q1_army_warehouses",
+  "name": "r1_driver_seat",
   "car": [
-   1100,
-   1000,
+   181.5,
+   -300,
    0
   ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.exitCar(); setTimeout(function(){D.startEnter('driver'); },1500);},40000);})()",
   "cam": [
-   1120,
-   40,
-   980,
-   1010,
-   5,
-   1100
+   178.2,
+   1.6,
+   -297.5,
+   181.5,
+   0.9,
+   -300.3
   ],
-  "wait": 170000
+  "wait": 55000
  },
  {
-  "name": "q2_hangar",
+  "name": "r2_interior_cam",
   "car": [
-   1270,
-   1020,
+   181.5,
+   -300,
    0
   ],
-  "cam": [
-   1300,
-   20,
-   1020,
-   1230,
-   5,
-   970
-  ],
-  "wait": 10000
+  "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
+  "wait": 6000
  },
  {
-  "name": "q3_terrain",
+  "name": "r3_passenger",
   "car": [
-   700,
-   332,
-   1.5708
+   181.5,
+   -300,
+   0
   ],
+  "js": "(function(){const D=window.WC_DEBUG; D.setCam(0); D.exitCar(); setTimeout(function(){D.startEnter('pass');},1200);})()",
   "cam": [
-   640,
-   90,
-   200,
-   1000,
-   0,
-   700
+   185,
+   1.6,
+   -297.5,
+   181.5,
+   0.9,
+   -300.3
   ],
-  "wait": 15000
+  "wait": 9000
+ },
+ {
+  "name": "r4_walking_in",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); setTimeout(function(){D.startEnter('driver');},800);})()",
+  "cam": [
+   175,
+   3,
+   -304,
+   181.5,
+   1,
+   -300
+  ],
+  "wait": 2600
  }
 ]

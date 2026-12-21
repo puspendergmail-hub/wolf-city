@@ -56,6 +56,7 @@
   #footpad { display: none; position: fixed; right: 16px; bottom: 16px; gap: 10px; align-items: flex-end; }
   #fire { background: rgba(230,60,60,.35); width: 84px; height: 84px; font-size: 15px; font-weight: 800; }
   #actbtn { display: none; position: fixed; right: 110px; bottom: 120px; background: #e8a400; color: #111; border: 0; border-radius: 22px; padding: 10px 18px; font-size: 15px; font-weight: 800; }
+  #actbtn2 { display: none; position: fixed; right: 110px; bottom: 172px; background: #2f6fd6; color: #fff; border: 0; border-radius: 22px; padding: 10px 18px; font-size: 14px; font-weight: 800; }
   #phonebtn { position: fixed; left: 10px; top: 54px; font-size: 22px; background: rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 4px 8px; }
   #cross { display: none; position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid rgba(255,255,255,.85); border-radius: 50%; pointer-events: none; }
   #cross:after { content: ""; position: absolute; left: 8px; top: 8px; width: 4px; height: 4px; background: #fff; border-radius: 50%; }
@@ -232,6 +233,7 @@
   <div class="btn" id="fire">FIRE</div>
 </div>
 <button id="actbtn">ENTER</button>
+<button id="actbtn2">PASSENGER</button>
 <button id="phonebtn">📱</button>
 <div id="cross"></div>
 <div class="ui" id="ammo"></div>
@@ -330,8 +332,8 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=62"></script>
-<script src="src/world.js?v=62"></script>
-<script src="src/main.js?v=62"></script>
+<script src="src/motegi.js?v=63"></script>
+<script src="src/world.js?v=63"></script>
+<script src="src/main.js?v=63"></script>
 </body>
 </html>
