@@ -1,12 +1,12 @@
 [
  {
-  "name": "r1_driver_seat",
+  "name": "s1_driver_seat",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.exitCar(); setTimeout(function(){D.startEnter('driver'); },1500);},40000);})()",
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.exitCar(); setTimeout(function(){D.startEnter('driver');},1000);},30000);})()",
   "cam": [
    178.2,
    1.6,
@@ -15,26 +15,26 @@
    0.9,
    -300.3
   ],
-  "wait": 55000
+  "wait": 75000
  },
  {
-  "name": "r2_interior_cam",
+  "name": "s2_interior_cam",
   "car": [
    181.5,
    -300,
    0
   ],
   "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
-  "wait": 6000
+  "wait": 8000
  },
  {
-  "name": "r3_passenger",
+  "name": "s3_passenger",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.setCam(0); D.exitCar(); setTimeout(function(){D.startEnter('pass');},1200);})()",
+  "js": "(function(){const D=window.WC_DEBUG; D.setCam(0); D.startExit(); setTimeout(function(){D.startEnter('pass');},12000);})()",
   "cam": [
    185,
    1.6,
@@ -43,24 +43,16 @@
    0.9,
    -300.3
   ],
-  "wait": 9000
+  "wait": 40000
  },
  {
-  "name": "r4_walking_in",
+  "name": "s4_passenger_inside",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); setTimeout(function(){D.startEnter('driver');},800);})()",
-  "cam": [
-   175,
-   3,
-   -304,
-   181.5,
-   1,
-   -300
-  ],
-  "wait": 2600
+  "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
+  "wait": 8000
  }
 ]
