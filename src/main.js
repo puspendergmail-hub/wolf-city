@@ -691,11 +691,7 @@
     W.addCollider({ x: tower.position.x, z: tower.position.z, r: 2.6, kind: "building" });
     const hangMat = pbr("hangMat", new BABYLON.Color3(0.55, 0.57, 0.6), 0.5, 0.6);
     usePh(hangMat, "corrugated_iron", 8, 4); hangMat.metallic = 0.7;
-    W.hangars.forEach(function (h) {
-      const hb = BABYLON.MeshBuilder.CreateCylinder("hangar", { height: h.d, diameter: h.w, tessellation: 24, arc: 0.5 }, scene);
-      hb.rotation.z = Math.PI / 2; hb.rotation.y = Math.PI / 2;
-      hb.position.set(h.x, 0.3, h.z); hb.material = hangMat;
-    });
+    // hangars: the real hangar model is placed later (see the airport props)
   })();
 
   // ---------- Wolf Army Base (GTA 5 Fort Zancudo style) ----------
