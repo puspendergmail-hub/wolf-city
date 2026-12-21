@@ -2748,7 +2748,8 @@
   })();
 
   let carModel = null, loadingCarFile = null;
-  let carDims = { W: 1.9, H: 1.45, L: 4.6 };      // size of the player's car (seats, interior camera)
+  let carDims = { W: 1.9, H: 1.45, L: 4.6 };
+  const RHD_FILES = ["cars/ciaz.glb", "cars/baleno.glb", "cars/safari.glb", "veh/bus_nagoya.glb"];   // steering wheel on the right      // size of the player's car (seats, interior camera)
   function curCarDef() { return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
   function unloadCarModel() {
     if (!carModel) return;
@@ -2786,7 +2787,7 @@
         holder.position.set(-c.x, -bb2.min.y, -c.z);
         holder.computeWorldMatrix(true);
         const sz2 = bb2.max.subtract(bb2.min);
-        carDims = { W: Math.min(sz2.x, sz2.z) || 1.9, H: sz2.y || 1.45, L: Math.max(sz2.x, sz2.z) || len };
+        carDims = { W: Math.min(sz2.x, sz2.z) || 1.9, H: sz2.y || 1.45, L: Math.max(sz2.x, sz2.z) || len, rhd: RHD_FILES.indexOf(file) >= 0 };
       }
       fit();
       // merged models: front direction checked by hand (1 = front at +z, -1 = front at -z)
@@ -3879,7 +3880,7 @@
   // seat = hip position in the vehicle's own frame (x right, y up from the ground, z forward)
   function seatLocal(D, seat) {
     const big = D.L > 8, tall = D.H > 2.1;
-    const side = seat === "pass" ? 1 : -1;
+    const side = (seat === "pass" ? 1 : -1) * (D.rhd ? -1 : 1);   // right-hand-drive models sit the driver on the right
     if (big) return new BABYLON.Vector3(side * D.W * 0.28, D.H * 0.42, seat === "pass" ? D.L * 0.22 : D.L * 0.38);
     return new BABYLON.Vector3(side * D.W * 0.21, D.H < 1.3 ? Math.max(0.28, D.H * 0.27) : D.H * (tall ? 0.4 : 0.36), -D.L * 0.06);
   }

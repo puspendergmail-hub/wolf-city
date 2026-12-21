@@ -1,96 +1,42 @@
 [
  {
-  "name": "u1_suv_top",
+  "name": "v1_bus_inside",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "setInterval(function(){try{window.WC_DEBUG.info()}catch(e){console.log('INFOERR '+e)}},6000);(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='fortun'; if(D.save.cars.indexOf('fortun')<0) D.save.cars.push('fortun'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();",
-  "cam": [
-   180.0,
-   9,
-   -305.5,
-   181.5,
-   0.3,
-   -300
-  ],
-  "wait": 45000
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='wbus'; if(D.save.cars.indexOf('wbus')<0) D.save.cars.push('wbus'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();setTimeout(function(){window.WC_CAM=null; window.WC_DEBUG.setCam(3);},33000);",
+  "wait": 42000
  },
  {
-  "name": "u2_suv_inside",
+  "name": "v2_ciaz_driver",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
-  "wait": 6000
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='ciazo'; if(D.save.cars.indexOf('ciazo')<0) D.save.cars.push('ciazo'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();setTimeout(function(){window.WC_CAM=null; window.WC_DEBUG.setCam(3);},33000);",
+  "wait": 42000
  },
  {
-  "name": "u3_bus_top",
+  "name": "v3_ciaz_pass",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='wbus'; if(D.save.cars.indexOf('wbus')<0) D.save.cars.push('wbus'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();",
-  "cam": [
-   178,
-   16,
-   -312,
-   181.5,
-   0.3,
-   -300
-  ],
-  "wait": 45000
+  "js": "window.WC_DEBUG.pl.seat='pass';",
+  "wait": 5000
  },
  {
-  "name": "u4_bus_inside",
+  "name": "v4_ride",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
-  "wait": 6000
- },
- {
-  "name": "u5_sedan_pass",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='ciazo'; if(D.save.cars.indexOf('ciazo')<0) D.save.cars.push('ciazo'); D.applyCar(); setTimeout(function(){D.pl.seat='pass'; D.enterCar(true); D.setCam(0);},30000);})();",
-  "cam": [
-   180.0,
-   9,
-   -305.5,
-   181.5,
-   0.3,
-   -300
-  ],
-  "wait": 45000
- },
- {
-  "name": "u6_sedan_pass_in",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
-  "wait": 6000
- },
- {
-  "name": "u7_ride",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_DEBUG.exitCar(); setTimeout(function(){console.log('RIDE '+JSON.stringify(window.WC_DEBUG.rideNow())); window.WC_CAM=null; window.WC_DEBUG.setCam(3);},3000);",
-  "wait": 12000
+  "js": "window.WC_DEBUG.exitCar(); setTimeout(function(){console.log('RIDE '+JSON.stringify(window.WC_DEBUG.rideNow())); window.WC_CAM=null; window.WC_DEBUG.setCam(0);},2500);",
+  "wait": 9000
  }
 ]
