@@ -1,58 +1,66 @@
 [
  {
-  "name": "s1_driver_seat",
+  "name": "t1_driver_side",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "setInterval(function(){try{window.WC_DEBUG.info()}catch(e){console.log('INFOERR '+e)}},4000);(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.exitCar(); setTimeout(function(){D.startEnter('driver');},1000);},30000);})()",
+  "js": "setInterval(function(){try{window.WC_DEBUG.info()}catch(e){console.log('INFOERR '+e)}},5000);(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar();})();setTimeout(function(){(function(){const D=window.WC_DEBUG; D.pl.seat='driver'; D.enterCar(true);})();},25000);",
   "cam": [
-   178.2,
-   1.6,
-   -297.5,
+   177.3,
+   1.7,
+   -298.2,
    181.5,
-   0.9,
-   -300.3
+   0.6,
+   -300.2
   ],
-  "wait": 75000
+  "wait": 45000
  },
  {
-  "name": "s2_interior_cam",
+  "name": "t2_driver_top",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "",
+  "cam": [
+   180.6,
+   4.2,
+   -301.8,
+   181.3,
+   0.4,
+   -300.1
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "t3_interior",
   "car": [
    181.5,
    -300,
    0
   ],
   "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
-  "wait": 8000
+  "wait": 7000
  },
  {
-  "name": "s3_passenger",
+  "name": "t4_pass_top",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.setCam(0); D.startExit(); setTimeout(function(){D.startEnter('pass');},12000);})()",
+  "js": "(function(){const D=window.WC_DEBUG; D.pl.seat='pass'; D.enterCar(true);})();window.WC_DEBUG.setCam(0);",
   "cam": [
-   185,
-   1.6,
-   -297.5,
-   181.5,
-   0.9,
-   -300.3
+   182.4,
+   4.2,
+   -301.8,
+   181.7,
+   0.4,
+   -300.1
   ],
-  "wait": 40000
- },
- {
-  "name": "s4_passenger_inside",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_CAM=null; window.WC_DEBUG.setCam(3);",
-  "wait": 8000
+  "wait": 7000
  }
 ]

@@ -4005,9 +4005,10 @@
       if (S.phase === "sit") {
         const k = Math.min(1, S.t / 0.7);
         const s0 = toWorld(wm, seatLocal(D, S.seat));
+        const hy = pl.y + (hero.hipH || 0.95);
         person.position.set(door.x + (s0.x - door.x) * k, (pl.y + (s0.y - (hero.hipH || 0.95) - pl.y) * k), door.z + (s0.z - door.z) * k);
         person.rotation.set(0, st.heading, 0);
-        if (hero.ready && k > 0.25) sitPose(st.heading, S.seat === "driver");
+        if (hero.ready && k > 0.25) { sitPose(st.heading, S.seat === "driver"); snapHips(new BABYLON.Vector3(door.x + (s0.x - door.x) * k, hy + (s0.y - hy) * k, door.z + (s0.z - door.z) * k)); }
         if (S.t > 0.75) { S.phase = "close"; S.t = 0; }
         return;
       }
