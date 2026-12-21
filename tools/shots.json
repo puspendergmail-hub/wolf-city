@@ -1,4 +1,74 @@
 [
- {"name":"h1_car_tourbo","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='tourbo'; if(D.save.cars.indexOf('tourbo')<0) D.save.cars.push('tourbo'); D.applyCar(); setTimeout(function(){console.error('CARSTATE '+JSON.stringify(D.state()));},50000);})()","cam":[188,3,-308,181.5,1,-300],"wait":60000},
- {"name":"h2_car_diab","car":[181.5,-300,0],"js":"(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar();})()","cam":[188,3,-308,181.5,1,-300],"wait":45000}
+ {
+  "name": "i1_diab",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar();})()",
+  "cam": [
+   188,
+   3,
+   -308,
+   181.5,
+   1,
+   -300
+  ],
+  "wait": 30000
+ },
+ {
+  "name": "i2_tourbo",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='tourbo'; if(D.save.cars.indexOf('tourbo')<0) D.save.cars.push('tourbo'); D.applyCar();})()",
+  "cam": [
+   188,
+   3,
+   -308,
+   181.5,
+   1,
+   -300
+  ],
+  "wait": 60000
+ },
+ {
+  "name": "i3_siano",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='siano'; if(D.save.cars.indexOf('siano')<0) D.save.cars.push('siano'); D.applyCar();})()",
+  "cam": [
+   188,
+   3,
+   -308,
+   181.5,
+   1,
+   -300
+  ],
+  "wait": 60000
+ },
+ {
+  "name": "i4_gwagon",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.car='gwagon'; if(D.save.cars.indexOf('gwagon')<0) D.save.cars.push('gwagon'); D.applyCar();})()",
+  "cam": [
+   188,
+   3,
+   -308,
+   181.5,
+   1,
+   -300
+  ],
+  "wait": 50000
+ }
 ]
