@@ -131,6 +131,38 @@
   hemi.intensity = 0.45;
   hemi.groundColor = new BABYLON.Color3(0.36, 0.35, 0.32);
 
+  // ---------- Day and night: one game day lasts 24 real minutes (Settings can fix it at day or night) ----------
+  let gameHour = 10, dnT = 0, dnLast = -1;
+  const headLight = new BABYLON.SpotLight("headLight", new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(0, -0.15, 1), 1.0, 2, scene);
+  headLight.intensity = 0; headLight.range = 70; headLight.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
+  function updateDayNight(dt) {
+    gameHour = (gameHour + dt / 60) % 24;
+    dnT -= dt; if (dnT > 0) return; dnT = 0.5;
+    const dnMode = save.dn || "Auto";
+    const h = dnMode === "Day" ? 12 : dnMode === "Night" ? 23 : gameHour;
+    const el = Math.sin((h - 6) / 12 * Math.PI);                    // sun height: 1 at noon, -1 at midnight
+    const d = Math.max(0, Math.min(1, el * 2.2 + 0.35));             // daylight 0..1
+    if (Math.abs(d - dnLast) < 0.004 && dnMode !== "Auto") return;
+    dnLast = d;
+    const az = (h / 24) * Math.PI * 2;
+    sun.direction.set(-Math.cos(az) * 0.6, -Math.max(0.15, Math.abs(el)), -Math.sin(az) * 0.6 - 0.2);
+    const warm = 1 - Math.min(1, Math.max(0, el * 3));                // orange near sunrise / sunset
+    sun.diffuse.set(1, 0.96 - warm * 0.3, 0.88 - warm * 0.5);
+    sun.intensity = 0.15 + 2.45 * d;
+    hemi.intensity = 0.12 + 0.33 * d;
+    hemi.diffuse.set(0.55 + 0.45 * d, 0.6 + 0.4 * d, 0.85 + 0.15 * d);
+    scene.environmentIntensity = 0.18 + 0.82 * d;
+    if (scene.environmentTexture) scene.environmentTexture.level = 0.15 + 0.85 * d;
+    if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = 0.08 + 0.92 * d;
+    scene.fogColor.set(0.08 + 0.66 * d, 0.1 + 0.7 * d, 0.16 + 0.72 * d);
+    scene.clearColor.set(0.04 + 0.61 * d, 0.06 + 0.7 * d, 0.12 + 0.78 * d, 1);
+    const night = d < 0.35;
+    bulbMat.emissiveColor.set(night ? 1.6 : 1, night ? 1.4 : 0.9, night ? 1.0 : 0.65);
+    if (lampGlow) lampGlow.setEnabled(night);
+    headLight.intensity = night && mode !== "foot" ? 3.2 : 0;
+    if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
+  }
+  let lampGlow = null;
   // ---------- Procedural textures ----------
   function noiseTex(name, size, base, variance, extra) {
     const t = new BABYLON.DynamicTexture(name, { width: size, height: size }, scene, true);
@@ -2788,6 +2820,24 @@
   })();
   const lampMesh = BABYLON.Mesh.MergeMeshes(lampParts, true, true, undefined, false, true);
   lampMesh.isVisible = false;
+  // light pools under the street lamps (shown at night)
+  (function () {
+    const t = new BABYLON.DynamicTexture("glowT", { width: 128, height: 128 }, scene, true), c = t.getContext();
+    const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, "rgba(255,220,150,0.75)"); g.addColorStop(1, "rgba(255,200,120,0)");
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128); t.update(); t.hasAlpha = true;
+    const m = new BABYLON.StandardMaterial("glowM", scene); m.diffuseTexture = t; m.emissiveTexture = t; m.useAlphaFromDiffuseTexture = true; m.disableLighting = true; m.backFaceCulling = false;
+    m.alphaMode = BABYLON.Engine.ALPHA_ADD;
+    const disc = BABYLON.MeshBuilder.CreateGround("lampGlow", { width: 12, height: 12 }, scene); disc.material = m; disc.isPickable = false;
+    const mats = [];
+    W.lamps.forEach(function (l) {
+      const onX = W.cityLines.some(function (v) { return Math.abs(l.x - (v + W.ROAD_W / 2 + 1.2)) < 0.5; });
+      const a = l.ang !== undefined ? l.ang : (onX ? -Math.PI / 2 : 0), x = l.x + Math.sin(a) * 1.8, z = l.z + Math.cos(a) * 1.8;
+      mats.push(BABYLON.Matrix.Translation(x, W.groundH(x, z) + 0.08, z));
+    });
+    const buf = new Float32Array(mats.length * 16); mats.forEach(function (M, i) { M.copyToArray(buf, i * 16); });
+    disc.thinInstanceSetBuffer("matrix", buf, 16, true);
+    disc.setEnabled(false); lampGlow = disc;
+  })();
   const lamps = W.lamps.map(function (l, i) {
     const inst = lampMesh.createInstance("lamp" + i);
     inst.position.set(l.x, W.groundH(l.x, l.z), l.z);
@@ -2960,7 +3010,7 @@
     const wheel = BABYLON.MeshBuilder.CreateTorus("bc", { diameter: 0.5, thickness: 0.04, tessellation: 24 }, scene);
     wheel.position.set(dx, y0 + 1.02, dz + 0.12); wheel.rotation.x = Math.PI / 2 - 0.55; L.dash.push(wheel);
     cyl("dash", 0.35, 0.06, dx, y0 + 0.92, dz + 0.22, -0.55);
-    box("screen", 0.45, 0.14, 0.03, dx, y0 + 1.06, hl - 0.25, 0); box("screen", 0.3, 0.2, 0.03, -dx * 0.6, y0 + 1.1, hl - 0.2);
+    box("screen", 0.3, 0.09, 0.02, dx, y0 + 0.86, hl - 0.24, 0); box("screen", 0.22, 0.14, 0.02, -dx * 0.6, y0 + 0.9, hl - 0.24);
     box("wall", 0.05, 1.2, 0.9, dx - drv * 0.38, y0 + 0.6, dz - 0.75);       // driver's partition
     box("yellow", 0.25, 0.9, 0.25, -drv * 0.2, y0 + 0.45, hl - 0.7);         // fare box
     const M = {
@@ -2970,7 +3020,7 @@
       yellow: pbr("bcYel", new BABYLON.Color3(0.95, 0.78, 0.1), 0.6, 0), light: new BABYLON.StandardMaterial("bcLight", scene), screen: new BABYLON.StandardMaterial("bcScreen", scene)
     };
     M.light.emissiveColor = new BABYLON.Color3(1, 0.98, 0.9); M.light.disableLighting = true;
-    M.screen.emissiveColor = new BABYLON.Color3(0.2, 0.7, 0.35); M.screen.disableLighting = true;
+    M.screen.emissiveColor = new BABYLON.Color3(0.08, 0.35, 0.18); M.screen.disableLighting = true;
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.material = M[k]; m.parent = root; m.receiveShadows = true; m.isPickable = false; });
     return root;
   }
@@ -5229,9 +5279,11 @@
   document.getElementById("m_estate").addEventListener("click", openEstate);
   document.getElementById("m_settings").addEventListener("click", function () {
     info("⚙️ Settings", "<div class='row'><span>Graphics</span><button id='setQ'>" + quality + "</button></div>" +
-      "<div class='row'><span>Awaaz</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
+      "<div class='row'><span>Sound</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
+      "<div class='row'><span>Time of day</span><button id='setT'>" + (save.dn || "Auto") + "</button></div>" +
       "<div class='row'><span>Reset progress</span><button class='gray' id='setR'>RESET</button></div>");
     document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
+    document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 3]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
     document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
   });
@@ -6497,6 +6549,7 @@
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     if (!window.WC_REC) autoQuality(dt);
+    try { updateDayNight(dt); } catch (e) { /* keep the day */ }
     // Babylon waits for every pending file before it starts the animation clock; the city streams
     // models all the time, so start the clock ourselves (otherwise the characters stand frozen)
     if (!scene._animationTimeLast) scene._animationTimeLast = (BABYLON.PrecisionDate ? BABYLON.PrecisionDate.Now : performance.now());

@@ -1,43 +1,51 @@
 [
  {
-  "name": "o1_bus_outside",
+  "name": "q1_night_city",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='wbus'; if(D.save.cars.indexOf('wbus')<0) D.save.cars.push('wbus'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();",
+  "js": "window.WC_DEBUG.save.dn='Night';",
   "cam": [
-   175,
-   2.2,
-   -296,
+   160,
+   25,
+   -260,
    181.5,
-   1.4,
-   -300
+   2,
+   -330
   ],
-  "wait": 40000
+  "wait": 25000
  },
  {
-  "name": "o2_bus_driver",
-  "js": "window.WC_CAM=null;window.WC_DEBUG.setCam(3);",
+  "name": "q2_night_drive",
+  "js": "window.WC_CAM=null;window.WC_DEBUG.setCam(0);",
   "wait": 6000
  },
  {
-  "name": "o3_bus_pass",
-  "js": "window.WC_DEBUG.pl.seat='pass';",
-  "wait": 5000
+  "name": "q3_dusk",
+  "js": "window.WC_DEBUG.save.dn='Auto';",
+  "cam": [
+   160,
+   25,
+   -260,
+   181.5,
+   2,
+   -330
+  ],
+  "wait": 6000
  },
  {
-  "name": "o4_bus_side",
-  "js": "window.WC_DEBUG.setCam(0);",
+  "name": "q4_day",
+  "js": "window.WC_DEBUG.save.dn='Day';",
   "cam": [
-   177,
-   1.9,
-   -300,
+   160,
+   25,
+   -260,
    181.5,
-   1.2,
-   -300
+   2,
+   -330
   ],
-  "wait": 5000
+  "wait": 6000
  }
 ]
