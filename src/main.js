@@ -1151,22 +1151,24 @@
       g.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos); g.refreshBoundingInfo();
       g.position.set(f.x, cy, f.z); g.material = gMats[f.crop]; g.receiveShadows = true; g.freezeWorldMatrix();
       chunkOf(f.x, f.z).meshes.push(g);
-      // standing crop: rows 1.6 m apart, made of 10 m pieces that follow the ground
+      // standing crop: a dense canopy in 4 x 2 blocks that follow the ground (rows show on the top)
       const L = looks[f.crop];
-      if (L.tall) for (let rz = f.z - f.d / 2 + 2; rz < f.z + f.d / 2 - 1; rz += 1.6) for (let rx = f.x - f.w / 2 + 6; rx < f.x + f.w / 2 - 4; rx += 10) {
-        const th = L.tall * (0.85 + 0.3 * Math.abs(Math.sin(rx * 1.7 + rz * 3.1)));
-        rows[f.crop].push(BABYLON.Matrix.Compose(new BABYLON.Vector3(10.05, th, 0.6), BABYLON.Quaternion.Identity(), new BABYLON.Vector3(rx, W.groundH(rx, rz) + th / 2 - 0.05, rz)));
+      if (L.tall) for (let ix = 0; ix < 4; ix++) for (let iz = 0; iz < 2; iz++) {
+        const bw = (f.w - 3) / 4, bd = (f.d - 3) / 2, cx = f.x - (f.w - 3) / 2 + bw * (ix + 0.5), cz = f.z - (f.d - 3) / 2 + bd * (iz + 0.5);
+        const gl = Math.min(W.groundH(cx - bw / 2, cz - bd / 2), W.groundH(cx + bw / 2, cz - bd / 2), W.groundH(cx - bw / 2, cz + bd / 2), W.groundH(cx + bw / 2, cz + bd / 2));
+        const th = L.tall + (W.groundH(cx, cz) - gl);
+        rows[f.crop].push(BABYLON.Matrix.Compose(new BABYLON.Vector3(bw + 0.02, th, bd + 0.02), BABYLON.Quaternion.Identity(), new BABYLON.Vector3(cx, gl + th / 2 - 0.1, cz)));
       }
     });
     rows.forEach(function (list, i) {
       if (!list.length) return;
       const L = looks[i];
       const m = pbr("farmCrop" + i, L.col, 0.95);
-      m.albedoTexture = noiseTex("farmCropT" + i, 128, [235, 235, 235], 60, function (ctx, s2) {
-        for (let k = 0; k < 90; k++) { const x = Math.random() * s2, w = 1 + Math.random() * 2; ctx.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.35)" : "rgba(255,255,255,0.25)"; ctx.fillRect(x, Math.random() * s2 * 0.4, w, s2); }
-        ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(0, s2 * 0.85, s2, s2 * 0.15);
+      m.albedoTexture = noiseTex("farmCropT" + i, 256, [225, 225, 225], 70, function (ctx, s2) {
+        for (let k = 0; k < 400; k++) { const x = Math.random() * s2, y0 = Math.random() * s2; ctx.fillStyle = Math.random() < 0.55 ? "rgba(0,0,0,0.28)" : "rgba(255,255,240,0.3)"; ctx.fillRect(x, y0, 1 + Math.random() * 2, 3 + Math.random() * 14); }
+        ctx.fillStyle = "rgba(0,0,0,0.22)"; for (let k = 0; k < 8; k++) ctx.fillRect(0, k * s2 / 8, s2, s2 / 40);   // crop rows
       });
-      m.albedoTexture.uScale = 4;
+      m.albedoTexture.uScale = 3; m.albedoTexture.vScale = 2;
       const box = BABYLON.MeshBuilder.CreateBox("farmCropRow" + i, { size: 1 }, scene); box.material = m;
       const buf = new Float32Array(list.length * 16); list.forEach(function (mx, k) { mx.copyToArray(buf, k * 16); });
       box.thinInstanceSetBuffer("matrix", buf, 16, true); box.receiveShadows = true; box.freezeWorldMatrix();
@@ -4073,7 +4075,7 @@
     camera.minZ = 0.3;
     if (tempCar && tempCar.kind === "plane") {
       // chase camera behind and above the jet, following its pitch
-      const P = -st.pitch, hh = st.heading + camYaw, d = 16 + carDims.L * 0.9;
+      const P = -st.pitch, hh = st.heading + camYaw, d = (st.air ? 16 : 9) + carDims.L * (st.air ? 0.9 : 0.55) + Math.min(10, flight.spd * 0.08);
       const fx = Math.sin(hh) * Math.cos(P), fy = Math.sin(P), fz = Math.cos(hh) * Math.cos(P);
       camTarget.set(st.x - fx * d, Math.max(st.y - fy * d + 4.5 + camPitch * 8, W.groundH(st.x - fx * d, st.z - fz * d) + 1.5), st.z - fz * d);
       if (BABYLON.Vector3.Distance(camPos, camTarget) > 80) camPos.copyFrom(camTarget);
@@ -4864,6 +4866,7 @@
   function seatLocal(D, seat) {
     const big = D.L > 8, tall = D.H > 2.1;
     const side = (seat === "pass" ? 1 : -1) * (D.rhd ? -1 : 1);   // right-hand-drive models sit the driver on the right
+    if (tempCar && tempCar.kind === "plane") return new BABYLON.Vector3(0, D.H * 0.36, D.L * 0.22);   // fighter cockpit: in the middle, near the nose
     if (big && D.H > 2.6) {   // city bus: driver at the front, passenger in the first row
       const hw = D.W / 2 - 0.12, hl = D.L / 2 - 0.35;
       return seat === "pass" ? new BABYLON.Vector3(side * (hw - 0.28), BUS_FLOOR + 0.55, hl - 2.3) : new BABYLON.Vector3(side * (hw - 0.55), BUS_FLOOR + 0.6, hl - 1.1);
@@ -4924,9 +4927,11 @@
   }
   // put the hero on a seat of a vehicle node (wm = its world matrix, h = heading)
   function placeOnSeat(f, D, seat, h) {
-    const p = toWorld(f, seatLocal(D, seat));
+    let p = toWorld(f, seatLocal(D, seat));
+    const inPlane = tempCar && tempCar.kind === "plane" && mode === "car";
+    if (inPlane) { carBody.computeWorldMatrix(true); p = BABYLON.Vector3.TransformCoordinates(seatLocal(D, seat), carBody.getWorldMatrix()); }   // follows the jet's pitch and roll
     person.position.set(p.x, p.y - (hero.hipH || 0.95), p.z);
-    person.rotation.set(0, h, 0);
+    if (inPlane) person.rotation.set(st.pitch, h, st.roll); else person.rotation.set(0, h, 0);
     if (hero.ready) sitPose(h, seat === "driver");
     if (limbs.gun) limbs.gun.setEnabled(false);
     snapHips(p);
@@ -5197,7 +5202,13 @@
       const t = pl.down;                                   // counts down: fall fast, lie, then stand up
       tilt = (pl.fallDir || 1) * (Math.PI / 2) * (t > 0.6 ? Math.min(1, (2.4 - t) * 4) : Math.max(0, t / 0.6));
     } else if (pl.air) tilt = Math.max(-0.35, Math.min(0.35, -pl.vy * 0.03));
+    else if (speed > 4) tilt = 0.07 + Math.max(0, (speed - (pl.lastSp || 0)) / Math.max(dt, 0.001)) * 0.004;   // running: lean forward, more when speeding up
+    pl.lastSp = speed;
     person.rotation.x += (tilt - person.rotation.x) * Math.min(1, dt * 12);
+    // lean into turns while running (like a real body), straighten up when slow
+    let dh = pl.heading - (pl.lastH === undefined ? pl.heading : pl.lastH); dh = Math.atan2(Math.sin(dh), Math.cos(dh)); pl.lastH = pl.heading;
+    const lean = !(pl.down > 0) && !pl.air && speed > 2.5 ? Math.max(-0.2, Math.min(0.2, -dh / Math.max(dt, 0.001) * speed * 0.012)) : 0;
+    person.rotation.z += (lean - person.rotation.z) * Math.min(1, dt * 6);
     // walk animation
     pl.speed = speed;
     pl.phase += dt * (speed > 0 ? 2.2 + speed * 1.3 : 0);

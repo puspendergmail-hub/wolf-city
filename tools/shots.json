@@ -1,33 +1,13 @@
 [
  {
-  "name": "a1_airbase",
+  "name": "h3_roof",
   "car": [
-   -1600,
-   -1480,
-   3.14159
+   181.5,
+   -300,
+   0
   ],
-  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){var D=window.WC_DEBUG;document.body.insertAdjacentHTML('beforeend','<div style=\"position:fixed;top:80px;left:10px;background:#000;color:#0f0;z-index:99;font:12px monospace;max-width:90%\">H '+D.nodes('lib_hangar')+' | F '+D.nodes('lib_f16')+' | q'+D.libQ()+'</div>');},38000);",
-  "cam": [
-   -1450,
-   70,
-   -1430,
-   -1650,
-   6,
-   -1780
-  ],
-  "wait": 40000
- },
- {
-  "name": "a2_hangars",
-  "cam": [
-   -1700,
-   14,
-   -1650,
-   -1730,
-   7,
-   -1555
-  ],
-  "wait": 8000
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.hotel('roof');window.WC_DEBUG.setCam(0);},1500);},8000);",
+  "wait": 22000
  },
  {
   "name": "f2_fields",
@@ -44,12 +24,12 @@
    4,
    -1250
   ],
-  "wait": 12000
+  "wait": 15000
  },
  {
   "name": "p1_jet",
   "js": "window.WC_DEBUG.pilot();",
-  "wait": 25000
+  "wait": 30000
  },
  {
   "name": "p2_fly",
@@ -57,13 +37,8 @@
   "wait": 5000
  },
  {
-  "name": "h3_roof",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.hotel('roof');window.WC_DEBUG.setCam(0);},1500);},8000);",
-  "wait": 20000
+  "name": "p3_cockpit",
+  "js": "var D=window.WC_DEBUG;D.input.axisOn=false;D.setCam(3);",
+  "wait": 4000
  }
 ]
