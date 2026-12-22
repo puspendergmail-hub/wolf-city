@@ -3635,19 +3635,26 @@
       const wheelNodes = (wDummy && wDummy.getChildren().length >= 2) ? wDummy.getChildren().filter(function (n) { return n.getChildMeshes; })
         : res.transformNodes.filter(function (n) { return /^(roda|wheel)(_[lr][fr])?(\.\d+)?$/i.test(n.name); });
       const wheelMeshSet = new Set();
+      // wheels split into several parts (wheel_lf, wheel_lf.001 ...) turn together around one centre
+      const wGroups = [];
       wheelNodes.forEach(function (n) {
-        const bb = n.getHierarchyBoundingVectors(true);
-        if (!isFinite(bb.min.x)) return;
-        const cw = bb.min.add(bb.max).scale(0.5);
+        const mm = /^(wheel_[lr][fr])(\.\d+)?$/i.exec(n.name);
+        const g = mm ? wGroups.find(function (q) { return q.key === mm[1].toLowerCase(); }) : null;
+        if (g) g.nodes.push(n); else wGroups.push({ key: mm ? mm[1].toLowerCase() : null, nodes: [n] });
+      });
+      wGroups.forEach(function (g) {
+        let mn = null, mx = null;
+        g.nodes.forEach(function (n) { const bb = n.getHierarchyBoundingVectors(true); if (!isFinite(bb.min.x)) return; mn = mn ? BABYLON.Vector3.Minimize(mn, bb.min) : bb.min.clone(); mx = mx ? BABYLON.Vector3.Maximize(mx, bb.max) : bb.max.clone(); });
+        if (!mn) return;
+        const cw = mn.add(mx).scale(0.5);
         const cl = BABYLON.Vector3.TransformCoordinates(cw, inv);
         const pivot = new BABYLON.TransformNode("mwPivot", scene);
         pivot.parent = carBody; pivot.position.copyFrom(cl);
         const spin = new BABYLON.TransformNode("mwSpin", scene);
         spin.parent = pivot;
         pivot.computeWorldMatrix(true); spin.computeWorldMatrix(true);
-        n.setParent(spin);
-        n.getChildMeshes(false).forEach(function (m) { wheelMeshSet.add(m); });
-        modelWheels.push({ pivot: pivot, spin: spin, front: cl.z > 0, r: Math.max(0.2, (bb.max.y - bb.min.y) / 2) });
+        g.nodes.forEach(function (n) { n.setParent(spin); n.getChildMeshes(false).forEach(function (m) { wheelMeshSet.add(m); }); });
+        modelWheels.push({ pivot: pivot, spin: spin, front: cl.z > 0, r: Math.max(0.2, (mx.y - mn.y) / 2) });
       });
       res.meshes.forEach(function (m) {
         if (m.getTotalVertices() > 0) {
@@ -6949,9 +6956,24 @@
       const out = { node: hold, wheels: [], rotors: [], k: k, dir: L.flip ? -1 : 1 };
       if (L.anim && inst.animationGroups) inst.animationGroups.forEach(function (g) { g.play(true); });
       else if (inst.animationGroups) inst.animationGroups.forEach(function (g) { g.stop(); });
+      hold.computeWorldMatrix(true); mid.computeWorldMatrix(true); root.computeWorldMatrix(true);
+      const splitW = {};
       root.getChildTransformNodes(false).forEach(function (n) {
+        const sm = /^(wheel_[lr][fr])(\.\d+)?$/i.exec(n.name);
+        if (sm) { (splitW[sm[1].toLowerCase()] = splitW[sm[1].toLowerCase()] || []).push(n); return; }
         if (/^wheel/.test(n.name)) { const b2 = n.getHierarchyBoundingVectors(true); out.wheels.push({ n: n, r: Math.max(0.15, (b2.max.y - b2.min.y) / 2) }); }
         else if (/^rotor_/.test(n.name)) out.rotors.push({ n: n, axis: n.name.charAt(6) });
+      });
+      // wheels cut out of merged models: their node origin is not the wheel centre, so they turn on a pivot at the centre
+      const hinv = hold.getWorldMatrix().clone().invert();
+      Object.keys(splitW).forEach(function (k2) {
+        let mn = null, mx = null;
+        splitW[k2].forEach(function (n) { const bb = n.getHierarchyBoundingVectors(true); if (!isFinite(bb.min.x)) return; mn = mn ? BABYLON.Vector3.Minimize(mn, bb.min) : bb.min.clone(); mx = mx ? BABYLON.Vector3.Maximize(mx, bb.max) : bb.max.clone(); });
+        if (!mn) return;
+        const pv = new BABYLON.TransformNode("wPivot", scene); pv.parent = hold;
+        pv.position.copyFrom(BABYLON.Vector3.TransformCoordinates(mn.add(mx).scale(0.5), hinv)); pv.computeWorldMatrix(true);
+        splitW[k2].forEach(function (n) { n.setParent(pv); });
+        out.wheels.push({ n: pv, r: Math.max(0.15, (mx.y - mn.y) / 2) });
       });
       if (parent) hold.parent = parent;
       return out;
