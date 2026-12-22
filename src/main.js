@@ -34,8 +34,8 @@
   const QUALITY = {
     low:    { res: 0.5, shadows: 0,    fxaa: true, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
     medium: { res: 0.6, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
-    high:   { res: 0.85, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 1000 },
-    ultra:  { res: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1200 }
+    high:   { res: 0.9, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 1100, msaa: 2 },
+    ultra:  { res: 1.0, shadows: 4096, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1300, msaa: 4 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
@@ -1472,6 +1472,46 @@
       B(steel, 0.6, 1.4, 0.6, -14, 0.9, 10); B(red, 2.4, 1.6, 1.4, -14, 1.0, 14);
     });
     Object.keys(parts).forEach(function (k) { const B2 = parts[k]; const m = BABYLON.Mesh.MergeMeshes(B2.a, true, true); if (m) { m.material = B2.m; m.receiveShadows = true; m.freezeWorldMatrix(); } });
+  })();
+
+  // ---------- Wolf Repair & Customs garages: drive in, get repaired, modify the car ----------
+  (function () {
+    if (!W.repairShops) return;
+    const wallM = pbr("rsWall", new BABYLON.Color3(0.82, 0.8, 0.76), 0.8); usePh(wallM, "concrete_wall_008", 2, 1);
+    const blue = pbr("rsBlue", new BABYLON.Color3(0.08, 0.22, 0.5), 0.5, 0.2);
+    const yel = pbr("rsYel", new BABYLON.Color3(0.95, 0.75, 0.1), 0.6);
+    const metal = pbr("rsMetal", new BABYLON.Color3(0.5, 0.52, 0.55), 0.4, 0.8);
+    const red = pbr("rsRed", new BABYLON.Color3(0.7, 0.08, 0.06), 0.5, 0.3);
+    const dark = pbr("rsDark", new BABYLON.Color3(0.06, 0.06, 0.07), 0.7);
+    const floorM = pbr("rsFloor", new BABYLON.Color3(0.35, 0.36, 0.38), 0.5, 0.1);
+    const lit = new BABYLON.StandardMaterial("rsLit", scene); lit.emissiveColor = new BABYLON.Color3(1, 0.98, 0.9); lit.disableLighting = true;
+    const sT = new BABYLON.DynamicTexture("rsSignT", { width: 1024, height: 192 }, scene, true);
+    (function () { const c = sT.getContext(); c.fillStyle = "#0d2a5c"; c.fillRect(0, 0, 1024, 192); c.fillStyle = "#ffcc22"; c.fillRect(0, 160, 1024, 32);
+      c.fillStyle = "#fff"; c.font = "bold 84px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("🔧 REPAIR & CUSTOMS", 512, 84); sT.update(); })();
+    const signM = new BABYLON.StandardMaterial("rsSignM", scene); signM.diffuseTexture = sT; signM.emissiveColor = new BABYLON.Color3(0.6, 0.6, 0.6); signM.specularColor = BABYLON.Color3.Black();
+    const lists = {}; const P = function (m, mesh) { (lists[m.name] = lists[m.name] || { m: m, a: [] }).a.push(mesh); };
+    W.repairShops.forEach(function (R) {
+      const y0 = W.terrainH(R.x, R.z) + 0.05, th = R.rot ? Math.PI / 2 : 0;
+      const L = function (lx, lz) { return R.rot ? [R.gx + lz, R.gz - lx] : [R.gx + lx, R.gz + lz]; };
+      const B = function (mat, w, h, d, lx, y, lz) { const q = L(lx, lz); const m = BABYLON.MeshBuilder.CreateBox("rs", { width: w, height: h, depth: d }, scene); m.position.set(q[0], y0 + y, q[1]); m.rotation.y = th; P(mat, m); return m; };
+      const x0 = R.lx;
+      R.y = y0;
+      B(floorM, 14.4, 0.2, 18, x0, 0.0, 4);                                              // floor and apron
+      B(wallM, 14.8, 6, 0.4, x0, 3, 13); B(wallM, 0.4, 6, 14.8, x0 - 7.2, 3, 6); B(wallM, 0.4, 6, 14.8, x0 + 7.2, 3, 6);
+      B(wallM, 14.8, 1.4, 0.4, x0, 5.3, -1.2);                                           // beam over the open door
+      B(blue, 15.4, 0.5, 15.4, x0, 6.25, 6);                                             // roof
+      B(yel, 0.3, 4.6, 0.3, x0 - 6.8, 2.3, -1.1); B(yel, 0.3, 4.6, 0.3, x0 + 6.8, 2.3, -1.1);   // striped door posts
+      for (let k = 0; k < 6; k++) B(k % 2 ? dark : yel, 13.6, 0.02, 0.6, x0, 0.12, -0.6 - k * 0.0);
+      // two-post car lift, tool cabinets, tyre stacks, workbench, compressor
+      B(metal, 0.4, 3.6, 0.4, x0 - 2.4, 1.8, 7); B(metal, 0.4, 3.6, 0.4, x0 + 2.4, 1.8, 7); B(red, 5.2, 0.25, 0.5, x0, 3.5, 7);
+      B(red, 3.2, 1.1, 0.6, x0 - 4.8, 0.65, 12.4); B(red, 3.2, 0.7, 0.55, x0 - 4.8, 1.6, 12.45); B(metal, 3.3, 0.05, 0.7, x0 - 4.8, 1.22, 12.35);
+      B(metal, 2.4, 0.1, 1.0, x0 + 4.6, 1.0, 12.2); B(dark, 0.1, 0.9, 0.9, x0 + 3.5, 0.5, 12.2); B(dark, 0.1, 0.9, 0.9, x0 + 5.7, 0.5, 12.2);
+      B(blue, 0.8, 0.9, 0.6, x0 + 6.3, 0.5, 9.5);
+      [[-6.3, 9], [-6.3, 7.8]].forEach(function (o) { for (let k = 0; k < 4; k++) { const q = L(x0 + o[0], o[1]); const t = BABYLON.MeshBuilder.CreateTorus("tyre", { diameter: 0.62, thickness: 0.22, tessellation: 16 }, scene); t.position.set(q[0], y0 + 0.12 + k * 0.22, q[1]); P(dark, t); } });
+      B(lit, 10, 0.05, 0.3, x0, 5.95, 3); B(lit, 10, 0.05, 0.3, x0, 5.95, 9);
+      const q = L(x0, -1.45); const sg = BABYLON.MeshBuilder.CreatePlane("rsSign", { width: 11, height: 2 }, scene); sg.position.set(q[0], y0 + 5.3, q[1]); sg.rotation.y = th + Math.PI; sg.material = signM;
+    });
+    Object.keys(lists).forEach(function (k) { const B2 = lists[k]; const m = BABYLON.Mesh.MergeMeshes(B2.a, true, true); if (m) { m.material = B2.m; m.receiveShadows = true; m.freezeWorldMatrix(); } });
   })();
 
   // ---------- Traffic signals (two groups that switch red / green) ----------
@@ -3378,7 +3418,7 @@
   ownedMat.emissiveColor = new BABYLON.Color3(0.15, 0.45, 1);
   ownedMat.alpha = 0.55;
   function glowMat(name, c) { const m = pbr(name, c, 0.5); m.emissiveColor = c.scale(0.9); m.alpha = 0.55; return m; }
-  const kindMat = { clothes: glowMat("mkClo", new BABYLON.Color3(0.9, 0.3, 0.9)), carshop: glowMat("mkCar", new BABYLON.Color3(1, 0.75, 0.2)), garage: glowMat("mkGar", new BABYLON.Color3(0.2, 0.6, 1)), gunshop: glowMat("mkGun", new BABYLON.Color3(1, 0.2, 0.15)), delivery: glowMat("mkDel", new BABYLON.Color3(1, 0.8, 0.1)), taxi: glowMat("mkTaxi", new BABYLON.Color3(1, 0.85, 0.1)), job: glowMat("mkJob", new BABYLON.Color3(1, 0.85, 0.1)) };
+  const kindMat = { clothes: glowMat("mkClo", new BABYLON.Color3(0.9, 0.3, 0.9)), carshop: glowMat("mkCar", new BABYLON.Color3(1, 0.75, 0.2)), garage: glowMat("mkGar", new BABYLON.Color3(0.2, 0.6, 1)), repair: glowMat("mkRep", new BABYLON.Color3(1, 0.8, 0.1)), gunshop: glowMat("mkGun", new BABYLON.Color3(1, 0.2, 0.15)), delivery: glowMat("mkDel", new BABYLON.Color3(1, 0.8, 0.1)), taxi: glowMat("mkTaxi", new BABYLON.Color3(1, 0.85, 0.1)), job: glowMat("mkJob", new BABYLON.Color3(1, 0.85, 0.1)) };
   function makeMarker(x, y, z, kind) {
     const ring = BABYLON.MeshBuilder.CreateTorus("ring", { diameter: 4, thickness: 0.25, tessellation: 32 }, scene);
     const disc = BABYLON.MeshBuilder.CreateCylinder("disc", { diameter: 4, height: 0.05, tessellation: 32 }, scene);
@@ -3605,6 +3645,7 @@
   const input = { gas: false, brake: false, rev: false, left: false, right: false, hand: false, axis: 0, axisOn: false };
   const st = { sink: 0, x: W.spawn.x, z: W.spawn.z, y: 0.2, heading: W.spawn.heading, vx: 0, vz: 0, vy: 0, steer: 0, air: false, hp: 100, pitch: 0, roll: 0, vF: 0, vR: 0 };
   const WB = 2.8, BRAKE = 24;
+  const GEAR_TOP = [0.2, 0.35, 0.5, 0.66, 0.83, 1.0], GEAR_PULL = [1.5, 1.25, 1.05, 0.9, 0.78, 0.68];
   let MAX_SPEED = 58, ACCEL = 10, GRIP = 1;
   const CIRCLES = [-1.55, 0, 1.55], CR = 1.05;
   const near = [];
@@ -3637,7 +3678,18 @@
     st.steer += (target * maxSteer - st.steer) * Math.min(1, dt * 7);
 
     if (!st.air) {
-      if (input.gas && !dead) vF += ACCEL * (1 - Math.max(0, vF) / MAX_SPEED) * dt * (st.hp < 30 ? 0.5 : 1);
+      // 6-speed gearbox: strong pull in low gears, a short torque cut on each upshift (with an exhaust pop)
+      const vAbs = Math.max(0, vF), GT = GEAR_TOP;
+      if (!st.gear) st.gear = 1;
+      if (st.gear < 6 && vAbs > GT[st.gear - 1] * MAX_SPEED * 0.97 && input.gas) { st.gear++; st.shiftT = 0.16; exhaustPop(); }
+      else if (st.gear > 1 && vAbs < GT[st.gear - 2] * MAX_SPEED * 0.78) st.gear--;
+      const glo = st.gear > 1 ? GT[st.gear - 2] * MAX_SPEED * 0.6 : 0, ghi = GT[st.gear - 1] * MAX_SPEED;
+      st.rpm = Math.max(0.12, Math.min(1, (vAbs - glo) / Math.max(1, ghi - glo)));
+      st.shiftT = Math.max(0, (st.shiftT || 0) - dt);
+      if (input.gas && !dead) {
+        const tq = 0.78 + 0.42 * Math.sin(st.rpm * Math.PI * 0.85);
+        vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1);
+      }
       // brake: stops the car. reverse: brakes when going forward, then drives backwards
       if (input.brake) vF -= Math.sign(vF) * Math.min(Math.abs(vF), BRAKE * 1.15 * dt);
       if (input.rev) {
@@ -3645,12 +3697,14 @@
         else if (!dead) vF = Math.max(-14, vF - 6 * dt);
       }
       if (input.hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
-      vF -= (0.0022 * vF * Math.abs(vF) + 1.0 * Math.sign(vF)) * dt;
+      vF -= (0.0014 * vF * Math.abs(vF) + 0.9 * Math.sign(vF)) * dt;
       if (!input.gas && !input.rev && Math.abs(vF) < 0.3) vF = 0;
       let yaw = (vF / WB) * Math.tan(st.steer);
       if (input.hand && Math.abs(vF) > 6) yaw *= 1.7;
       st.heading += yaw * dt;
-      const grip = (input.hand ? 1.4 : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP;
+      st.heading += (st.yawV || 0) * dt; st.yawV = (st.yawV || 0) * Math.exp(-dt * 2.5);      // spin from crashes
+      // tyres: full grip until they slide, then less grip (a slide carries on, like a real drift)
+      const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP;
       vR *= Math.exp(-grip * dt);
       const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
       st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
@@ -3737,8 +3791,46 @@
       if (w.front) w.pivot.rotation.y = st.steer;
     });
 
-    driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 : 0;
+    const burnout = !st.air && input.gas && st.hp > 0 && vF > -0.5 && vF < 7 && st.gear === 1;
+    driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
     st.vF = vF; st.vR = vR;
+    if (!st.air && (Math.abs(vR) > 3.5 || (input.brake && vF > 12) || (input.hand && vF > 6) || burnout)) addSkid();
+    else skidLast = null;
+  }
+
+  // ---------- Skid marks on the road ----------
+  const SKID_N = 700;
+  const skidMesh = BABYLON.MeshBuilder.CreateGround("skid", { width: 0.26, height: 0.5 }, scene);
+  const skidM = new BABYLON.StandardMaterial("skidM", scene); skidM.diffuseColor = new BABYLON.Color3(0.03, 0.03, 0.03); skidM.specularColor = BABYLON.Color3.Black(); skidM.alpha = 0.55; skidM.zOffset = -4;
+  skidMesh.material = skidM; skidMesh.isPickable = false; skidMesh.alwaysSelectAsActiveMesh = true;
+  const skidBuf = new Float32Array(SKID_N * 16);
+  skidMesh.thinInstanceSetBuffer("matrix", skidBuf, 16, false);
+  let skidI = 0, skidLast = null;
+  const skidQ = new BABYLON.Quaternion(), skidS = new BABYLON.Vector3(1, 1, 1), skidP = new BABYLON.Vector3(), skidMat = new BABYLON.Matrix();
+  function addSkid() {
+    if (skidLast && Math.hypot(st.x - skidLast.x, st.z - skidLast.z) < 0.45) return;
+    skidLast = { x: st.x, z: st.z };
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading), rx = fz, rz = -fx;
+    const hw = (carDims.W || 1.9) * 0.4, back = -(carDims.L || 4.6) * 0.32;
+    BABYLON.Quaternion.RotationYawPitchRollToRef(st.heading, 0, 0, skidQ);
+    [-1, 1].forEach(function (sd) {
+      const x = st.x + rx * hw * sd + fx * back, z = st.z + rz * hw * sd + fz * back;
+      skidP.set(x, W.groundH(x, z, st.y) + 0.035, z);
+      BABYLON.Matrix.ComposeToRef(skidS, skidQ, skidP, skidMat);
+      skidMat.copyToArray(skidBuf, skidI * 16);
+      skidI = (skidI + 1) % SKID_N;
+    });
+    skidMesh.thinInstanceBufferUpdated("matrix");
+  }
+  // exhaust pop on upshifts (short noise burst)
+  function exhaustPop() {
+    if (!audio) return;
+    try {
+      const ctx = audio.ctx, src = ctx.createBufferSource(); src.buffer = audio.nb;
+      const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 500;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.25, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+      src.connect(f); f.connect(g); g.connect(audio.master || ctx.destination); src.start(); src.stop(ctx.currentTime + 0.13);
+    } catch (e) { /* sound not ready */ }
   }
 
   const tmpN = new BABYLON.Vector3();
@@ -3780,6 +3872,11 @@
         const vn = st.vx * nx + st.vz * nz;
         st.x += nx * pen; st.z += nz * pen;
         if (vn < 0) {
+          // a hit on the nose or the tail also spins the car (like a real crash)
+          const lev = CIRCLES[ci];
+          if (lev) st.yawV = (st.yawV || 0) + lev * (-1.25 * vn) * (nx * fz - nz * fx) * 0.22;
+          const tang = Math.abs(st.vx * -nz + st.vz * nx);
+          if (tang > 6 || -vn > 5) { try { sparks.emitter = new BABYLON.Vector3(px - nx * CR, st.y + 0.4, pz - nz * CR); sparks.manualEmitCount = 10; } catch (e) { /* */ } }
           st.vx -= 1.25 * vn * nx; st.vz -= 1.25 * vn * nz;
           st.vx *= 0.8; st.vz *= 0.8;
           if (-vn > 4) {
@@ -4202,7 +4299,7 @@
     if (q.shadows) {
       shadowGen = new BABYLON.ShadowGenerator(q.shadows, sun);
       shadowGen.usePercentageCloserFiltering = true;
-      shadowGen.filteringQuality = q.ssao ? BABYLON.ShadowGenerator.QUALITY_MEDIUM : BABYLON.ShadowGenerator.QUALITY_LOW;
+      shadowGen.filteringQuality = q.ssao ? BABYLON.ShadowGenerator.QUALITY_HIGH : BABYLON.ShadowGenerator.QUALITY_MEDIUM;
       shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
       sun.autoUpdateExtends = false;
       sun.orthoLeft = -14; sun.orthoRight = 14; sun.orthoTop = 14; sun.orthoBottom = -14;
@@ -4217,6 +4314,7 @@
     if (pipeline) { pipeline.dispose(); pipeline = null; }
     pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
     pipeline.fxaaEnabled = q.fxaa;
+    if (q.msaa && engine.webGLVersion >= 2) { try { pipeline.samples = q.msaa; pipeline.fxaaEnabled = false; } catch (e) { /* no MSAA */ } }
     pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.25;
     pipeline.imageProcessingEnabled = true;
     pipeline.imageProcessing.toneMappingEnabled = true;
@@ -4362,7 +4460,7 @@
   function drawMarkerIcons(ctx, toScreen, size) {
     markers.forEach(function (o) {
       const p = toScreen(o.data.x, o.data.z);
-      ctx.fillStyle = o.data.kind === "clothes" ? "#e040e0" : o.data.kind === "garage" ? "#3399ff" : o.data.kind === "carshop" ? "#ffb020" : o.data.kind === "gunshop" ? "#ff4030" : (o.data.kind === "house" ? (save.owned[o.data.id] ? "#3a7bff" : "#2ad84a") : "#ffd400");
+      ctx.fillStyle = o.data.kind === "clothes" ? "#e040e0" : o.data.kind === "garage" ? "#3399ff" : o.data.kind === "carshop" ? "#ffb020" : o.data.kind === "gunshop" ? "#ff4030" : o.data.kind === "repair" ? "#ffcc22" : (o.data.kind === "house" ? (save.owned[o.data.id] ? "#3a7bff" : "#2ad84a") : "#ffd400");
       ctx.beginPath(); ctx.arc(p[0], p[1], size, 0, 6.283); ctx.fill();
       ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke();
     });
@@ -4457,6 +4555,9 @@
     } else if (m.kind === "garage") {
       txt.textContent = "Change, modify and repair your car";
       btn.textContent = "GARAGE";
+    } else if (m.kind === "repair") {
+      txt.textContent = mode === "car" ? "Repair, modify or wash your car" : "Come back in your car";
+      btn.textContent = "REPAIR 🔧"; btn.disabled = mode !== "car";
     } else {
       const busy = !!job;
       txt.textContent = busy ? "Finish your current job first" : (mode === "foot" ? "Come back in a car" : (m.kind === "taxi" ? "Drive passengers, earn fares" : "Deliver goods, earn Gold"));
@@ -4481,6 +4582,8 @@
       openCarShop();
     } else if (m.kind === "garage") {
       openGarage();
+    } else if (m.kind === "repair") {
+      openRepairShop();
     } else if (m.kind === "delivery") startDelivery(m);
     else if (m.kind === "taxi") startTaxi();
     refreshBuy();
@@ -4494,10 +4597,10 @@
 
   // ---------- Weapons ----------
   const WEAPONS = {
-    pistol:  { name: "Pistol",  price: 500,  ammoPrice: 40,  mag: 12, rate: 0.32, dmg: 20, range: 120, spread: 0.01, pellets: 1, reload: 1.1, kick: 0.03 },
+    pistol:  { name: "Pistol",  price: 500,  ammoPrice: 40,  mag: 12, rate: 0.32, dmg: 20, range: 120, spread: 0.01, pellets: 1, reload: 1.1, kick: 0.03, muz: [0.056, 0.2] },
     smg:     { name: "Scorpion SMG", price: 1500, ammoPrice: 80,  mag: 30, rate: 0.075, dmg: 13, range: 110, spread: 0.028, pellets: 1, reload: 1.6, kick: 0.012, muz: [0.08, 0.5] },
-    shotgun: { name: "Shotgun", price: 2000, ammoPrice: 90,  mag: 6,  rate: 0.8,  dmg: 14, range: 45,  spread: 0.08, pellets: 7, reload: 2.2, kick: 0.08 },
-    rifle:   { name: "Rifle",   price: 3500, ammoPrice: 120, mag: 30, rate: 0.12, dmg: 25, range: 250, spread: 0.008, pellets: 1, reload: 1.8, kick: 0.022 },
+    shotgun: { name: "Shotgun", price: 2000, ammoPrice: 90,  mag: 6,  rate: 0.8,  dmg: 14, range: 45,  spread: 0.08, pellets: 7, reload: 2.2, kick: 0.08, muz: [0.066, 0.72] },
+    rifle:   { name: "Rifle",   price: 3500, ammoPrice: 120, mag: 30, rate: 0.12, dmg: 25, range: 250, spread: 0.008, pellets: 1, reload: 1.8, kick: 0.022, muz: [0.066, 0.77] },
     sniper:  { name: "Ballista Sniper", price: 6000, ammoPrice: 150, mag: 5, rate: 1.4, dmg: 140, range: 500, spread: 0.0015, pellets: 1, reload: 2.6, kick: 0.1, muz: [0.1, 0.9], scope: true }
   };
   save.guns = save.guns || {};          // name -> spare ammo
@@ -4593,13 +4696,62 @@
     const gun = new BABYLON.TransformNode("gunNode", scene); gun.parent = limbs.armR; gun.position.set(0, -0.6, 0.05);
     limbs.gun = gun;
     limbs.gunParts = {};
-    limbs.gunParts.pistol = [part("gp1", 0.05, 0.12, 0.08, gunMat, 0, -0.02, 0, gun), part("gp2", 0.05, 0.06, 0.24, gunMat, 0, 0.05, 0.1, gun)];
-    limbs.gunParts.smg = [part("gs1", 0.06, 0.14, 0.08, gunMat, 0, -0.02, 0, gun), part("gs2", 0.07, 0.09, 0.42, gunMat, 0, 0.06, 0.15, gun)];
-    limbs.gunParts.shotgun = [part("gh1", 0.06, 0.1, 0.25, gunMat, 0, 0.02, -0.08, gun), part("gh2", 0.06, 0.07, 0.8, gunMat, 0, 0.06, 0.35, gun)];
-    limbs.gunParts.sniper = [part("gn1", 0.06, 0.12, 0.35, gunMat, 0, 0.02, -0.1, gun), part("gn2", 0.05, 0.07, 1.1, gunMat, 0, 0.07, 0.5, gun)];
-    limbs.gunParts.rifle = [part("gr1", 0.06, 0.12, 0.3, gunMat, 0, 0.02, -0.1, gun), part("gr2", 0.06, 0.08, 0.9, gunMat, 0, 0.07, 0.4, gun), part("gr3", 0.04, 0.16, 0.06, gunMat, 0, -0.08, 0.15, gun)];
-    const flash = BABYLON.MeshBuilder.CreateSphere("flash", { diameter: 0.25, segments: 6 }, scene);
-    const fm = pbr("flashM", new BABYLON.Color3(1, 0.8, 0.3), 0.5); fm.emissiveColor = new BABYLON.Color3(1, 0.75, 0.25);
+    // detailed guns built from many small parts, merged per material (steel, polymer, wood)
+    const steel = pbr("gunSteel", new BABYLON.Color3(0.11, 0.115, 0.12), 0.32, 0.9);
+    const poly = pbr("gunPoly", new BABYLON.Color3(0.05, 0.05, 0.055), 0.65, 0.05);
+    const wood = pbr("gunWood", new BABYLON.Color3(0.36, 0.2, 0.1), 0.55, 0);
+    wood.albedoColor = new BABYLON.Color3(1, 1, 1);
+    wood.albedoTexture = noiseTex("gunWoodT", 128, [120, 66, 34], 12, function (ctx, s2) { for (let k = 0; k < 30; k++) { ctx.fillStyle = "rgba(50,22,8," + (0.15 + Math.random() * 0.3) + ")"; ctx.fillRect(0, Math.random() * s2, s2, 1 + Math.random() * 2); } });
+    const tan = pbr("gunTan", new BABYLON.Color3(0.42, 0.36, 0.26), 0.7, 0.05);
+    const glassG = pbr("gunGlass", new BABYLON.Color3(0.25, 0.05, 0.05), 0.05, 0.6);
+    function gunBuild(list) {
+      const by = {}, out = [];
+      list.forEach(function (q) {
+        let m;
+        if (q[0] === "box") m = BABYLON.MeshBuilder.CreateBox("gpart", { width: q[2], height: q[3], depth: q[4] }, scene);
+        else if (q[0] === "cyl") { m = BABYLON.MeshBuilder.CreateCylinder("gpart", { diameter: q[2], height: q[4], tessellation: q[3] || 14 }, scene); m.rotation.x = Math.PI / 2; }
+        else if (q[0] === "ring") { m = BABYLON.MeshBuilder.CreateTorus("gpart", { diameter: q[2], thickness: q[3], tessellation: 16 }, scene); m.rotation.z = Math.PI / 2; }
+        m.position.set(q[5], q[6], q[7]);
+        if (q[8]) m.rotation.x += q[8];
+        (by[q[1].name] = by[q[1].name] || { mat: q[1], list: [] }).list.push(m);
+      });
+      Object.keys(by).forEach(function (k) {
+        const m = BABYLON.Mesh.MergeMeshes(by[k].list, true, true); m.name = "gunPart"; m.material = by[k].mat; m.parent = gun; m.isPickable = false; shadowCasters.push(m); out.push(m);
+      });
+      return out;
+    }
+    // pistol (polymer frame, steel slide, angled grip)
+    const pis = [["box", steel, 0.03, 0.03, 0.19, 0, 0.056, 0.085], ["box", poly, 0.028, 0.02, 0.16, 0, 0.032, 0.075],
+      ["box", poly, 0.029, 0.11, 0.048, 0, -0.03, 0.002, -0.28], ["box", poly, 0.031, 0.012, 0.05, 0, -0.087, -0.014, -0.28],
+      ["ring", poly, 0.042, 0.006, 0, 0, 0.004, 0.05], ["box", steel, 0.006, 0.02, 0.006, 0, 0.012, 0.042, 0.25],
+      ["cyl", steel, 0.012, 12, 0.012, 0, 0.056, 0.18], ["box", steel, 0.006, 0.008, 0.006, 0, 0.075, 0.17], ["box", steel, 0.022, 0.008, 0.008, 0, 0.075, -0.004]];
+    for (let k = 0; k < 6; k++) pis.push(["box", poly, 0.032, 0.026, 0.003, 0, 0.056, 0.005 + k * 0.007]);   // slide grip cuts
+    limbs.gunParts.pistol = gunBuild(pis);
+    // pump shotgun (wooden stock and pump, steel barrel and tube)
+    limbs.gunParts.shotgun = gunBuild([["box", steel, 0.042, 0.065, 0.22, 0, 0.045, 0.05], ["cyl", steel, 0.022, 14, 0.5, 0, 0.068, 0.43], ["cyl", steel, 0.022, 14, 0.42, 0, 0.038, 0.38],
+      ["cyl", wood, 0.042, 14, 0.17, 0, 0.04, 0.3], ["box", wood, 0.038, 0.06, 0.3, 0, 0.012, -0.2, 0.16], ["box", wood, 0.036, 0.1, 0.06, 0, -0.03, -0.03, -0.35],
+      ["box", poly, 0.042, 0.13, 0.02, 0, -0.02, -0.355, 0.16], ["ring", steel, 0.045, 0.006, 0, 0, 0.0, 0.04], ["box", steel, 0.006, 0.022, 0.006, 0, 0.006, 0.035, 0.25],
+      ["cyl", steel, 0.008, 8, 0.008, 0, 0.083, 0.675], ["box", steel, 0.01, 0.012, 0.04, 0.022, 0.05, 0.06]]);
+    // assault rifle (black polymer and steel, rail, red-dot sight, curved magazine, folding stock)
+    const rif = [["box", poly, 0.038, 0.05, 0.22, 0, 0.022, 0.05], ["box", steel, 0.042, 0.045, 0.26, 0, 0.066, 0.08], ["cyl", poly, 0.054, 8, 0.3, 0, 0.064, 0.35],
+      ["cyl", steel, 0.016, 10, 0.2, 0, 0.066, 0.6], ["cyl", steel, 0.026, 10, 0.06, 0, 0.066, 0.73], ["box", steel, 0.008, 0.075, 0.012, 0, 0.1, 0.48],
+      ["box", steel, 0.024, 0.01, 0.52, 0, 0.093, 0.24], ["cyl", poly, 0.036, 16, 0.07, 0, 0.122, 0.08], ["cyl", glassG, 0.03, 16, 0.072, 0, 0.122, 0.08], ["box", poly, 0.02, 0.022, 0.04, 0, 0.104, 0.08],
+      ["box", poly, 0.026, 0.09, 0.055, 0, -0.035, 0.11, 0.18], ["box", poly, 0.026, 0.08, 0.05, 0, -0.105, 0.135, 0.42],
+      ["box", poly, 0.03, 0.1, 0.04, 0, -0.03, -0.04, -0.38], ["ring", poly, 0.042, 0.006, 0, 0, -0.005, 0.03], ["box", steel, 0.006, 0.02, 0.006, 0, 0.0, 0.025, 0.25],
+      ["cyl", poly, 0.03, 12, 0.16, 0, 0.055, -0.14], ["box", poly, 0.04, 0.085, 0.16, 0, 0.035, -0.25], ["box", tan, 0.042, 0.1, 0.02, 0, 0.03, -0.335], ["box", steel, 0.012, 0.012, 0.05, 0.026, 0.07, 0.1]];
+    for (let k = 0; k < 6; k++) rif.push(["box", steel, 0.06, 0.006, 0.012, 0, 0.064, 0.23 + k * 0.045]);    // vent rings on the handguard
+    limbs.gunParts.rifle = gunBuild(rif);
+    // placeholder SMG / sniper until their real models load
+    limbs.gunParts.smg = gunBuild([["box", poly, 0.04, 0.12, 0.06, 0, -0.02, 0, -0.2], ["box", steel, 0.045, 0.07, 0.36, 0, 0.05, 0.12]]);
+    limbs.gunParts.sniper = gunBuild([["box", poly, 0.05, 0.1, 0.4, 0, 0.02, -0.1], ["cyl", steel, 0.02, 10, 1.0, 0, 0.07, 0.5], ["cyl", poly, 0.04, 14, 0.3, 0, 0.13, 0.1]]);
+    const flash = BABYLON.MeshBuilder.CreateSphere("flash", { diameter: 0.12, segments: 6 }, scene);
+    const ft = new BABYLON.DynamicTexture("flashT", { width: 128, height: 128 }, scene, true);
+    (function () { const c = ft.getContext(); c.clearRect(0, 0, 128, 128);
+      const g = c.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, "rgba(255,255,230,1)"); g.addColorStop(0.25, "rgba(255,200,80,0.95)"); g.addColorStop(1, "rgba(255,120,20,0)");
+      c.fillStyle = g; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, r = k % 2 ? 22 : 62; c.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } c.closePath(); c.fill(); ft.hasAlpha = true; ft.update(); })();
+    const fm = new BABYLON.StandardMaterial("flashM", scene); fm.diffuseTexture = ft; fm.opacityTexture = ft; fm.emissiveColor = new BABYLON.Color3(1, 0.85, 0.5); fm.disableLighting = true; fm.backFaceCulling = false;
+    [0, Math.PI / 2].forEach(function (r) { const pl2 = BABYLON.MeshBuilder.CreatePlane("flashP", { width: 0.16, height: 0.42 }, scene); pl2.rotation.set(Math.PI / 2, 0, r); pl2.position.z = 0.16; pl2.material = fm; pl2.parent = flash; pl2.isPickable = false; });
+    const front = BABYLON.MeshBuilder.CreatePlane("flashF", { size: 0.26 }, scene); front.material = fm; front.parent = flash; front.isPickable = false;
     flash.material = fm; flash.parent = gun; flash.position.set(0, 0.06, 0.6); flash.isVisible = false;
     limbs.flash = flash;
   })();
@@ -4617,6 +4769,64 @@
     }).catch(function (e) { console.warn("gun model failed", e); });
   });
   let gunKick = 0, scoped = false;
+  // drive slowly into a Repair & Customs garage: the repair menu opens
+  let rsCool = 0;
+  function repairShopTick(dt) {
+    rsCool -= dt;
+    if (mode !== "car" || tempCar || !W.repairShops || rsCool > 0 || inMenu) return;
+    const R = W.repairShops.find(function (q) { return Math.hypot(st.x - q.bay.x, st.z - q.bay.z) < 5; });
+    if (!R || Math.hypot(st.vx, st.vz) > 3) return;
+    rsCool = 12; openRepairShop();
+  }
+  function openRepairShop() {
+    const dmg = Math.round(100 - st.hp), broken = parts.filter(function (p) { return p.off; }).length, dented = originals.size > 0;
+    const cost = dmg <= 0 && !broken && !dented ? 0 : Math.max(60, dmg * 8 + broken * 120);
+    info("🔧 Wolf Repair & Customs",
+      "<div class='row'><span><b>Car health</b><br><small>" + (100 - dmg) + "%" + (broken ? " · " + broken + " broken parts" : "") + (dented ? " · dents" : "") + "</small></span>" +
+      (cost ? "<button id='rsFix'>🛠 REPAIR " + money(cost) + "</button>" : "<span>✅ Like new</span>") + "</div>" +
+      "<div class='row'><span><b>🎨 Modify</b><br><small>Paint, rims, tint, suspension, upgrades</small></span><button id='rsMod'>MODIFY</button></div>" +
+      "<div class='row'><span><b>🧽 Car wash</b><br><small>Shiny again</small></span><button id='rsWash'>" + money(30) + "</button></div>");
+    const fix = document.getElementById("rsFix");
+    if (fix) fix.onclick = function () {
+      if (save.gold < cost) { toast("Not enough gold"); return; }
+      save.gold -= cost; writeSave(); document.getElementById("menuinfo").style.display = "none";
+      const fade = document.getElementById("fade"); fade.textContent = "🔧 Repairing..."; fade.style.opacity = 1;
+      setTimeout(function () { repairCar(); fade.style.opacity = 0; toast("✅ Car repaired like new!"); }, 1300);
+    };
+    document.getElementById("rsMod").onclick = function () { document.getElementById("menuinfo").style.display = "none"; openModify(); };
+    document.getElementById("rsWash").onclick = function () {
+      if (save.gold < 30) { toast("Not enough gold"); return; }
+      save.gold -= 30; writeSave(); document.getElementById("menuinfo").style.display = "none";
+      const fade = document.getElementById("fade"); fade.textContent = "🧽 Washing..."; fade.style.opacity = 1;
+      setTimeout(function () { fade.style.opacity = 0; toast("✨ Clean and shiny!"); }, 1000);
+    };
+  }
+  // brass shell casings fly out to the right and bounce on the ground
+  const shells = [];
+  let shellMesh = null;
+  function ejectShell() {
+    if (!limbs.gun) return;
+    if (!shellMesh) { shellMesh = BABYLON.MeshBuilder.CreateCylinder("shell", { diameter: 0.012, height: 0.035, tessellation: 8 }, scene); shellMesh.material = pbr("brass", new BABYLON.Color3(0.85, 0.62, 0.25), 0.3, 1); shellMesh.isPickable = false; shellMesh.setEnabled(false); }
+    let s0 = shells.length > 24 ? shells.shift() : null;
+    if (s0) s0.m.dispose();
+    limbs.gun.computeWorldMatrix(true);
+    const p = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0.03, 0.07, 0.05), limbs.gun.getWorldMatrix());
+    const m = shellMesh.createInstance("sh"); m.position.copyFrom(p);
+    const rx = Math.cos(pl.heading), rz = -Math.sin(pl.heading);
+    shells.push({ m: m, vx: rx * (1.6 + Math.random()) , vy: 2 + Math.random(), vz: rz * (1.6 + Math.random()), t: 0, spin: 10 + Math.random() * 10 });
+  }
+  function updateShells(dt) {
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const s1 = shells[i]; s1.t += dt;
+      if (s1.t > 6) { s1.m.dispose(); shells.splice(i, 1); continue; }
+      const g = W.groundH(s1.m.position.x, s1.m.position.z, s1.m.position.y) + 0.006;
+      if (s1.m.position.y > g || s1.vy > 0) {
+        s1.vy -= 9.8 * dt; s1.m.position.x += s1.vx * dt; s1.m.position.y += s1.vy * dt; s1.m.position.z += s1.vz * dt;
+        s1.m.rotation.x += s1.spin * dt; s1.m.rotation.z += s1.spin * 0.7 * dt;
+        if (s1.m.position.y < g) { s1.m.position.y = g; s1.vy = Math.abs(s1.vy) > 1 ? -s1.vy * 0.35 : 0; s1.vx *= 0.5; s1.vz *= 0.5; s1.spin *= 0.4; if (!s1.vy) s1.m.rotation.x = Math.PI / 2; }
+      }
+    }
+  }
   // ---------- Real 3D character (rigged, with idle / walk / run animations) ----------
   const hero = { ready: false, groups: {}, cur: null, hand: null };
   (function () {
@@ -5317,8 +5527,9 @@
     gunSound(weapon);
     scarePeds(pl.x, pl.z);
 
-    limbs.flash.isVisible = true;
-    setTimeout(function () { limbs.flash.isVisible = false; }, 50);
+    limbs.flash.isVisible = true; limbs.flash.getChildMeshes().forEach(function (m) { m.isVisible = true; });
+    setTimeout(function () { limbs.flash.isVisible = false; limbs.flash.getChildMeshes().forEach(function (m) { m.isVisible = false; }); }, 50);
+    if (weapon !== "shotgun") ejectShell();
     camShake = Math.max(camShake, weapon === "shotgun" || weapon === "sniper" ? 0.35 : 0.12);
     // recoil: the aim climbs a little and the gun kicks back (like BGMI / Free Fire)
     camPitch = Math.max(-0.35, camPitch - (w.kick || 0.02) * (0.7 + Math.random() * 0.6));
@@ -5614,7 +5825,7 @@
   function respawn(p) {
     seq = null; if (ride) { ride = null; }
     st.x = p.x; st.z = p.z; st.heading = p.heading;
-    st.vx = st.vz = st.vy = 0; st.air = false;
+    st.vx = st.vz = st.vy = 0; st.air = false; st.yawV = 0; st.gear = 1;
     st.y = W.groundH(st.x, st.z);
   }
 
@@ -5629,7 +5840,7 @@
     const kmh = Math.round(Math.hypot(st.vx, st.vz) * 3.6);
     speedEl.textContent = kmh;
     const g = document.getElementById("gauge"); if (g) g.style.setProperty("--sp", Math.min(270, kmh / 240 * 270) + "deg");
-    const gr = document.getElementById("gear"); if (gr) gr.textContent = st.vF < -0.5 ? "R" : (kmh < 2 ? "N" : "D" + Math.min(6, 1 + Math.floor(kmh / 40)));
+    const gr = document.getElementById("gear"); if (gr) gr.textContent = st.vF < -0.5 ? "R" : (kmh < 2 ? "N" : "D" + (st.gear || 1));
     checkLevel();
     infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · " + (infoEl.dataset.car || "code car")) + (loadingNow ? " · buildings load..." : "");
     document.getElementById("gold").textContent = save.gold.toLocaleString();
@@ -5745,9 +5956,9 @@
   function updateSound() {
     if (!audio) return;
     const sp = Math.abs(st.vF || 0);
-    const gear = Math.min(5, Math.floor(sp / 12));
-    const rpm = 0.25 + (sp - gear * 12) / 12 * 0.75 + (input.gas ? 0.15 : 0);
-    const f = 45 + rpm * 90 + gear * 6;
+    const gear = (st.gear || 1) - 1;
+    const rpm = (st.rpm !== undefined ? st.rpm : 0.25 + (sp % 12) / 12 * 0.75) * 0.85 + (input.gas ? 0.15 : 0) - (st.shiftT > 0 ? 0.25 : 0);
+    const f = 42 + rpm * 110 + gear * 5;
     const t = audio.ctx.currentTime;
     audio.o1.frequency.setTargetAtTime(f, t, 0.05);
     audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
@@ -7307,7 +7518,7 @@
   }
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
@@ -7367,6 +7578,7 @@
     updateSound();
     if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();
+    updateShells(dt);
     updateCamera(dt);
     updateMarkers(clock);
     updateHud(dt);

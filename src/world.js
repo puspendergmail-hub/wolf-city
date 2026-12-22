@@ -1018,6 +1018,17 @@
     });
   });
 
+  // ---------- Repair & customs garages beside three gas stations (drive in through the open front) ----------
+  W.repairShops = [[0, 27], [3, 27], [1, -27]].map(function (q) {
+    const g = W.gas[q[0]], lx0 = q[1];
+    const L = function (lx, lz) { return g.rot ? [g.x + lz, g.z - lx] : [g.x + lx, g.z + lz]; };
+    const wall = function (lx, lz, hw, hd) { const c = L(lx, lz); W.addCollider({ x: c[0], z: c[1], hw: g.rot ? hd : hw, hd: g.rot ? hw : hd, kind: "building" }); };
+    wall(lx0, 13, 7.4, 0.4); wall(lx0 - 7.2, 6, 0.4, 7.4); wall(lx0 + 7.2, 6, 0.4, 7.4);
+    const c = L(lx0, 6), bay = L(lx0, 5);
+    return { gx: g.x, gz: g.z, rot: g.rot, lx: lx0, x: c[0], z: c[1], bay: { x: bay[0], z: bay[1] } };
+  });
+  W.repairShops.forEach(function (R, i) { W.markers.push({ id: "repair" + i, x: R.bay.x, z: R.bay.z, y: W.terrainH(R.bay.x, R.bay.z) + 0.2, kind: "repair", name: "🔧 Repair & Customs" }); });
+
   // ---------- Traffic signals at the inner crossings ----------
   W.signals = [];
   lines.forEach(function (x) {
