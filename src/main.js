@@ -3086,6 +3086,7 @@
   })();
 
   let carModel = null, loadingCarFile = null;
+  let tempCar = null, tempSpot = null;          // a borrowed army vehicle (tank, truck, helicopter)
   let carDims = { W: 1.9, H: 1.45, L: 4.6 };
   const RHD_FILES = ["cars/ciaz.glb", "cars/baleno.glb", "cars/safari.glb", "veh/bus_nagoya.glb"];   // steering wheel on the right      // size of the player's car (seats, interior camera)
   // ---------- City bus cabin: floor, seat rows, poles, hand rails, driver's place (the model is only a shell) ----------
@@ -3136,7 +3137,7 @@
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.material = M[k]; m.parent = root; m.receiveShadows = true; m.isPickable = false; });
     return root;
   }
-  function curCarDef() { if (typeof tempCar !== "undefined" && tempCar) return tempCar; return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
+  function curCarDef() { if (tempCar) return tempCar; return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
   function unloadCarModel() {
     if (!carModel) return;
     repairCar();
@@ -3184,6 +3185,7 @@
       ["thar", "supralb", "f1gt", "f1gtr", "g63", "s450", "sclass", "roma", "p1", "tuatara", "mgt3", "sian", "tourbillon", "bolide", "m4", "m3gtr", "p911", "fenomeno"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = 1; });
       const front = FRONT[file] !== undefined ? null : res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
       if (FRONT[file] === -1) { holder.rotation.y += Math.PI; fit(); }
+      if (tempCar && tempCar.flip && tempCar.file === file) { holder.rotation.y += Math.PI; fit(); }   // army models that face backwards
       if (front) {
         const all = root.getHierarchyBoundingVectors(true);
         const c = front.getBoundingInfo().boundingBox.centerWorld;
@@ -6208,7 +6210,6 @@
     heli1: "heli", apache: "heli", blackhawk: "heli", seahawk: "heli", comanche: "heli", huey: "heli", dauphin: "heli", griffon: "heli" };
   const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 } };
   const borrowSpots = [];
-  let tempCar = null, tempSpot = null;
   function nearBorrow() {
     let best = null, bd = 9;
     borrowSpots.forEach(function (b) { if (b === tempSpot) return; const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d < bd && Math.abs(pl.y - b.y) < 4) { bd = d; best = b; } });
@@ -6226,7 +6227,7 @@
       tc.loading = false;
       if (tempCar !== tc) return;
       applyCar(true);
-      respawn({ x: b.x, z: b.z, heading: b.h + (L.flip ? Math.PI : 0) + Math.PI });
+      respawn({ x: b.x, z: b.z, heading: b.h + (L.flip ? Math.PI : 0) });
       st.y = b.y; pl.seat = "driver"; enterCar(true);
       toast(kind === "heli" ? "Helicopter: ▲ ▼ to go up and down, steer to turn, gas to fly forward" : kind === "tank" ? "Tank: slow but heavy 🪖" : "Army truck 🚚");
     });
