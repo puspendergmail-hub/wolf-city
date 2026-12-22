@@ -5542,9 +5542,11 @@
       "<div class='row'><span>Sound</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
       "<div class='row'><span>Time of day</span><button id='setT'>" + (save.dn || "Auto") + "</button></div>" +
       "<div class='row'><span>Weather</span><button id='setW'>" + (save.wx || "Auto") + "</button></div>" +
+      "<div class='row'><span>Language</span><button id='setL'>" + ((window.WC_LANG && WC_LANG.get() === "hi") ? "हिंदी" : "English") + "</button></div>" +
       "<div class='row'><span>Reset progress</span><button class='gray' id='setR'>RESET</button></div>");
     document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 3]; writeSave(); this.textContent = save.dn; dnT = 0; };
+    document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
     document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 3]; writeSave(); this.textContent = save.wx; wxT = 0; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; if (radio.out) radio.out.gain.value = soundOn && radio.on >= 0 ? 0.22 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
     document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
@@ -6859,6 +6861,8 @@
   window.WC_DEBUG.state = function () { return { mode: mode, menu: inMenu, intro: !!intro, x: st.x, z: st.z, v: st.vF, wanted: wanted, cops: cops.length }; };
   // fixed time steps for filming (the normal loop pauses while window.WC_REC is set)
   window.WC_DEBUG.step = function (n, fdt) { for (let k = 0; k < (n || 1); k++) tick(fdt || 1 / 30); };
+  // first start: choose the language (not on the automatic screenshot runs)
+  if (window.WC_LANG && !WC_LANG.get() && !navigator.webdriver) WC_LANG.ask();
   engine.runRenderLoop(function () {
     if (window.WC_REC) return;
     tick(Math.min(engine.getDeltaTime() / 1000, 0.05));
