@@ -6220,7 +6220,11 @@
     tempCar = Object.assign({ id: "b_" + b.key, name: b.key, file: L.f, len: L.len || 8, cur: "gold", price: 0, paint: null, desc: "", kind: kind, flip: !!L.flip }, BORROW_STATS[kind]);
     tempSpot = b; if (b.o) b.o.node.setEnabled(false);
     flight.on = false; flight.alt = 0;
+    tempCar.loading = true;
+    const tc = tempCar;
     loadCar(tempCar.file, tempCar.len).then(function () {
+      tc.loading = false;
+      if (tempCar !== tc) return;
       applyCar(true);
       respawn({ x: b.x, z: b.z, heading: b.h + (L.flip ? Math.PI : 0) + Math.PI });
       st.y = b.y; pl.seat = "driver"; enterCar(true);
@@ -6228,7 +6232,7 @@
     });
   }
   function returnVehicle() {
-    if (!tempCar) return;
+    if (!tempCar || tempCar.loading) return;
     if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
     tempCar = null; tempSpot = null; flight.on = false;
     applyCar();
