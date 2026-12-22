@@ -34,7 +34,7 @@
   const QUALITY = {
     low:    { res: 0.5, shadows: 0,    fxaa: true, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
     medium: { res: 0.6, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
-    high:   { res: 0.9, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 1100, msaa: 2 },
+    high:   { res: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 1100, msaa: 2 },
     ultra:  { res: 1.0, shadows: 4096, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1300, msaa: 4 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
@@ -44,6 +44,8 @@
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   if (!QUALITY[quality]) quality = "high";
+  // one time: phones that were set lower before now start on High
+  try { if (!localStorage.getItem("wc_qhigh")) { if (quality === "low" || quality === "medium") quality = "high"; localStorage.setItem("wc_qhigh", "1"); } } catch (e) { /* no storage */ }
 
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
@@ -4299,7 +4301,7 @@
     if (q.shadows) {
       shadowGen = new BABYLON.ShadowGenerator(q.shadows, sun);
       shadowGen.usePercentageCloserFiltering = true;
-      shadowGen.filteringQuality = q.ssao ? BABYLON.ShadowGenerator.QUALITY_HIGH : BABYLON.ShadowGenerator.QUALITY_MEDIUM;
+      shadowGen.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
       shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
       sun.autoUpdateExtends = false;
       sun.orthoLeft = -14; sun.orthoRight = 14; sun.orthoTop = 14; sun.orthoBottom = -14;
@@ -7512,7 +7514,7 @@
   let dynT = 0, dynN = 0, dynSum = 0;
   function dynamicResolution(dt) {
     if (clock < 4) return;
-    const base = levelFor(QUALITY[quality].res), worst = levelFor(0.5);
+    const base = levelFor(QUALITY[quality].res), worst = levelFor(0.75);     // keep the picture sharp: never below 75% resolution
     if (dynScale === null) dynScale = base;
     dynT += dt; dynN++; dynSum += engine.getFps();
     if (dynT < 1.5) return;
@@ -7532,7 +7534,7 @@
     const avg = fpsSum / fpsN;
     fpsT = 0; fpsN = 0; fpsSum = 0;
     const qi = QNAMES.indexOf(quality);
-    if (avg < 24 && qi > 0) {
+    if (avg < 24 && qi > QNAMES.indexOf("high")) {      // never drop below High on its own (Low comes later as a setting)
       quality = QNAMES[qi - 1]; autoDone++;
       applyQuality();
       toast("For smooth play, quality set to: " + quality);
