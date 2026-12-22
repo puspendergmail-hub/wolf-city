@@ -20,7 +20,7 @@
   // ?hud=0 hides the buttons and texts (clean footage for videos)
   if (params.get("hud") === "0" && typeof document !== "undefined" && document.createElement) {
     const hs = document.createElement("style");
-    hs.textContent = "#money,#gold,#dia,#info,#mini,#topbtns,#toast,#dash,#left,#right,#footpad,#cross,#ammo,#job,#zone,#stars,#combo,#phonebtn,#radiobtn,#radiotag,#wpn,#jump,#fire,#actbtn,#pausebtn,#mission,#count{display:none!important}";
+    hs.textContent = "#money,#gold,#dia,#info,#mini,#topbtns,#toast,#dash,#left,#right,#footpad,#cross,#ammo,#job,#zone,#stars,#combo,#phonebtn,#radiobtn,#radiotag,#skipbtn,#wpn,#jump,#fire,#actbtn,#pausebtn,#mission,#count{display:none!important}";
     if (document.head && document.head.appendChild) document.head.appendChild(hs);
   }
 
@@ -2360,6 +2360,18 @@
     pl.seat = "pass"; camMode = 3; camYaw = 0; camPitch = 0; setMode("ride");
     toast("Metro: wait for the next station to get out");
   }
+  // skip the ride to the next station (shown as a small SKIP button)
+  function metroSkip() {
+    const T = ride && ride.metro; if (!T) return;
+    let ds = 1e9;
+    T.stops.forEach(function (sp) { const d = ((sp - T.s) % T.total + T.total) % T.total; if (d > 2 && d < ds) ds = d; });
+    const fade = document.getElementById("fade"); fade.textContent = "🚇 Next station..."; fade.style.opacity = 1;
+    setTimeout(function () { T.wait = 0; T.s = (T.s + ds - 1) % T.total; T.v = 1; lastStream = -10; setTimeout(function () { fade.style.opacity = 0; }, 700); }, 500);
+  }
+  let skipFn = null;
+  const skipBtn = document.getElementById("skipbtn");
+  if (skipBtn) skipBtn.addEventListener("click", function () { if (skipFn) skipFn(); });
+  function showSkip(fn) { skipFn = fn; if (skipBtn) skipBtn.style.display = fn ? "block" : "none"; }
   function metroExit() {
     const T = ride.metro, c = ride.m;
     if (!(T.wait > 0 && T.at >= 0)) { toast("Wait for the next station"); return; }
@@ -3262,7 +3274,7 @@
   const CIRCLES = [-1.55, 0, 1.55], CR = 1.05;
   const near = [];
   let lastSafe = { x: st.x, z: st.z, heading: st.heading };
-  let camShake = 0;
+  let camShake = 0, landSquash = 0;
 
   const heliUpB = document.getElementById("heliUp"), heliDnB = document.getElementById("heliDn");
   let heliWired = false;
@@ -3334,6 +3346,8 @@
       st.roll *= Math.exp(-dt * 1.2);
       if (st.y <= g) {
         if (st.vy < -10) hit(Math.abs(st.vy) * 0.6, new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(st.x, st.y + 0.2, st.z));
+        landSquash = Math.min(0.22, Math.abs(st.vy) * 0.02);            // suspension squashes on landing, then springs back
+        if (Math.abs(st.vy) > 4) { camShake = Math.max(camShake || 0, Math.min(0.6, Math.abs(st.vy) * 0.05)); try { crashSound(Math.min(0.5, Math.abs(st.vy) * 0.03)); } catch (e) { /* */ } }
         st.y = g; st.vy = 0; st.air = false;
       }
     } else {
@@ -3341,7 +3355,7 @@
       // real jumps: when the ground falls away faster than gravity can pull the car down, it flies
       // (over bumps, crests, ramps and kerbs), keeping the upward speed it had on the slope
       const vyPred = st.vy - 9.81 * 1.5 * dt, yPred = prevY + vyPred * dt;
-      if (yPred > g + 0.06 && Math.hypot(st.vx, st.vz) > 7) {
+      if (yPred > g + 0.018 && Math.hypot(st.vx, st.vz) > 9) {
         st.air = true; st.vy = vyPred; st.y = yPred;
       } else {
         st.vy = Math.max(-25, Math.min(25, (g - prevY) / Math.max(dt, 0.001)));
@@ -3375,6 +3389,12 @@
     carBody.rotation.z += (-lat * 0.002 - carBody.rotation.z) * Math.min(1, dt * 5);
     const acc = input.gas ? -0.012 : ((input.brake || input.rev) && vF > 1 ? 0.025 : 0);
     carBody.rotation.x += (acc - carBody.rotation.x) * Math.min(1, dt * 4);
+    // landing: the body drops onto the springs and bounces back
+    if (landSquash > 0.0005) {
+      landSquash *= Math.exp(-dt * 5);
+      carBody.position.y = -((save.mod && save.mod.low) || 0) - landSquash * Math.cos(clock * 22) ;
+      carBody.rotation.x += landSquash * 0.25 * Math.sin(clock * 18);
+    } else if (landSquash) { landSquash = 0; carBody.position.y = -((save.mod && save.mod.low) || 0); }
 
     modelWheels.forEach(function (w) {
       w.spin.rotation.x += vF * dt / w.r;
@@ -4261,7 +4281,7 @@
       limbs.gun.parent = null;
       hero.ready = true;
       hero.soldierMeshes = res.meshes;
-      if (save.look.hero !== "soldier") loadBoy();
+      if (save.look.hero === "boy") loadBoy();
     }).catch(function (e) { console.warn("character failed", e); });
   })();
   scene.onAfterAnimationsObservable.add(function () {
@@ -4366,7 +4386,7 @@
       boy.obs = true;
       boy.ready = true; boy.on = true;
       if (hero.groups.Idle) { hero.cur = null; heroAnim("Idle", 1); }
-      setHeroBody(save.look.hero !== "soldier");
+      setHeroBody(save.look.hero === "boy");
     }).catch(function (e) { console.warn("boy failed", e); });
   }
   function heroAnim(name, ratio) {
@@ -4453,10 +4473,12 @@
     const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
     const nb = nearBorrow(); if (nb) { takeVehicle(nb); return; }
     if (nearMallDoor()) { mallEnter(); return; }
+    if (nearBank()) { openBank(); return; }
     const np = nearPlane(); if (np) cabinBoard(np);
   });
   function setMode(m) {
     mode = m;
+    try { if (!(m === "ride" && ride && ride.metro)) showSkip(null); } catch (e) { /* not ready */ }
     try { radioMode(m === "car" || m === "ride"); } catch (e) { /* radio not ready yet */ }
     const foot = m === "foot", drives = m === "car" && pl.seat !== "pass";
     document.getElementById("left").style.display = drives ? "flex" : "none";
@@ -4704,6 +4726,7 @@
         pl.x = ride.x; pl.z = ride.z; pl.y = c.position.y - 2.15;
         const stopped = ride.metro.wait > 0 && ride.metro.at >= 0;
         actBtn.style.display = stopped ? "block" : "none"; actBtn.textContent = "GET OUT 🚶";
+        if (skipFn !== metroSkip) showSkip(metroSkip);
         actBtn2.style.display = "none";
         return;
       }
@@ -4853,6 +4876,7 @@
       const nmall = nb ? false : nearMallDoor();
       const np = nb || nmall ? null : nearPlane();
       if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
+      else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
       if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
@@ -5087,11 +5111,36 @@
       const dist = Math.round(Math.hypot(c.x - me().x, c.z - me().z));
       row(c.name, dist + " m", money(c.price), function () { bookCab(c); closeP(); }, save.gold < c.price);
     });
-    row("🚁 Drone", "See the city from above", "UDAO", function () { closeP(); startDrone(); }, !!drone);
+    row("🚁 Drone", "See the city from above", "FLY", function () { closeP(); startDrone(); }, !!drone);
     row("📷 Camera (in-car view)", "Also with the Camera button in the car", "CHANGE", function () { camMode = (camMode + 1) % CAM_MODES.length; closeP(); }, mode === "foot");
+    row("🏦 Bank account", "Balance " + money(save.bank || 0) + " · deposit or withdraw at the Central Bank", "MAP", function () { closeP(); toast("🏦 Central Bank: east of the city, near the Army Highway"); });
     if (job) row("❌ Cancel current job", "", "CANCEL", function () { endJob("Job cancelled"); closeP(); });
     document.getElementById("phone").style.display = "block";
     function closeP() { document.getElementById("phone").style.display = "none"; }
+  }
+  // ---------- Central Bank: keep your gold safe (police fines only take cash), small daily interest ----------
+  function nearBank() {
+    const B = W.bankHQ; if (!B) return false;
+    const x = B.x0 - 6, z = B.z;
+    const y = mode === "foot" ? pl.y : st.y;
+    return Math.hypot(me().x - x, me().z - z) < 14 && Math.abs(y - W.groundH(x, z)) < 4;
+  }
+  function openBank() {
+    save.bank = save.bank || 0;
+    const now = Date.now(), days = save.bankT ? Math.floor((now - save.bankT) / 86400000) : 0;
+    if (!save.bankT) save.bankT = now;
+    if (days > 0 && save.bank > 0) { const it = Math.round(save.bank * 0.02 * Math.min(days, 30)); save.bank += it; save.bankT += days * 86400000; toast("🏦 Interest paid: " + money(it)); }
+    writeSave();
+    const draw = function () {
+      info("🏦 Wolf Central Bank", "<div class='row'><span><b>Cash</b></span><span>" + money(save.gold) + "</span></div>" +
+        "<div class='row'><span><b>Bank balance</b><br><small>safe from police fines · 2% interest a day</small></span><span>" + money(save.bank) + "</span></div>" +
+        "<div class='row'><span>Deposit</span><span><button data-d='1000'>1,000</button> <button data-d='10000'>10,000</button> <button data-d='all'>ALL</button></span></div>" +
+        "<div class='row'><span>Withdraw</span><span><button data-w='1000'>1,000</button> <button data-w='10000'>10,000</button> <button data-w='all'>ALL</button></span></div>");
+      const box = document.getElementById("minfoB");
+      box.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { const n = b.dataset.d === "all" ? save.gold : Math.min(save.gold, +b.dataset.d); if (n <= 0) { toast("No cash to deposit"); return; } save.gold -= n; save.bank += n; writeSave(); updateMoneyUI(); draw(); }; });
+      box.querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { const n = b.dataset.w === "all" ? save.bank : Math.min(save.bank, +b.dataset.w); if (n <= 0) { toast("Nothing in the bank"); return; } save.bank -= n; save.gold += n; writeSave(); updateMoneyUI(); draw(); }; });
+    };
+    draw();
   }
   function callCar() {
     // car arrives on the nearest free spot next to the player

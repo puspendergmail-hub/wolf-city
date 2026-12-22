@@ -179,6 +179,7 @@
   #mini { top: 10px; left: 10px; right: auto; width: 118px; height: 118px; border-radius: 50%; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 2px 10px rgba(0,0,0,.6); }
   #money { top: 10px; left: auto; right: 168px; transform: none; background: rgba(0,0,0,.45); border-radius: 6px; font-size: 14px; padding: 5px 10px; }
   #topbtns { top: 8px; right: 10px; flex-direction: row; gap: 8px; }
+  #skipbtn { display: none; position: fixed; right: 14px; top: 64px; z-index: 6; background: rgba(0,0,0,.55); color: #fff; border: 2px solid rgba(255,255,255,.6); border-radius: 16px; padding: 6px 14px; font: 800 14px sans-serif; }
   #radiobtn { position: fixed; left: 10px; top: 104px; display: none; z-index: 5; }
   #radiotag { position: fixed; left: 58px; top: 112px; color: #fff; font: 700 12px sans-serif; background: rgba(0,0,0,.45); padding: 3px 8px; border-radius: 8px; display: none; }
   .tb, #pausebtn, #phonebtn, #radiobtn { width: 42px; height: 42px; border-radius: 50%; padding: 0; font-size: 19px; background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.55); color: #fff; display: flex; align-items: center; justify-content: center; }
@@ -240,7 +241,7 @@
 <button id="actbtn2">PASSENGER</button>
 <button id="heliUp" class="hbtn">▲</button><button id="heliDn" class="hbtn">▼</button>
 <button id="phonebtn">📱</button>
-<button id="radiobtn">📻</button><div id="radiotag"></div>
+<button id="radiobtn">📻</button><button id="skipbtn">⏩ SKIP</button><div id="radiotag"></div>
 <div id="cross"></div>
 <div class="ui" id="ammo"></div>
 <div class="ui" id="job"></div>
