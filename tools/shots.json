@@ -1,22 +1,74 @@
 [
  {
-  "name": "z1_heli",
+  "name": "v1_ranger",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('apache')));},1000);},12000);setTimeout(function(){window.WC_DEBUG.setCam(0);},30000);",
-  "wait": 34000
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='ranger'; if(D.save.cars.indexOf('ranger')<0) D.save.cars.push('ranger'); D.applyCar();})();",
+  "cam": [
+   181.5,
+   1.6,
+   -306.5,
+   181.5,
+   1.0,
+   -300
+  ],
+  "wait": 30000
  },
  {
-  "name": "z2_heli_up",
-  "js": "window.WC_DEBUG.flight().up=1;setTimeout(function(){window.WC_DEBUG.flight().up=0;window.WC_DEBUG.input.gas=true;},7000);",
-  "wait": 12000
+  "name": "v2_baleno",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='balen'; if(D.save.cars.indexOf('balen')<0) D.save.cars.push('balen'); D.applyCar();})();",
+  "cam": [
+   181.5,
+   1.4,
+   -306,
+   181.5,
+   0.8,
+   -300
+  ],
+  "wait": 30000
  },
  {
-  "name": "z3_radio",
-  "js": "window.WC_DEBUG.input.gas=false;document.getElementById('radiobtn').click();",
-  "wait": 4000
+  "name": "v3_fortun",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='fortun'; if(D.save.cars.indexOf('fortun')<0) D.save.cars.push('fortun'); D.applyCar();})();",
+  "cam": [
+   181.5,
+   1.6,
+   -306.5,
+   181.5,
+   1.0,
+   -300
+  ],
+  "wait": 30000
+ },
+ {
+  "name": "v4_gt",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='gt'; if(D.save.cars.indexOf('gt')<0) D.save.cars.push('gt'); D.applyCar();})();",
+  "cam": [
+   181.5,
+   1.4,
+   -306,
+   181.5,
+   0.8,
+   -300
+  ],
+  "wait": 30000
  }
 ]
