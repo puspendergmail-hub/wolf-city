@@ -2926,6 +2926,54 @@
   let carModel = null, loadingCarFile = null;
   let carDims = { W: 1.9, H: 1.45, L: 4.6 };
   const RHD_FILES = ["cars/ciaz.glb", "cars/baleno.glb", "cars/safari.glb", "veh/bus_nagoya.glb"];   // steering wheel on the right      // size of the player's car (seats, interior camera)
+  // ---------- City bus cabin: floor, seat rows, poles, hand rails, driver's place (the model is only a shell) ----------
+  const BUS_FLOOR = 0.62;
+  function buildBusInterior(D) {
+    const root = new BABYLON.TransformNode("busCabin", scene); root.parent = carBody;
+    const L = { floor: [], seat: [], frame: [], pole: [], light: [], dash: [], wall: [], screen: [], yellow: [] };
+    const box = function (k, w, h, d, x, y, z, ry) { const b = BABYLON.MeshBuilder.CreateBox("bc", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); if (ry) b.rotation.y = ry; L[k].push(b); return b; };
+    const cyl = function (k, h, dia, x, y, z, rx, rz) { const b = BABYLON.MeshBuilder.CreateCylinder("bc", { height: h, diameter: dia, tessellation: 10 }, scene); b.position.set(x, y, z); if (rx) b.rotation.x = rx; if (rz) b.rotation.z = rz; L[k].push(b); return b; };
+    const y0 = BUS_FLOOR, hw = D.W / 2 - 0.12, hl = D.L / 2 - 0.35, top = D.H - 0.28;
+    const drv = D.rhd ? 1 : -1;                     // driver's side
+    box("floor", hw * 2, 0.06, hl * 2, 0, y0 - 0.03, 0);
+    box("yellow", 0.08, 0.005, hl * 2 - 1, 0, y0 + 0.002, 0);                 // aisle line
+    box("wall", hw * 2, 0.04, hl * 2, 0, top, 0);                             // ceiling panel
+    [-0.55, 0.55].forEach(function (x) { box("light", 0.16, 0.02, hl * 2 - 1.2, x, top - 0.03, 0); cyl("pole", hl * 2 - 0.6, 0.035, x * 1.35, top - 0.22, 0, Math.PI / 2); });
+    // seat rows facing forward; the door side keeps room at the doors
+    const zFront = hl - 2.3, zBack = -hl + 0.9;
+    for (let z = zFront; z >= zBack; z -= 0.82) {
+      [-1, 1].forEach(function (sd) {
+        if (sd === -drv && Math.abs(z - 0.2) < 0.9) return;                  // middle door
+        [hw - 0.28, hw - 0.74].forEach(function (xo) {
+          const x = sd * xo;
+          box("seat", 0.44, 0.1, 0.44, x, y0 + 0.45, z); box("seat", 0.44, 0.52, 0.08, x, y0 + 0.78, z - 0.22);
+          box("frame", 0.05, 0.42, 0.05, x, y0 + 0.21, z);
+        });
+        if ((Math.round((zFront - z) / 0.82)) % 2 === 0) cyl("pole", top - y0, 0.04, sd * (hw - 1.02), (top + y0) / 2, z - 0.25);
+      });
+    }
+    box("seat", hw * 2 - 0.1, 0.1, 0.5, 0, y0 + 0.5, -hl + 0.3); box("seat", hw * 2 - 0.1, 0.55, 0.1, 0, y0 + 0.82, -hl + 0.06);   // back bench
+    // driver's place
+    const dz = hl - 0.75, dx = drv * (hw - 0.55);
+    box("seat", 0.5, 0.12, 0.5, dx, y0 + 0.5, dz - 0.35); box("seat", 0.5, 0.65, 0.1, dx, y0 + 0.88, dz - 0.6);
+    box("dash", hw * 2, 0.55, 0.45, 0, y0 + 0.75, hl - 0.05);
+    const wheel = BABYLON.MeshBuilder.CreateTorus("bc", { diameter: 0.5, thickness: 0.04, tessellation: 24 }, scene);
+    wheel.position.set(dx, y0 + 1.02, dz + 0.12); wheel.rotation.x = Math.PI / 2 - 0.55; L.dash.push(wheel);
+    cyl("dash", 0.35, 0.06, dx, y0 + 0.92, dz + 0.22, -0.55);
+    box("screen", 0.45, 0.14, 0.03, dx, y0 + 1.06, hl - 0.25, 0); box("screen", 0.3, 0.2, 0.03, -dx * 0.6, y0 + 1.1, hl - 0.2);
+    box("wall", 0.05, 1.2, 0.9, dx - drv * 0.38, y0 + 0.6, dz - 0.75);       // driver's partition
+    box("yellow", 0.25, 0.9, 0.25, -drv * 0.2, y0 + 0.45, hl - 0.7);         // fare box
+    const M = {
+      floor: pbr("bcFloor", new BABYLON.Color3(0.22, 0.24, 0.26), 0.9, 0), seat: pbr("bcSeat", new BABYLON.Color3(0.1, 0.25, 0.55), 0.8, 0),
+      frame: pbr("bcFrame", new BABYLON.Color3(0.6, 0.62, 0.64), 0.4, 0.8), pole: pbr("bcPole", new BABYLON.Color3(0.95, 0.75, 0.1), 0.35, 0.3),
+      dash: pbr("bcDash", new BABYLON.Color3(0.1, 0.1, 0.11), 0.6, 0.1), wall: pbr("bcWall", new BABYLON.Color3(0.86, 0.87, 0.86), 0.6, 0),
+      yellow: pbr("bcYel", new BABYLON.Color3(0.95, 0.78, 0.1), 0.6, 0), light: new BABYLON.StandardMaterial("bcLight", scene), screen: new BABYLON.StandardMaterial("bcScreen", scene)
+    };
+    M.light.emissiveColor = new BABYLON.Color3(1, 0.98, 0.9); M.light.disableLighting = true;
+    M.screen.emissiveColor = new BABYLON.Color3(0.2, 0.7, 0.35); M.screen.disableLighting = true;
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.material = M[k]; m.parent = root; m.receiveShadows = true; m.isPickable = false; });
+    return root;
+  }
   function curCarDef() { return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
   function unloadCarModel() {
     if (!carModel) return;
@@ -2934,6 +2982,7 @@
     modelWheels.forEach(function (w) { w.pivot.dispose(false, false); });
     modelWheels.length = 0;
     carModel.meshes.forEach(function (m) { const i = shadowCasters.indexOf(m); if (i >= 0) shadowCasters.splice(i, 1); if (shadowGen) shadowGen.removeShadowCaster(m, false); });
+    if (carModel.interior) carModel.interior.dispose(false, true);
     carMeshes.length = 0; parts.length = 0; looseParts.length = 0; originals.clear();
     Object.keys(carMats).forEach(function (k) { delete carMats[k]; });
     carModel = null;
@@ -2979,6 +3028,7 @@
         if (c.z < (all.min.z + all.max.z) / 2) { holder.rotation.y += Math.PI; fit(); }
       }
       holder.parent = carBody;
+      if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
       car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
@@ -3394,6 +3444,7 @@
     const e = new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12);
     // buses and trucks: the cab sits right at the front, high up
     // the bus model's windows are painted (not glass), so its "inside" view sits just in front of the windscreen
+    if (carDims.L > 8 && carDims.H > 2.6) { e.set(sl.x, sl.y + 0.78, sl.z + 0.15); eyeCache[key] = e; return e; }   // bus: real glass now, eye at the head
     if (carDims.L > 8) { e.set(sl.x * 0.5, carDims.H * 0.62, carDims.L / 2 + 0.35); eyeCache[key] = e; return e; }
     eyeCache[key] = e;
     return e;
@@ -4240,6 +4291,10 @@
   function seatLocal(D, seat) {
     const big = D.L > 8, tall = D.H > 2.1;
     const side = (seat === "pass" ? 1 : -1) * (D.rhd ? -1 : 1);   // right-hand-drive models sit the driver on the right
+    if (big && D.H > 2.6) {   // city bus: driver at the front, passenger in the first row
+      const hw = D.W / 2 - 0.12, hl = D.L / 2 - 0.35;
+      return seat === "pass" ? new BABYLON.Vector3(side * (hw - 0.28), BUS_FLOOR + 0.55, hl - 2.3) : new BABYLON.Vector3(side * (hw - 0.55), BUS_FLOOR + 0.6, hl - 1.1);
+    }
     if (big) return new BABYLON.Vector3(side * D.W * 0.28, D.H * 0.42, seat === "pass" ? D.L * 0.22 : D.L * 0.38);
     return new BABYLON.Vector3(side * D.W * 0.21, D.H < 1.3 ? Math.max(0.28, D.H * 0.27) : D.H * (tall ? 0.4 : 0.36), -D.L * 0.06);
   }

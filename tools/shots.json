@@ -1,44 +1,42 @@
 [
  {
-  "name": "n1_diablo",
+  "name": "o1_bus_outside",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='diab'; if(D.save.cars.indexOf('diab')<0) D.save.cars.push('diab'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(3);},30000);})();",
-  "wait": 40000
- },
- {
-  "name": "n2_bus",
-  "car": [
+  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='wbus'; if(D.save.cars.indexOf('wbus')<0) D.save.cars.push('wbus'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(0);},30000);})();",
+  "cam": [
+   175,
+   2.2,
+   -296,
    181.5,
-   -300,
-   0
+   1.4,
+   -300
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='wbus'; if(D.save.cars.indexOf('wbus')<0) D.save.cars.push('wbus'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(3);},30000);})();",
   "wait": 40000
  },
  {
-  "name": "n3_ciaz",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.exitCar(); D.save.car='ciazo'; if(D.save.cars.indexOf('ciazo')<0) D.save.cars.push('ciazo'); D.applyCar(); setTimeout(function(){D.pl.seat='driver'; D.enterCar(true); D.setCam(3);},30000);})();",
-  "wait": 40000
+  "name": "o2_bus_driver",
+  "js": "window.WC_CAM=null;window.WC_DEBUG.setCam(3);",
+  "wait": 6000
  },
  {
-  "name": "n4_ciaz_side",
+  "name": "o3_bus_pass",
+  "js": "window.WC_DEBUG.pl.seat='pass';",
+  "wait": 5000
+ },
+ {
+  "name": "o4_bus_side",
   "js": "window.WC_DEBUG.setCam(0);",
   "cam": [
-   178.4,
-   1.6,
-   -299.0,
+   177,
+   1.9,
+   -300,
    181.5,
-   0.7,
-   -300.2
+   1.2,
+   -300
   ],
   "wait": 5000
  }
