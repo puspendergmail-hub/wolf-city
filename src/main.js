@@ -2283,6 +2283,67 @@
     pl.x = CABIN.x; pl.z = ride.seat.z + 0.4; pl.y = CABIN.y; ride = null; pl.seat = null; camMode = 0; setMode("foot");
     person.position.set(pl.x, pl.y, pl.z);
   }
+  // ---------- Inside the shopping mall (a hall with shops, food court and a fountain) ----------
+  const MALLIN = { x: W.mall.x, y: 470, z: W.mall.z, w: 72, d: 42 };
+  let mallBuilt = false;
+  function buildMallInside() {
+    if (mallBuilt) return; mallBuilt = true;
+    const C = MALLIN, hw = C.w / 2, hd = C.d / 2, H = 11;
+    const L = { floor: [], wall: [], glass: [], light: [], wood: [], green: [], water: [], metal: [], sign: [] };
+    const box = function (k, w, h, d, x, y, z, ry) { const b = BABYLON.MeshBuilder.CreateBox("ml", { width: w, height: h, depth: d }, scene); b.position.set(C.x + x, C.y + y, C.z + z); if (ry) b.rotation.y = ry; L[k].push(b); return b; };
+    box("floor", C.w, 0.2, C.d, 0, -0.1, 0); box("wall", C.w, 0.3, C.d, 0, H, 0);
+    box("wall", C.w, H, 0.3, 0, H / 2, hd); box("wall", 0.3, H, C.d, -hw, H / 2, 0); box("wall", 0.3, H, C.d, hw, H / 2, 0);
+    box("wall", hw - 3, H, 0.3, -(hw + 3) / 2, H / 2, -hd); box("wall", hw - 3, H, 0.3, (hw + 3) / 2, H / 2, -hd); box("wall", 6, H - 4, 0.3, 0, 4 + (H - 4) / 2, -hd);
+    box("glass", 6, 4, 0.1, 0, 2, -hd);                                               // entrance doors
+    box("light", C.w - 8, 0.1, 4, 0, H - 0.2, 0);                                     // skylight
+    // shops along both long walls: storefront glass, sign board, shelves inside
+    const shops = [["WOLF FASHION", "#c2185b"], ["GADGET HUB", "#1565c0"], ["CAFE 24", "#6d4c41"], ["SPORTS ZONE", "#2e7d32"], ["TOY LAND", "#f9a825"], ["BOOK NOOK", "#5e35b1"], ["SHOE STOP", "#00838f"], ["SWEET TOOTH", "#e65100"]];
+    const signs = [];
+    shops.forEach(function (sh, i) {
+      const side = i < 4 ? 1 : -1, k = i % 4, x = -hw + 9 + k * 18;
+      const zf = side * (hd - 7);
+      box("glass", 14, 3.6, 0.1, x, 1.8, zf);
+      box("metal", 14.4, 0.3, 0.3, x, 3.75, zf); box("metal", 0.3, 3.6, 0.3, x - 7.1, 1.8, zf); box("metal", 0.3, 3.6, 0.3, x + 7.1, 1.8, zf);
+      box("wall", 0.3, H, 7, x - 9, H / 2, side * (hd - 3.5)); box("wall", 0.3, H, 7, x + 9, H / 2, side * (hd - 3.5));
+      for (let j = 0; j < 3; j++) box("wood", 3, 1.4, 0.8, x - 4.5 + j * 4.5, 0.7, side * (hd - 3.5));
+      const t = new BABYLON.DynamicTexture("shopSign" + i, { width: 512, height: 96 }, scene, true), c = t.getContext();
+      c.fillStyle = sh[1]; c.fillRect(0, 0, 512, 96); c.fillStyle = "#fff"; c.font = "bold 52px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(sh[0], 256, 50); t.update();
+      const sg = BABYLON.MeshBuilder.CreatePlane("shopSignP", { width: 12, height: 2.2 }, scene);
+      const m = new BABYLON.StandardMaterial("shopSignM" + i, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.disableLighting = true; sg.material = m;
+      sg.position.set(C.x + x, C.y + 5.2, C.z + zf - side * 0.2); sg.rotation.y = side > 0 ? 0 : Math.PI; signs.push(sg);
+    });
+    // fountain, benches, plants, food court
+    const fo = BABYLON.MeshBuilder.CreateCylinder("ml", { height: 0.7, diameter: 7, tessellation: 32 }, scene); fo.position.set(C.x, C.y + 0.35, C.z); L.metal.push(fo);
+    const fw = BABYLON.MeshBuilder.CreateCylinder("ml", { height: 0.1, diameter: 6.4, tessellation: 32 }, scene); fw.position.set(C.x, C.y + 0.72, C.z); L.water.push(fw);
+    const fc = BABYLON.MeshBuilder.CreateCylinder("ml", { height: 2.4, diameterTop: 0.3, diameterBottom: 0.8, tessellation: 16 }, scene); fc.position.set(C.x, C.y + 1.2, C.z); L.metal.push(fc);
+    [-12, 12].forEach(function (x) { [-3, 3].forEach(function (z) { box("wood", 3, 0.45, 0.8, x, 0.45, z); box("green", 1.2, 1.6, 1.2, x + 3, 0.8, z); }); });
+    for (let i = 0; i < 6; i++) { const x = hw - 14 + (i % 3) * 4, z = -4 + Math.floor(i / 3) * 6; box("wood", 1.6, 0.1, 1.6, x, 0.8, z); box("metal", 0.12, 0.8, 0.12, x, 0.4, z); }
+    const mats = {
+      floor: pbr("mlFloor", new BABYLON.Color3(0.86, 0.84, 0.8), 0.15, 0.05), wall: pbr("mlWall", new BABYLON.Color3(0.93, 0.92, 0.9), 0.7, 0),
+      glass: pbr("mlGlass", new BABYLON.Color3(0.6, 0.75, 0.85), 0.05, 0.3), light: new BABYLON.StandardMaterial("mlLight", scene),
+      wood: pbr("mlWood", new BABYLON.Color3(0.55, 0.38, 0.24), 0.6, 0), green: pbr("mlGreen", new BABYLON.Color3(0.2, 0.5, 0.22), 0.8, 0),
+      water: pbr("mlWater", new BABYLON.Color3(0.25, 0.55, 0.75), 0.05, 0.2), metal: pbr("mlMetal", new BABYLON.Color3(0.75, 0.76, 0.78), 0.3, 0.8), sign: null
+    };
+    mats.glass.alpha = 0.3; mats.light.emissiveColor = new BABYLON.Color3(1, 1, 0.95); mats.light.disableLighting = true;
+    const made = [];
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = L[k].length > 1 ? BABYLON.Mesh.MergeMeshes(L[k], true, true) : L[k][0]; m.material = mats[k]; m.freezeWorldMatrix(); made.push(m); });
+    const lt = new BABYLON.PointLight("mlLamp", new BABYLON.Vector3(C.x, C.y + H - 1, C.z), scene); lt.intensity = 1.4; lt.range = 70;
+    lt.includedOnlyMeshes = made.concat(person.getChildMeshes(false));
+    (W.basements = W.basements || []).push({ x0: C.x - hw, x1: C.x + hw, z0: C.z - hd, z1: C.z + hd, y0: C.y, top: C.y });
+  }
+  function inMall() { return mallBuilt && Math.abs(pl.x - MALLIN.x) < MALLIN.w / 2 + 1 && Math.abs(pl.z - MALLIN.z) < MALLIN.d / 2 + 1 && Math.abs(pl.y - MALLIN.y) < 4; }
+  function nearMallDoor() {
+    const M = W.mall, dx = pl.x - M.x, dz = pl.z - (M.z - M.d / 2 - 2);
+    return Math.abs(dx) < 10 && Math.abs(dz) < 6 && pl.y < W.groundH(pl.x, pl.z) + 3;
+  }
+  function mallEnter() { buildMallInside(); pl.x = MALLIN.x; pl.z = MALLIN.z - MALLIN.d / 2 + 2.5; pl.y = MALLIN.y; pl.vy = 0; pl.heading = footYaw = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); toast("Welcome to Wolf Mall 🛍"); }
+  function mallLeave() { const M = W.mall; pl.x = M.x; pl.z = M.z - M.d / 2 - 4; pl.y = W.groundH(pl.x, pl.z); pl.vy = 0; pl.heading = footYaw = Math.PI; person.position.set(pl.x, pl.y, pl.z); }
+  function mallClamp() {
+    const hw = MALLIN.w / 2 - 0.6, hd = MALLIN.d / 2 - 0.6;
+    pl.x = Math.max(MALLIN.x - hw, Math.min(MALLIN.x + hw, pl.x)); pl.z = Math.max(MALLIN.z - hd, Math.min(MALLIN.z + hd, pl.z));
+    if (Math.hypot(pl.x - MALLIN.x, pl.z - MALLIN.z) < 3.8) { const a = Math.atan2(pl.x - MALLIN.x, pl.z - MALLIN.z); pl.x = MALLIN.x + Math.sin(a) * 3.8; pl.z = MALLIN.z + Math.cos(a) * 3.8; }   // fountain
+    pl.y = MALLIN.y; person.position.set(pl.x, pl.y, pl.z);
+  }
   function nearMetro() {
     let best = null, bd = 7;
     ringTrains.forEach(function (T) {
@@ -3690,6 +3751,10 @@
     const ty = Math.max(pl.y + 1.7 + Math.sin(camPitch) * dist, W.groundH(tx, tz) + 0.5);
     camTarget.set(tx, ty, tz);
     camera.minZ = 0.3;
+    if (inMall()) {
+      camTarget.set(Math.max(MALLIN.x - MALLIN.w / 2 + 1, Math.min(MALLIN.x + MALLIN.w / 2 - 1, camTarget.x)), Math.min(MALLIN.y + 8, Math.max(MALLIN.y + 1, camTarget.y)), Math.max(MALLIN.z - MALLIN.d / 2 + 1, Math.min(MALLIN.z + MALLIN.d / 2 - 1, camTarget.z)));
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 10) camPos.copyFrom(camTarget);
+    }
     if (inCabin()) {   // stay inside the plane: close behind the player, never through the walls
       camTarget.set(Math.max(CABIN.x - 1.3, Math.min(CABIN.x + 1.3, pl.x - fx * 2.0)), CABIN.y + 1.75, Math.max(CABIN.z - 17.5, Math.min(CABIN.z + 21.5, pl.z - fz * 2.0)));
       camera.minZ = 0.05;
@@ -4377,7 +4442,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (mode === "car" || mode === "ride") startExit(); else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (mode === "car" || mode === "ride") startExit(); else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -4385,6 +4450,7 @@
     const t = nearTraffic(); if (t) { seq = { kind: "rideIn", car: t, t: 0 }; return; }
     const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
     const nb = nearBorrow(); if (nb) { takeVehicle(nb); return; }
+    if (nearMallDoor()) { mallEnter(); return; }
     const np = nearPlane(); if (np) cabinBoard(np);
   });
   function setMode(m) {
@@ -4772,13 +4838,19 @@
     const nm = dCar < 5 || nt ? null : nearMetro();
     actBtn2.style.display = dCar < 5 || nt || nm ? "block" : "none";
     actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : nt ? "RIDE 🚕" : "METRO 🚇";
-    if (inCabin()) {
+    if (inMall()) {
+      mallClamp();
+      const atDoor = pl.z < MALLIN.z - MALLIN.d / 2 + 4 && Math.abs(pl.x - MALLIN.x) < 5;
+      actBtn.style.display = atDoor ? "block" : "none"; actBtn.textContent = "EXIT 🚪"; actBtn2.style.display = "none";
+    } else if (inCabin()) {
       cabinClamp();
       actBtn.style.display = "block"; actBtn.textContent = nearCabinDoor() ? "EXIT ✈" : "SIT 💺";
       actBtn2.style.display = "none";
     } else if (dCar >= 5 && !nt && !nm) {
       const nb = nearBorrow();
-      const np = nb ? null : nearPlane();
+      const nmall = nb ? false : nearMallDoor();
+      const np = nb || nmall ? null : nearPlane();
+      if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
       if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
@@ -6441,12 +6513,12 @@
       return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 170, 2500); })(),
     R("k9", "skill", "Drag Race", "time", { x: W.runway.x, z: W.runway.z - 380, heading: 0 }, [[W.runway.x, W.runway.z - 180], [W.runway.x, W.runway.z + 20], [W.runway.x, W.runway.z + 220]], 16, 900),
     // crime: police chases, bank job, army breakout (Wolf City style)
-    Object.assign(R("c1", "crime", "Bank Job", "time", { x: 880, z: 335, heading: Math.PI / 2 }, [[918, 335], [860, 345], [860, 150], [545, 150], [545, -300], [820, -420], [900, -600]], 210, 3000),
+    Object.assign(R("c1", "crime", "Bank Job", "time", { x: 860, z: 290, heading: 0 }, [[918, 335], [860, 345], [860, 150], [545, 150], [545, -300], [820, -420], [900, -600]], 210, 3000),
       { hold: { cp: 0, sec: 6, text: "Loading the cash" }, after: 3, lose: true }),
     Object.assign(R("c2", "crime", "Getaway", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[-170, 170], [-545, 290], [-750, 360], [-900, 300]], 150, 1500), { wanted: 2, lose: true }),
     Object.assign(R("c3", "crime", "Hot Delivery", "time", { x: 3, z: 500, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 140, 1800), { wanted: 1 }),
     Object.assign(R("c4", "crime", "Army Breakout", "time", { x: W.ARMY.gateX, z: W.ARMY.z0 + 60, heading: Math.PI }, [[W.ARMY.gateX, W.ARMY.z0 - 10], [W.ARMY.gateX, 600], [1040, 585], [975, 520], [930, 420], [860, 345], [700, 332]], 160, 2500), { wanted: 3, lose: true }),
-    Object.assign(R("c5", "crime", "Cash Van", "time", { x: 880, z: 335, heading: Math.PI / 2 }, [[918, 335], [860, 345], [860, 150], [1460, 150], [1610, 300]], 180, 2200),
+    Object.assign(R("c5", "crime", "Cash Van", "time", { x: 860, z: 290, heading: 0 }, [[918, 335], [860, 345], [860, 150], [1460, 150], [1610, 300]], 180, 2200),
       { hold: { cp: 0, sec: 5, text: "Loading the cash van" }, after: 2, maxDamage: 50 }),
     Object.assign(R("c6", "crime", "Port Smuggler", "time", { x: 200, z: -167, heading: Math.PI / 2 }, [[450, -170], [545, -300], [820, -420], [900, -600], [880, -700]], 95, 2000), { wanted: 2, lose: true }),
     // races
@@ -6704,7 +6776,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
+  window.WC_DEBUG = { mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
     return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
