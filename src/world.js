@@ -657,7 +657,8 @@
     const p = { model: name, x: x, z: z, rot: rot, y: y === undefined ? 0.15 : y, hw: fp.hw, hd: fp.hd };
     W.placements.push(p);
     if (name === "house") { p.proc = true; return p; }    // houses are built with code (walk-in interior); walls added later
-    W.addCollider({ x: x, z: z, hw: fp.hw - 0.3, hd: fp.hd - 0.3, kind: "building" });
+    p.col = { x: x, z: z, hw: fp.hw - 0.3, hd: fp.hd - 0.3, kind: "building" };
+    W.addCollider(p.col);
     return p;
   }
 

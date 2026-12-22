@@ -1695,6 +1695,7 @@
       W.addCollider({ x: G.x, z: G.z, hw: G.w / 2, hd: G.d / 2, kind: "building" });
     });
   })();
+  const bedSpots = [];   // beds you can sleep in (houses, hotel room)
   // ---------- Walk-in houses (3 styles): Indian modern, European brick cottage (MadOut style), American suburban ----------
   (function () {
     const tex = function (name, base, draw, u, v) { const m = pbr(name, new BABYLON.Color3(1, 1, 1), 0.8); m.albedoTexture = noiseTex(name + "T", 256, base, 10, draw); m.albedoTexture.uScale = u || 1; m.albedoTexture.vScale = v || 1; return m; };
@@ -1744,6 +1745,14 @@
       B(woodM, 1.4, 0.06, 0.9, hw * 0.35, 0.95, hd * 0.35); [-1, 1].forEach(function (sd) { B(woodM, 0.4, 0.5, 0.4, hw * 0.35 + sd * 0.9, 0.4, hd * 0.35); });
       B(woodM, 1.8, 0.35, 2.1, -hw * 0.45, 0.35, -hd + 1.4); B(bedM, 1.7, 0.25, 2.0, -hw * 0.45, 0.62, -hd + 1.4); B(woodM, 1.8, 0.9, 0.1, -hw * 0.45, 0.75, -hd + 0.35);
       B(woodM, 0.5, 2.0, 1.2, hw * 0.55, 1.1, -hd + 0.6);
+      // more home: bedside table and lamp, pillows, bookshelf, plant, painting, bathroom corner (basin, toilet, shower)
+      B(woodM, 0.5, 0.5, 0.5, -hw * 0.45 + 1.25, 0.35, -hd + 0.7); B(lightM, 0.25, 0.3, 0.25, -hw * 0.45 + 1.25, 0.75, -hd + 0.7);
+      B(sofaM, 1.4, 0.15, 0.45, -hw * 0.45, 0.82, -hd + 0.7);
+      B(woodM, 1.2, 1.9, 0.35, -hw + 0.5, 1.05, hd * 0.1); for (let k = 0; k < 4; k++) B(rugM, 1.0, 0.25, 0.25, -hw + 0.5, 0.45 + k * 0.45, hd * 0.1);
+      B(darkM, 0.45, 0.45, 0.45, hw - 1.2, 0.35, hd - 0.6); B(lawnH, 0.7, 0.9, 0.7, hw - 1.2, 1.0, hd - 0.6);
+      B(tvM, 1.3, 0.8, 0.04, -hw * 0.45, 1.8, -hd * 0.15 - 0.1);
+      B(kitchenM, 0.6, 0.85, 0.45, hw * 0.2, 0.55, -hd + 0.45); B(kitchenM, 0.45, 0.45, 0.65, hw * 0.2 + 0.9, 0.35, -hd + 0.5); B(shopGlassM, 0.9, 2.0, 0.9, hw * 0.2 - 1.0, 1.1, -hd + 0.6);
+      bedSpots.push({ x: L(-hw * 0.45, -hd + 1.4)[0], z: L(-hw * 0.45, -hd + 1.4)[1], y: y0 + 0.75 });
       B(innerWall, H.w - 0.3, 0.12, H.d - 0.3, 0, WH - 0.05, 0);
       [[-hw * 0.35, hd * 0.3], [hw * 0.35, hd * 0.3], [-hw * 0.4, -hd * 0.6]].forEach(function (o) { B(lightM, 0.8, 0.04, 0.8, o[0], WH - 0.13, o[1]); });
       // upper part by style
@@ -2343,6 +2352,137 @@
     pl.x = Math.max(MALLIN.x - hw, Math.min(MALLIN.x + hw, pl.x)); pl.z = Math.max(MALLIN.z - hd, Math.min(MALLIN.z + hd, pl.z));
     if (Math.hypot(pl.x - MALLIN.x, pl.z - MALLIN.z) < 3.8) { const a = Math.atan2(pl.x - MALLIN.x, pl.z - MALLIN.z); pl.x = MALLIN.x + Math.sin(a) * 3.8; pl.z = MALLIN.z + Math.cos(a) * 3.8; }   // fountain
     pl.y = MALLIN.y; person.position.set(pl.x, pl.y, pl.z);
+  }
+  // ---------- Hotel: lobby, a rooms floor (sleep in the bed) and the roof with a helipad, joined by the lift ----------
+  const HOTEL = W.placements.find(function (q) { return q.model === "hotel"; });
+  const HLOB = { x: 800, y: 440, z: -1950, w: 40, d: 28 }, HROOM = { x: -250, y: 460, z: -1950, w: 34, d: 18 };
+  let hotelBuilt = false, hotelRoof = null, hotelFrom = null;
+  function hotelBox(C, w, h, d, x, y, z, L, k) { const b = BABYLON.MeshBuilder.CreateBox("ht", { width: w, height: h, depth: d }, scene); b.position.set(C.x + x, C.y + y, C.z + z); L[k].push(b); return b; }
+  function hotelMerge(L, M, lampAt, range) {
+    const made = [];
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = L[k].length > 1 ? BABYLON.Mesh.MergeMeshes(L[k], true, true) : L[k][0]; m.material = M[k]; m.freezeWorldMatrix(); made.push(m); });
+    if (lampAt) { const lt = new BABYLON.PointLight("htLamp", lampAt, scene); lt.intensity = 0.8; lt.range = range || 50; lt.includedOnlyMeshes = made.concat(person.getChildMeshes(false)); }
+    return made;
+  }
+  function buildHotel() {
+    if (hotelBuilt || !HOTEL) return; hotelBuilt = true;
+    const M = {
+      floor: pbr("htFloor", new BABYLON.Color3(0.82, 0.78, 0.7), 0.2, 0.05), wall: pbr("htWall", new BABYLON.Color3(0.92, 0.89, 0.84), 0.7, 0),
+      gold: pbr("htGold", new BABYLON.Color3(0.8, 0.62, 0.25), 0.3, 0.9), wood: pbr("htWood", new BABYLON.Color3(0.38, 0.22, 0.12), 0.5, 0),
+      sofa: pbr("htSofa", new BABYLON.Color3(0.45, 0.12, 0.16), 0.9, 0), green: pbr("htGreen", new BABYLON.Color3(0.18, 0.45, 0.2), 0.8, 0),
+      carpet: pbr("htCarpet", new BABYLON.Color3(0.35, 0.08, 0.1), 0.95, 0), bed: pbr("htBed", new BABYLON.Color3(0.95, 0.95, 0.93), 0.9, 0),
+      glass: pbr("htGlass", new BABYLON.Color3(0.55, 0.7, 0.85), 0.05, 0.3), light: new BABYLON.StandardMaterial("htLight", scene),
+      dark: pbr("htDark", new BABYLON.Color3(0.08, 0.08, 0.09), 0.4, 0.3), water: pbr("htWater", new BABYLON.Color3(0.2, 0.6, 0.85), 0.05, 0.1),
+      pad: pbr("htPad", new BABYLON.Color3(0.25, 0.27, 0.3), 0.8, 0), yellow: pbr("htYel", new BABYLON.Color3(0.95, 0.78, 0.1), 0.6, 0)
+    };
+    M.glass.alpha = 0.35; M.light.emissiveColor = new BABYLON.Color3(1, 0.95, 0.85); M.light.disableLighting = true; M.water.alpha = 0.85;
+    const nl = function () { return { floor: [], wall: [], gold: [], wood: [], sofa: [], green: [], carpet: [], bed: [], glass: [], light: [], dark: [], water: [], pad: [], yellow: [] }; };
+    // --- lobby: marble floor, reception, sofas, chandelier, lifts on the back wall, glass front doors
+    (function () {
+      const C = HLOB, L = nl(), hw = C.w / 2, hd = C.d / 2, H = 7;
+      const b = function (k, w, h, d, x, y, z) { return hotelBox(C, w, h, d, x, y, z, L, k); };
+      b("floor", C.w, 0.2, C.d, 0, -0.1, 0); b("wall", C.w, 0.3, C.d, 0, H, 0);
+      b("wall", C.w, H, 0.3, 0, H / 2, hd); b("wall", 0.3, H, C.d, -hw, H / 2, 0); b("wall", 0.3, H, C.d, hw, H / 2, 0);
+      b("wall", hw - 4, H, 0.3, -(hw + 4) / 2, H / 2, -hd); b("wall", hw - 4, H, 0.3, (hw + 4) / 2, H / 2, -hd); b("glass", 8, 4, 0.1, 0, 2, -hd); b("wall", 8, H - 4, 0.3, 0, 4 + (H - 4) / 2, -hd);
+      b("carpet", 12, 0.02, 18, 0, 0.01, 0);
+      b("wood", 10, 1.1, 1.2, -8, 0.55, 6); b("gold", 10.2, 0.08, 1.3, -8, 1.12, 6); b("wall", 10, 2.6, 0.2, -8, 3.5, 9);       // reception and the board behind it
+      [[8, 2], [8, -3]].forEach(function (o) { b("sofa", 4, 0.5, 1.2, o[0], 0.45, o[1]); b("sofa", 4, 0.8, 0.3, o[0], 0.8, o[1] + 0.6); b("wood", 1.6, 0.45, 0.9, o[0], 0.25, o[1] - 1.6); });
+      [[-hw + 1.5, -hd + 1.5], [hw - 1.5, -hd + 1.5], [hw - 1.5, hd - 1.5], [-hw + 1.5, hd - 1.5]].forEach(function (o) { b("dark", 0.8, 0.6, 0.8, o[0], 0.3, o[1]); b("green", 1.1, 1.6, 1.1, o[0], 1.4, o[1]); });
+      b("gold", 0.1, 1.2, 0.1, 0, H - 0.7, 0); b("light", 2.6, 0.6, 2.6, 0, H - 1.5, 0);               // chandelier
+      [-3, 3].forEach(function (x) { b("gold", 2.4, 3.2, 0.2, x, 1.6, hd - 0.2); b("dark", 2.0, 2.8, 0.22, x, 1.45, hd - 0.2); });   // lifts
+      b("light", 1.4, 0.3, 0.05, 0, 3.6, hd - 0.3);
+      hotelMerge(L, M, new BABYLON.Vector3(C.x, C.y + H - 1, C.z), 45);
+      (W.basements = W.basements || []).push({ x0: C.x - hw, x1: C.x + hw, z0: C.z - hd, z1: C.z + hd, y0: C.y, top: C.y });
+    })();
+    // --- rooms floor: corridor with room doors and one open suite (bed, TV, sofa, bathroom, city window)
+    (function () {
+      const C = HROOM, L = nl(), hw = C.w / 2, hd = C.d / 2, H = 3.2;
+      const b = function (k, w, h, d, x, y, z) { return hotelBox(C, w, h, d, x, y, z, L, k); };
+      b("carpet", C.w, 0.2, C.d, 0, -0.1, 0); b("wall", C.w, 0.2, C.d, 0, H, 0);
+      b("wall", C.w, H, 0.3, 0, H / 2, -hd); b("wall", C.w, H, 0.3, 0, H / 2, hd); b("wall", 0.3, H, C.d, -hw, H / 2, 0); b("wall", 0.3, H, C.d, hw, H / 2, 0);
+      // corridor along z = -hd .. -hd+3, room doors on the corridor wall
+      b("wall", C.w - 10, H, 0.2, -5, H / 2, -hd + 3);
+      for (let x = -hw + 2; x < hw - 12; x += 4) { b("wood", 1.0, 2.2, 0.1, x, 1.1, -hd + 3.05); b("gold", 0.2, 0.2, 0.12, x + 0.35, 1.2, -hd + 3.1); }
+      [-hw + 3, 0].forEach(function (x) { b("light", 1.2, 0.04, 0.6, x, H - 0.05, -hd + 1.5); });
+      b("gold", 2.4, 2.8, 0.2, -hw + 0.4, 1.4, -hd + 1.5); b("dark", 0.22, 2.6, 2.0, -hw + 0.25, 1.3, -hd + 1.5);   // lift door at the corridor end
+      // the open suite (x from hw-10 to hw)
+      const sx = hw - 5;
+      b("bed", 2.0, 0.5, 2.2, sx, 0.45, 3.5); b("wood", 2.2, 1.1, 0.15, sx, 0.75, 4.7); b("sofa", 1.9, 0.15, 0.5, sx, 0.76, 4.3);
+      b("wood", 0.5, 0.5, 0.5, sx - 1.5, 0.3, 4.3); b("wood", 0.5, 0.5, 0.5, sx + 1.5, 0.3, 4.3); b("light", 0.25, 0.3, 0.25, sx - 1.5, 0.7, 4.3); b("light", 0.25, 0.3, 0.25, sx + 1.5, 0.7, 4.3);
+      b("dark", 1.6, 0.9, 0.06, sx, 1.4, -hd + 3.25); b("wood", 1.8, 0.5, 0.4, sx, 0.25, -hd + 3.5);                // TV
+      b("sofa", 2.2, 0.45, 0.9, sx - 2.5, 0.35, -1); b("wood", 1.0, 0.4, 0.6, sx - 2.5, 0.2, 0.2);
+      b("glass", 9.4, 2.2, 0.1, sx, 1.5, hd - 0.2);                                                                    // big window
+      b("wall", 0.15, H, 5, hw - 9.9, H / 2, hd - 2.5); b("bed", 0.6, 0.85, 0.45, hw - 9, 0.45, hd - 0.6); b("glass", 1.2, 2.1, 1.2, hw - 9.2, 1.05, 1.5);   // bathroom
+      b("light", 1.4, 0.04, 1.4, sx, H - 0.05, 2); b("light", 1.0, 0.04, 1.0, sx - 3, H - 0.05, -2);
+      hotelMerge(L, M, new BABYLON.Vector3(C.x + sx, C.y + H - 0.3, C.z + 1), 25);
+      bedSpots.push({ x: C.x + sx, z: C.z + 3.5, y: C.y + 0.7, hotel: true });
+      (W.basements = W.basements || []).push({ x0: C.x - hw, x1: C.x + hw, z0: C.z - hd, z1: C.z + hd, y0: C.y, top: C.y });
+    })();
+    // --- the real roof of the hotel: deck, railing, helipad, pool, lift room
+    (function () {
+      const fp = HOTEL, ry = HOTEL.y + W.footprint("hotel", HOTEL.rot).h + 0.3;
+      const C = { x: HOTEL.x, y: ry, z: HOTEL.z }, L = nl();
+      const hw = fp.hw - 1.5, hd = fp.hd - 1.5;
+      const b = function (k, w, h, d, x, y, z) { return hotelBox(C, w, h, d, x, y, z, L, k); };
+      b("floor", hw * 2, 0.3, hd * 2, 0, -0.15, 0);
+      [[0, -hd, hw * 2, 0.1], [0, hd, hw * 2, 0.1], [-hw, 0, 0.1, hd * 2], [hw, 0, 0.1, hd * 2]].forEach(function (r) { b("glass", r[2] || 0.1, 1.1, r[3] || 0.1, r[0], 0.55, r[1]); });
+      const pz = hd - Math.min(hw, 14) - 2, pr = Math.min(hw, 13);
+      const pad = BABYLON.MeshBuilder.CreateCylinder("ht", { height: 0.2, diameter: pr * 2, tessellation: 40 }, scene); pad.position.set(C.x, C.y + 0.1, C.z + pz); L.pad.push(pad);
+      b("yellow", pr * 0.9, 0.05, 1.2, 0, 0.23, pz); b("yellow", 1.2, 0.05, pr * 0.9, -pr * 0.35, 0.23, pz); b("yellow", 1.2, 0.05, pr * 0.9, pr * 0.35, 0.23, pz);   // H
+      b("water", Math.min(hw * 1.2, 16), 0.3, 8, 0, 0.05, -hd + 7); b("wood", Math.min(hw * 1.2, 16) + 2, 0.2, 10, 0, -0.02, -hd + 7);   // pool
+      b("wall", 4, 3, 4, -hw + 3, 1.5, -hd + 3); b("dark", 2, 2.6, 0.1, -hw + 3, 1.3, -hd + 5.05);          // lift room
+      hotelMerge(L, M, null);
+      hotelRoof = { x0: C.x - hw, x1: C.x + hw, z0: C.z - hd, z1: C.z + hd, y: ry, lift: { x: C.x - hw + 3, z: C.z - hd + 6 } };
+      (W.basements = W.basements || []).push({ x0: C.x - fp.hw, x1: C.x + fp.hw, z0: C.z - fp.hd, z1: C.z + fp.hd, y0: ry, top: ry });
+      if (HOTEL.col) HOTEL.col.top = ry - 0.5;          // no wall to push you off the roof
+    })();
+  }
+  function hotelWhere() {
+    if (!hotelBuilt) return null;
+    if (Math.abs(pl.x - HLOB.x) < HLOB.w / 2 + 1 && Math.abs(pl.z - HLOB.z) < HLOB.d / 2 + 1 && Math.abs(pl.y - HLOB.y) < 4) return "lobby";
+    if (Math.abs(pl.x - HROOM.x) < HROOM.w / 2 + 1 && Math.abs(pl.z - HROOM.z) < HROOM.d / 2 + 1 && Math.abs(pl.y - HROOM.y) < 4) return "rooms";
+    if (hotelRoof && pl.x > hotelRoof.x0 - 1 && pl.x < hotelRoof.x1 + 1 && pl.z > hotelRoof.z0 - 1 && pl.z < hotelRoof.z1 + 1 && Math.abs(pl.y - hotelRoof.y) < 4) return "roof";
+    return null;
+  }
+  function nearHotelDoor() {
+    if (!HOTEL) return false;
+    const dx = Math.abs(pl.x - HOTEL.x) - HOTEL.hw, dz = Math.abs(pl.z - HOTEL.z) - HOTEL.hd;
+    return Math.max(dx, dz) < 7 && Math.max(dx, dz) > -1 && pl.y < W.groundH(pl.x, pl.z) + 3;
+  }
+  function hotelGo(where) {
+    buildHotel();
+    const fade = document.getElementById("fade"); fade.textContent = where === "street" ? "🏨" : "🛗"; fade.style.opacity = 1;
+    setTimeout(function () {
+      if (where === "lobby") { pl.x = HLOB.x; pl.z = HLOB.z - HLOB.d / 2 + 2.5; pl.y = HLOB.y; pl.heading = footYaw = 0; }
+      else if (where === "rooms") { pl.x = HROOM.x - HROOM.w / 2 + 2; pl.z = HROOM.z - HROOM.d / 2 + 1.5; pl.y = HROOM.y; pl.heading = footYaw = Math.PI / 2; }
+      else if (where === "roof") { pl.x = hotelRoof.lift.x; pl.z = hotelRoof.lift.z; pl.y = hotelRoof.y; pl.heading = footYaw = 0; }
+      else { const q = hotelFrom || { x: HOTEL.x, z: HOTEL.z - HOTEL.hd - 5 }; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
+      pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
+      setTimeout(function () { fade.style.opacity = 0; }, 500);
+    }, 400);
+  }
+  function openLift() {
+    info("🛗 Lift", "<div class='row'><span>Roof · helipad</span><button data-f='roof'>GO</button></div>" +
+      "<div class='row'><span>Rooms floor</span><button data-f='rooms'>GO</button></div>" +
+      "<div class='row'><span>Lobby</span><button data-f='lobby'>GO</button></div>");
+    document.getElementById("minfoB").querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { document.getElementById("menuinfo").style.display = "none"; hotelGo(b.dataset.f); }; });
+  }
+  function hotelClamp(where) {
+    const C = where === "lobby" ? HLOB : HROOM;
+    pl.x = Math.max(C.x - C.w / 2 + 0.5, Math.min(C.x + C.w / 2 - 0.5, pl.x)); pl.z = Math.max(C.z - C.d / 2 + 0.5, Math.min(C.z + C.d / 2 - 0.5, pl.z));
+    if (where === "rooms" && pl.x < C.x + C.w / 2 - 10.2) pl.z = Math.min(pl.z, C.z - C.d / 2 + 2.7);   // only the corridor and the open suite
+    pl.y = C.y; person.position.set(pl.x, pl.y, pl.z);
+  }
+  // ---------- Sleep: lie down in a bed, the night passes (and you are healed) ----------
+  function nearBed() { let b = null; bedSpots.forEach(function (q) { if (Math.hypot(q.x - pl.x, q.z - pl.z) < 2.2 && Math.abs(q.y - pl.y) < 2) b = q; }); return b; }
+  function sleepNow() {
+    const fade = document.getElementById("fade"); fade.textContent = "😴 Sleeping..."; fade.style.opacity = 1;
+    setTimeout(function () {
+      gameHour = 7; dnT = 0; dnLast = -1;
+      if (typeof pl.hp === "number") pl.hp = 100;
+      fade.textContent = "☀️ Good morning!";
+      setTimeout(function () { fade.style.opacity = 0; }, 1200);
+    }, 1600);
   }
   function nearMetro() {
     let best = null, bd = 7;
@@ -3773,6 +3913,13 @@
     const ty = Math.max(pl.y + 1.7 + Math.sin(camPitch) * dist, W.groundH(tx, tz) + 0.5);
     camTarget.set(tx, ty, tz);
     camera.minZ = 0.3;
+    const hwc = hotelWhere();
+    if (hwc === "lobby" || hwc === "rooms") {
+      const C = hwc === "lobby" ? HLOB : HROOM, top = hwc === "lobby" ? 6 : 2.7;
+      camTarget.set(Math.max(C.x - C.w / 2 + 0.6, Math.min(C.x + C.w / 2 - 0.6, camTarget.x)), Math.min(C.y + top, Math.max(C.y + 1, camTarget.y)), Math.max(C.z - C.d / 2 + 0.6, Math.min(C.z + C.d / 2 - 0.6, camTarget.z)));
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 8) camPos.copyFrom(camTarget);
+      camera.minZ = 0.05;
+    }
     if (inMall()) {
       camTarget.set(Math.max(MALLIN.x - MALLIN.w / 2 + 1, Math.min(MALLIN.x + MALLIN.w / 2 - 1, camTarget.x)), Math.min(MALLIN.y + 8, Math.max(MALLIN.y + 1, camTarget.y)), Math.max(MALLIN.z - MALLIN.d / 2 + 1, Math.min(MALLIN.z + MALLIN.d / 2 - 1, camTarget.z)));
       if (BABYLON.Vector3.Distance(camPos, camTarget) > 10) camPos.copyFrom(camTarget);
@@ -4464,7 +4611,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (mode === "car" || mode === "ride") startExit(); else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -4473,6 +4620,7 @@
     const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
     const nb = nearBorrow(); if (nb) { takeVehicle(nb); return; }
     if (nearMallDoor()) { mallEnter(); return; }
+    if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; hotelGo("lobby"); return; }
     if (nearBank()) { openBank(); return; }
     const np = nearPlane(); if (np) cabinBoard(np);
   });
@@ -4863,7 +5011,18 @@
     const nm = dCar < 5 || nt ? null : nearMetro();
     actBtn2.style.display = dCar < 5 || nt || nm ? "block" : "none";
     actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : nt ? "RIDE 🚕" : "METRO 🚇";
-    if (inMall()) {
+    const hw2 = hotelWhere(), bed = nearBed();
+    if (hw2 === "lobby" || hw2 === "rooms") hotelClamp(hw2);
+    if (hw2) {
+      const C = hw2 === "lobby" ? HLOB : HROOM;
+      const atLift = hw2 === "roof" ? Math.hypot(pl.x - hotelRoof.lift.x, pl.z - hotelRoof.lift.z) < 4 : hw2 === "lobby" ? pl.z > C.z + C.d / 2 - 4 && Math.abs(pl.x - C.x) < 6 : pl.x < C.x - C.w / 2 + 4;
+      const atDoor = hw2 === "lobby" && pl.z < C.z - C.d / 2 + 3.5 && Math.abs(pl.x - C.x) < 5;
+      actBtn.style.display = atLift || atDoor || bed ? "block" : "none";
+      actBtn.textContent = bed ? "SLEEP 😴" : atLift ? "LIFT 🛗" : "EXIT 🚪";
+      actBtn2.style.display = "none";
+    } else if (bed) {
+      actBtn.style.display = "block"; actBtn.textContent = "SLEEP 😴"; actBtn2.style.display = "none";
+    } else if (inMall()) {
       mallClamp();
       const atDoor = pl.z < MALLIN.z - MALLIN.d / 2 + 4 && Math.abs(pl.x - MALLIN.x) < 5;
       actBtn.style.display = atDoor ? "block" : "none"; actBtn.textContent = "EXIT 🚪"; actBtn2.style.display = "none";
@@ -4876,6 +5035,7 @@
       const nmall = nb ? false : nearMallDoor();
       const np = nb || nmall ? null : nearPlane();
       if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
+      else if (!nb && !np && nearHotelDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "HOTEL 🏨"; }
       else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
       if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
@@ -6832,7 +6992,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
+  window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
     return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points

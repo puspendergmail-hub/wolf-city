@@ -1,74 +1,27 @@
 [
  {
-  "name": "v1_ranger",
+  "name": "h1_lobby",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='ranger'; if(D.save.cars.indexOf('ranger')<0) D.save.cars.push('ranger'); D.applyCar();})();",
-  "cam": [
-   181.5,
-   1.6,
-   -306.5,
-   181.5,
-   1.0,
-   -300
-  ],
-  "wait": 30000
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.hotel('lobby');window.WC_DEBUG.setCam(0);},1500);},12000);",
+  "wait": 22000
  },
  {
-  "name": "v2_baleno",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='balen'; if(D.save.cars.indexOf('balen')<0) D.save.cars.push('balen'); D.applyCar();})();",
-  "cam": [
-   181.5,
-   1.4,
-   -306,
-   181.5,
-   0.8,
-   -300
-  ],
-  "wait": 30000
+  "name": "h2_rooms",
+  "js": "window.WC_DEBUG.hotel('rooms');setTimeout(function(){const p=window.WC_DEBUG.pl;p.x+=10;p.z+=4;},2500);",
+  "wait": 8000
  },
  {
-  "name": "v3_fortun",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='fortun'; if(D.save.cars.indexOf('fortun')<0) D.save.cars.push('fortun'); D.applyCar();})();",
-  "cam": [
-   181.5,
-   1.6,
-   -306.5,
-   181.5,
-   1.0,
-   -300
-  ],
-  "wait": 30000
+  "name": "h3_roof",
+  "js": "window.WC_DEBUG.hotel('roof');",
+  "wait": 10000
  },
  {
-  "name": "v4_gt",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Day'; D.save.wx='Clear'; D.save.car='gt'; if(D.save.cars.indexOf('gt')<0) D.save.cars.push('gt'); D.applyCar();})();",
-  "cam": [
-   181.5,
-   1.4,
-   -306,
-   181.5,
-   0.8,
-   -300
-  ],
-  "wait": 30000
+  "name": "h4_hindi",
+  "js": "window.WC_LANG.set('hi');window.WC_DEBUG.showMenu();",
+  "wait": 6000
  }
 ]
