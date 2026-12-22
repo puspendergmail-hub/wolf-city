@@ -1,32 +1,11 @@
 [
  {
-  "name": "w0_mcoupe",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';if(D.save.cars.indexOf('mcoupe')<0)D.save.cars.push('mcoupe');D.save.car='mcoupe';D.applyCar();D.respawn({x:181.5,z:-300,heading:0});setTimeout(function(){D.input.axisOn=true;D.input.axis=1;var s=D.st;window.WC_CAM=[s.x+6.5,s.y+1.3,s.z+1,s.x,s.y+0.6,s.z];setTimeout(function(){var e=document.getElementById('wdbg');if(!e){e=document.createElement('div');e.id='wdbg';e.style.cssText='position:fixed;top:150px;left:10px;background:#000;color:#0f0;z-index:99;font:16px monospace';document.body.appendChild(e);}e.textContent='mcoupe wheels '+D.wheelsN();},2000);},70000);",
-  "wait": 76000,
+  "name": "s1",
   "car": [
    181.5,
    -300,
    0
-  ]
- },
- {
-  "name": "w1_f1classic",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';if(D.save.cars.indexOf('f1classic')<0)D.save.cars.push('f1classic');D.save.car='f1classic';D.applyCar();D.respawn({x:181.5,z:-300,heading:0});setTimeout(function(){D.input.axisOn=true;D.input.axis=1;var s=D.st;window.WC_CAM=[s.x+6.5,s.y+1.3,s.z+1,s.x,s.y+0.6,s.z];setTimeout(function(){var e=document.getElementById('wdbg');if(!e){e=document.createElement('div');e.id='wdbg';e.style.cssText='position:fixed;top:150px;left:10px;background:#000;color:#0f0;z-index:99;font:16px monospace';document.body.appendChild(e);}e.textContent='f1classic wheels '+D.wheelsN();},2000);},70000);",
-  "wait": 76000
- },
- {
-  "name": "w2_brezo",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';if(D.save.cars.indexOf('brezo')<0)D.save.cars.push('brezo');D.save.car='brezo';D.applyCar();D.respawn({x:181.5,z:-300,heading:0});setTimeout(function(){D.input.axisOn=true;D.input.axis=1;var s=D.st;window.WC_CAM=[s.x+6.5,s.y+1.3,s.z+1,s.x,s.y+0.6,s.z];setTimeout(function(){var e=document.getElementById('wdbg');if(!e){e=document.createElement('div');e.id='wdbg';e.style.cssText='position:fixed;top:150px;left:10px;background:#000;color:#0f0;z-index:99;font:16px monospace';document.body.appendChild(e);}e.textContent='brezo wheels '+D.wheelsN();},2000);},70000);",
-  "wait": 76000
- },
- {
-  "name": "w3_gwagon",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';if(D.save.cars.indexOf('gwagon')<0)D.save.cars.push('gwagon');D.save.car='gwagon';D.applyCar();D.respawn({x:181.5,z:-300,heading:0});setTimeout(function(){D.input.axisOn=true;D.input.axis=1;var s=D.st;window.WC_CAM=[s.x+6.5,s.y+1.3,s.z+1,s.x,s.y+0.6,s.z];setTimeout(function(){var e=document.getElementById('wdbg');if(!e){e=document.createElement('div');e.id='wdbg';e.style.cssText='position:fixed;top:150px;left:10px;background:#000;color:#0f0;z-index:99;font:16px monospace';document.body.appendChild(e);}e.textContent='gwagon wheels '+D.wheelsN();},2000);},70000);",
-  "wait": 76000
- },
- {
-  "name": "w4_boltrack",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';if(D.save.cars.indexOf('boltrack')<0)D.save.cars.push('boltrack');D.save.car='boltrack';D.applyCar();D.respawn({x:181.5,z:-300,heading:0});setTimeout(function(){D.input.axisOn=true;D.input.axis=1;var s=D.st;window.WC_CAM=[s.x+6.5,s.y+1.3,s.z+1,s.x,s.y+0.6,s.z];setTimeout(function(){var e=document.getElementById('wdbg');if(!e){e=document.createElement('div');e.id='wdbg';e.style.cssText='position:fixed;top:150px;left:10px;background:#000;color:#0f0;z-index:99;font:16px monospace';document.body.appendChild(e);}e.textContent='boltrack wheels '+D.wheelsN();},2000);},70000);",
-  "wait": 76000
+  ],
+  "wait": 20000
  }
 ]
