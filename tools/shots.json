@@ -1,6 +1,6 @@
 [
  {
-  "name": "x1_mall",
+  "name": "y1_mall",
   "car": [
    181.5,
    -300,
@@ -10,18 +10,18 @@
   "wait": 26000
  },
  {
-  "name": "x2_mall_turn",
-  "js": "(function(){const p=window.WC_DEBUG.pl;p.z+=12;p.x+=6;})();",
+  "name": "y2_mall_walk",
+  "js": "(function(){const p=window.WC_DEBUG.pl;p.z+=14;p.x+=10;})();",
   "wait": 5000
  },
  {
-  "name": "x3_bank_job",
+  "name": "y3_cabin",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.startMission(window.WC_DEBUG.MISSIONS.find(function(m){return m.id==='c1';}));",
-  "wait": 8000
+  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.planeNow();},1500);",
+  "wait": 9000
  }
 ]

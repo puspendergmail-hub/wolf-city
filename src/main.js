@@ -2174,7 +2174,7 @@
   }
   // ---------- Airliner cabin: board a parked airliner, walk the aisle, take a seat, visit the cockpit ----------
   // The cabin is built once, high above the airport (the windows show the real sky and the city far below).
-  const CABIN = { x: 1760, y: 420, z: 200 };
+  const CABIN = { x: 1200, y: 420, z: -1950 };      // far out over the sea, where nothing else drives
   let cabinBuilt = false;
   function buildCabin() {
     if (cabinBuilt) return; cabinBuilt = true;
@@ -2284,7 +2284,7 @@
     person.position.set(pl.x, pl.y, pl.z);
   }
   // ---------- Inside the shopping mall (a hall with shops, food court and a fountain) ----------
-  const MALLIN = { x: W.mall.x, y: 470, z: W.mall.z, w: 72, d: 42 };
+  const MALLIN = { x: 400, y: 470, z: -1950, w: 72, d: 42 };   // over the open sea: no other ground or walls there
   let mallBuilt = false;
   function buildMallInside() {
     if (mallBuilt) return; mallBuilt = true;
