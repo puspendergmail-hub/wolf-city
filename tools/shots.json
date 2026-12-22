@@ -1,51 +1,27 @@
 [
  {
-  "name": "q1_night_city",
+  "name": "t1_tank",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.save.dn='Night';",
-  "cam": [
-   160,
-   25,
-   -260,
-   181.5,
-   2,
-   -330
-  ],
+  "js": "setTimeout(function(){window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.exitCar();console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('abrams')));},15000);setTimeout(function(){window.WC_DEBUG.setCam(0);window.WC_DEBUG.input.gas=true;},30000);",
+  "wait": 42000
+ },
+ {
+  "name": "t2_truck",
+  "js": "window.WC_DEBUG.input.gas=false;window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('armytruck')));},1000);",
   "wait": 25000
  },
  {
-  "name": "q2_night_drive",
-  "js": "window.WC_CAM=null;window.WC_DEBUG.setCam(0);",
-  "wait": 6000
+  "name": "t3_heli_ground",
+  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('heli1')));},1000);",
+  "wait": 25000
  },
  {
-  "name": "q3_dusk",
-  "js": "window.WC_DEBUG.save.dn='Auto';",
-  "cam": [
-   160,
-   25,
-   -260,
-   181.5,
-   2,
-   -330
-  ],
-  "wait": 6000
- },
- {
-  "name": "q4_day",
-  "js": "window.WC_DEBUG.save.dn='Day';",
-  "cam": [
-   160,
-   25,
-   -260,
-   181.5,
-   2,
-   -330
-  ],
-  "wait": 6000
+  "name": "t4_heli_up",
+  "js": "window.WC_DEBUG.flight().up=1;setTimeout(function(){window.WC_DEBUG.flight().up=0;window.WC_DEBUG.input.gas=true;},5000);",
+  "wait": 10000
  }
 ]

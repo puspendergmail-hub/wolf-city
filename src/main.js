@@ -147,11 +147,11 @@
     const az = (h / 24) * Math.PI * 2;
     sun.direction.set(-Math.cos(az) * 0.6, -Math.max(0.15, Math.abs(el)), -Math.sin(az) * 0.6 - 0.2);
     const warm = 1 - Math.min(1, Math.max(0, el * 3));                // orange near sunrise / sunset
-    sun.diffuse.set(1, 0.96 - warm * 0.3, 0.88 - warm * 0.5);
-    sun.intensity = 0.15 + 2.45 * d;
-    hemi.intensity = 0.12 + 0.33 * d;
+    if (d < 0.2) sun.diffuse.set(0.55, 0.65, 1); else sun.diffuse.set(1, 0.96 - warm * 0.3, 0.88 - warm * 0.5);   // moonlight at night
+    sun.intensity = 0.4 + 2.2 * d;
+    hemi.intensity = 0.22 + 0.23 * d;
     hemi.diffuse.set(0.55 + 0.45 * d, 0.6 + 0.4 * d, 0.85 + 0.15 * d);
-    scene.environmentIntensity = 0.18 + 0.82 * d;
+    scene.environmentIntensity = 0.28 + 0.72 * d;
     if (scene.environmentTexture) scene.environmentTexture.level = 0.15 + 0.85 * d;
     if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = 0.08 + 0.92 * d;
     scene.fogColor.set(0.08 + 0.66 * d, 0.1 + 0.7 * d, 0.16 + 0.72 * d);
@@ -3024,7 +3024,7 @@
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.material = M[k]; m.parent = root; m.receiveShadows = true; m.isPickable = false; });
     return root;
   }
-  function curCarDef() { return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
+  function curCarDef() { if (typeof tempCar !== "undefined" && tempCar) return tempCar; return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
   function unloadCarModel() {
     if (!carModel) return;
     repairCar();
@@ -3150,7 +3150,20 @@
   let lastSafe = { x: st.x, z: st.z, heading: st.heading };
   let camShake = 0;
 
+  const heliUpB = document.getElementById("heliUp"), heliDnB = document.getElementById("heliDn");
+  let heliWired = false;
+  function wireHeli() { heliWired = true; [[heliUpB, "up"], [heliDnB, "down"]].forEach(function (q) {
+    if (!q[0]) return;
+    const on = function (e) { e.preventDefault(); flight[q[1]] = 1; }, off = function (e) { e.preventDefault(); flight[q[1]] = 0; };
+    q[0].addEventListener("touchstart", on, { passive: false }); q[0].addEventListener("touchend", off, { passive: false }); q[0].addEventListener("touchcancel", off);
+    q[0].addEventListener("mousedown", on); q[0].addEventListener("mouseup", off); q[0].addEventListener("mouseleave", off);
+  }); }
+  let heliUI = false;
+  function showHeliUI(v) { if (v === heliUI) return; heliUI = v; if (v && !heliWired) wireHeli(); if (heliUpB) heliUpB.style.display = heliDnB.style.display = v ? "block" : "none"; if (!v) { flight.up = flight.down = 0; } }
   function updateCar(dt) {
+    const isHeli = !!(tempCar && tempCar.kind === "heli");
+    showHeliUI(isHeli && mode === "car" && pl.seat !== "pass");
+    if (isHeli) { updateHeli(dt); return; }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
     const rx = fz, rz = -fx;
     let vF = st.vx * fx + st.vz * fz;
@@ -4320,6 +4333,7 @@
     if (Math.hypot(pl.x - st.x, pl.z - st.z) < 5) { startEnter("pass"); return; }
     const t = nearTraffic(); if (t) { seq = { kind: "rideIn", car: t, t: 0 }; return; }
     const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
+    const nb = nearBorrow(); if (nb) { takeVehicle(nb); return; }
     const np = nearPlane(); if (np) cabinBoard(np);
   });
   function setMode(m) {
@@ -4711,9 +4725,13 @@
       actBtn.style.display = "block"; actBtn.textContent = nearCabinDoor() ? "EXIT ✈" : "SIT 💺";
       actBtn2.style.display = "none";
     } else if (dCar >= 5 && !nt && !nm) {
-      const np = nearPlane();
-      if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
+      const nb = nearBorrow();
+      const np = nb ? null : nearPlane();
+      if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
+      else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
+    // leave a borrowed vehicle far behind and it goes back to its place; your own car comes back
+    if (tempCar && dCar > 70) returnVehicle();
     // shooting
     if (reloading > 0) { reloading -= dt; if (reloading <= 0) finishReload(); }
     if (firing && weapon && inSafe && clock >= nextShot) { toast("No shooting in the safe zone 🛡"); nextShot = clock + 1.5; }
@@ -5538,7 +5556,7 @@
   save.cars = save.cars || ["ranger"];
   save.car = save.car || "ranger";
   function applyCar(fromLoad) {
-    const c = CARS.find(function (x) { return x.id === save.car; }) || CARS[0];
+    const c = tempCar || CARS.find(function (x) { return x.id === save.car; }) || CARS[0];
     MAX_SPEED = 58 * c.speed; ACCEL = 10 * c.accel; GRIP = c.grip;
     if (!fromLoad && (!carModel || carModel.file !== c.file)) { loadCar(c.file, c.len); return; }
     applyMods();
@@ -5992,11 +6010,70 @@
 
   // ---------- Airport and army base: parked planes, helicopters, tanks; aircraft flying over the map ----------
   const flyers = [], parkedRot = [];
+  // ---------- Army tanks, trucks and helicopters you can take (they go back to their place when you leave them) ----------
+  const BORROW_KIND = { abrams: "tank", t90: "tank", leopard: "tank", armytruck: "truck", md84: "truck", tiger: "truck", bmp3: "tank", type10: "tank",
+    heli1: "heli", apache: "heli", blackhawk: "heli", seahawk: "heli", comanche: "heli", huey: "heli", dauphin: "heli", griffon: "heli" };
+  const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 } };
+  const borrowSpots = [];
+  let tempCar = null, tempSpot = null;
+  function nearBorrow() {
+    let best = null, bd = 9;
+    borrowSpots.forEach(function (b) { if (b === tempSpot) return; const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d < bd && Math.abs(pl.y - b.y) < 4) { bd = d; best = b; } });
+    return best;
+  }
+  function takeVehicle(b) {
+    if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
+    const L = LIB[b.key], kind = BORROW_KIND[b.key];
+    tempCar = Object.assign({ id: "b_" + b.key, name: b.key, file: L.f, len: L.len || 8, cur: "gold", price: 0, paint: null, desc: "", kind: kind, flip: !!L.flip }, BORROW_STATS[kind]);
+    tempSpot = b; b.o.node.setEnabled(false);
+    flight.on = false; flight.alt = 0;
+    loadCar(tempCar.file, tempCar.len).then(function () {
+      applyCar(true);
+      respawn({ x: b.x, z: b.z, heading: b.h + (L.flip ? Math.PI : 0) + Math.PI });
+      st.y = b.y; pl.seat = "driver"; enterCar(true);
+      toast(kind === "heli" ? "Helicopter: ▲ ▼ to go up and down, steer to turn, gas to fly forward" : kind === "tank" ? "Tank: slow but heavy 🪖" : "Army truck 🚚");
+    });
+  }
+  function returnVehicle() {
+    if (!tempCar) return;
+    if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
+    tempCar = null; tempSpot = null; flight.on = false;
+    applyCar();
+  }
+  // helicopter flight
+  const flight = { on: false, alt: 0, up: 0, down: 0, tiltF: 0, tiltR: 0, vy: 0 };
+  function updateHeli(dt) {
+    const g = W.groundH(st.x, st.z, st.y);
+    const lift = (flight.up ? 1 : 0) - (flight.down ? 1 : 0);
+    flight.vy += (lift * 7 - flight.vy) * Math.min(1, dt * 2.5);
+    st.y += flight.vy * dt;
+    if (st.y < g) { st.y = g; flight.vy = Math.max(0, flight.vy); }
+    st.y = Math.min(st.y, g + 260);
+    const airborne = st.y > g + 0.6;
+    const turn = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
+    if (airborne) st.heading += turn * 1.1 * dt;
+    const fwd = airborne ? ((input.gas ? 1 : 0) - (input.rev || input.brake ? 0.6 : 0)) : 0;
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
+    st.vx += (fx * fwd * 45 - st.vx) * Math.min(1, dt * 0.9);
+    st.vz += (fz * fwd * 45 - st.vz) * Math.min(1, dt * 0.9);
+    if (!airborne) { st.vx *= Math.exp(-dt * 6); st.vz *= Math.exp(-dt * 6); }
+    st.x += st.vx * dt; st.z += st.vz * dt;
+    const lim = W.HALF - 20; st.x = Math.max(-lim, Math.min(lim, st.x)); st.z = Math.max(-lim, Math.min(lim, st.z));
+    flight.tiltF += (fwd * 0.18 - flight.tiltF) * Math.min(1, dt * 2);
+    flight.tiltR += (turn * 0.15 * (airborne ? 1 : 0) - flight.tiltR) * Math.min(1, dt * 2);
+    st.pitch = flight.tiltF; st.roll = -flight.tiltR; st.air = airborne; st.vy = flight.vy;
+    car.position.set(st.x, st.y, st.z);
+    car.rotation.set(st.pitch, st.heading, st.roll);
+    blob.position.set(st.x, g + 0.06, st.z); blob.visibility = Math.max(0, 1 - (st.y - g) / 30);
+    if (carModel && carModel.rotors) carModel.rotors.forEach(function (r) { r.rotation.y += dt * 40; });
+  }
+
   setTimeout(function () {
     const place = function (key, x, z, h, y, rotor) {
       return libSpawn(key).then(function (o) {
         o.node.position.set(x, (y === undefined ? W.groundH(x, z) : y), z); o.node.rotation.y = h || 0;
         if (rotor) parkedRot.push(o);
+        if (BORROW_KIND[key]) borrowSpots.push({ key: key, x: x, z: z, h: h || 0, y: (y === undefined ? W.groundH(x, z) : y), o: o });
         return o;
       }).catch(function (e) { console.warn("prop", key, e); });
     };
@@ -6481,7 +6558,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
-  window.WC_DEBUG = { dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
+  window.WC_DEBUG = { borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
     return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
