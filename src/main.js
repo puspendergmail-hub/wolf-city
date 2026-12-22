@@ -3554,15 +3554,20 @@
       // covariance -> the axis with the least spread is the steering column
       let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
       for (let i = 0; i < pos.length; i += 3) { const a = pos[i] - cx, b = pos[i + 1] - cy, c = pos[i + 2] - cz; xx += a * a; yy += b * b; zz += c * c; xy += a * b; xz += a * c; yz += b * c; }
-      let v = new BABYLON.Vector3(1, 0.3, 0.2);
-      // inverse power iteration (solve with a small shift) for the smallest eigenvector
-      const M = [[xx + 1e-9, xy, xz], [xy, yy + 1e-9, yz], [xz, yz, zz + 1e-9]];
-      const det = function (A) { return A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]); };
-      const D = det(M); if (Math.abs(D) < 1e-20) return;
-      const inv = [[(M[1][1] * M[2][2] - M[1][2] * M[2][1]) / D, (M[0][2] * M[2][1] - M[0][1] * M[2][2]) / D, (M[0][1] * M[1][2] - M[0][2] * M[1][1]) / D],
-        [(M[1][2] * M[2][0] - M[1][0] * M[2][2]) / D, (M[0][0] * M[2][2] - M[0][2] * M[2][0]) / D, (M[0][2] * M[1][0] - M[0][0] * M[1][2]) / D],
-        [(M[1][0] * M[2][1] - M[1][1] * M[2][0]) / D, (M[0][1] * M[2][0] - M[0][0] * M[2][1]) / D, (M[0][0] * M[1][1] - M[0][1] * M[1][0]) / D]];
-      for (let k = 0; k < 30; k++) { v = new BABYLON.Vector3(inv[0][0] * v.x + inv[0][1] * v.y + inv[0][2] * v.z, inv[1][0] * v.x + inv[1][1] * v.y + inv[1][2] * v.z, inv[2][0] * v.x + inv[2][1] * v.y + inv[2][2] * v.z); v.normalize(); }
+      // eigen-decomposition (Jacobi); the wheel's axis has the eigenvalue that stands apart from the other two (a ring has two equal ones)
+      const A = [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]], V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+      for (let it = 0; it < 30; it++) {
+        let p = 0, q = 1; if (Math.abs(A[0][2]) > Math.abs(A[p][q])) { p = 0; q = 2; } if (Math.abs(A[1][2]) > Math.abs(A[p][q])) { p = 1; q = 2; }
+        if (Math.abs(A[p][q]) < 1e-12) break;
+        const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(th), sn = Math.sin(th);
+        for (let k = 0; k < 3; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - sn * akq; A[k][q] = sn * akp + c * akq; }
+        for (let k = 0; k < 3; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - sn * aqk; A[q][k] = sn * apk + c * aqk; }
+        for (let k = 0; k < 3; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - sn * vkq; V[k][q] = sn * vkp + c * vkq; }
+      }
+      const ev = [A[0][0], A[1][1], A[2][2]];
+      let best = 0, bestGap = -1;
+      for (let k = 0; k < 3; k++) { const o = ev.filter(function (_, j) { return j !== k; }); const gap = Math.abs(ev[k] - (o[0] + o[1]) / 2) - Math.abs(o[0] - o[1]); if (gap > bestGap) { bestGap = gap; best = k; } }
+      const v = new BABYLON.Vector3(V[0][best], V[1][best], V[2][best]).normalize();
       m.setPivotPoint(new BABYLON.Vector3(cx, cy, cz));
       out.push({ m: m, axis: v, q0: (m.rotationQuaternion || BABYLON.Quaternion.FromEulerVector(m.rotation)).clone() });
     });
@@ -3612,6 +3617,17 @@
       holder.parent = carBody;
       if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
       try { carModel.steerWheels = findSteeringWheels(res.meshes); } catch (e) { carModel.steerWheels = []; }
+      // brake lights: materials of the rear lamps glow red when braking
+      try {
+        const seen = new Set(); carModel.brakeMats = [];
+        res.meshes.forEach(function (m) {
+          const mt = m.material; if (!mt || seen.has(mt)) return; seen.add(mt);
+          if (/tail|rear.?l(i|a)|brake|stop.?l|backlight|lamp_?r|light_?r(ea)?r|rearlamp|taillamp|_rl_|rlight/i.test(mt.name + " " + m.name) && !/glass_?clear|reverse|indicator|turn|signal/i.test(mt.name)) {
+            carModel.brakeMats.push({ m: mt, e0: (mt.emissiveColor || BABYLON.Color3.Black()).clone() });
+          }
+        });
+        if (carModel.brakeMats.length > 12) carModel.brakeMats = [];
+      } catch (e) { carModel.brakeMats = []; }
       car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
@@ -3818,6 +3834,13 @@
       carBody.rotation.x += landSquash * 0.25 * Math.sin(clock * 18);
     } else if (landSquash) { landSquash = 0; carBody.position.y = -((save.mod && save.mod.low) || 0); }
 
+    if (carModel && carModel.brakeMats && carModel.brakeMats.length) {
+      const br = (input.brake || (input.rev && vF > 0.5) || input.hand) && !dead;
+      if (br !== carModel.braking) {
+        carModel.braking = br;
+        carModel.brakeMats.forEach(function (b) { if (b.m.emissiveColor) b.m.emissiveColor = br ? new BABYLON.Color3(1, 0.05, 0.03) : b.e0.clone(); if (b.m.emissiveIntensity !== undefined) b.m.emissiveIntensity = br ? 2.2 : 1; });
+      }
+    }
     if (carModel && carModel.steerWheels) carModel.steerWheels.forEach(function (s1) { s1.m.rotationQuaternion = s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, -st.steer * 3.8)); });
     modelWheels.forEach(function (w) {
       w.spin.rotation.x += vF * dt / w.r;
@@ -4233,8 +4256,9 @@
     dirH += camYaw;
     const fx = Math.sin(dirH), fz = Math.cos(dirH);
     const cp = Math.cos(camPitch);
-    const tx = st.x - fx * m.dist * cp, tz = st.z - fz * m.dist * cp;
-    const ty = Math.max(st.y + m.h + Math.sin(camPitch) * m.dist, W.groundH(tx, tz, st.y) + 1.2);
+    const dd = m.dist + Math.min(2.4, sp * 0.04);                 // pulls back a little at speed
+    const tx = st.x - fx * dd * cp, tz = st.z - fz * dd * cp;
+    const ty = Math.max(st.y + m.h + Math.sin(camPitch) * dd, W.groundH(tx, tz, st.y) + 1.2);
     camTarget.set(tx, ty, tz);
     BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * (dragId !== null ? 14 : 5)), camPos);
     camera.position.copyFrom(camPos);
@@ -4243,7 +4267,8 @@
       camera.position.y += (Math.random() - 0.5) * camShake * 0.4;
       camShake = Math.max(0, camShake - dt * 2.5);
     }
-    camera.setTarget(new BABYLON.Vector3(st.x + Math.sin(st.heading) * 2, st.y + m.look, st.z + Math.cos(st.heading) * 2));
+    const lk = (st.steer || 0) * Math.min(1, sp / 15) * 2.2;     // looks a little into the corner
+    camera.setTarget(new BABYLON.Vector3(st.x + Math.sin(st.heading) * 2 + Math.cos(st.heading) * lk, st.y + m.look, st.z + Math.cos(st.heading) * 2 - Math.sin(st.heading) * lk));
     const tf = 0.82 + Math.min(0.22, sp / MAX_SPEED * 0.22);
     camera.fov += (tf - camera.fov) * Math.min(1, dt * 3);
   }
