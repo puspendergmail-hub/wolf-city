@@ -1,42 +1,50 @@
 [
  {
-  "name": "u0_crime_menu",
+  "name": "w0_crime_menu",
   "car": [
    181.5,
    -300,
    0
   ],
   "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.openChapters('crime');",
-  "wait": 20000
+  "wait": 15000
  },
  {
-  "name": "u1_tank",
-  "js": "document.getElementById('chapters').style.display='none';window.WC_DEBUG.hideMenu();window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('abrams')));},1000);setTimeout(function(){window.WC_DEBUG.setCam(0);},20000);",
-  "wait": 28000
- },
- {
-  "name": "u2_tank_drive",
-  "js": "window.WC_DEBUG.input.gas=true;",
-  "wait": 6000
- },
- {
-  "name": "u3_heli",
-  "js": "window.WC_DEBUG.input.gas=false;window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('apache')));},1000);",
-  "wait": 24000
- },
- {
-  "name": "u4_heli_up",
-  "js": "window.WC_DEBUG.flight().up=1;setTimeout(function(){window.WC_DEBUG.flight().up=0;window.WC_DEBUG.input.gas=true;},6000);",
-  "wait": 11000
- },
- {
-  "name": "u5_bank_job",
+  "name": "w1_bank_job",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.startMission(window.WC_DEBUG.MISSIONS.find(function(m){return m.id==='c1';}));",
+  "js": "document.getElementById('chapters').style.display='none';window.WC_DEBUG.startMission(window.WC_DEBUG.MISSIONS.find(function(m){return m.id==='c1';}));",
   "wait": 8000
+ },
+ {
+  "name": "w2_rain",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "window.WC_DEBUG.endMission();window.WC_DEBUG.save.wx='Rain';",
+  "wait": 12000
+ },
+ {
+  "name": "w3_night_windows",
+  "js": "window.WC_DEBUG.save.wx='Clear';window.WC_DEBUG.save.dn='Night';",
+  "cam": [
+   160,
+   45,
+   -200,
+   181.5,
+   30,
+   -400
+  ],
+  "wait": 8000
+ },
+ {
+  "name": "w4_tank",
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.exitCar();setTimeout(function(){try{console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('abrams')));}catch(e){console.log('BERR '+e.stack);}},1000);",
+  "wait": 25000
  }
 ]
