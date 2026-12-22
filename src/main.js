@@ -5883,7 +5883,7 @@
     left.appendChild(d);
   })();
   // steering: "Buttons" (arrows), "Wheel" (turn the on-screen wheel) or "Tilt" (turn the phone like a wheel)
-  save.steer = save.steer || "Buttons";
+  save.steer = save.steer || "Wheel";      // a real-feeling steering wheel by default
   let tiltAxis = null;
   function applySteerMode() {
     const L = document.getElementById("sLeft"), R = document.getElementById("sRight"), Wc = document.getElementById("wheelCtl");
