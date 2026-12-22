@@ -43,9 +43,9 @@
   function levelFor(res) { return 1 / (DPR * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
-  if (!QUALITY[quality]) quality = "high";
-  // one time: phones that were set lower before now start on High
-  try { if (!localStorage.getItem("wc_qhigh")) { if (quality === "low" || quality === "medium") quality = "high"; localStorage.setItem("wc_qhigh", "1"); } } catch (e) { /* no storage */ }
+  if (!QUALITY[quality]) quality = "ultra";
+  // one time: every phone starts on Ultra (it steps down to High by itself only if the phone is really too slow)
+  try { if (!localStorage.getItem("wc_qultra")) { quality = "ultra"; localStorage.setItem("wc_qultra", "1"); } } catch (e) { /* no storage */ }
 
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
@@ -3539,6 +3539,35 @@
     Object.keys(carMats).forEach(function (k) { delete carMats[k]; });
     carModel = null;
   }
+  // the car's own steering wheel turns with the steering (axis found from the shape of the wheel)
+  function findSteeringWheels(meshes) {
+    const out = [];
+    meshes.forEach(function (m) {
+      if (!m.getTotalVertices || m.getTotalVertices() < 20 || !/steer|volant|stuur|lenkrad/i.test(m.name + " " + (m.parent ? m.parent.name : ""))) return;
+      const bb = m.getBoundingInfo().boundingBox, sz = bb.extendSizeWorld.scale(2);
+      const big = Math.max(sz.x, sz.y, sz.z);
+      if (big < 0.2 || big > 0.65) return;
+      const pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind); if (!pos) return;
+      const n = pos.length / 3; let cx = 0, cy = 0, cz = 0;
+      for (let i = 0; i < pos.length; i += 3) { cx += pos[i]; cy += pos[i + 1]; cz += pos[i + 2]; }
+      cx /= n; cy /= n; cz /= n;
+      // covariance -> the axis with the least spread is the steering column
+      let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+      for (let i = 0; i < pos.length; i += 3) { const a = pos[i] - cx, b = pos[i + 1] - cy, c = pos[i + 2] - cz; xx += a * a; yy += b * b; zz += c * c; xy += a * b; xz += a * c; yz += b * c; }
+      let v = new BABYLON.Vector3(1, 0.3, 0.2);
+      // inverse power iteration (solve with a small shift) for the smallest eigenvector
+      const M = [[xx + 1e-9, xy, xz], [xy, yy + 1e-9, yz], [xz, yz, zz + 1e-9]];
+      const det = function (A) { return A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]); };
+      const D = det(M); if (Math.abs(D) < 1e-20) return;
+      const inv = [[(M[1][1] * M[2][2] - M[1][2] * M[2][1]) / D, (M[0][2] * M[2][1] - M[0][1] * M[2][2]) / D, (M[0][1] * M[1][2] - M[0][2] * M[1][1]) / D],
+        [(M[1][2] * M[2][0] - M[1][0] * M[2][2]) / D, (M[0][0] * M[2][2] - M[0][2] * M[2][0]) / D, (M[0][2] * M[1][0] - M[0][0] * M[1][2]) / D],
+        [(M[1][0] * M[2][1] - M[1][1] * M[2][0]) / D, (M[0][1] * M[2][0] - M[0][0] * M[2][1]) / D, (M[0][0] * M[1][1] - M[0][1] * M[1][0]) / D]];
+      for (let k = 0; k < 30; k++) { v = new BABYLON.Vector3(inv[0][0] * v.x + inv[0][1] * v.y + inv[0][2] * v.z, inv[1][0] * v.x + inv[1][1] * v.y + inv[1][2] * v.z, inv[2][0] * v.x + inv[2][1] * v.y + inv[2][2] * v.z); v.normalize(); }
+      m.setPivotPoint(new BABYLON.Vector3(cx, cy, cz));
+      out.push({ m: m, axis: v, q0: (m.rotationQuaternion || BABYLON.Quaternion.FromEulerVector(m.rotation)).clone() });
+    });
+    return out.length > 3 ? [] : out;
+  }
   function loadCar(file, len) {
     const def = curCarDef();
     file = file || params.get("car") || def.file; len = len || def.len || 4.8;
@@ -3582,6 +3611,7 @@
       }
       holder.parent = carBody;
       if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
+      try { carModel.steerWheels = findSteeringWheels(res.meshes); } catch (e) { carModel.steerWheels = []; }
       car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
@@ -3788,6 +3818,7 @@
       carBody.rotation.x += landSquash * 0.25 * Math.sin(clock * 18);
     } else if (landSquash) { landSquash = 0; carBody.position.y = -((save.mod && save.mod.low) || 0); }
 
+    if (carModel && carModel.steerWheels) carModel.steerWheels.forEach(function (s1) { s1.m.rotationQuaternion = s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, -st.steer * 3.8)); });
     modelWheels.forEach(function (w) {
       w.spin.rotation.x += vF * dt / w.r;
       if (w.front) w.pivot.rotation.y = st.steer;
@@ -5450,7 +5481,9 @@
     person.rotation.z += (lean - person.rotation.z) * Math.min(1, dt * 6);
     // walk animation
     pl.speed = speed;
+    const ph0 = pl.phase;
     pl.phase += dt * (speed > 0 ? 2.2 + speed * 1.3 : 0);
+    if (speed > 0.5 && !pl.air && Math.floor(ph0 / Math.PI) !== Math.floor(pl.phase / Math.PI)) footstep(speed);
     const sw = speed > 0 ? Math.sin(pl.phase) * Math.min(0.8, 0.25 + speed * 0.1) : 0;
     limbs.legL.rotation.x = sw; limbs.legR.rotation.x = -sw;
     limbs.armL.rotation.x = -sw * 0.8;
@@ -5814,6 +5847,35 @@
   hold("gas", "gas"); hold("brake", "brake"); hold("rev", "rev"); hold("hand", "hand");
   // MadOut style steering: two big arrow buttons
   if (document.getElementById("sLeft")) { hold("sLeft", "left"); hold("sRight", "right"); }
+  // on-screen steering wheel (built here; shown when the steering setting is "Wheel")
+  (function () {
+    const left = document.getElementById("left"); if (!left || document.getElementById("wheelCtl") || !document.createElement) return;
+    const d = document.createElement("div"); d.id = "wheelCtl"; d.style.display = "none";
+    d.innerHTML = "<svg id='wheelSvg' viewBox='0 0 100 100' width='150' height='150' style='transition:none'>" +
+      "<circle cx='50' cy='50' r='44' fill='none' stroke='rgba(20,22,28,.75)' stroke-width='11'/><circle cx='50' cy='50' r='44' fill='none' stroke='rgba(255,255,255,.55)' stroke-width='2'/>" +
+      "<rect x='45' y='4' width='10' height='9' rx='2' fill='#e33'/><circle cx='50' cy='50' r='11' fill='rgba(20,22,28,.85)' stroke='rgba(255,255,255,.5)' stroke-width='2'/>" +
+      "<path d='M8 52 L39 50 M92 52 L61 50 M50 61 L50 92' stroke='rgba(20,22,28,.85)' stroke-width='8' stroke-linecap='round'/></svg>";
+    left.appendChild(d);
+  })();
+  // steering: "Buttons" (arrows), "Wheel" (turn the on-screen wheel) or "Tilt" (turn the phone like a wheel)
+  save.steer = save.steer || "Buttons";
+  let tiltAxis = null;
+  function applySteerMode() {
+    const L = document.getElementById("sLeft"), R = document.getElementById("sRight"), Wc = document.getElementById("wheelCtl");
+    if (L) L.style.display = save.steer === "Buttons" ? "flex" : "none";
+    if (R) R.style.display = save.steer === "Buttons" ? "flex" : "none";
+    if (Wc) Wc.style.display = save.steer === "Wheel" ? "block" : "none";
+    if (save.steer !== "Tilt" && tiltAxis !== null) { tiltAxis = null; input.axisOn = false; input.axis = 0; }
+  }
+  window.addEventListener("deviceorientation", function (e) {
+    if (save.steer !== "Tilt" || e.beta === null) return;
+    const ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    let t = ang === 90 ? e.beta : (ang === 270 || ang === -90) ? -e.beta : e.gamma;
+    if (Math.abs(t) < 3) t = 0; else t -= Math.sign(t) * 3;
+    tiltAxis = Math.max(-1, Math.min(1, t / 28));
+    if (mode === "car") { input.axis = tiltAxis; input.axisOn = true; }
+  });
+  setTimeout(applySteerMode, 0);
   // steering wheel: turn it with one finger (works the same when the screen is rotated)
   (function () {
     const wc = document.getElementById("wheelCtl"), svg = document.getElementById("wheelSvg");
@@ -5989,6 +6051,15 @@
     audio.lp.frequency.setTargetAtTime(400 + rpm * 1400, t, 0.05);
     audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink ? 0 : (input.gas ? 0.11 : 0.06), t, 0.1);
     audio.sg.gain.setTargetAtTime(!st.air && Math.abs(st.vR || 0) > 4 ? 0.12 : 0, t, 0.05);
+  }
+  function footstep(sp) {
+    if (!audio || !soundOn) return;
+    try {
+      const ctx = audio.ctx, src = ctx.createBufferSource(); src.buffer = audio.nb;
+      const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 180 + Math.random() * 120; f.Q.value = 1.2;
+      const g = ctx.createGain(), t = ctx.currentTime; g.gain.setValueAtTime(Math.min(0.5, 0.18 + sp * 0.04), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      src.connect(f); f.connect(g); g.connect(audio.master); src.start(t, Math.random() * 0.5); src.stop(t + 0.1);
+    } catch (e) { /* */ }
   }
   function crashSound(v) {
     if (!audio || v < 0.05) return;
@@ -6173,9 +6244,11 @@
       "<div class='row'><span>Sound</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
       "<div class='row'><span>Time of day</span><button id='setT'>" + (save.dn || "Auto") + "</button></div>" +
       "<div class='row'><span>Weather</span><button id='setW'>" + (save.wx || "Auto") + "</button></div>" +
+      "<div class='row'><span>Steering</span><button id='setC'>" + save.steer + "</button></div>" +
       "<div class='row'><span>Language</span><button id='setL'>" + ((window.WC_LANG && WC_LANG.get() === "hi") ? "हिंदी" : "English") + "</button></div>" +
       "<div class='row'><span>Reset progress</span><button class='gray' id='setR'>RESET</button></div>");
     document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
+    document.getElementById("setC").onclick = function () { const L = ["Buttons", "Wheel", "Tilt"]; save.steer = L[(L.indexOf(save.steer) + 1) % 3]; writeSave(); applySteerMode(); this.textContent = save.steer; if (save.steer === "Tilt") toast("📱 Turn the phone like a steering wheel"); };
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 3]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
     document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 3]; writeSave(); this.textContent = save.wx; wxT = 0; };
@@ -7542,7 +7615,7 @@
   }
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
