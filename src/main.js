@@ -1154,14 +1154,19 @@
       // standing crop: rows 1.6 m apart, made of 10 m pieces that follow the ground
       const L = looks[f.crop];
       if (L.tall) for (let rz = f.z - f.d / 2 + 2; rz < f.z + f.d / 2 - 1; rz += 1.6) for (let rx = f.x - f.w / 2 + 6; rx < f.x + f.w / 2 - 4; rx += 10) {
-        rows[f.crop].push(BABYLON.Matrix.Compose(new BABYLON.Vector3(9.6, L.tall, 0.9), BABYLON.Quaternion.Identity(), new BABYLON.Vector3(rx, W.groundH(rx, rz) + L.tall / 2, rz)));
+        const th = L.tall * (0.85 + 0.3 * Math.abs(Math.sin(rx * 1.7 + rz * 3.1)));
+        rows[f.crop].push(BABYLON.Matrix.Compose(new BABYLON.Vector3(10.05, th, 0.6), BABYLON.Quaternion.Identity(), new BABYLON.Vector3(rx, W.groundH(rx, rz) + th / 2 - 0.05, rz)));
       }
     });
     rows.forEach(function (list, i) {
       if (!list.length) return;
       const L = looks[i];
       const m = pbr("farmCrop" + i, L.col, 0.95);
-      m.albedoTexture = noiseTex("farmCropT" + i, 128, [255, 255, 255], 70, function (ctx, s2) { ctx.fillStyle = "rgba(0,0,0,0.25)"; for (let k = 0; k < 40; k++) ctx.fillRect(k * s2 / 40, 0, 1, s2); });
+      m.albedoTexture = noiseTex("farmCropT" + i, 128, [235, 235, 235], 60, function (ctx, s2) {
+        for (let k = 0; k < 90; k++) { const x = Math.random() * s2, w = 1 + Math.random() * 2; ctx.fillStyle = Math.random() < 0.5 ? "rgba(0,0,0,0.35)" : "rgba(255,255,255,0.25)"; ctx.fillRect(x, Math.random() * s2 * 0.4, w, s2); }
+        ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(0, s2 * 0.85, s2, s2 * 0.15);
+      });
+      m.albedoTexture.uScale = 4;
       const box = BABYLON.MeshBuilder.CreateBox("farmCropRow" + i, { size: 1 }, scene); box.material = m;
       const buf = new Float32Array(list.length * 16); list.forEach(function (mx, k) { mx.copyToArray(buf, k * 16); });
       box.thinInstanceSetBuffer("matrix", buf, 16, true); box.receiveShadows = true; box.freezeWorldMatrix();
@@ -2460,6 +2465,17 @@
     const side = pl.x >= CABIN.x ? 1 : -1;
     ride = { cabin: true, hp: 1, v: 0, x: pl.x, z: pl.z, h: 0, seat: new BABYLON.Vector3(CABIN.x + side * 0.62, CABIN.y + 0.62, CABIN.z - 15.5 + r * 0.86 - 0.02) };
     pl.seat = "pass"; camMode = 3; camYaw = 0; camPitch = 0; setMode("ride");
+    if (W.AIRBASE) { showSkip(cabinFly); toast("✈️ Press SKIP to fly to Wolf Air Force Base"); }
+  }
+  function cabinFly() {
+    const fade = document.getElementById("fade"); fade.textContent = "✈️ Flying to Wolf Air Force Base..."; fade.style.opacity = 1;
+    showSkip(null);
+    setTimeout(function () {
+      ride = null; pl.seat = null; camMode = 0;
+      pl.x = W.AIRBASE.gateX + 30; pl.z = W.AIRBASE.taxi.z + 25; pl.y = W.AIRBASE.h; pl.heading = footYaw = Math.PI; camYaw = 0;
+      setMode("foot"); person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
+      setTimeout(function () { fade.style.opacity = 0; toast("Landed at Wolf Air Force Base ✈️ Walk into a hangar to fly a jet"); }, 1200);
+    }, 900);
   }
   function cabinStand() {
     pl.x = CABIN.x; pl.z = ride.seat.z + 0.4; pl.y = CABIN.y; ride = null; pl.seat = null; camMode = 0; setMode("foot");
@@ -3604,9 +3620,10 @@
   let heliUI = false;
   function showHeliUI(v) { if (v === heliUI) return; heliUI = v; if (v && !heliWired) wireHeli(); if (heliUpB) heliUpB.style.display = heliDnB.style.display = v ? "block" : "none"; if (!v) { flight.up = flight.down = 0; } }
   function updateCar(dt) {
-    const isHeli = !!(tempCar && tempCar.kind === "heli");
-    showHeliUI(isHeli && mode === "car" && pl.seat !== "pass");
+    const isHeli = !!(tempCar && tempCar.kind === "heli"), isPlane = !!(tempCar && tempCar.kind === "plane");
+    showHeliUI((isHeli || isPlane) && mode === "car" && pl.seat !== "pass");
     if (isHeli) { updateHeli(dt); return; }
+    if (isPlane) { if (mode === "car") updatePlane(dt); else planeHud(null); return; }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
     const rx = fz, rz = -fx;
     let vF = st.vx * fx + st.vz * fz;
@@ -4054,6 +4071,20 @@
       return;
     }
     camera.minZ = 0.3;
+    if (tempCar && tempCar.kind === "plane") {
+      // chase camera behind and above the jet, following its pitch
+      const P = -st.pitch, hh = st.heading + camYaw, d = 16 + carDims.L * 0.9;
+      const fx = Math.sin(hh) * Math.cos(P), fy = Math.sin(P), fz = Math.cos(hh) * Math.cos(P);
+      camTarget.set(st.x - fx * d, Math.max(st.y - fy * d + 4.5 + camPitch * 8, W.groundH(st.x - fx * d, st.z - fz * d) + 1.5), st.z - fz * d);
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 80) camPos.copyFrom(camTarget);
+      BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * 9), camPos);
+      camera.position.copyFrom(camPos);
+      if (camShake > 0) { camera.position.x += (Math.random() - 0.5) * camShake * 0.6; camera.position.y += (Math.random() - 0.5) * camShake * 0.6; camShake = Math.max(0, camShake - dt * 2); }
+      camera.setTarget(new BABYLON.Vector3(st.x + fx * 20, st.y + fy * 20 + 2, st.z + fz * 20));
+      if (dragId === null && clock - lastDrag > 1.5) { camYaw *= Math.exp(-dt * 2); camPitch *= Math.exp(-dt * 2); }
+      camera.fov += (0.9 + Math.min(0.2, flight.spd / 180 * 0.2) - camera.fov) * Math.min(1, dt * 3);
+      return;
+    }
     const sp = Math.hypot(st.vx, st.vz);
     let dirH = st.heading;
     if (st.vF < -2) dirH += Math.PI;
@@ -4815,6 +4846,7 @@
     mode = m;
     try { if (!(m === "ride" && ride && ride.metro)) showSkip(null); } catch (e) { /* not ready */ }
     try { radioMode(m === "car" || m === "ride"); } catch (e) { /* radio not ready yet */ }
+    try { if (m !== "car") planeHud(null); } catch (e) { /* not ready */ }
     const foot = m === "foot", drives = m === "car" && pl.seat !== "pass";
     document.getElementById("left").style.display = drives ? "flex" : "none";
     document.getElementById("right").style.display = drives ? "flex" : "none";
@@ -5224,7 +5256,7 @@
       if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
       else if (!nb && !np && nearHotelDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "HOTEL 🏨"; }
       else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
-      if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
+      if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "plane" ? "PILOT ✈️" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
     // leave a borrowed vehicle far behind and it goes back to its place; your own car comes back
@@ -6605,8 +6637,9 @@
   const flyers = [], parkedRot = [];
   // ---------- Army tanks, trucks and helicopters you can take (they go back to their place when you leave them) ----------
   const BORROW_KIND = { abrams: "tank", t90: "tank", leopard: "tank", armytruck: "truck", md84: "truck", tiger: "truck", bmp3: "tank", type10: "tank",
+    f16: "plane", kf21: "plane",
     heli1: "heli", apache: "heli", blackhawk: "heli", seahawk: "heli", comanche: "heli", huey: "heli", dauphin: "heli", griffon: "heli" };
-  const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 } };
+  const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 }, plane: { speed: 1, accel: 1, grip: 1 } };
   const borrowSpots = [];
   function nearBorrow() {
     let best = null, bd = 9;
@@ -6618,7 +6651,7 @@
     const L = LIB[b.key], kind = BORROW_KIND[b.key];
     tempCar = Object.assign({ id: "b_" + b.key, name: b.key, file: L.f, len: L.len || 8, cur: "gold", price: 0, paint: null, desc: "", kind: kind, flip: !!L.flip }, BORROW_STATS[kind]);
     tempSpot = b; if (b.o) b.o.node.setEnabled(false);
-    flight.on = false; flight.alt = 0;
+    flight.on = false; flight.alt = 0; flight.thr = 0; flight.spd = 0; flight.pitch = 0; flight.bank = 0; flight.vy = 0;
     tempCar.loading = true;
     const tc = tempCar;
     loadCar(tempCar.file, tempCar.len).then(function () {
@@ -6627,17 +6660,86 @@
       applyCar(true);
       respawn({ x: b.x, z: b.z, heading: b.h + (L.flip ? Math.PI : 0) });
       st.y = b.y; pl.seat = "driver"; enterCar(true);
+      if (kind === "plane") { flight.home = { x: b.x, z: b.z, h: b.h + (L.flip ? Math.PI : 0), y: b.y }; toast("✈️ Pilot seat: GAS = more power, BRAKE = less power. Taxi to a runway, over 220 km/h press ▲ to take off. Steer to bank and turn, ▼ to dive. Land slowly and level!"); } else
       toast(kind === "heli" ? "Helicopter: ▲ ▼ to go up and down, steer to turn, gas to fly forward" : kind === "tank" ? "Tank: slow but heavy 🪖" : "Army truck 🚚");
     });
   }
   function returnVehicle() {
     if (!tempCar || tempCar.loading) return;
     if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
-    tempCar = null; tempSpot = null; flight.on = false;
+    tempCar = null; tempSpot = null; flight.on = false; planeHud(null);
     applyCar();
   }
   // helicopter flight
-  const flight = { on: false, alt: 0, up: 0, down: 0, tiltF: 0, tiltR: 0, vy: 0 };
+  const flight = { on: false, alt: 0, up: 0, down: 0, tiltF: 0, tiltR: 0, vy: 0, thr: 0, spd: 0, pitch: 0, bank: 0, home: null, crashT: 0 };
+  // ---------- Fighter jet flight: throttle, take-off roll, pitch with ▲ ▼, bank to turn, stall, landing or crash ----------
+  let hudEl = null;
+  function planeHud(txt) {
+    if (!hudEl) { hudEl = document.createElement("div"); hudEl.id = "planeHud"; hudEl.style.cssText = "position:fixed;top:54px;left:50%;transform:translateX(-50%);background:rgba(10,20,30,.6);color:#bff;font:700 13px/1.3 system-ui,sans-serif;padding:5px 12px;border-radius:12px;z-index:6;pointer-events:none;white-space:nowrap;display:none"; document.body.appendChild(hudEl); }
+    hudEl.style.display = txt ? "block" : "none"; if (txt) hudEl.textContent = txt;
+  }
+  const V_ROT = 62, V_STALL = 52;
+  function updatePlane(dt) {
+    const F = flight, g = W.groundH(st.x, st.z, st.y);
+    if (F.crashT > 0) {                                  // after a crash: wait, then the jet is back at its hangar
+      F.crashT -= dt;
+      if (F.crashT <= 0 && F.home) { F.thr = F.spd = F.pitch = F.bank = F.vy = 0; respawn({ x: F.home.x, z: F.home.z, heading: F.home.h }); st.y = F.home.y; toast("✈️ A new jet is ready in the hangar"); }
+      return;
+    }
+    const onGround = st.y <= g + 0.15;
+    // throttle
+    if (input.gas) F.thr = Math.min(1, F.thr + dt * 0.45);
+    if (input.brake || input.rev) F.thr = Math.max(0, F.thr - dt * 0.7);
+    const turn = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
+    const pin = (F.up ? 1 : 0) - (F.down ? 1 : 0);
+    // speed: thrust - air drag - gravity along the path - rolling friction / wheel brakes on the ground
+    let acc = F.thr * 30 - 0.00095 * F.spd * F.spd - 9.8 * Math.sin(F.pitch);
+    if (onGround) acc -= (input.brake || input.rev) && F.thr === 0 ? 9 : 0.6;
+    F.spd = Math.max(0, F.spd + acc * dt);
+    if (onGround) {
+      // steer the nose wheel, lift the nose only above rotation speed
+      st.heading += turn * dt * 0.7 * Math.min(1, F.spd / 8) / (1 + F.spd / 40);
+      F.bank += (0 - F.bank) * Math.min(1, dt * 6);
+      if (pin > 0 && F.spd > V_ROT) F.pitch = Math.min(0.3, F.pitch + dt * 0.35);
+      else F.pitch += (0 - F.pitch) * Math.min(1, dt * 3);
+      F.vy = F.spd * Math.sin(F.pitch);
+      if (F.vy < 0) F.vy = 0;
+    } else {
+      // in the air: ▲ ▼ change the pitch, steering banks the wings and the bank turns the jet
+      F.pitch += pin * dt * 0.7;
+      if (!pin) F.pitch *= Math.exp(-dt * (F.pitch < 0 ? 0.5 : 0.25));        // gentle auto-trim back to level flight
+      F.pitch -= Math.abs(Math.sin(F.bank)) * 0.05 * dt;                       // a hard turn costs a little height
+      F.bank += (turn * 1.05 - F.bank) * Math.min(1, dt * (turn ? 2.2 : 1.4));
+      st.heading += 9.8 * Math.tan(F.bank) / Math.max(F.spd, 45) * dt * 2.2;
+      if (F.spd < V_STALL) F.pitch -= (1 - F.spd / V_STALL) * dt * 0.9;      // stall: the nose drops
+      F.pitch = Math.max(-0.85, Math.min(0.85, F.pitch));
+      F.vy = F.spd * Math.sin(F.pitch) - Math.max(0, 1 - F.spd / V_STALL) * 14;
+    }
+    const hs = F.spd * Math.cos(F.pitch);
+    st.vx = Math.sin(st.heading) * hs; st.vz = Math.cos(st.heading) * hs;
+    st.x += st.vx * dt; st.z += st.vz * dt; st.y += F.vy * dt;
+    const lim = W.HALF - 30;
+    if (Math.abs(st.x) > lim || Math.abs(st.z) > lim) { st.x = Math.max(-lim, Math.min(lim, st.x)); st.z = Math.max(-lim, Math.min(lim, st.z)); st.heading += Math.PI * dt; }
+    st.y = Math.min(st.y, 1400);
+    const g2 = W.groundH(st.x, st.z, st.y);
+    if (st.y < g2) {
+      // touching the ground: a soft, level landing rolls on, anything else is a crash
+      if (!onGround && (F.vy < -8 || Math.abs(F.bank) > 0.45 || F.pitch < -0.25 || F.spd > 115)) {
+        F.crashT = 2.5; camShake = 1.5; st.y = g2; F.spd = 0; F.thr = 0;
+        try { if (typeof explodeAt === "function") explodeAt(st.x, g2 + 1, st.z); } catch (e) {}
+        toast("💥 Crash! Land slower and keep the wings level");
+        return;
+      }
+      if (!onGround) { landSquash = 0.5; camShake = 0.3; if (F.spd > 20) toast("✅ Smooth landing!"); }
+      st.y = g2; F.vy = 0; F.pitch = Math.max(0, F.pitch);
+    }
+    st.air = st.y > g2 + 0.5; st.vy = F.vy; st.vF = F.spd;
+    st.pitch = -F.pitch; st.roll = -F.bank;
+    car.position.set(st.x, st.y, st.z);
+    car.rotation.set(st.pitch, st.heading, st.roll);
+    blob.position.set(st.x, g2 + 0.06, st.z); blob.visibility = Math.max(0, 1 - (st.y - g2) / 40);
+    planeHud("✈️ " + Math.round(F.spd * 3.6) + " km/h   ⬆ " + Math.round(st.y - g2) + " m   🔥 " + Math.round(F.thr * 100) + "%" + (!onGround && F.spd < V_STALL ? "   ⚠ STALL" : onGround && F.spd > V_ROT ? "   ▲ TAKE OFF" : ""));
+  }
   function updateHeli(dt) {
     const g = W.groundH(st.x, st.z, st.y);
     const lift = (flight.up ? 1 : 0) - (flight.down ? 1 : 0);
@@ -6692,6 +6794,13 @@
     place("dauphin", 1640, -720, 0); place("griffon", 1690, -720, 0); place("huey", 1740, -720, 0);
     place("heli1", 1640, -800, 0); [1640, 1690, 1740].forEach(function (hx) { place("helipadM", hx, -800, 0, W.groundH(hx, -800) + 0.42); });
     W.hangars.forEach(function (h2) { place("hangar", h2.x, h2.z, Math.PI / 2); });
+    // air force base: hangars open to the south (runways), a fighter in each, big transports on the apron
+    const AB = W.AIRBASE;
+    if (AB && AB.hangars) {
+      AB.hangars.forEach(function (h2) { place("hangar", h2.x, h2.z, Math.PI, AB.h); });
+      AB.jets.forEach(function (j) { place(j[2], j[0], j[1], Math.PI, AB.h); });
+      AB.bigJets.forEach(function (j) { place(j[2], j[0], j[1], Math.PI / 2, AB.h); });
+    }
     // army base: everything parked on the base ground (y = A.h)
     if (A) {
       (A.tanksPark || []).forEach(function (t, i) { place(["abrams", "t90", "leopard"][i % 3], t[0], t[1], Math.PI, A.h); });
@@ -7181,7 +7290,7 @@
   }
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {

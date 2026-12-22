@@ -140,7 +140,7 @@
   };
   W.MARINA = { x0: -700, x1: -600, z0: 40, z1: 200 };            // boat club on the river bank
   // desert in the south-west
-  W.desertF = function (x, z) { return sstep(-620, -880, x) * sstep(-200, -460, z); };
+  W.desertF = function (x, z) { return sstep(-620, -880, x) * sstep(-200, -460, z) * (W.FARM ? sstep(0, 90, rectDist(x, z, W.FARM)) : 1); };   // the farmland is green (watered by the river)
   // river from the western mountains down to the sea
   W.river = [];
   (function () {

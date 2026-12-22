@@ -6,7 +6,7 @@
    -1480,
    3.14159
   ],
-  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';",
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){var D=window.WC_DEBUG;document.body.insertAdjacentHTML('beforeend','<div style=\"position:fixed;top:80px;left:10px;background:#000;color:#0f0;z-index:99;font:12px monospace;max-width:90%\">H '+D.nodes('lib_hangar')+' | F '+D.nodes('lib_f16')+' | q'+D.libQ()+'</div>');},38000);",
   "cam": [
    -1450,
    70,
@@ -15,15 +15,10 @@
    6,
    -1780
   ],
-  "wait": 20000
+  "wait": 40000
  },
  {
   "name": "a2_hangars",
-  "car": [
-   -1600,
-   -1480,
-   3.14159
-  ],
   "cam": [
    -1700,
    14,
@@ -32,24 +27,7 @@
    7,
    -1555
   ],
-  "wait": 12000
- },
- {
-  "name": "f1_farm",
-  "car": [
-   -1540,
-   -1230,
-   0
-  ],
-  "cam": [
-   -1560,
-   45,
-   -1060,
-   -1720,
-   6,
-   -1220
-  ],
-  "wait": 15000
+  "wait": 8000
  },
  {
   "name": "f2_fields",
@@ -66,7 +44,17 @@
    4,
    -1250
   ],
-  "wait": 10000
+  "wait": 12000
+ },
+ {
+  "name": "p1_jet",
+  "js": "window.WC_DEBUG.pilot();",
+  "wait": 25000
+ },
+ {
+  "name": "p2_fly",
+  "js": "var D=window.WC_DEBUG;D.fly({spd:140,thr:0.8,pitch:0.15});D.st.y+=150;D.st.heading=-1.2;D.input.axisOn=true;D.input.axis=0.6;",
+  "wait": 5000
  },
  {
   "name": "h3_roof",
