@@ -1509,7 +1509,7 @@
       B(blue, 0.8, 0.9, 0.6, x0 + 6.3, 0.5, 9.5);
       [[-6.3, 9], [-6.3, 7.8]].forEach(function (o) { for (let k = 0; k < 4; k++) { const q = L(x0 + o[0], o[1]); const t = BABYLON.MeshBuilder.CreateTorus("tyre", { diameter: 0.62, thickness: 0.22, tessellation: 16 }, scene); t.position.set(q[0], y0 + 0.12 + k * 0.22, q[1]); P(dark, t); } });
       B(lit, 10, 0.05, 0.3, x0, 5.95, 3); B(lit, 10, 0.05, 0.3, x0, 5.95, 9);
-      const q = L(x0, -1.45); const sg = BABYLON.MeshBuilder.CreatePlane("rsSign", { width: 11, height: 2 }, scene); sg.position.set(q[0], y0 + 5.3, q[1]); sg.rotation.y = th + Math.PI; sg.material = signM;
+      const q = L(x0, -1.45); const sg = BABYLON.MeshBuilder.CreatePlane("rsSign", { width: 11, height: 2 }, scene); sg.position.set(q[0], y0 + 5.3, q[1]); sg.rotation.y = th; sg.material = signM;
     });
     Object.keys(lists).forEach(function (k) { const B2 = lists[k]; const m = BABYLON.Mesh.MergeMeshes(B2.a, true, true); if (m) { m.material = B2.m; m.receiveShadows = true; m.freezeWorldMatrix(); } });
   })();
@@ -4599,8 +4599,8 @@
   const WEAPONS = {
     pistol:  { name: "Pistol",  price: 500,  ammoPrice: 40,  mag: 12, rate: 0.32, dmg: 20, range: 120, spread: 0.01, pellets: 1, reload: 1.1, kick: 0.03, muz: [0.056, 0.2] },
     smg:     { name: "Scorpion SMG", price: 1500, ammoPrice: 80,  mag: 30, rate: 0.075, dmg: 13, range: 110, spread: 0.028, pellets: 1, reload: 1.6, kick: 0.012, muz: [0.08, 0.5] },
-    shotgun: { name: "Shotgun", price: 2000, ammoPrice: 90,  mag: 6,  rate: 0.8,  dmg: 14, range: 45,  spread: 0.08, pellets: 7, reload: 2.2, kick: 0.08, muz: [0.066, 0.72] },
-    rifle:   { name: "Rifle",   price: 3500, ammoPrice: 120, mag: 30, rate: 0.12, dmg: 25, range: 250, spread: 0.008, pellets: 1, reload: 1.8, kick: 0.022, muz: [0.066, 0.77] },
+    shotgun: { name: "Shotgun", price: 2000, ammoPrice: 90,  mag: 6,  rate: 0.8,  dmg: 14, range: 45,  spread: 0.08, pellets: 7, reload: 2.2, kick: 0.08, muz: [0.066, 0.62] },
+    rifle:   { name: "Rifle",   price: 3500, ammoPrice: 120, mag: 30, rate: 0.12, dmg: 25, range: 250, spread: 0.008, pellets: 1, reload: 1.8, kick: 0.022, muz: [0.066, 0.7] },
     sniper:  { name: "Ballista Sniper", price: 6000, ammoPrice: 150, mag: 5, rate: 1.4, dmg: 140, range: 500, spread: 0.0015, pellets: 1, reload: 2.6, kick: 0.1, muz: [0.1, 0.9], scope: true }
   };
   save.guns = save.guns || {};          // name -> spare ammo
@@ -4750,9 +4750,9 @@
       const g = c.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, "rgba(255,255,230,1)"); g.addColorStop(0.25, "rgba(255,200,80,0.95)"); g.addColorStop(1, "rgba(255,120,20,0)");
       c.fillStyle = g; c.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, r = k % 2 ? 22 : 62; c.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } c.closePath(); c.fill(); ft.hasAlpha = true; ft.update(); })();
     const fm = new BABYLON.StandardMaterial("flashM", scene); fm.diffuseTexture = ft; fm.opacityTexture = ft; fm.emissiveColor = new BABYLON.Color3(1, 0.85, 0.5); fm.disableLighting = true; fm.backFaceCulling = false;
-    [0, Math.PI / 2].forEach(function (r) { const pl2 = BABYLON.MeshBuilder.CreatePlane("flashP", { width: 0.16, height: 0.42 }, scene); pl2.rotation.set(Math.PI / 2, 0, r); pl2.position.z = 0.16; pl2.material = fm; pl2.parent = flash; pl2.isPickable = false; });
+    [0, Math.PI / 2].forEach(function (r) { const pl2 = BABYLON.MeshBuilder.CreatePlane("flashP", { width: 0.16, height: 0.42 }, scene); pl2.rotation.set(Math.PI / 2, 0, r); pl2.position.z = 0.12; pl2.material = fm; pl2.parent = flash; pl2.isPickable = false; });
     const front = BABYLON.MeshBuilder.CreatePlane("flashF", { size: 0.26 }, scene); front.material = fm; front.parent = flash; front.isPickable = false;
-    flash.material = fm; flash.parent = gun; flash.position.set(0, 0.06, 0.6); flash.isVisible = false;
+    flash.material = fm; flash.parent = gun; flash.position.set(0, 0.06, 0.6); flash.isVisible = false; flash.getChildMeshes().forEach(function (m) { m.isVisible = false; });
     limbs.flash = flash;
   })();
   person.setEnabled(false);
