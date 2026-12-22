@@ -68,7 +68,7 @@
     tahoe: { f: "lite/tahoe_pd.glb", len: 5.35 }, charger: { f: "lite/charger_pd.glb", len: 5.1 }, mustangpd: { f: "lite/mustang_pd.glb", len: 4.9, flip: true }, harley: { f: "veh/harley_pd.glb", len: 2.5 },
     armytruck: { f: "army/armytruck.glb", len: 8.5 }, tiger: { f: "army/tiger.glb", len: 5.7 }, tunguska: { f: "army/tunguska.glb", len: 7.9 }, bmp3: { f: "army/bmp3.glb", len: 7.2 },
     jaguar: { f: "army/jaguar.glb", len: 7.8 }, type10: { f: "army/type10.glb", len: 9.4 }, radartruck: { f: "army/radartruck.glb", len: 10.5 }, md84: { f: "army/md84.glb", len: 6.4 },
-    f16: { f: "air/f16.glb", len: 15.1 }, kf21: { f: "air/kf21.glb", len: 16.9 }, a320: { f: "air/a320.glb", len: 37.6 }, seahawk: { f: "air/seahawk.glb", len: 19.8 }, comanche: { f: "air/comanche.glb", len: 14.3 }, skycrane: { f: "air/skycrane.glb", len: 27 },
+    f16: { f: "air/f16.glb", len: 15.1, flip: true }, kf21: { f: "air/kf21.glb", len: 16.9 }, a320: { f: "air/a320.glb", len: 37.6 }, seahawk: { f: "air/seahawk.glb", len: 19.8 }, comanche: { f: "air/comanche.glb", len: 14.3 }, skycrane: { f: "air/skycrane.glb", len: 27 },
     metro: { f: "props/metrotrain.glb", len: 76 }, enterprise: { f: "props/enterprise.glb", len: 342 },
     // low-poly city cars (traffic, buses, police patrols)
     cvTruck: { f: "lite/civ0.glb", len: 5.3 }, cvPolice: { f: "lite/civ1.glb", len: 5.2 }, cvTaxi: { f: "lite/civ2.glb", len: 5.1 }, cvTow: { f: "lite/civ3.glb", len: 7 },
@@ -4063,8 +4063,14 @@
       carBody.computeWorldMatrix(true);
       const wm = carBody.getWorldMatrix();
       const sl = seatLocal(carDims, pl.seat || "driver");
-      const el = eyeLocal(pl.seat || "driver", wm);
+      const isJet = tempCar && tempCar.kind === "plane";
+      const el = isJet ? new BABYLON.Vector3(0, carDims.H * 0.64, carDims.L * 0.2) : eyeLocal(pl.seat || "driver", wm);   // jet: pilot's view just over the canopy
       const eye = BABYLON.Vector3.TransformCoordinates(el, wm);
+      if (isJet) {
+        camera.position.copyFrom(eye); camPos.copyFrom(eye);
+        camera.setTarget(BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(Math.sin(camYaw) * 30, carDims.H * 0.6 - camPitch * 12, carDims.L * 0.2 + Math.cos(camYaw) * 30), wm));
+        camera.minZ = 0.1; camera.fov = 1.0; return;
+      }
       const ahead = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(sl.x + Math.sin(camYaw) * 10, sl.y + 0.55 - camPitch * 4, sl.z + Math.cos(camYaw) * 10), wm);
       camera.position.copyFrom(eye); camPos.copyFrom(eye);
       camera.setTarget(ahead);
@@ -6669,9 +6675,9 @@
       tc.loading = false;
       if (tempCar !== tc) return;
       applyCar(true);
-      respawn({ x: b.x, z: b.z, heading: b.h + (L.flip ? Math.PI : 0) });
+      respawn({ x: b.x, z: b.z, heading: b.h + (L.flip && kind !== "plane" ? Math.PI : 0) });
       st.y = b.y; pl.seat = "driver"; enterCar(true);
-      if (kind === "plane") { flight.home = { x: b.x, z: b.z, h: b.h + (L.flip ? Math.PI : 0), y: b.y }; toast("✈️ Pilot seat: GAS = more power, BRAKE = less power. Taxi to a runway, over 220 km/h press ▲ to take off. Steer to bank and turn, ▼ to dive. Land slowly and level!"); } else
+      if (kind === "plane") { flight.home = { x: b.x, z: b.z, h: b.h, y: b.y }; toast("✈️ Pilot seat: GAS = more power, BRAKE = less power. Taxi to a runway, over 220 km/h press ▲ to take off. Steer to bank and turn, ▼ to dive. Land slowly and level!"); } else
       toast(kind === "heli" ? "Helicopter: ▲ ▼ to go up and down, steer to turn, gas to fly forward" : kind === "tank" ? "Tank: slow but heavy 🪖" : "Army truck 🚚");
     });
   }

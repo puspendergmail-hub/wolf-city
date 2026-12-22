@@ -1,39 +1,17 @@
 [
  {
-  "name": "h3_roof",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.hotel('roof');window.WC_DEBUG.setCam(0);},1500);},8000);",
-  "wait": 22000
- },
- {
-  "name": "f2_fields",
-  "car": [
-   -1540,
-   -1230,
-   0
-  ],
-  "cam": [
-   -1300,
-   12,
-   -1150,
-   -1420,
-   4,
-   -1250
-  ],
-  "wait": 15000
- },
- {
   "name": "p1_jet",
-  "js": "window.WC_DEBUG.pilot();",
-  "wait": 30000
+  "car": [
+   -1600,
+   -1480,
+   3.14159
+  ],
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.pilot();},20000);",
+  "wait": 45000
  },
  {
   "name": "p2_fly",
-  "js": "var D=window.WC_DEBUG;D.fly({spd:140,thr:0.8,pitch:0.15});D.st.y+=150;D.st.heading=-1.2;D.input.axisOn=true;D.input.axis=0.6;",
+  "js": "var D=window.WC_DEBUG;D.fly({spd:140,thr:0.8,pitch:0.15});D.st.y+=150;D.st.heading=0.8;D.input.axisOn=true;D.input.axis=0.6;",
   "wait": 5000
  },
  {
