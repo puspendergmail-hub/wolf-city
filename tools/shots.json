@@ -1,27 +1,81 @@
 [
  {
-  "name": "h1_lobby",
+  "name": "a1_airbase",
+  "car": [
+   -1600,
+   -1480,
+   3.14159
+  ],
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';",
+  "cam": [
+   -1450,
+   70,
+   -1430,
+   -1650,
+   6,
+   -1780
+  ],
+  "wait": 20000
+ },
+ {
+  "name": "a2_hangars",
+  "car": [
+   -1600,
+   -1480,
+   3.14159
+  ],
+  "cam": [
+   -1700,
+   14,
+   -1650,
+   -1730,
+   7,
+   -1555
+  ],
+  "wait": 12000
+ },
+ {
+  "name": "f1_farm",
+  "car": [
+   -1540,
+   -1230,
+   0
+  ],
+  "cam": [
+   -1560,
+   45,
+   -1060,
+   -1720,
+   6,
+   -1220
+  ],
+  "wait": 15000
+ },
+ {
+  "name": "f2_fields",
+  "car": [
+   -1540,
+   -1230,
+   0
+  ],
+  "cam": [
+   -1300,
+   12,
+   -1150,
+   -1420,
+   4,
+   -1250
+  ],
+  "wait": 10000
+ },
+ {
+  "name": "h3_roof",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.hotel('lobby');window.WC_DEBUG.setCam(0);},1500);},12000);",
-  "wait": 22000
- },
- {
-  "name": "h2_rooms",
-  "js": "window.WC_DEBUG.hotel('rooms');setTimeout(function(){const p=window.WC_DEBUG.pl;p.x+=10;p.z+=4;},2500);",
-  "wait": 8000
- },
- {
-  "name": "h3_roof",
-  "js": "window.WC_DEBUG.hotel('roof');",
-  "wait": 10000
- },
- {
-  "name": "h4_hindi",
-  "js": "window.WC_LANG.set('hi');window.WC_DEBUG.showMenu();",
-  "wait": 6000
+  "js": "setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.hotel('roof');window.WC_DEBUG.setCam(0);},1500);},8000);",
+  "wait": 20000
  }
 ]

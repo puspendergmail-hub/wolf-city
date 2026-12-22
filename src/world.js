@@ -52,6 +52,10 @@
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
   W.ARMY = { x0: 960, x1: 1380, z0: 640, z1: 1200, h: 6, gateX: 1100 };   // its own valley north-east of the city (top right on the map), gate facing the city
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
+  // Wolf Air Force Base: five runways and a long row of hangars on the flat south-west plain
+  W.AIRBASE = { x0: -2060, x1: -1160, z0: -2060, z1: -1520, h: 6.5, gateX: -1600 };
+  // farmland between the coast road and the air base
+  W.FARM = { x0: -2000, x1: -1000, z0: -1470, z1: -990, h: 6.6 };
   // ---------- City levels ----------
   // the north half of the city sits higher; roads climb between z = 20 and 150.
   // in the centre block the step is a wall with a waterfall (WOLF CITY sign on top).
@@ -203,6 +207,10 @@
     h = h * (1 - fv) + W.VILLA.h * fv;
     const fA = 1 - sstep(0, z > W.ARMY.z1 ? 320 : x > W.ARMY.x1 ? 70 : 110, rectDist(x, z, W.ARMY));
     h = h * (1 - fA) + W.ARMY.h * fA;
+    const fB = 1 - sstep(0, 120, rectDist(x, z, W.AIRBASE));
+    h = h * (1 - fB) + W.AIRBASE.h * fB;
+    const fF = (1 - sstep(0, 60, rectDist(x, z, W.FARM))) * 0.85;       // fields: gentle, not quite flat
+    h = h * (1 - fF) + (W.FARM.h + 0.8 * Math.sin(x * 0.012) * Math.cos(z * 0.015)) * fF;
     // flat pads: towns, stunt park, marina
     for (let i = 0; i < PADS.length; i++) {
       const P = PADS[i]; const f = 1 - sstep(0, P.fade, rectDist(x, z, P));
@@ -387,6 +395,10 @@
   W.airMetroStations = [{ x: 640, z: 150, name: "CITY EAST" }, { x: 1000, z: 150, name: "EAST TOWN" }, { x: 1520, z: 154, name: "AIRPORT" }];
   // north-west coast road (past the stunt park) to the seaside houses
   W.roads.push({ pts: catmull([[-1092, -810], [-1070, -950], [-1100, -1100], [-1250, -1215], [-1450, -1262], [-1520, -1270]], 4), w: 12, kind: "rural" });
+  // on to the air force base gate, through the fields
+  W.roads.push({ pts: catmull([[-1520, -1270], [-1570, -1330], [-1595, -1420], [-1600, -1515]], 4), w: 14, kind: "rural", airbase: true });
+  // dirt track from the coast road to the farmyard
+  W.roads.push({ pts: catmull([[-1512, -1262], [-1560, -1200], [-1640, -1150], [-1705, -1148], [-1705, -1162]], 4), w: 7, kind: "rural", dirt: true });
   // ARMY HIGHWAY: wide 4-lane road from the city (ring road and the expressway) straight to the army base gate
   (function () {
     const A = W.ARMY;
@@ -1313,6 +1325,7 @@
     if (rectDist(x, z, W.CITY) < 40 || rectDist(x, z, W.PORT) < 40 || rectDist(x, z, W.AIRPORT) < 30) continue;
     if (Math.hypot(x - hh.x, z - hh.z) < hh.r + 10) continue;
     if (rectDist(x, z, W.ARMY) < 30) continue;
+    if (rectDist(x, z, W.AIRBASE) < 40 || rectDist(x, z, W.FARM) < 10) continue;
     if (rectDist(x, z, W.STUNT) < 30 || (W.MOTEGI && rectDist(x, z, W.MOTEGI.rect) < 25) || W.riverDist(x, z) < 80) continue;
     if (W.TOWNS.some(function (T) { return rectDist(x, z, T) < 10; })) continue;
     if (W.pads.some(function (q) { return Math.abs(x - q.x) < q.w / 2 + 3 && Math.abs(z - q.z) < q.d / 2 + 3; })) continue;
@@ -1559,6 +1572,53 @@
 
   // roads added after the terrain pass simply follow the ground
   W.roads.forEach(function (r) { if (!r.h) r.h = r.pts.map(function (p) { return gridH(p[0], p[1]); }); });
+  // ---------- Air force base layout: 5 runways (along x), a taxiway, 10 hangars facing the runways, tower, fence ----------
+  (function () {
+    const B = W.AIRBASE, y = B.h;
+    B.runways = [-1650, -1735, -1820, -1905, -1990].map(function (z, i) { return { x0: -2025, x1: -1195, z: z, w: 40, num: (i + 1) }; });
+    B.taxi = { x0: -2040, x1: -1180, z: -1600, w: 26 };
+    B.hangars = [];
+    // hangar model is about 74 m wide and 48 m deep, open towards the runways (south); a gap is left for the gate road
+    [-1990, -1906, -1822, -1738, -1654, -1546, -1462, -1378, -1294].forEach(function (x) { B.hangars.push({ x: x, z: -1555, w: 74, d: 48 }); });
+    B.tower = { x: -1195, z: -1545, w: 8, d: 8, h: 26 };
+    B.jets = [];
+    B.hangars.forEach(function (H, i) { if (i !== 4) B.jets.push([H.x, H.z - 6, i % 2 ? "kf21" : "f16"]); });
+    B.bigJets = [[-1235, -1628, "c17"], [-2005, -1628, "c18"]];
+    B.y = y;
+    // walls of the hangars: back and sides (the front stays open towards the runways)
+    B.hangars.forEach(function (H) {
+      W.addCollider({ x: H.x, z: H.z + H.d / 2, hw: H.w / 2, hd: 0.6, kind: "building" });
+      [-1, 1].forEach(function (sd) { W.addCollider({ x: H.x + sd * H.w / 2, z: H.z, hw: 0.6, hd: H.d / 2, kind: "building" }); });
+    });
+    W.addCollider({ x: B.tower.x, z: B.tower.z, hw: B.tower.w / 2, hd: B.tower.d / 2, kind: "building" });
+    // fence with a gate on the north side where the road comes in
+    const t = 0.4, gx = B.gateX, g = 9;
+    W.addCollider({ x: (B.x0 + gx - g) / 2, z: B.z1, hw: (gx - g - B.x0) / 2, hd: t, kind: "building" });
+    W.addCollider({ x: (gx + g + B.x1) / 2, z: B.z1, hw: (B.x1 - gx - g) / 2, hd: t, kind: "building" });
+    W.addCollider({ x: (B.x0 + B.x1) / 2, z: B.z0, hw: (B.x1 - B.x0) / 2, hd: t, kind: "building" });
+    W.addCollider({ x: B.x0, z: (B.z0 + B.z1) / 2, hw: t, hd: (B.z1 - B.z0) / 2, kind: "building" });
+    W.addCollider({ x: B.x1, z: (B.z0 + B.z1) / 2, hw: t, hd: (B.z1 - B.z0) / 2, kind: "building" });
+  })();
+  // ---------- Farmland: fields of wheat, mustard, sugarcane, vegetables and ploughed soil; a farmhouse, barn and silos ----------
+  (function () {
+    const F = W.FARM, fields = [], rs = function (n) { const x = Math.sin(n * 91.7) * 43758.5; return x - Math.floor(x); };
+    const roadNear = function (x, z) { return W.roads.some(function (r) { if (r.kind === "rail") return false; for (let i = 0; i < r.pts.length; i += 2) if (Math.abs(r.pts[i][0] - x) < 48 && Math.abs(r.pts[i][1] - z) < 40) return true; return false; }); };
+    let n = 0;
+    for (let x = F.x0 + 40; x < F.x1 - 40; x += 92) for (let z = F.z0 + 35; z < F.z1 - 35; z += 72) {
+      n++;
+      if (roadNear(x, z)) continue;
+      if ((W.houses || []).some(function (H) { return Math.hypot(H.x - x, H.z - z) < 70; })) continue;
+      if (rectDist(x, z, W.STUNT) < 30) continue;
+      if (rectDist(x, z, { x0: -1780, x1: -1680, z0: -1260, z1: -1160 }) < 46) continue;
+      fields.push({ x: x, z: z, w: 84, d: 64, crop: Math.floor(rs(n) * 5) });
+    }
+    F.fields = fields;
+    // farm buildings near the middle of the fields, next to the road
+    F.house = { x: -1700, z: -1180, w: 14, d: 10 }; F.barn = { x: -1740, z: -1215, w: 20, d: 14 };
+    F.silos = [[-1718, -1240], [-1708, -1240]];
+    [F.house, F.barn].forEach(function (b) { W.addCollider({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2, kind: "building" }); });
+    F.silos.forEach(function (q) { W.addCollider({ x: q[0], z: q[1], r: 3, kind: "building" }); });
+  })();
   W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;
 })();

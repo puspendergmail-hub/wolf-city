@@ -1036,6 +1036,179 @@
     }, 5500);
   })();
 
+  // ---------- Wolf Air Force Base (south-west): five runways, taxiway, apron, hangars, tower, fence ----------
+  (function () {
+    const AB = W.AIRBASE; if (!AB || !AB.runways) return;
+    const y = AB.h;
+    const B = function (w, h, d, x, yy, z, list, ry) { const b = BABYLON.MeshBuilder.CreateBox("afb", { width: w, height: h, depth: d }, scene); b.position.set(x, yy, z); if (ry) b.rotation.y = ry; list.push(b); return b; };
+    const merge = function (list, mat, name) { if (!list.length) return null; const m = BABYLON.Mesh.MergeMeshes(list, true, true); m.name = name; m.material = mat; m.receiveShadows = true; m.freezeWorldMatrix(); chunkOf(m.position.x, m.position.z).meshes.push(m); return m; };
+    const gnd = function (name, x0, x1, z0, z1, yy, mat) { const g = BABYLON.MeshBuilder.CreateGround(name, { width: x1 - x0, height: z1 - z0 }, scene); g.position.set((x0 + x1) / 2, yy, (z0 + z1) / 2); g.material = mat; g.receiveShadows = true; g.freezeWorldMatrix(); chunkOf(g.position.x, g.position.z).meshes.push(g); return g; };
+    // runway texture: dark asphalt with a dashed centre line and edge lines; runs along x
+    const rwM = pbr("afbRw", new BABYLON.Color3(1, 1, 1), 0.85);
+    rwM.albedoTexture = noiseTex("afbRwTex", 512, [46, 47, 50], 16, function (ctx, s2) {
+      ctx.fillStyle = "#eeeeee"; ctx.fillRect(0, s2 * 0.485, s2 * 0.5, s2 * 0.03);
+      ctx.fillRect(0, s2 * 0.03, s2, s2 * 0.015); ctx.fillRect(0, s2 * 0.955, s2, s2 * 0.015);
+    });
+    rwM.albedoTexture.uScale = 830 / 60; rwM.zOffset = -2;
+    AB.runways.forEach(function (R, i) { gnd("afbRunway" + i, R.x0, R.x1, R.z - R.w / 2, R.z + R.w / 2, y + 0.07, rwM); });
+    // taxiway, links to every runway at both ends, apron in front of the hangars, gate road
+    const T = AB.taxi;
+    gnd("afbTaxi", T.x0, T.x1, T.z - T.w / 2, T.z + T.w / 2, y + 0.06, portMat);
+    gnd("afbLinkW", -2045, -2020, -2010, T.z, y + 0.055, portMat);
+    gnd("afbLinkE", -1200, -1175, -2010, T.z, y + 0.055, portMat);
+    gnd("afbLinkM", -1612, -1588, -2010, T.z, y + 0.055, portMat);
+    gnd("afbApron", -2040, -1170, T.z + T.w / 2, -1528, y + 0.05, portMat);
+    gnd("afbGateRd", -1608, -1592, -1530, AB.z1 + 2, y + 0.05, portMat);
+    // white marks: threshold bars, runway numbers boards, yellow taxi line
+    const wm = [], ym = [];
+    AB.runways.forEach(function (R) {
+      [R.x0 + 14, R.x1 - 14].forEach(function (xx) { for (let k = 0; k < 8; k++) B(10, 0.05, 1.8, xx, y + 0.1, R.z - R.w / 2 + 4 + k * 4.6, wm); });
+      for (let xx = R.x0 + 120; xx < R.x1 - 100; xx += 150) { B(22, 0.05, 2.2, xx, y + 0.1, R.z - 7, wm); B(22, 0.05, 2.2, xx, y + 0.1, R.z + 7, wm); }
+    });
+    B(T.x1 - T.x0, 0.05, 0.5, (T.x0 + T.x1) / 2, y + 0.09, T.z, ym);
+    merge(wm, pbr("afbWhite", new BABYLON.Color3(0.92, 0.92, 0.9), 0.6), "afbMarks");
+    merge(ym, pbr("afbYel", new BABYLON.Color3(0.9, 0.7, 0.1), 0.6), "afbTaxiLine");
+    // runway numbers painted at the west end of each runway
+    AB.runways.forEach(function (R) {
+      const dt = new BABYLON.DynamicTexture("afbNum" + R.num, { width: 256, height: 128 }, scene, true);
+      const c = dt.getContext(); c.clearRect(0, 0, 256, 128); c.fillStyle = "#eeeeee"; c.font = "bold 110px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("0" + R.num + (R.num % 2 ? "L" : "R"), 128, 66); dt.hasAlpha = true; dt.update();
+      const m = new BABYLON.StandardMaterial("afbNumM" + R.num, scene); m.diffuseTexture = dt; m.useAlphaFromDiffuseTexture = true; m.specularColor = BABYLON.Color3.Black(); m.zOffset = -3;
+      const p = BABYLON.MeshBuilder.CreateGround("afbNumP" + R.num, { width: 24, height: 12 }, scene);
+      p.position.set(R.x0 + 42, y + 0.12, R.z); p.rotation.y = -Math.PI / 2; p.material = m; chunkOf(p.position.x, p.position.z).meshes.push(p);
+    });
+    // edge lights along every runway (one thin-instance mesh)
+    const lamp = BABYLON.MeshBuilder.CreateBox("afbLamp", { width: 0.5, height: 0.4, depth: 0.5 }, scene);
+    const lm = new BABYLON.StandardMaterial("afbLampM", scene); lm.emissiveColor = new BABYLON.Color3(1, 0.95, 0.75); lm.disableLighting = true; lamp.material = lm;
+    const mats = [];
+    AB.runways.forEach(function (R) { for (let xx = R.x0 + 5; xx <= R.x1; xx += 50) [-1, 1].forEach(function (sd) { mats.push(BABYLON.Matrix.Translation(xx, y + 0.2, R.z + sd * (R.w / 2 + 1))); }); });
+    const buf = new Float32Array(mats.length * 16); mats.forEach(function (m, i) { m.copyToArray(buf, i * 16); });
+    lamp.thinInstanceSetBuffer("matrix", buf, 16, true); lamp.alwaysSelectAsActiveMesh = true; lamp.freezeWorldMatrix();
+    chunkOf(-1600, -1820).meshes.push(lamp);
+    // control tower: concrete shaft, glass cab, roof
+    const TW = AB.tower, tl = [], tg = [];
+    B(TW.w, TW.h, TW.d, TW.x, y + TW.h / 2, TW.z, tl);
+    B(13, 1, 13, TW.x, y + TW.h + 0.5, TW.z, tl); B(14, 0.8, 14, TW.x, y + TW.h + 5.4, TW.z, tl);
+    B(12, 4, 12, TW.x, y + TW.h + 3, TW.z, tg);
+    B(0.3, 6, 0.3, TW.x + 4, y + TW.h + 8.6, TW.z, tl);
+    merge(tl, concreteMat, "afbTower");
+    merge(tg, pbr("afbTowerGlass", new BABYLON.Color3(0.15, 0.28, 0.36), 0.05, 0.9), "afbTowerGlass");
+    // guard house at the gate and the sign
+    const gh = [];
+    B(6, 3.2, 5, AB.gateX + 16, y + 1.6, AB.z1 - 6, gh); B(7, 0.4, 6, AB.gateX + 16, y + 3.4, AB.z1 - 6, gh);
+    merge(gh, pbr("afbGuard", new BABYLON.Color3(0.62, 0.6, 0.52), 0.8), "afbGuard");
+    W.addCollider({ x: AB.gateX + 16, z: AB.z1 - 6, hw: 3, hd: 2.5, kind: "building" });
+    (function () {
+      const dt = new BABYLON.DynamicTexture("afbSignT", { width: 1024, height: 160 }, scene, true);
+      const c = dt.getContext(); c.fillStyle = "#26331f"; c.fillRect(0, 0, 1024, 160); c.fillStyle = "#f0e6c8"; c.font = "bold 76px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("WOLF AIR FORCE BASE", 512, 84); dt.update();
+      const m = new BABYLON.StandardMaterial("afbSignM", scene); m.diffuseTexture = dt; m.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35); m.specularColor = BABYLON.Color3.Black();
+      const p = BABYLON.MeshBuilder.CreatePlane("afbSign", { width: 16, height: 2.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      p.position.set(AB.gateX - 20, y + 4, AB.z1 + 1); p.rotation.y = Math.PI; p.material = m; chunkOf(p.position.x, p.position.z).meshes.push(p);
+      const ps = []; B(0.3, 5, 0.3, AB.gateX - 27.5, y + 2.5, AB.z1 + 1, ps); B(0.3, 5, 0.3, AB.gateX - 12.5, y + 2.5, AB.z1 + 1, ps); merge(ps, concreteMat, "afbSignPosts");
+    })();
+    // perimeter fence: posts + see-through mesh
+    const fm = new BABYLON.StandardMaterial("afbFence", scene); fm.diffuseColor = new BABYLON.Color3(0.6, 0.62, 0.64); fm.alpha = 0.35; fm.backFaceCulling = false; fm.specularColor = BABYLON.Color3.Black();
+    const posts = [], g0 = AB.gateX - 9, g1 = AB.gateX + 9, FH = 3.5;
+    [[AB.x0, AB.z1, g0, AB.z1], [g1, AB.z1, AB.x1, AB.z1], [AB.x1, AB.z1, AB.x1, AB.z0], [AB.x1, AB.z0, AB.x0, AB.z0], [AB.x0, AB.z0, AB.x0, AB.z1]].forEach(function (sd, i) {
+      const len = Math.hypot(sd[2] - sd[0], sd[3] - sd[1]), ang = Math.atan2(sd[2] - sd[0], sd[3] - sd[1]);
+      const n = Math.max(1, Math.round(len / 8));
+      for (let k = 0; k <= n; k++) B(0.15, FH + 0.4, 0.15, sd[0] + (sd[2] - sd[0]) * k / n, y + (FH + 0.4) / 2, sd[1] + (sd[3] - sd[1]) * k / n, posts);
+      const pl = BABYLON.MeshBuilder.CreatePlane("afbFenceP" + i, { width: len, height: FH }, scene);
+      pl.position.set((sd[0] + sd[2]) / 2, y + FH / 2, (sd[1] + sd[3]) / 2); pl.rotation.y = ang + Math.PI / 2; pl.material = fm; pl.freezeWorldMatrix();
+      chunkOf(pl.position.x, pl.position.z).meshes.push(pl);
+    });
+    merge(posts, pbr("afbPost", new BABYLON.Color3(0.4, 0.42, 0.44), 0.5, 0.6), "afbPosts");
+    // windsock poles with orange socks near each runway's west end
+    const ws = [], wo = [];
+    AB.runways.forEach(function (R) { B(0.2, 7, 0.2, R.x0 + 60, y + 3.5, R.z + R.w / 2 + 12, ws); B(3, 0.9, 0.9, R.x0 + 61.6, y + 6.6, R.z + R.w / 2 + 12, wo); });
+    merge(ws, concreteMat, "afbWsPole"); merge(wo, pbr("afbSock", new BABYLON.Color3(1, 0.45, 0.1), 0.7), "afbSock");
+  })();
+
+  // ---------- Farmland: crop fields with rows, farmhouse, red barn, silos, haystacks ----------
+  (function () {
+    const F = W.FARM; if (!F || !F.fields) return;
+    const B = function (w, h, d, x, yy, z, list, ry) { const b = BABYLON.MeshBuilder.CreateBox("fm", { width: w, height: h, depth: d }, scene); b.position.set(x, yy, z); if (ry) b.rotation.y = ry; list.push(b); return b; };
+    const merge = function (list, mat, name) { if (!list.length) return null; const m = BABYLON.Mesh.MergeMeshes(list, true, true); m.name = name; m.material = mat; m.receiveShadows = true; m.freezeWorldMatrix(); chunkOf(m.position.x, m.position.z).meshes.push(m); return m; };
+    // 0 wheat (golden), 1 mustard (yellow flowers), 2 sugarcane (tall green), 3 vegetables (green rows), 4 ploughed soil
+    const looks = [
+      { base: [176, 150, 70], row: "rgba(120,96,40,0.55)", tall: 0.9, col: new BABYLON.Color3(0.78, 0.66, 0.3) },
+      { base: [190, 178, 40], row: "rgba(80,110,30,0.6)", tall: 0.8, col: new BABYLON.Color3(0.86, 0.8, 0.12) },
+      { base: [70, 110, 45], row: "rgba(60,45,30,0.6)", tall: 2.4, col: new BABYLON.Color3(0.28, 0.46, 0.18) },
+      { base: [92, 130, 60], row: "rgba(80,60,40,0.75)", tall: 0, col: null },
+      { base: [112, 84, 58], row: "rgba(70,50,32,0.8)", tall: 0, col: null }
+    ];
+    const gMats = looks.map(function (L, i) {
+      const m = pbr("farmField" + i, new BABYLON.Color3(1, 1, 1), 0.95);
+      m.albedoTexture = noiseTex("farmFieldT" + i, 256, L.base, 22, function (ctx, s2) { ctx.fillStyle = L.row; for (let k = 0; k < 16; k++) ctx.fillRect(0, k * s2 / 16, s2, s2 / 40); });
+      m.albedoTexture.uScale = 3; m.albedoTexture.vScale = 4; return m;
+    });
+    // field ground follows the terrain (gently rolling)
+    const rows = looks.map(function () { return []; });
+    F.fields.forEach(function (f, i) {
+      const g = BABYLON.MeshBuilder.CreateGround("farmF" + i, { width: f.w, height: f.d, subdivisions: 6, updatable: true }, scene);
+      const cy = W.groundH(f.x, f.z);
+      const pos = g.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+      for (let k = 0; k < pos.length; k += 3) pos[k + 1] = W.groundH(f.x + pos[k], f.z + pos[k + 2]) - cy + 0.08;
+      g.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos); g.refreshBoundingInfo();
+      g.position.set(f.x, cy, f.z); g.material = gMats[f.crop]; g.receiveShadows = true; g.freezeWorldMatrix();
+      chunkOf(f.x, f.z).meshes.push(g);
+      // standing crop: rows 1.6 m apart, made of 10 m pieces that follow the ground
+      const L = looks[f.crop];
+      if (L.tall) for (let rz = f.z - f.d / 2 + 2; rz < f.z + f.d / 2 - 1; rz += 1.6) for (let rx = f.x - f.w / 2 + 6; rx < f.x + f.w / 2 - 4; rx += 10) {
+        rows[f.crop].push(BABYLON.Matrix.Compose(new BABYLON.Vector3(9.6, L.tall, 0.9), BABYLON.Quaternion.Identity(), new BABYLON.Vector3(rx, W.groundH(rx, rz) + L.tall / 2, rz)));
+      }
+    });
+    rows.forEach(function (list, i) {
+      if (!list.length) return;
+      const L = looks[i];
+      const m = pbr("farmCrop" + i, L.col, 0.95);
+      m.albedoTexture = noiseTex("farmCropT" + i, 128, [255, 255, 255], 70, function (ctx, s2) { ctx.fillStyle = "rgba(0,0,0,0.25)"; for (let k = 0; k < 40; k++) ctx.fillRect(k * s2 / 40, 0, 1, s2); });
+      const box = BABYLON.MeshBuilder.CreateBox("farmCropRow" + i, { size: 1 }, scene); box.material = m;
+      const buf = new Float32Array(list.length * 16); list.forEach(function (mx, k) { mx.copyToArray(buf, k * 16); });
+      box.thinInstanceSetBuffer("matrix", buf, 16, true); box.receiveShadows = true; box.freezeWorldMatrix();
+      chunkOf(-1500, -1230).meshes.push(box);
+    });
+    // farmhouse (white walls, red-tiled gable roof), barn (red with a grey roof), silos, haystacks, wooden fence
+    const H = F.house, Bn = F.barn, hy = W.groundH(H.x, H.z), by = W.groundH(Bn.x, Bn.z);
+    const walls = [], red = [], roofT = [], roofG = [], wood = [], dark = [], hay = [], silo = [];
+    B(H.w, 4, H.d, H.x, hy + 2, H.z, walls);
+    [-1, 1].forEach(function (sd) { const r = B(H.w + 1, 0.3, H.d / 2 / Math.cos(0.55) + 0.6, H.x, hy + 4 + 1.25, H.z + sd * H.d / 4, roofT); r.rotation.x = sd * 0.55; });
+    B(2, 2.6, 0.2, H.x, hy + 1.3, H.z - H.d / 2 - 0.05, dark);
+    [-4, 4].forEach(function (dx) { B(1.8, 1.3, 0.2, H.x + dx, hy + 2.3, H.z - H.d / 2 - 0.05, dark); });
+    B(H.w, 0.25, 3, H.x, hy + 0.12, H.z - H.d / 2 - 1.5, wood);                       // veranda
+    B(Bn.w, 6, Bn.d, Bn.x, by + 3, Bn.z, red);
+    [-1, 1].forEach(function (sd) { const r = B(Bn.w + 1, 0.3, Bn.d / 2 / Math.cos(0.6) + 0.6, Bn.x, by + 6 + 2.1, Bn.z + sd * Bn.d / 4, roofG); r.rotation.x = sd * 0.6; });
+    B(6, 5, 0.25, Bn.x, by + 2.5, Bn.z - Bn.d / 2 - 0.1, wood);                        // big barn door
+    B(0.4, 5.6, 0.3, Bn.x, by + 2.5, Bn.z - Bn.d / 2 - 0.25, walls);
+    F.silos.forEach(function (q) {
+      const sy = W.groundH(q[0], q[1]);
+      const c = BABYLON.MeshBuilder.CreateCylinder("silo", { height: 14, diameter: 5.6, tessellation: 20 }, scene); c.position.set(q[0], sy + 7, q[1]); silo.push(c);
+      const d = BABYLON.MeshBuilder.CreateSphere("siloTop", { diameter: 5.6, segments: 8, slice: 0.5 }, scene); d.position.set(q[0], sy + 14, q[1]); silo.push(d);
+    });
+    // haystacks around the barn and in a few fields
+    const hs = [[-1760, -1235], [-1766, -1240], [-1762, -1228]];
+    F.fields.forEach(function (f, i) { if (f.crop === 0 && i % 3 === 0) hs.push([f.x + f.w / 2 - 6, f.z + f.d / 2 - 6]); });
+    hs.forEach(function (q) { const c = BABYLON.MeshBuilder.CreateCylinder("hay", { height: 2.4, diameterTop: 1.2, diameterBottom: 3.4, tessellation: 12 }, scene); c.position.set(q[0], W.groundH(q[0], q[1]) + 1.2, q[1]); hay.push(c); W.addCollider({ x: q[0], z: q[1], r: 1.6, kind: "pillar" }); });
+    // wooden fence around the farmyard
+    const yd = { x0: -1775, x1: -1685, z0: -1255, z1: -1165 };
+    [[yd.x0, yd.z0, yd.x1, yd.z0], [yd.x1, yd.z0, yd.x1, yd.z1], [yd.x0, yd.z1, -1712, yd.z1], [-1698, yd.z1, yd.x1, yd.z1], [yd.x0, yd.z0, yd.x0, yd.z1]].forEach(function (sd) {
+      const len = Math.hypot(sd[2] - sd[0], sd[3] - sd[1]), n = Math.round(len / 3);
+      for (let k = 0; k <= n; k++) { const x = sd[0] + (sd[2] - sd[0]) * k / n, z = sd[1] + (sd[3] - sd[1]) * k / n; B(0.18, 1.3, 0.18, x, W.groundH(x, z) + 0.65, z, wood); }
+      for (let k = 0; k < n; k++) {
+        const xa = sd[0] + (sd[2] - sd[0]) * k / n, za = sd[1] + (sd[3] - sd[1]) * k / n, xb = sd[0] + (sd[2] - sd[0]) * (k + 1) / n, zb = sd[1] + (sd[3] - sd[1]) * (k + 1) / n;
+        const gy = (W.groundH(xa, za) + W.groundH(xb, zb)) / 2;
+        [0.55, 1.05].forEach(function (hh) { const r = B(len / n, 0.1, 0.08, (xa + xb) / 2, gy + hh, (za + zb) / 2, wood); r.rotation.y = Math.atan2(xb - xa, zb - za) - Math.PI / 2; });
+      }
+    });
+    merge(walls, pbr("farmWall", new BABYLON.Color3(0.92, 0.89, 0.82), 0.9), "farmWalls");
+    merge(red, pbr("farmBarn", new BABYLON.Color3(0.58, 0.14, 0.1), 0.85), "farmBarn");
+    merge(roofT, pbr("farmRoofT", new BABYLON.Color3(0.62, 0.26, 0.16), 0.8), "farmRoof");
+    merge(roofG, pbr("farmRoofG", new BABYLON.Color3(0.42, 0.44, 0.46), 0.5, 0.6), "farmBarnRoof");
+    merge(wood, pbr("farmWood", new BABYLON.Color3(0.45, 0.32, 0.2), 0.9), "farmWood");
+    merge(dark, pbr("farmDark", new BABYLON.Color3(0.12, 0.1, 0.09), 0.6), "farmDoors");
+    merge(hay, pbr("farmHay", new BABYLON.Color3(0.82, 0.7, 0.36), 1), "farmHay");
+    merge(silo, pbr("farmSilo", new BABYLON.Color3(0.78, 0.8, 0.82), 0.35, 0.8), "farmSilos");
+  })();
+
   // ---------- Wolf Army Base (GTA 5 Fort Zancudo style) ----------
   (function () {
     const A = W.ARMY; if (!A) return;
@@ -2361,13 +2534,13 @@
   function hotelMerge(L, M, lampAt, range) {
     const made = [];
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = L[k].length > 1 ? BABYLON.Mesh.MergeMeshes(L[k], true, true) : L[k][0]; m.material = M[k]; m.freezeWorldMatrix(); made.push(m); });
-    if (lampAt) { const lt = new BABYLON.PointLight("htLamp", lampAt, scene); lt.intensity = 0.8; lt.range = range || 50; lt.includedOnlyMeshes = made.concat(person.getChildMeshes(false)); }
+    if (lampAt) { const lt = new BABYLON.PointLight("htLamp", lampAt, scene); lt.intensity = 0.5; lt.range = range || 50; lt.includedOnlyMeshes = made.concat(person.getChildMeshes(false)); }
     return made;
   }
   function buildHotel() {
     if (hotelBuilt || !HOTEL) return; hotelBuilt = true;
     const M = {
-      floor: pbr("htFloor", new BABYLON.Color3(0.82, 0.78, 0.7), 0.2, 0.05), wall: pbr("htWall", new BABYLON.Color3(0.92, 0.89, 0.84), 0.7, 0),
+      floor: pbr("htFloor", new BABYLON.Color3(1, 1, 1), 0.45, 0.05), deck: pbr("htDeck", new BABYLON.Color3(1, 1, 1), 0.9, 0), wall: pbr("htWall", new BABYLON.Color3(0.92, 0.89, 0.84), 0.7, 0),
       gold: pbr("htGold", new BABYLON.Color3(0.8, 0.62, 0.25), 0.3, 0.9), wood: pbr("htWood", new BABYLON.Color3(0.38, 0.22, 0.12), 0.5, 0),
       sofa: pbr("htSofa", new BABYLON.Color3(0.45, 0.12, 0.16), 0.9, 0), green: pbr("htGreen", new BABYLON.Color3(0.18, 0.45, 0.2), 0.8, 0),
       carpet: pbr("htCarpet", new BABYLON.Color3(0.35, 0.08, 0.1), 0.95, 0), bed: pbr("htBed", new BABYLON.Color3(0.95, 0.95, 0.93), 0.9, 0),
@@ -2375,8 +2548,12 @@
       dark: pbr("htDark", new BABYLON.Color3(0.08, 0.08, 0.09), 0.4, 0.3), water: pbr("htWater", new BABYLON.Color3(0.2, 0.6, 0.85), 0.05, 0.1),
       pad: pbr("htPad", new BABYLON.Color3(0.25, 0.27, 0.3), 0.8, 0), yellow: pbr("htYel", new BABYLON.Color3(0.95, 0.78, 0.1), 0.6, 0)
     };
+    M.floor.albedoTexture = noiseTex("htFloorT", 256, [196, 188, 172], 10, function (ctx, s2) { ctx.fillStyle = "rgba(90,80,70,0.35)"; for (let k = 0; k <= 4; k++) { ctx.fillRect(k * s2 / 4, 0, 2, s2); ctx.fillRect(0, k * s2 / 4, s2, 2); } });
+    M.floor.albedoTexture.uScale = M.floor.albedoTexture.vScale = 6;
+    M.deck.albedoTexture = noiseTex("htDeckT", 256, [150, 146, 140], 14, function (ctx, s2) { ctx.fillStyle = "rgba(60,60,60,0.4)"; for (let k = 0; k <= 8; k++) { ctx.fillRect(k * s2 / 8, 0, 2, s2); ctx.fillRect(0, k * s2 / 8, s2, 2); } });
+    M.deck.albedoTexture.uScale = M.deck.albedoTexture.vScale = 6;
     M.glass.alpha = 0.35; M.light.emissiveColor = new BABYLON.Color3(1, 0.95, 0.85); M.light.disableLighting = true; M.water.alpha = 0.85;
-    const nl = function () { return { floor: [], wall: [], gold: [], wood: [], sofa: [], green: [], carpet: [], bed: [], glass: [], light: [], dark: [], water: [], pad: [], yellow: [] }; };
+    const nl = function () { return { floor: [], wall: [], gold: [], wood: [], sofa: [], green: [], carpet: [], bed: [], glass: [], light: [], dark: [], water: [], pad: [], yellow: [], deck: [] }; };
     // --- lobby: marble floor, reception, sofas, chandelier, lifts on the back wall, glass front doors
     (function () {
       const C = HLOB, L = nl(), hw = C.w / 2, hd = C.d / 2, H = 7;
@@ -2424,7 +2601,7 @@
       const C = { x: HOTEL.x, y: ry, z: HOTEL.z }, L = nl();
       const hw = fp.hw - 1.5, hd = fp.hd - 1.5;
       const b = function (k, w, h, d, x, y, z) { return hotelBox(C, w, h, d, x, y, z, L, k); };
-      b("floor", hw * 2, 0.3, hd * 2, 0, -0.15, 0);
+      b("deck", hw * 2, 0.3, hd * 2, 0, -0.15, 0);
       [[0, -hd, hw * 2, 0.1], [0, hd, hw * 2, 0.1], [-hw, 0, 0.1, hd * 2], [hw, 0, 0.1, hd * 2]].forEach(function (r) { b("glass", r[2] || 0.1, 1.1, r[3] || 0.1, r[0], 0.55, r[1]); });
       const pz = hd - Math.min(hw, 14) - 2, pr = Math.min(hw, 13);
       const pad = BABYLON.MeshBuilder.CreateCylinder("ht", { height: 0.2, diameter: pr * 2, tessellation: 40 }, scene); pad.position.set(C.x, C.y + 0.1, C.z + pz); L.pad.push(pad);
@@ -2455,7 +2632,7 @@
     setTimeout(function () {
       if (where === "lobby") { pl.x = HLOB.x; pl.z = HLOB.z - HLOB.d / 2 + 2.5; pl.y = HLOB.y; pl.heading = footYaw = 0; }
       else if (where === "rooms") { pl.x = HROOM.x - HROOM.w / 2 + 2; pl.z = HROOM.z - HROOM.d / 2 + 1.5; pl.y = HROOM.y; pl.heading = footYaw = Math.PI / 2; }
-      else if (where === "roof") { pl.x = hotelRoof.lift.x; pl.z = hotelRoof.lift.z; pl.y = hotelRoof.y; pl.heading = footYaw = 0; }
+      else if (where === "roof") { pl.x = hotelRoof.lift.x + 2; pl.z = hotelRoof.lift.z + 7; pl.y = hotelRoof.y; pl.heading = footYaw = 0; }
       else { const q = hotelFrom || { x: HOTEL.x, z: HOTEL.z - HOTEL.hd - 5 }; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
       pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
       setTimeout(function () { fade.style.opacity = 0; }, 500);
@@ -4103,6 +4280,16 @@
     ctx.fillStyle = "#8a877f"; ctx.fillRect(ma[0], ma[1], M.w / MPP, M.d / MPP);
     const R = W.runway, ra = tp(R.x - R.w / 2, R.z + R.len / 2);
     ctx.fillStyle = "#55575c"; ctx.fillRect(ra[0], ra[1], R.w / MPP, R.len / MPP);
+    if (W.FARM && W.FARM.fields) {
+      const fc = ["#c9b24a", "#d8c820", "#5f8f3a", "#6f9a44", "#8a6a48"];
+      W.FARM.fields.forEach(function (f) { const a = tp(f.x - f.w / 2, f.z + f.d / 2); ctx.fillStyle = fc[f.crop]; ctx.fillRect(a[0], a[1], f.w / MPP, f.d / MPP); });
+    }
+    if (W.AIRBASE && W.AIRBASE.runways) {
+      ctx.fillStyle = "#55575c";
+      W.AIRBASE.runways.concat([W.AIRBASE.taxi]).forEach(function (r) { const a = tp(r.x0, r.z + r.w / 2); ctx.fillRect(a[0], a[1], (r.x1 - r.x0) / MPP, r.w / MPP); });
+      ctx.fillStyle = "#7d8087";
+      W.AIRBASE.hangars.forEach(function (h) { const a = tp(h.x - h.w / 2, h.z + h.d / 2); ctx.fillRect(a[0], a[1], h.w / MPP, h.d / MPP); });
+    }
     const T = W.terminal, ta = tp(T.x - T.w / 2, T.z + T.d / 2);
     ctx.fillStyle = "#7c8a94"; ctx.fillRect(ta[0], ta[1], T.w / MPP, T.d / MPP);
     ctx.strokeStyle = "#f4f1ea"; ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -4177,7 +4364,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40]].forEach(function (t) {
+    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
