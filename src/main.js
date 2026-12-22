@@ -2319,7 +2319,7 @@
     [-12, 12].forEach(function (x) { [-3, 3].forEach(function (z) { box("wood", 3, 0.45, 0.8, x, 0.45, z); box("green", 1.2, 1.6, 1.2, x + 3, 0.8, z); }); });
     for (let i = 0; i < 6; i++) { const x = hw - 14 + (i % 3) * 4, z = -4 + Math.floor(i / 3) * 6; box("wood", 1.6, 0.1, 1.6, x, 0.8, z); box("metal", 0.12, 0.8, 0.12, x, 0.4, z); }
     const mats = {
-      floor: pbr("mlFloor", new BABYLON.Color3(0.86, 0.84, 0.8), 0.15, 0.05), wall: pbr("mlWall", new BABYLON.Color3(0.93, 0.92, 0.9), 0.7, 0),
+      floor: pbr("mlFloor", new BABYLON.Color3(0.62, 0.6, 0.57), 0.25, 0.05), wall: pbr("mlWall", new BABYLON.Color3(0.93, 0.92, 0.9), 0.7, 0),
       glass: pbr("mlGlass", new BABYLON.Color3(0.6, 0.75, 0.85), 0.05, 0.3), light: new BABYLON.StandardMaterial("mlLight", scene),
       wood: pbr("mlWood", new BABYLON.Color3(0.55, 0.38, 0.24), 0.6, 0), green: pbr("mlGreen", new BABYLON.Color3(0.2, 0.5, 0.22), 0.8, 0),
       water: pbr("mlWater", new BABYLON.Color3(0.25, 0.55, 0.75), 0.05, 0.2), metal: pbr("mlMetal", new BABYLON.Color3(0.75, 0.76, 0.78), 0.3, 0.8), sign: null
@@ -2327,7 +2327,7 @@
     mats.glass.alpha = 0.3; mats.light.emissiveColor = new BABYLON.Color3(1, 1, 0.95); mats.light.disableLighting = true;
     const made = [];
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = L[k].length > 1 ? BABYLON.Mesh.MergeMeshes(L[k], true, true) : L[k][0]; m.material = mats[k]; m.freezeWorldMatrix(); made.push(m); });
-    const lt = new BABYLON.PointLight("mlLamp", new BABYLON.Vector3(C.x, C.y + H - 1, C.z), scene); lt.intensity = 1.4; lt.range = 70;
+    const lt = new BABYLON.PointLight("mlLamp", new BABYLON.Vector3(C.x, C.y + H - 1, C.z), scene); lt.intensity = 0.7; lt.range = 70;
     lt.includedOnlyMeshes = made.concat(person.getChildMeshes(false));
     (W.basements = W.basements || []).push({ x0: C.x - hw, x1: C.x + hw, z0: C.z - hd, z1: C.z + hd, y0: C.y, top: C.y });
   }

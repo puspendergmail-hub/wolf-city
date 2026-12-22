@@ -1,27 +1,22 @@
 [
  {
-  "name": "y1_mall",
+  "name": "z1_heli",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.mallNow();window.WC_DEBUG.setCam(0);},1500);},15000);",
-  "wait": 26000
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.save.wx='Clear';setTimeout(function(){window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('apache')));},1000);},12000);setTimeout(function(){window.WC_DEBUG.setCam(0);},30000);",
+  "wait": 34000
  },
  {
-  "name": "y2_mall_walk",
-  "js": "(function(){const p=window.WC_DEBUG.pl;p.z+=14;p.x+=10;})();",
-  "wait": 5000
+  "name": "z2_heli_up",
+  "js": "window.WC_DEBUG.flight().up=1;setTimeout(function(){window.WC_DEBUG.flight().up=0;window.WC_DEBUG.input.gas=true;},7000);",
+  "wait": 12000
  },
  {
-  "name": "y3_cabin",
-  "car": [
-   181.5,
-   -300,
-   0
-  ],
-  "js": "window.WC_DEBUG.exitCar();setTimeout(function(){window.WC_DEBUG.planeNow();},1500);",
-  "wait": 9000
+  "name": "z3_radio",
+  "js": "window.WC_DEBUG.input.gas=false;document.getElementById('radiobtn').click();",
+  "wait": 4000
  }
 ]
