@@ -6,44 +6,22 @@
    -300,
    0
   ],
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.exitCar();D.save.guns.pistol=30;setTimeout(function(){D.equip('pistol');D.setFiring(true);setTimeout(function(){D.setFiring(false);},1500);var p=D.pl;var h=p.heading;window.WC_CAM=[p.x+Math.cos(h)*1.3+Math.sin(h)*0.9,p.y+1.6,p.z-Math.sin(h)*1.3+Math.cos(h)*0.9,p.x+Math.sin(h)*0.3,p.y+1.25,p.z+Math.cos(h)*0.3];},3000);",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.exitCar();D.save.guns.pistol=30;setTimeout(function(){D.equip('pistol');var p=D.pl;var h=p.heading;window.WC_CAM=[p.x+Math.cos(h)*1.6+Math.sin(h)*1.4,p.y+1.7,p.z-Math.sin(h)*1.6+Math.cos(h)*1.4,p.x+Math.sin(h)*0.3,p.y+1.3,p.z+Math.cos(h)*0.3];},3000);",
   "wait": 20000
  },
  {
   "name": "g2_shotgun",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.save.guns.shotgun=30;setTimeout(function(){D.equip('shotgun');D.setFiring(true);setTimeout(function(){D.setFiring(false);},1500);var p=D.pl;var h=p.heading;window.WC_CAM=[p.x+Math.cos(h)*1.3+Math.sin(h)*0.9,p.y+1.6,p.z-Math.sin(h)*1.3+Math.cos(h)*0.9,p.x+Math.sin(h)*0.3,p.y+1.25,p.z+Math.cos(h)*0.3];},3000);",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.save.guns.shotgun=30;setTimeout(function(){D.equip('shotgun');var p=D.pl;var h=p.heading;window.WC_CAM=[p.x+Math.cos(h)*1.6+Math.sin(h)*1.4,p.y+1.7,p.z-Math.sin(h)*1.6+Math.cos(h)*1.4,p.x+Math.sin(h)*0.3,p.y+1.3,p.z+Math.cos(h)*0.3];},3000);",
   "wait": 9000
  },
  {
   "name": "g3_rifle",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.save.guns.rifle=30;setTimeout(function(){D.equip('rifle');D.setFiring(true);setTimeout(function(){D.setFiring(false);},1500);var p=D.pl;var h=p.heading;window.WC_CAM=[p.x+Math.cos(h)*1.3+Math.sin(h)*0.9,p.y+1.6,p.z-Math.sin(h)*1.3+Math.cos(h)*0.9,p.x+Math.sin(h)*0.3,p.y+1.25,p.z+Math.cos(h)*0.3];},3000);",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.save.guns.rifle=30;setTimeout(function(){D.equip('rifle');var p=D.pl;var h=p.heading;window.WC_CAM=[p.x+Math.cos(h)*1.6+Math.sin(h)*1.4,p.y+1.7,p.z-Math.sin(h)*1.6+Math.cos(h)*1.4,p.x+Math.sin(h)*0.3,p.y+1.3,p.z+Math.cos(h)*0.3];},3000);",
   "wait": 9000
  },
  {
-  "name": "r1_repair",
-  "car": [
-   727,
-   180,
-   0
-  ],
-  "cam": [
-   712,
-   7,
-   168,
-   727,
-   3,
-   197
-  ],
-  "wait": 20000
- },
- {
-  "name": "r2_menu",
-  "car": [
-   727,
-   195,
-   0
-  ],
-  "js": "setTimeout(function(){window.WC_DEBUG.repairShop();},3000);",
-  "wait": 9000
+  "name": "g4_back",
+  "js": "window.WC_CAM=null;window.WC_DEBUG.setFiring(true);setTimeout(function(){window.WC_DEBUG.setFiring(false);},2500);",
+  "wait": 6000
  }
 ]

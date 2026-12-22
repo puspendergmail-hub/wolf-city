@@ -4870,7 +4870,28 @@
   scene.onAfterAnimationsObservable.add(function () {
     if (boy.copy) { try { boy.copy(); } catch (e) { boy.on = false; console.warn("boy copy", e); } }
     try { applySit(); } catch (e) { console.warn("sit", e); }
+    try { applyAim(); } catch (e) { console.warn("aim", e); }
   });
+  // aiming pose: both arms forward, the gun sits in the right hand, the left hand holds the front
+  function applyAim() {
+    const req = hero.aimReq; hero.aimReq = null;
+    if (!req || mode !== "foot" || !weapon) return;
+    const B = (boy.on && boy.bones) ? boy.bones : hero.bones; if (!B || !B.RightArm) return;
+    const h = req.h, F = new BABYLON.Vector3(Math.sin(h), 0, Math.cos(h)), U = new BABYLON.Vector3(0, 1, 0), R = new BABYLON.Vector3(Math.cos(h), 0, -Math.sin(h));
+    const mix = function (a, ka, b, kb, c, kc) { return a.scale(ka).add(b.scale(kb)).add(c.scale(kc)).normalize(); };
+    const up = -Math.max(-0.5, Math.min(0.5, req.p || 0)) * 0.6;
+    aimBone(B.RightArm, B.RightForeArm, mix(F, 0.75, R, 0.1, U, -0.45 + up));
+    aimBone(B.RightForeArm, B.RightHand, mix(F, 1, R, -0.3, U, 0.05 + up));
+    aimBone(B.LeftArm, B.LeftForeArm, mix(F, 0.7, R, 0.25, U, -0.5 + up));
+    aimBone(B.LeftForeArm, B.LeftHand, mix(F, 0.8, R, 0.6, U, 0.05 + up));
+    const hand = (boy.on && boy.bones && boy.bones.RightHand) || hero.hand;
+    if (hand && limbs.gun) {
+      const hp = nodeWorld(hand);
+      limbs.gun.position.set(hp.x + F.x * 0.07, hp.y - 0.03, hp.z + F.z * 0.07);
+      limbs.gun.position.x -= F.x * gunKick; limbs.gun.position.z -= F.z * gunKick;
+      limbs.gun.rotation.set(-gunKick * 2.5 - up * 0.8, h, 0);
+    }
+  }
   // ---------- The boy: a second body that copies the soldier skeleton every frame ----------
   // The soldier rig (mixamo) keeps playing the walk / run / sit poses but is hidden; the boy's own
   // rig (rigify DEF bones) is turned to match it bone by bone, so every animation works for both.
@@ -5443,6 +5464,7 @@
         const aim = speed < 0.3 || firing;
         if (aim) g2.position.set(pl.x + Math.sin(pl.heading) * 0.45 + Math.cos(pl.heading) * 0.18, pl.y + 1.38, pl.z + Math.cos(pl.heading) * 0.45 - Math.sin(pl.heading) * 0.18);
         else g2.position.copyFrom(hp);
+        hero.aimReq = aim && hero.bones && !(pl.down > 0) ? { h: pl.heading, p: camPitch } : null;      // arms come up to hold the gun (applied after the animations)
         g2.rotation.set(-gunKick * 2.5, pl.heading, 0);
         g2.position.x -= Math.sin(pl.heading) * gunKick; g2.position.z -= Math.cos(pl.heading) * gunKick;
         gunKick = Math.max(0, gunKick - dt * 0.6);
