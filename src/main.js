@@ -20,7 +20,7 @@
   // ?hud=0 hides the buttons and texts (clean footage for videos)
   if (params.get("hud") === "0" && typeof document !== "undefined" && document.createElement) {
     const hs = document.createElement("style");
-    hs.textContent = "#money,#gold,#dia,#info,#mini,#topbtns,#toast,#dash,#left,#right,#footpad,#cross,#ammo,#job,#zone,#stars,#combo,#phonebtn,#wpn,#jump,#fire,#actbtn,#pausebtn,#mission,#count{display:none!important}";
+    hs.textContent = "#money,#gold,#dia,#info,#mini,#topbtns,#toast,#dash,#left,#right,#footpad,#cross,#ammo,#job,#zone,#stars,#combo,#phonebtn,#radiobtn,#radiotag,#wpn,#jump,#fire,#actbtn,#pausebtn,#mission,#count{display:none!important}";
     if (document.head && document.head.appendChild) document.head.appendChild(hs);
   }
 
@@ -4338,6 +4338,7 @@
   });
   function setMode(m) {
     mode = m;
+    try { radioMode(m === "car" || m === "ride"); } catch (e) { /* radio not ready yet */ }
     const foot = m === "foot", drives = m === "car" && pl.seat !== "pass";
     document.getElementById("left").style.display = drives ? "flex" : "none";
     document.getElementById("right").style.display = drives ? "flex" : "none";
@@ -5081,6 +5082,73 @@
     else if (/^Car /.test(t)) { const i = document.getElementById("info"); if (i) i.dataset.car = t; }
   }
 
+  // ---------- Car radio: three stations of music made on the fly (no recordings, no copyright) ----------
+  const STATIONS = [
+    { name: "Wolf FM", bpm: 112, root: 57, scale: [0, 2, 4, 7, 9], prog: [0, 5, 3, 4], wave: "triangle", kick: [0, 8], snare: [4, 12], hat: 2 },
+    { name: "Night Drive", bpm: 96, root: 52, scale: [0, 3, 5, 7, 10], prog: [0, 3, 5, 4], wave: "sawtooth", kick: [0, 6, 8], snare: [4, 12], hat: 1 },
+    { name: "Desi Beats", bpm: 124, root: 55, scale: [0, 1, 4, 5, 7, 8, 11], prog: [0, 0, 3, 4], wave: "square", kick: [0, 3, 6, 10], snare: [8], hat: 2, dhol: true }
+  ];
+  const radio = { on: -1, ctx: null, out: null, step: 0, next: 0, timer: null, mel: 0 };
+  function radioNote(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function radioStart() {
+    if (!radio.ctx) {
+      radio.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      radio.out = radio.ctx.createGain(); radio.out.gain.value = 0.22; radio.out.connect(radio.ctx.destination);
+      const nb = radio.ctx.createBuffer(1, radio.ctx.sampleRate, radio.ctx.sampleRate), d = nb.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      radio.noise = nb;
+    }
+    if (radio.ctx.state === "suspended") radio.ctx.resume();
+    radio.next = radio.ctx.currentTime + 0.1; radio.step = 0;
+    if (!radio.timer) radio.timer = setInterval(radioTick, 50);
+  }
+  function radioStop() { if (radio.timer) { clearInterval(radio.timer); radio.timer = null; } }
+  function rTone(t, f, dur, type, vol, glide) {
+    const c = radio.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t); if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(radio.out); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function rNoise(t, dur, vol, hp) {
+    const c = radio.ctx, s2 = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s2.buffer = radio.noise; f.type = "highpass"; f.frequency.value = hp;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s2.connect(f); f.connect(g); g.connect(radio.out); s2.start(t, Math.random() * 0.5); s2.stop(t + dur + 0.02);
+  }
+  function radioTick() {
+    if (radio.on < 0 || !radio.ctx) return;
+    const S = STATIONS[radio.on], c = radio.ctx, sixteenth = 60 / S.bpm / 4;
+    while (radio.next < c.currentTime + 0.2) {
+      const t = radio.next, k = radio.step % 16, bar = Math.floor(radio.step / 16) % S.prog.length;
+      const chordRoot = S.root + S.scale[S.prog[bar] % S.scale.length];
+      if (S.kick.indexOf(k) >= 0) rTone(t, 120, 0.22, "sine", 0.9, 40);
+      if (S.snare.indexOf(k) >= 0) rNoise(t, 0.16, 0.35, 1500);
+      if (k % S.hat === 0) rNoise(t, 0.04, 0.12, 7000);
+      if (S.dhol && (k === 2 || k === 7 || k === 11 || k === 14)) rTone(t, 210, 0.12, "sine", 0.5, 140);
+      if (k % 4 === 0) rTone(t, radioNote(chordRoot - 12), sixteenth * 3.5, "triangle", 0.35);           // bass
+      if (k === 0) [0, 2, 4].forEach(function (i) { rTone(t, radioNote(S.root + 12 + S.scale[(S.prog[bar] + i) % S.scale.length]), sixteenth * 14, S.wave, 0.05); });   // chord
+      if (k % 2 === 0 && Math.random() < 0.55) {                                                     // melody
+        radio.mel = Math.max(0, Math.min(S.scale.length * 2 - 1, radio.mel + (Math.floor(Math.random() * 5) - 2)));
+        const n = S.root + 12 + S.scale[radio.mel % S.scale.length] + 12 * Math.floor(radio.mel / S.scale.length);
+        rTone(t, radioNote(n), sixteenth * 1.8, S.wave === "square" ? "square" : "triangle", 0.07);
+      }
+      radio.next += sixteenth; radio.step++;
+    }
+  }
+  const radioBtn = document.getElementById("radiobtn"), radioTag = document.getElementById("radiotag");
+  if (radioBtn) radioBtn.addEventListener("click", function () {
+    radio.on = radio.on + 1 >= STATIONS.length ? -1 : radio.on + 1;
+    save.radio = radio.on; writeSave();
+    if (radio.on >= 0) { radioStart(); radioTag.textContent = "📻 " + STATIONS[radio.on].name; radioTag.style.display = "block"; toast("Radio: " + STATIONS[radio.on].name); }
+    else { radioStop(); radioTag.style.display = "none"; toast("Radio off"); }
+  });
+  function radioMode(inCar) {   // radio plays only inside vehicles
+    if (!radioBtn) return;
+    radioBtn.style.display = inCar ? "flex" : "none";
+    if (!inCar) { radioTag.style.display = "none"; if (radio.ctx && radio.out) radio.out.gain.value = 0; }
+    else if (radio.on >= 0) { radioTag.style.display = "block"; let so = true; try { so = soundOn; } catch (e) { /* */ } if (radio.out) radio.out.gain.value = so ? 0.22 : 0; }
+  }
+
   // ---------- Sound (engine, skid, crash) made with WebAudio ----------
   let audio = null;
   function startAudio() {
@@ -5302,7 +5370,7 @@
       "<div class='row'><span>Reset progress</span><button class='gray' id='setR'>RESET</button></div>");
     document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 3]; writeSave(); this.textContent = save.dn; dnT = 0; };
-    document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
+    document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; if (radio.out) radio.out.gain.value = soundOn && radio.on >= 0 ? 0.22 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
     document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
   });
   let soundOn = true;
