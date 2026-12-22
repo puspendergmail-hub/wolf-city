@@ -6093,7 +6093,7 @@
     if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
     const L = LIB[b.key], kind = BORROW_KIND[b.key];
     tempCar = Object.assign({ id: "b_" + b.key, name: b.key, file: L.f, len: L.len || 8, cur: "gold", price: 0, paint: null, desc: "", kind: kind, flip: !!L.flip }, BORROW_STATS[kind]);
-    tempSpot = b; b.o.node.setEnabled(false);
+    tempSpot = b; if (b.o) b.o.node.setEnabled(false);
     flight.on = false; flight.alt = 0;
     loadCar(tempCar.file, tempCar.len).then(function () {
       applyCar(true);
@@ -6138,10 +6138,12 @@
 
   setTimeout(function () {
     const place = function (key, x, z, h, y, rotor) {
+      const spot = BORROW_KIND[key] ? { key: key, x: x, z: z, h: h || 0, y: (y === undefined ? W.groundH(x, z) : y), o: null } : null;
+      if (spot) borrowSpots.push(spot);
       return libSpawn(key).then(function (o) {
         o.node.position.set(x, (y === undefined ? W.groundH(x, z) : y), z); o.node.rotation.y = h || 0;
         if (rotor) parkedRot.push(o);
-        if (BORROW_KIND[key]) borrowSpots.push({ key: key, x: x, z: z, h: h || 0, y: (y === undefined ? W.groundH(x, z) : y), o: o });
+        if (spot) { spot.o = o; if (spot === tempSpot) o.node.setEnabled(false); }
         return o;
       }).catch(function (e) { console.warn("prop", key, e); });
     };
@@ -6334,6 +6336,7 @@
     if (nearest < 6 && slow) bustedT += dt; else bustedT = Math.max(0, bustedT - dt);
     if (bustedT > 3.5) {
       bustedT = 0;
+      if (mission) { endMission(false, "Busted by the police"); }
       const fine = Math.round(save.gold * 0.1);
       save.gold -= fine; writeSave();
       clearWanted();
@@ -6384,6 +6387,15 @@
       for (let k = 1; k <= 12; k++) { const p = T[Math.floor(k * (n - 1) / 12)]; cps.push([p[0], p[1]]); }
       return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 170, 2500); })(),
     R("k9", "skill", "Drag Race", "time", { x: W.runway.x, z: W.runway.z - 380, heading: 0 }, [[W.runway.x, W.runway.z - 180], [W.runway.x, W.runway.z + 20], [W.runway.x, W.runway.z + 220]], 16, 900),
+    // crime: police chases, bank job, army breakout (Wolf City style)
+    Object.assign(R("c1", "crime", "Bank Job", "time", { x: 880, z: 335, heading: Math.PI / 2 }, [[918, 335], [860, 345], [860, 150], [545, 150], [545, -300], [820, -420], [900, -600]], 210, 3000),
+      { hold: { cp: 0, sec: 6, text: "Loading the cash" }, after: 3, lose: true }),
+    Object.assign(R("c2", "crime", "Getaway", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[-170, 170], [-545, 290], [-750, 360], [-900, 300]], 150, 1500), { wanted: 2, lose: true }),
+    Object.assign(R("c3", "crime", "Hot Delivery", "time", { x: 3, z: 500, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 140, 1800), { wanted: 1 }),
+    Object.assign(R("c4", "crime", "Army Breakout", "time", { x: W.ARMY.gateX, z: W.ARMY.z0 + 60, heading: Math.PI }, [[W.ARMY.gateX, W.ARMY.z0 - 10], [W.ARMY.gateX, 600], [1040, 585], [975, 520], [930, 420], [860, 345], [700, 332]], 160, 2500), { wanted: 3, lose: true }),
+    Object.assign(R("c5", "crime", "Cash Van", "time", { x: 880, z: 335, heading: Math.PI / 2 }, [[918, 335], [860, 345], [860, 150], [1460, 150], [1610, 300]], 180, 2200),
+      { hold: { cp: 0, sec: 5, text: "Loading the cash van" }, after: 2, maxDamage: 50 }),
+    Object.assign(R("c6", "crime", "Port Smuggler", "time", { x: 200, z: -167, heading: Math.PI / 2 }, [[450, -170], [545, -300], [820, -420], [900, -600], [880, -700]], 95, 2000), { wanted: 2, lose: true }),
     // races
     R("r1", "race", "Downtown", "race", { x: -3, z: -150, heading: 0 }, [[-36, -40], [-170, -40], [-170, 170], [170, 170], [170, -170], [0, -170], [0, -110]], 70, 500),
     R("r2", "race", "Long Avenue", "race", { x: -447, z: -440, heading: 0 }, [[-450, 450], [450, 450], [450, -450], [-440, -450]], 95, 700),
@@ -6396,7 +6408,7 @@
     R("r9", "race", "Grand Tour", "race", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[170, -40], [170, 450], [300, 545], [300, 690], [545, 150], [860, 150], [545, -300], [-545, -400], [-170, -170]], 220, 3000)
   ];
   const CATS = [
-    { id: "free", name: "Free Ride", type: "free" }, { id: "story", name: "Story", type: "race" },
+    { id: "free", name: "Free Ride", type: "free" }, { id: "story", name: "Story", type: "race" }, { id: "crime", name: "Crime", type: "time" },
     { id: "park", name: "Parking", type: "park" }, { id: "skill", name: "Skill Tests", type: "drift" }, { id: "race", name: "Races", type: "time" }
   ];
   save.story = save.story || {};
@@ -6461,7 +6473,8 @@
     clearWanted();
     repairCar();
     respawn(m.start);
-    mission = { def: m, t: m.time, cp: 0, score: 0, count: 3, top: 0 };
+    mission = { def: m, t: m.time, cp: 0, score: 0, count: 3, top: 0, hold: 0 };
+    if (m.wanted) setTimeout(function () { if (mission && mission.def === m) addWanted(m.wanted, "mission"); }, 3200);
     showCp();
     countEl.style.display = "block";
   }
@@ -6518,7 +6531,19 @@
       const c = m.cps[mission.cp];
       const d = Math.hypot(c[0] - st.x, c[1] - st.z);
       sub += " · " + (mission.cp + 1) + "/" + m.cps.length + " · " + Math.round(d) + "m";
-      if (d < (Math.abs(c[0] - W.BLVD.x) < 1 && Math.abs(c[1]) < 545 ? 24 : 10)) {
+      const last = mission.cp === m.cps.length - 1;
+      if (m.hold && mission.cp === m.hold.cp && d < 12) {           // stay here a few seconds (loading cash)
+        mission.hold += dt;
+        if (mission.hold < m.hold.sec) {
+          sub = m.name + " · " + m.hold.text + " " + Math.min(100, Math.round(mission.hold / m.hold.sec * 100)) + "%";
+          missionEl.style.display = "block"; missionEl.innerHTML = "<span class='mt'>" + mm + ":" + (ss < 10 ? "0" : "") + ss + "</span>" + sub;
+          return;
+        }
+        if (m.after) { addWanted(m.after, "robbery"); toast("🚨 The alarm went off! Escape!"); }
+        mission.cp++; crashSound(0.15); showCp(); return;
+      }
+      if (last && m.lose && wanted > 0 && d < 14) { sub = m.name + " · Lose the police first! ⭐".repeat(1); }
+      else if (d < (Math.abs(c[0] - W.BLVD.x) < 1 && Math.abs(c[1]) < 545 ? 24 : 10) && !(m.hold && mission.cp === m.hold.cp)) {
         mission.cp++;
         crashSound(0.15);
         if (mission.cp >= m.cps.length) {

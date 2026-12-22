@@ -1,13 +1,18 @@
 [
  {
-  "name": "u1_tank",
+  "name": "u0_crime_menu",
   "car": [
    181.5,
    -300,
    0
   ],
-  "js": "window.WC_DEBUG.save.dn='Day';setTimeout(function(){window.WC_DEBUG.exitCar();console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('abrams')));},80000);setTimeout(function(){window.WC_DEBUG.setCam(0);},95000);",
-  "wait": 105000
+  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.openChapters('crime');",
+  "wait": 20000
+ },
+ {
+  "name": "u1_tank",
+  "js": "document.getElementById('chapters').style.display='none';window.WC_DEBUG.hideMenu();window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('abrams')));},1000);setTimeout(function(){window.WC_DEBUG.setCam(0);},20000);",
+  "wait": 28000
  },
  {
   "name": "u2_tank_drive",
@@ -17,11 +22,21 @@
  {
   "name": "u3_heli",
   "js": "window.WC_DEBUG.input.gas=false;window.WC_DEBUG.exitCar();setTimeout(function(){console.log('B '+JSON.stringify(window.WC_DEBUG.borrow('apache')));},1000);",
-  "wait": 22000
+  "wait": 24000
  },
  {
   "name": "u4_heli_up",
   "js": "window.WC_DEBUG.flight().up=1;setTimeout(function(){window.WC_DEBUG.flight().up=0;window.WC_DEBUG.input.gas=true;},6000);",
   "wait": 11000
+ },
+ {
+  "name": "u5_bank_job",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "window.WC_DEBUG.startMission(window.WC_DEBUG.MISSIONS.find(function(m){return m.id==='c1';}));",
+  "wait": 8000
  }
 ]
