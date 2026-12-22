@@ -6,17 +6,17 @@
    -300,
    0
   ],
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';setTimeout(function(){D.setCam(3);D.input.axisOn=true;D.input.axis=1;setTimeout(function(){document.body.insertAdjacentHTML('beforeend','<div style=\"position:fixed;top:150px;left:10px;background:#000;color:#0f0;z-index:99;font:14px monospace\">SW '+D.steerWheels()+'</div>');},3000);},25000);",
-  "wait": 33000
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.setCam(3);",
+  "wait": 60000
  },
  {
-  "name": "s2_wheel_r",
+  "name": "s2_wheel_l",
+  "js": "var D=window.WC_DEBUG;D.input.axisOn=true;D.input.axis=1;document.body.insertAdjacentHTML('beforeend','<div style=\"position:fixed;top:150px;left:10px;background:#000;color:#0f0;z-index:99;font:14px monospace\">SW '+window.WC_DEBUG.steerWheels()+'</div>');",
+  "wait": 6000
+ },
+ {
+  "name": "s3_wheel_r",
   "js": "var D=window.WC_DEBUG;D.input.axis=-1;",
-  "wait": 5000
- },
- {
-  "name": "s3_wheel_0",
-  "js": "var D=window.WC_DEBUG;D.input.axisOn=false;",
-  "wait": 5000
+  "wait": 6000
  }
 ]
