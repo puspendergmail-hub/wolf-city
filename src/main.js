@@ -2125,7 +2125,7 @@
           c.fillStyle = "#f4f1ea"; c.fillRect(k * 64 + 30, f * 64 + 16, 2, 30); c.fillRect(k * 64 + 12, f * 64 + 46, 38, 3);
         }
       }
-      t.update(); m.albedoTexture = t; m.roughness = 0.85; m.metallic = 0;
+      t.update(); t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; m.albedoTexture = t; m.roughness = 0.85; m.metallic = 0;
       return (panelCache[col] = m);
     }
     const balM = pbr("balcony", new BABYLON.Color3(0.82, 0.8, 0.76), 0.8);
@@ -2275,7 +2275,7 @@
     for (let yy = 0; yy < 256; yy += 8) for (let xx = (yy / 8) % 2 ? 0 : 12; xx < 512; xx += 24) { bc.fillStyle = "rgba(0,0,0," + (0.08 + Math.random() * 0.1) + ")"; bc.fillRect(xx, yy, 22, 6); }
     for (let k = 0; k < 6; k++) { const wx = 20 + k * 82; bc.fillStyle = "#f0e9dc"; bc.fillRect(wx - 6, 60, 60, 150); bc.beginPath(); bc.arc(wx + 24, 66, 30, Math.PI, 0); bc.fill();
       bc.fillStyle = "#2a3844"; bc.fillRect(wx, 66, 48, 138); bc.beginPath(); bc.arc(wx + 24, 68, 24, Math.PI, 0); bc.fill(); bc.fillStyle = "#e8d48a"; bc.fillRect(wx + 22, 50, 4, 154); bc.fillRect(wx, 130, 48, 4); }
-    bt.update(); brick.albedoTexture = bt; brick.roughness = 0.8; brick.albedoTexture.uScale = S.w / 40;
+    bt.update(); bt.wrapU = bt.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; brick.albedoTexture = bt; brick.roughness = 0.8; brick.albedoTexture.uScale = S.w / 40;
     const trim = pbr("stTrim", new BABYLON.Color3(0.95, 0.93, 0.88), 0.6);
     const roofS = pbr("stRoof", new BABYLON.Color3(0.25, 0.27, 0.3), 0.5, 0.5);
     const sb = BABYLON.MeshBuilder.CreateBox("stationB", { width: S.w, height: S.h, depth: S.d }, scene); sb.position.set(S.x, y + S.h / 2, S.z); sb.material = brick;
@@ -3414,7 +3414,8 @@
     const m = new BABYLON.PBRMaterial("tower" + i, scene);
     if (st.kind === "curtain") {
       const dayT = glassOfficeTex("towerGlassDay", false), nightT = glassOfficeTex("towerGlassNight", true);
-      m.albedoTexture = dayT; m.albedoColor = new BABYLON.Color3(0.9, 0.92, 0.94); m.metallic = 0.05; m.roughness = 0.12; m.environmentIntensity = 0.35;
+      [dayT, nightT].forEach(function (t) { t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; });
+      m.albedoTexture = dayT; m.albedoColor = new BABYLON.Color3(0.9, 0.92, 0.94); m.metallic = 0.05; m.roughness = 0.22; m.environmentIntensity = 0.35;
       m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.2, 0.2, 0.2);         // lit offices show through the glass
       m._dayEm = dayT; m._nightEm = nightT; m._glassOffice = true;
       nightMats.push(m);
@@ -3447,6 +3448,7 @@
       nc.fillStyle = ["#ffd98a", "#fff1c8", "#cfe6ff", "#ffc46b"][Math.floor(Math.random() * 4)]; nc.fillRect(wx, wy, ww, wh);
     }
     nt.update();
+    [tex, nt].forEach(function (t) { t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8; });   // windows repeat over the whole tower (they were stretched before)
     m._dayEm = tex; m._nightEm = nt;
     nightMats.push(m);
     return m;
