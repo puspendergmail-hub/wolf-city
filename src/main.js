@@ -1333,7 +1333,7 @@
     const B = function (k, w, h, d, x, yy, z) { const b = BABYLON.MeshBuilder.CreateBox("ms", { width: w, height: h, depth: d }, scene); b.position.set(X + x, y + yy, Z + z); (lists[k] = lists[k] || []).push(b); return b; };
     // ground: cobblestone court, lawns, low white walls with a wooden top rail
     B("stone", 78, 0.12, 30, 0, 0.06, -19); B("lawn", 78, 0.1, 40, 0, 0.05, 16);
-    [[0, -36, 80, 0.5], [0, 36, 80, 0.5], [-40, 0, 0.5, 72], [40, -26, 0.5, 20], [40, 14, 0.5, 44]].forEach(function (q) { B("wall", q[2], 2.4, q[3], q[0], 1.2, q[1]); B("wood", q[2] + 0.1, 0.12, q[3] + 0.1, q[0], 2.46, q[1]); });
+    [[0, -36, 80, 0.5], [0, 36, 80, 0.5], [-40, 0, 0.5, 72], [40, -26, 0.5, 20], [40, 14, 0.5, 44]].forEach(function (q) { B("wall", q[2], 1.3, q[3], q[0], 0.65, q[1]); B("wood", q[2] + 0.1, 0.1, q[3] + 0.1, q[0], 1.35, q[1]); B("glass", q[2], 0.9, q[3] * 0.2 + 0.04, q[0], 1.85, q[1]); });
     B("wall", 1, 3.2, 1, 40, 1.6, -16.5); B("wall", 1, 3.2, 1, 40, 1.6, -7.5); B("light", 0.3, 0.3, 0.1, 40.5, 2.8, -16.5); B("light", 0.3, 0.3, 0.1, 40.5, 2.8, -7.5);
     // garage block (house podium): walls, open front for the roll-up door, lit ceiling, polished floor
     const G = MS.garage, gx = G.x - X, gz = G.z - Z, GH = G.h;
@@ -1362,7 +1362,7 @@
     const wtr = BABYLON.MeshBuilder.CreateBox("msPool", { width: P2.w, height: 0.05, depth: P2.d }, scene); wtr.position.set(P2.x, y + 0.33, P2.z); wtr.material = M.water;
     for (let k = 0; k < 4; k++) { B("lounger", 0.8, 0.35, 2, px - 5 + k * 3.2, 0.4, pz - 5.2); B("lounger", 0.8, 0.5, 0.15, px - 5 + k * 3.2, 0.7, pz - 6.1); }
     B("steel", 0.08, 2.6, 0.08, px + 8, 1.4, pz + 2); const um = BABYLON.MeshBuilder.CreateCylinder("msUmb", { diameterTop: 0, diameterBottom: 3.2, height: 0.7, tessellation: 12 }, scene); um.position.set(P2.x + 8, y + 2.9, P2.z + 2); (lists.lounger = lists.lounger || []).push(um);
-    Object.keys(lists).forEach(function (k) { const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return; m.material = M[k]; m.receiveShadows = true; m.freezeWorldMatrix(); setTimeout(function () { if (shadowGen) shadowGen.addShadowCaster(m, false); }, 0); chunkAt(m).meshes.push(m); });
+    Object.keys(lists).forEach(function (k) { const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return; m.material = M[k]; m.receiveShadows = true; m.freezeWorldMatrix(); (window.__lateShadow = window.__lateShadow || []).push(m); chunkAt(m).meshes.push(m); });
     chunkOf(P2.x, P2.z).meshes.push(wtr);
     // sliding gate (dark slats) and roll-up garage door: they move, so they are separate meshes
     const gl = [];
@@ -1372,7 +1372,7 @@
     const dt2 = noiseTex("msDoorT", 256, [200, 202, 205], 8, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(0, k * 16 + 13, s2, 3); } });
     const dm = pbr("msDoorM", new BABYLON.Color3(1, 1, 1), 0.45, 0.5); dm.albedoTexture = dt2;
     const door = BABYLON.MeshBuilder.CreateBox("msDoor", { width: 7, height: GH - 0.6, depth: 0.12 }, scene); door.material = dm; door.position.set(G.door.x, y + (GH - 0.6) / 2, G.door.z - 0.05); door._y0 = door.position.y;
-    [gate, door].forEach(function (m) { chunkOf(m.position.x, m.position.z).meshes.push(m); setTimeout(function () { if (shadowGen) shadowGen.addShadowCaster(m, false); }, 0); });
+    [gate, door].forEach(function (m) { chunkOf(m.position.x, m.position.z).meshes.push(m); (window.__lateShadow = window.__lateShadow || []).push(m); });
     mansionFx.gate = gate; mansionFx.door = door;
     // palm trees: curved trunk and drooping fronds
     const leafT = new BABYLON.DynamicTexture("palmLeafT", { width: 128, height: 256 }, scene, true);
@@ -1409,7 +1409,7 @@
     for (let i = 0; i < 12; i++) palm(300 + i * 26, 708 + (i % 2) * 6, 8.5 + (i % 3), 0.35, i * 1.3);         // palm boulevard in the villa district
     const tm = BABYLON.Mesh.MergeMeshes(trunks, true, true); tm.material = barkM; tm.receiveShadows = true; tm.freezeWorldMatrix(); chunkAt(tm).meshes.push(tm);
     const fm = BABYLON.Mesh.MergeMeshes(fronds, true, true); fm.material = leafM; fm.freezeWorldMatrix(); chunkAt(fm).meshes.push(fm);
-    setTimeout(function () { if (shadowGen) { shadowGen.addShadowCaster(tm, false); shadowGen.addShadowCaster(fm, false); } }, 0);
+    (window.__lateShadow = window.__lateShadow || []).push(tm, fm);
   })();
   // the gate slides open and the garage door rolls up when you (or your car) come close
   function mansionTick(dt) {
@@ -4988,6 +4988,7 @@
       sun.orthoLeft = -14; sun.orthoRight = 14; sun.orthoTop = 14; sun.orthoBottom = -14;
       sun.shadowMinZ = 1; sun.shadowMaxZ = 400;
       shadowCasters.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
+      (window.__lateShadow || []).forEach(function (m) { shadowGen.addShadowCaster(m, false); });
       if (q.shadows >= 2048) {
         towerMeshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
         W.placements.forEach(function (p) { if (p.inst) p.inst.meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); }); });

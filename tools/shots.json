@@ -8,56 +8,51 @@
   ],
   "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';",
   "cam": [
-   300,
-   40,
-   590,
+   290,
+   38,
+   600,
    205,
-   6,
+   8,
    668
   ],
   "wait": 40000
  },
  {
   "name": "m2_gate_open",
-  "js": "var D=window.WC_DEBUG;D.respawn({x:250,z:653,heading:-1.6});",
+  "js": "var D=window.WC_DEBUG;D.respawn({x:252,z:653,heading:-1.6});",
   "cam": [
-   262,
-   6,
-   630,
-   235,
-   3,
-   660
+   268,
+   11,
+   628,
+   238,
+   8,
+   658
   ],
-  "wait": 12000
+  "wait": 14000
  },
  {
   "name": "m3_garage",
-  "js": "var D=window.WC_DEBUG;D.respawn({x:199,z:668,heading:3.14});",
+  "js": "var D=window.WC_DEBUG;D.respawn({x:199,z:664,heading:0});",
   "cam": [
-   200,
-   4,
-   650,
+   214,
+   11,
+   640,
    199,
-   3,
-   675
+   9,
+   672
   ],
-  "wait": 12000
+  "wait": 14000
  },
  {
   "name": "m4_pool",
   "cam": [
    160,
-   9,
-   630,
-   185,
-   3,
-   655
+   13,
+   628,
+   190,
+   7,
+   660
   ],
   "wait": 6000
- },
- {
-  "name": "m5_drive",
-  "js": "window.WC_CAM=null;",
-  "wait": 5000
  }
 ]
