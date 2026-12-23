@@ -85,7 +85,7 @@
     pMale7: { f: "people/male7.glb", h: 1.78 }, pRaceDrv: { f: "people/racedrv.glb", h: 1.8 },
     pDancer: { f: "people/dancer.glb", h: 1.8, anim: true }, pBoy: { f: "people/schoolboy.glb", h: 1.72, anim: true },
     // more aircraft and props
-    a340: { f: "air/a340.glb", len: 75 }, yacht: { f: "sea/yacht.glb", len: 39.8 }, speedboat: { f: "sea/speedboat.glb", len: 10 }, jetski: { f: "sea/jetski.glb", len: 3.3 }, cargoship: { f: "sea/cargoship.glb", len: 150 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
+    a340: { f: "air/a340.glb", len: 75 }, yacht: { f: "sea/yacht.glb", len: 42.4 }, speedboat: { f: "sea/speedboat.glb", len: 11.35 }, jetski: { f: "sea/jetski.glb", len: 3.83 }, cargoship: { f: "sea/cargoship.glb", len: 157.07 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
     bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
     md84b: { f: "army/md84.glb", len: 6.6 }, whBig: { f: "army/warehouse_big.glb", len: 60 }, whSmall: { f: "army/warehouse_small.glb", len: 24 },
     garageCar: { f: "army/garage_car.glb", len: 30 }, milpack: { f: "army/milpack.glb", len: 0, scale: 1.5 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
@@ -4068,7 +4068,26 @@
   }
 
   // ---------- Wolf Marina pier, office and boats; ships and yachts sailing at sea ----------
-  const SEA_DRAFT = { yacht: 2.2, speedboat: 0.6, jetski: 0.35, cargoship: 8 };
+  const SEA_DRAFT = { yacht: 2.2, speedboat: 0.55, jetski: 0.3, cargoship: 8 };
+  const SEA_LEN = { yacht: 38, speedboat: 9.6, jetski: 3.3, cargoship: 150 };
+  // white foam churned up behind a moving boat (and a bow wave on big ships)
+  function makeWake(sz, cap) {
+    const ps = new BABYLON.ParticleSystem("wake", cap, scene);
+    ps.particleTexture = sTex; ps.emitter = new BABYLON.Vector3(0, -50, 0);
+    ps.minEmitBox = new BABYLON.Vector3(-sz * 0.35, 0, -sz * 0.35); ps.maxEmitBox = new BABYLON.Vector3(sz * 0.35, 0.1, sz * 0.35);
+    ps.color1 = new BABYLON.Color4(1, 1, 1, 0.7); ps.color2 = new BABYLON.Color4(0.9, 0.95, 1, 0.5); ps.colorDead = new BABYLON.Color4(0.85, 0.92, 1, 0);
+    ps.minSize = sz; ps.maxSize = sz * 1.9; ps.minScaleY = 0.5; ps.maxScaleY = 0.7;
+    ps.minLifeTime = 2.2; ps.maxLifeTime = 4.5; ps.emitRate = 0; ps.gravity = new BABYLON.Vector3(0, -0.15, 0);
+    ps.direction1 = new BABYLON.Vector3(-0.6, 0.1, -0.6); ps.direction2 = new BABYLON.Vector3(0.6, 0.35, 0.6);
+    ps.minEmitPower = 0.2; ps.maxEmitPower = 1.0; ps.addSizeGradient(0, 0.6); ps.addSizeGradient(1, 1.8);
+    ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD; ps.start(); return ps;
+  }
+  function wakeAt(ps, bow, x, z, h, len, rate, side) {
+    const camP = camera.position; const far = Math.hypot(camP.x - x, camP.z - z) > 650;
+    ps.emitRate = far ? 0 : rate;
+    const d = bow ? len * 0.46 : -len * 0.5;
+    ps.emitter.set(x + Math.sin(h) * d, W.WATER + 0.15, z + Math.cos(h) * d);
+  }
   const seaMovers = []; window.__seaM = seaMovers;
   (function () {
     const M = W.MARINA2; if (!M) return;
@@ -4111,13 +4130,17 @@
       const dx = -Math.sin(a) * r.rx, dz = Math.cos(a) * r.rz;
       S.o.node.position.set(x, W.WATER - SEA_DRAFT[r.kind] + Math.sin(boatT * 1.3 + i) * (r.kind === "cargoship" ? 0.15 : 0.12), z);
       S.o.node.rotation.y = Math.atan2(dx, dz); S.o.node.rotation.z = Math.sin(boatT * 0.9 + i) * (r.kind === "cargoship" ? 0.01 : 0.04);
+      const big = r.kind === "cargoship", Ln = SEA_LEN[r.kind];
+      if (!S.wake) { S.wake = makeWake(big ? 7 : r.kind === "yacht" ? 3.5 : 1.6, big ? 500 : 260); if (big || r.kind === "yacht") S.bow = makeWake(big ? 4 : 2, big ? 200 : 120); }
+      wakeAt(S.wake, false, x, z, S.o.node.rotation.y, Ln, big ? 60 : r.kind === "yacht" ? 40 : 45);
+      if (S.bow) wakeAt(S.bow, true, x, z, S.o.node.rotation.y, Ln, big ? 30 : 18);
     }
   }
   // driving a boat: throttle and steering on the water, it leans in turns, lifts its bow at speed, stops in shallow water
   const BOAT_MAX = { yacht: 15, speedboat: 30, jetski: 26 };
   function updateBoat(dt) {
     const key = tempSpot ? tempSpot.key : "speedboat", vmax = BOAT_MAX[key] || 20, draft = SEA_DRAFT[key] || 0.6, F = flight;
-    if (mode !== "car") { planeHud(null); return; }
+    if (mode !== "car") { planeHud(null); if (F.wake) F.wake.emitRate = 0; return; }
     const turn = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
     if (input.gas) F.spd = Math.min(vmax, F.spd + dt * vmax * (key === "yacht" ? 0.12 : 0.35));
     else if (input.brake || input.rev) F.spd = Math.max(-vmax * 0.3, F.spd - dt * vmax * 0.4);
@@ -4135,6 +4158,8 @@
     st.air = false;
     car.position.set(st.x, st.y, st.z); car.rotation.set(st.pitch, st.heading, st.roll);
     blob.visibility = 0;
+    if (!F.wake) F.wake = makeWake(key === "yacht" ? 3.5 : key === "jetski" ? 1.1 : 1.8, 300);
+    wakeAt(F.wake, false, st.x, st.z, st.heading, SEA_LEN[key] || 8, Math.min(1, Math.abs(F.spd) / 6) * (key === "yacht" ? 45 : 55));
     planeHud("🚤 " + Math.round(Math.abs(F.spd) * 3.6) + " km/h   GAS = go, BRAKE = back, steer to turn" + (Math.hypot(st.x - W.MARINA2.x, st.z - (W.MARINA2.z0 - 50)) < 60 ? "   · EXIT at the pier" : ""));
   }
   // getting off a boat: onto the nearest pier deck (boats can only be left at the marina)
@@ -6742,7 +6767,7 @@
     if (tempCar && tempCar.kind === "boat") {
       const ep = boatExitPoint(); if (!ep) { toast("🚤 Sail back to Wolf Marina to get off"); return; }
       if (Math.abs(flight.spd) > 3) { toast("Slow down first"); return; }
-      pl.x = ep.x; pl.z = ep.z; pl.y = W.MARINA2.deck; pl.heading = st.heading; pl.vy = 0; pl.seat = null; flight.spd = 0; st.vx = st.vz = 0; camYaw = 0; footYaw = st.heading; planeHud(null); setMode("foot"); return;
+      pl.x = ep.x; pl.z = ep.z; pl.y = W.MARINA2.deck; pl.heading = st.heading; pl.vy = 0; pl.seat = null; flight.spd = 0; st.vx = st.vz = 0; camYaw = 0; footYaw = st.heading; planeHud(null); if (flight.wake) flight.wake.emitRate = 0; setMode("foot"); return;
     }
     if (Math.hypot(st.vx, st.vz) > 4) { toast("Stop the car first"); return; }
     if (!arguments[0]) {
