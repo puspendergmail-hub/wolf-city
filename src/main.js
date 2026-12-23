@@ -163,7 +163,7 @@
     if (lampGlow) lampGlow.setEnabled(night);
     if (night !== dnNight) {
       dnNight = night;
-      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.38 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
+      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.1 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
     }
     headLight.intensity = night && mode !== "foot" ? 3.2 : 0;
     if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
@@ -579,11 +579,26 @@
   crossAll.material = crossMat; crossAll.receiveShadows = true;
 
   // rural roads: ribbons following the terrain, split into pieces for culling
+  const edgeByChunk = new Map();       // solid white edge lines, merged per chunk
   W.roads.forEach(function (rd) {
     if (rd.kind === "city" || rd.kind === "rail") return;
     const pts = rd.pts, hw = rd.w / 2, PIECE = 60;
     for (let start = 0; start < pts.length - 1; start += PIECE) {
       const end = Math.min(pts.length - 1, start + PIECE);
+      if (!rd.dirt && rd.w >= 8) [-1, 1].forEach(function (sd) {
+        const ep = [], ei = [], eo = hw - 0.45;
+        for (let i = start; i <= end; i++) {
+          const p = pts[i], q0 = pts[Math.max(0, i - 1)], q1 = pts[Math.min(pts.length - 1, i + 1)];
+          let dx = q1[0] - q0[0], dz = q1[1] - q0[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+          const nx = dz, nz = -dx, h = rd.h[i] + 0.15, cx = p[0] + nx * eo * sd, cz = p[1] + nz * eo * sd;
+          ep.push(cx - nx * 0.09, h, cz - nz * 0.09, cx + nx * 0.09, h, cz + nz * 0.09);
+          if (i > start) { const k = (i - start) * 2; ei.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+        }
+        const em = new BABYLON.Mesh("edge", scene), evd = new BABYLON.VertexData(); evd.positions = ep; evd.indices = ei;
+        const en = []; BABYLON.VertexData.ComputeNormals(ep, ei, en); evd.normals = en; evd.applyToMesh(em);
+        const mid = pts[Math.floor((start + end) / 2)], ch = chunkOf(mid[0], mid[1]);
+        if (!edgeByChunk.has(ch)) edgeByChunk.set(ch, []); edgeByChunk.get(ch).push(em);
+      });
       const pos = [], uv = [], idx = [];
       let dist = 0;
       for (let i = start; i <= end; i++) {
@@ -610,6 +625,8 @@
       chunkOf(mid[0], mid[1]).meshes.push(m);
     }
   });
+
+  edgeByChunk.forEach(function (list, ch) { const m = BABYLON.Mesh.MergeMeshes(list, true, true); if (!m) return; m.material = whiteMat; m.freezeWorldMatrix(); ch.meshes.push(m); });
 
   // ---------- Sidewalks / blocks ----------
   await stage("Footpath...");
@@ -3391,8 +3408,8 @@
     const m = new BABYLON.PBRMaterial("tower" + i, scene);
     if (st.kind === "curtain") {
       const dayT = glassOfficeTex("towerGlassDay", false), nightT = glassOfficeTex("towerGlassNight", true);
-      m.albedoTexture = dayT; m.metallic = 0.1; m.roughness = 0.08; m.environmentIntensity = 0.55;
-      m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.38, 0.38, 0.38);       // lit offices show through the glass
+      m.albedoTexture = dayT; m.albedoColor = new BABYLON.Color3(0.8, 0.84, 0.88); m.metallic = 0.3; m.roughness = 0.1; m.environmentIntensity = 0.7;
+      m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.1, 0.1, 0.1);         // lit offices show through the glass
       m._dayEm = dayT; m._nightEm = nightT; m._glassOffice = true;
       nightMats.push(m);
       return m;
@@ -4005,6 +4022,11 @@
         const tq = 0.78 + 0.42 * Math.sin(st.rpm * Math.PI * 0.85);
         vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1);
       }
+      // nitro: a strong push and a higher top speed while the tank lasts
+      st.n2o = st.n2o === undefined ? 100 : st.n2o;
+      st.boost = !!(input.nitro && st.n2o > 0 && !dead && vF > -1);
+      if (st.boost) { st.n2o = Math.max(0, st.n2o - dt * 22); vF += 11 * dt * Math.max(0, 1 - vAbs / (MAX_SPEED * 1.35)); }
+      else st.n2o = Math.min(100, st.n2o + dt * 5);
       // brake: stops the car. reverse: brakes when going forward, then drives backwards
       if (input.brake) vF -= Math.sign(vF) * Math.min(Math.abs(vF), BRAKE * 1.15 * dt);
       if (input.rev) {
@@ -4121,6 +4143,20 @@
     else skidLast = null;
   }
 
+  // ---------- Nitro flame from the exhaust ----------
+  const n2oFx = new BABYLON.ParticleSystem("n2o", 120, scene);
+  n2oFx.particleTexture = new BABYLON.Texture("data:image/svg+xml;base64," + btoa("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><radialGradient id='g'><stop offset='0' stop-color='#fff'/><stop offset='0.4' stop-color='#6cf'/><stop offset='1' stop-color='#06f' stop-opacity='0'/></radialGradient><circle cx='16' cy='16' r='16' fill='url(#g)'/></svg>"), scene);
+  n2oFx.emitter = new BABYLON.Vector3(0, -100, 0); n2oFx.minSize = 0.15; n2oFx.maxSize = 0.45; n2oFx.minLifeTime = 0.05; n2oFx.maxLifeTime = 0.14;
+  n2oFx.emitRate = 0; n2oFx.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; n2oFx.minEmitPower = 4; n2oFx.maxEmitPower = 7; n2oFx.updateSpeed = 0.02;
+  n2oFx.color1 = new BABYLON.Color4(0.6, 0.85, 1, 1); n2oFx.color2 = new BABYLON.Color4(0.2, 0.5, 1, 1); n2oFx.colorDead = new BABYLON.Color4(0, 0.1, 0.6, 0);
+  n2oFx.start();
+  function n2oTick() {
+    if (mode !== "car" || !st.boost) { n2oFx.emitRate = 0; return; }
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading), back = (carDims.L || 4.6) * 0.5;
+    n2oFx.emitter = new BABYLON.Vector3(st.x - fx * back, st.y + 0.35, st.z - fz * back);
+    n2oFx.direction1 = new BABYLON.Vector3(-fx - 0.1, 0.05, -fz - 0.1); n2oFx.direction2 = new BABYLON.Vector3(-fx + 0.1, 0.15, -fz + 0.1);
+    n2oFx.emitRate = 400;
+  }
   // ---------- Skid marks on the road ----------
   const SKID_N = 700;
   const skidMesh = BABYLON.MeshBuilder.CreateGround("skid", { width: 0.26, height: 0.5 }, scene);
@@ -4536,8 +4572,10 @@
     }
     const lk = (st.steer || 0) * Math.min(1, sp / 15) * 2.2;     // looks a little into the corner
     camera.setTarget(new BABYLON.Vector3(st.x + Math.sin(st.heading) * 2 + Math.cos(st.heading) * lk, st.y + m.look, st.z + Math.cos(st.heading) * 2 - Math.sin(st.heading) * lk));
-    const tf = 0.82 + Math.min(0.22, sp / MAX_SPEED * 0.22);
+    const tf = 0.82 + Math.min(0.22, sp / MAX_SPEED * 0.22) + (st.boost ? 0.12 : 0);
     camera.fov += (tf - camera.fov) * Math.min(1, dt * 3);
+    if (st.boost) { camera.position.x += (Math.random() - 0.5) * 0.05; camera.position.y += (Math.random() - 0.5) * 0.05; }
+    const nb = document.getElementById("nitroBar"); if (nb) nb.style.width = Math.round(st.n2o === undefined ? 100 : st.n2o) + "%";
   }
 
   function footCamera(dt) {
@@ -4558,6 +4596,18 @@
       if (BABYLON.Vector3.Distance(camPos, camTarget) > 8) camPos.copyFrom(camTarget);
       camera.minZ = 0.05;
     }
+    // police station and jail cells: the camera stays inside (in a cell it comes close over the shoulder)
+    if (jail || inPolice()) {
+      let bx0, bx1, bz0, bz1, by0, by1;
+      if (jail) {   // look in through the bars from the corridor
+        const c = jail.cell, z = jail.prison ? c.z1 + 2.8 : c.z0 - 2.8;
+        bx0 = bx1 = Math.max(c.x0, Math.min(c.x1, pl.x)); bz0 = bz1 = z; by0 = by1 = c.y + 2.3;
+      }
+      else { bx0 = POL.x - POL.w / 2 + 0.6; bx1 = POL.x + POL.w / 2 - 0.6; bz0 = POL.z - POL.d / 2 + 0.6; bz1 = POL.z + POL.d / 2 - 0.6; by0 = POL.y + 1; by1 = POL.y + 3.8; }
+      camTarget.set(Math.max(bx0, Math.min(bx1, camTarget.x)), Math.min(by1, Math.max(by0, camTarget.y)), Math.max(bz0, Math.min(bz1, camTarget.z)));
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 8) camPos.copyFrom(camTarget);
+      camera.minZ = 0.05;
+    }
     if (inMall()) {
       camTarget.set(Math.max(MALLIN.x - MALLIN.w / 2 + 1, Math.min(MALLIN.x + MALLIN.w / 2 - 1, camTarget.x)), Math.min(MALLIN.y + 8, Math.max(MALLIN.y + 1, camTarget.y)), Math.max(MALLIN.z - MALLIN.d / 2 + 1, Math.min(MALLIN.z + MALLIN.d / 2 - 1, camTarget.z)));
       if (BABYLON.Vector3.Distance(camPos, camTarget) > 10) camPos.copyFrom(camTarget);
@@ -4571,6 +4621,7 @@
     camera.position.copyFrom(camPos);
     if (camShake > 0) { camera.position.y += (Math.random() - 0.5) * camShake * 0.2; camShake = Math.max(0, camShake - dt * 3); }
     camera.setTarget(new BABYLON.Vector3(pl.x + fx * 8 + rx * 0.6, pl.y + 1.5 + Math.sin(-camPitch) * 4, pl.z + fz * 8 + rz * 0.6));
+    if (jail) camera.setTarget(new BABYLON.Vector3(pl.x, pl.y + 1.1, pl.z));
     const wantFov = scoped && weapon === "sniper" ? 0.28 : 0.9;
     camera.fov += (wantFov - camera.fov) * Math.min(1, dt * (scoped ? 10 : 3));
     if (scopeBtn) scopeBtn.style.display = weapon === "sniper" && mode === "foot" ? "block" : "none";
@@ -4687,13 +4738,15 @@
   // ---------- Streaming (chunks + buildings) ----------
   function stream() {
     const view = QUALITY[quality].view;
+    const rp = mode === "ride" && ride && ride.m && ride.m.position ? ride.m.position : null;
+    const sx = mode === "car" ? st.x : rp ? rp.x : pl.x, sz = mode === "car" ? st.z : rp ? rp.z : pl.z;      // follow whoever you are (on foot the car may be far away)
     chunks.forEach(function (c) {
-      const d = Math.max(Math.abs(c.cx - st.x), Math.abs(c.cz - st.z)) - CH / 2;
+      const d = Math.max(Math.abs(c.cx - sx), Math.abs(c.cz - sz)) - CH / 2;
       const on = d < view;
       if (c.on !== on) { c.on = on; c.meshes.forEach(function (m) { m.setEnabled(on); }); }
     });
     if (!streamingOn) return;
-    const list = W.placements.map(function (p) { return { p: p, d: Math.hypot(p.x - st.x, p.z - st.z) }; });
+    const list = W.placements.map(function (p) { return { p: p, d: Math.hypot(p.x - sx, p.z - sz) }; });
     list.sort(function (a, b) { return a.d - b.d; });
     let spawned = 0;
     list.forEach(function (o) {
@@ -6147,7 +6200,7 @@
     el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off);
     el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
   }
-  hold("gas", "gas"); hold("brake", "brake"); hold("rev", "rev"); hold("hand", "hand");
+  hold("gas", "gas"); hold("brake", "brake"); hold("rev", "rev"); hold("hand", "hand"); if (document.getElementById("nitro")) hold("nitro", "nitro");
   // MadOut style steering: two big arrow buttons
   if (document.getElementById("sLeft")) { hold("sLeft", "left"); hold("sRight", "right"); }
   // on-screen steering wheel (built here; shown when the steering setting is "Wheel")
@@ -6201,7 +6254,7 @@
     }
     window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
   })();
-  const KEYS = { ArrowUp: "gas", KeyW: "gas", ArrowDown: "rev", KeyS: "rev", KeyB: "brake", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "hand" };
+  const KEYS = { ArrowUp: "gas", KeyW: "gas", ArrowDown: "rev", KeyS: "rev", KeyB: "brake", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "hand", ShiftLeft: "nitro" };
   window.addEventListener("keydown", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = true; if (e.code === "KeyM") openBigMap(); });
   window.addEventListener("keyup", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
   document.getElementById("qbtn").addEventListener("click", function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); });
@@ -7994,6 +8047,7 @@
     updateSun();
     updateShells(dt);
     jailTick(dt);
+    n2oTick();
     updateCamera(dt);
     updateMarkers(clock);
     updateHud(dt);
