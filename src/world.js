@@ -49,6 +49,8 @@
   W.HILLTOP = { x: 150, z: 1180, r: 150 };
   W.LAKE = { x: 760, z: 760, r: 120 };
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
+  // Wolf Hill Mansion: the player's own modern villa (auto gate, garage under the house, pool, palms)
+  W.MANSION = { x: 205, z: 668, w: 80, d: 72, h: 7, x0: 165, x1: 245, z0: 632, z1: 704 };
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
   W.ARMY = { x0: 960, x1: 1380, z0: 640, z1: 1200, h: 6, gateX: 1100 };   // its own valley north-east of the city (top right on the map), gate facing the city
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
@@ -205,6 +207,8 @@
       if (fm2 > 0) h = h * (1 - fm2) + motegiTerrain(x, z) * fm2;
     }
     // villa terrace and military base are flat
+    const fm = 1 - sstep(0, 30, rectDist(x, z, W.MANSION));
+    h = h * (1 - fm) + W.MANSION.h * fm;
     const fv = 1 - sstep(0, 70, rectDist(x, z, W.VILLA));
     h = h * (1 - fv) + W.VILLA.h * fv;
     const fA = 1 - sstep(0, z > W.ARMY.z1 ? 320 : x > W.ARMY.x1 ? 70 : 110, rectDist(x, z, W.ARMY));
@@ -906,6 +910,24 @@
     W.markers.push({ id: "villa" + i, x: v[0], z: v[1] - p.hd - 5, y: W.VILLA.h, kind: "house", name: v[2], price: v[3] });
   });
   for (let i = 0; i < 20; i++) W.trees.push({ x: 280 + rnd() * 320, z: 750 + rnd() * 25, s: 1 + rnd() * 0.4, type: 0 });
+  // ---------- Wolf Hill Mansion layout (local coords from its centre: x east, z north) ----------
+  (function () {
+    const MS = W.MANSION, X = MS.x, Z = MS.z;
+    const col = function (x, z, hw, hd, extra) { return W.addCollider(Object.assign({ x: X + x, z: Z + z, hw: hw, hd: hd, kind: "building" }, extra || {})); };
+    // boundary wall with the gate in the east side
+    col(0, -36, 40, 0.3); col(0, 36, 40, 0.3); col(-40, 0, 0.3, 36); col(40, -26, 0.3, 10); col(40, 14, 0.3, 22);
+    MS.gate = { x: X + 40, z: Z - 12, w: 8 };                                   // sliding gate (opens by itself)
+    MS.gateCol = col(40, -12, 0.3, 4);
+    // garage under the house: walls, roll-up door on the south side
+    MS.garage = { x: X - 6, z: Z + 12, w: 30, d: 18, h: 4.4, door: { x: X - 6, z: Z + 3, w: 7 } };
+    col(-6, 21, 15, 0.3); col(-21, 12, 0.3, 9); col(9, 12, 0.3, 9); col(-15, 3, 6, 0.3); col(6, 3, 3, 0.3);
+    MS.doorCol = col(-6, 3, 3.5, 0.3);
+    MS.pool = { x: X - 22, z: Z - 18, w: 14, d: 7 };
+    col(-22, -18, 7, 3.5, { kind: "pillar" });
+    MS.palms = [[-34, -30], [-10, -30], [12, -30], [34, -30], [34, 28], [-34, 28], [-34, 0], [30, -2], [20, 30]];
+    MS.driveway = true;
+  })();
+  W.roads.push({ pts: catmull([[300, 612], [285, 622], [262, 640], [252, 652], [244, 656]], 3), w: 9, kind: "rural", mansion: true });
 
 
   // ---------- Breakable props (cones, bins, barriers, benches) ----------

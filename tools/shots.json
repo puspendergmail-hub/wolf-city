@@ -1,11 +1,63 @@
 [
  {
-  "name": "s1",
+  "name": "m1_mansion",
   "car": [
-   181.5,
-   -300,
-   0
+   300,
+   606,
+   -2.2
   ],
-  "wait": 20000
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';",
+  "cam": [
+   300,
+   40,
+   590,
+   205,
+   6,
+   668
+  ],
+  "wait": 40000
+ },
+ {
+  "name": "m2_gate_open",
+  "js": "var D=window.WC_DEBUG;D.respawn({x:250,z:653,heading:-1.6});",
+  "cam": [
+   262,
+   6,
+   630,
+   235,
+   3,
+   660
+  ],
+  "wait": 12000
+ },
+ {
+  "name": "m3_garage",
+  "js": "var D=window.WC_DEBUG;D.respawn({x:199,z:668,heading:3.14});",
+  "cam": [
+   200,
+   4,
+   650,
+   199,
+   3,
+   675
+  ],
+  "wait": 12000
+ },
+ {
+  "name": "m4_pool",
+  "cam": [
+   160,
+   9,
+   630,
+   185,
+   3,
+   655
+  ],
+  "wait": 6000
+ },
+ {
+  "name": "m5_drive",
+  "js": "window.WC_CAM=null;",
+  "wait": 5000
  }
 ]

@@ -1306,6 +1306,125 @@
     Object.keys(lists).forEach(function (k) { const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return; m.material = M[k]; m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); });
   })();
 
+  // ---------- Wolf Hill Mansion: modern white villa over its own garage, pool deck, palms, cobblestone court, auto gate and garage door ----------
+  const mansionFx = { gate: null, door: null, gOpen: 0, dOpen: 0 };
+  (function () {
+    const MS = W.MANSION; if (!MS || !MS.garage) return;
+    const X = MS.x, Z = MS.z, y = W.terrainH(X, Z);
+    MS.y = y;
+    const lists = {};
+    const M = {
+      white: pbr("msWhite", new BABYLON.Color3(0.93, 0.93, 0.91), 0.55), wall: pbr("msWall", new BABYLON.Color3(0.9, 0.88, 0.84), 0.85),
+      wood: pbr("msWood", new BABYLON.Color3(0.55, 0.36, 0.2), 0.55), dark: pbr("msDark", new BABYLON.Color3(0.09, 0.09, 0.1), 0.35, 0.6),
+      glass: pbr("msGlass", new BABYLON.Color3(0.16, 0.22, 0.26), 0.06, 0.6), stone: pbr("msStone", new BABYLON.Color3(1, 1, 1), 0.85),
+      deck: pbr("msDeck", new BABYLON.Color3(1, 1, 1), 0.7), lawn: pbr("msLawn", new BABYLON.Color3(0.45, 0.66, 0.3), 0.95),
+      water: pbr("msWater", new BABYLON.Color3(0.15, 0.55, 0.7), 0.05, 0.2), light: new BABYLON.StandardMaterial("msLight", scene), steel: pbr("msSteel", new BABYLON.Color3(0.6, 0.62, 0.65), 0.3, 0.9),
+      lounger: pbr("msLounger", new BABYLON.Color3(0.95, 0.95, 0.93), 0.8), gfloor: pbr("msGFloor", new BABYLON.Color3(0.55, 0.56, 0.58), 0.35, 0.1)
+    };
+    usePh(M.wall, "beige_wall_001", 4, 1);
+    M.light.emissiveColor = new BABYLON.Color3(1, 0.94, 0.8); M.light.disableLighting = true;
+    M.stone.albedoTexture = noiseTex("msCobbleT", 512, [140, 128, 112], 18, function (ctx, s2) {
+      for (let r = 0; r < 16; r++) for (let k = 0; k < 16; k++) { const x = k * 32 + (r % 2) * 16, y2 = r * 32; ctx.fillStyle = "rgba(" + (110 + Math.random() * 60 | 0) + "," + (100 + Math.random() * 50 | 0) + "," + (90 + Math.random() * 40 | 0) + ",0.9)"; ctx.beginPath(); ctx.ellipse(x + 15, y2 + 15, 13, 12, 0, 0, 7); ctx.fill(); }
+    });
+    M.stone.albedoTexture.uScale = 20; M.stone.albedoTexture.vScale = 18;
+    M.deck.albedoTexture = noiseTex("msDeckT", 256, [168, 120, 78], 10, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(60,30,10,0.35)"; ctx.fillRect(0, k * 16, s2, 2); } });
+    M.deck.albedoTexture.uScale = 4; M.deck.albedoTexture.vScale = 4;
+    M.water.alpha = 0.85;
+    const B = function (k, w, h, d, x, yy, z) { const b = BABYLON.MeshBuilder.CreateBox("ms", { width: w, height: h, depth: d }, scene); b.position.set(X + x, y + yy, Z + z); (lists[k] = lists[k] || []).push(b); return b; };
+    // ground: cobblestone court, lawns, low white walls with a wooden top rail
+    B("stone", 78, 0.12, 30, 0, 0.06, -19); B("lawn", 78, 0.1, 40, 0, 0.05, 16);
+    [[0, -36, 80, 0.5], [0, 36, 80, 0.5], [-40, 0, 0.5, 72], [40, -26, 0.5, 20], [40, 14, 0.5, 44]].forEach(function (q) { B("wall", q[2], 2.4, q[3], q[0], 1.2, q[1]); B("wood", q[2] + 0.1, 0.12, q[3] + 0.1, q[0], 2.46, q[1]); });
+    B("wall", 1, 3.2, 1, 40, 1.6, -16.5); B("wall", 1, 3.2, 1, 40, 1.6, -7.5); B("light", 0.3, 0.3, 0.1, 40.5, 2.8, -16.5); B("light", 0.3, 0.3, 0.1, 40.5, 2.8, -7.5);
+    // garage block (house podium): walls, open front for the roll-up door, lit ceiling, polished floor
+    const G = MS.garage, gx = G.x - X, gz = G.z - Z, GH = G.h;
+    B("gfloor", 29.4, 0.1, 17.4, gx, 0.08, gz);
+    B("wall", 30, GH, 0.5, gx, GH / 2, gz + 9); B("wall", 0.5, GH, 18, gx - 15, GH / 2, gz); B("wall", 0.5, GH, 18, gx + 15, GH / 2, gz);
+    B("wall", 12, GH, 0.5, gx - 9, GH / 2, gz - 9); B("wall", 6, GH, 0.5, gx + 12, GH / 2, gz - 9); B("dark", 7.4, 0.6, 0.6, gx, GH - 0.3, gz - 9);
+    for (let k = 0; k < 4; k++) B("light", 0.4, 0.05, 6, gx - 10 + k * 6.6, GH - 0.05, gz);
+    // the house: wide white ground floor with glass walls, wood-clad upper floor cantilevered, thin flat roofs, glass balcony
+    const h0 = GH;                                       // the house sits on the garage
+    B("white", 34, 0.5, 22, gx - 2, h0 + 0.25, gz - 1);                     // deck slab (overhang)
+    B("glass", 26, 3.4, 0.12, gx - 2, h0 + 2.2, gz - 9.4); B("glass", 0.12, 3.4, 16, gx - 15, h0 + 2.2, gz); B("glass", 0.12, 3.4, 16, gx + 11, h0 + 2.2, gz);
+    B("wall", 26, 3.4, 0.4, gx - 2, h0 + 2.2, gz + 8.2);
+    for (let k = 0; k < 7; k++) B("dark", 0.12, 3.4, 0.2, gx - 15 + k * 4.33, h0 + 2.2, gz - 9.38);
+    B("white", 32, 0.45, 20, gx - 2, h0 + 4.15, gz - 0.5);                  // first floor roof / upper floor slab
+    B("wood", 18, 3.2, 12, gx + 3, h0 + 6, gz + 2);                         // upper floor (wood clad)
+    B("glass", 16, 2.6, 0.12, gx + 3, h0 + 6, gz - 4.06); B("dark", 18.4, 0.1, 0.4, gx + 3, h0 + 4.4, gz - 4.1);
+    B("white", 22, 0.4, 15, gx + 3, h0 + 7.8, gz + 1.5);                    // top roof with overhang
+    B("glass", 30, 1.1, 0.06, gx - 2, h0 + 5, gz - 10.4); B("steel", 30, 0.06, 0.08, gx - 2, h0 + 5.55, gz - 10.4);   // balcony railing
+    // stairs from the court to the deck (east side)
+    for (let k = 0; k < 9; k++) B("white", 2.4, 0.2, 0.8, gx + 16.5, 0.25 + k * 0.5, gz - 8 + k * 0.85);
+    // inner lights you see through the glass at night and day
+    for (let k = 0; k < 5; k++) B("light", 2, 0.05, 2, gx - 12 + k * 5.5, h0 + 3.85, gz - 1);
+    // pool with a wooden deck, loungers and an umbrella
+    const P2 = MS.pool, px = P2.x - X, pz = P2.z - Z;
+    B("deck", P2.w + 8, 0.18, P2.d + 6, px, 0.12, pz); B("white", P2.w + 0.6, 0.3, P2.d + 0.6, px, 0.2, pz);
+    const wtr = BABYLON.MeshBuilder.CreateBox("msPool", { width: P2.w, height: 0.05, depth: P2.d }, scene); wtr.position.set(P2.x, y + 0.33, P2.z); wtr.material = M.water;
+    for (let k = 0; k < 4; k++) { B("lounger", 0.8, 0.35, 2, px - 5 + k * 3.2, 0.4, pz - 5.2); B("lounger", 0.8, 0.5, 0.15, px - 5 + k * 3.2, 0.7, pz - 6.1); }
+    B("steel", 0.08, 2.6, 0.08, px + 8, 1.4, pz + 2); const um = BABYLON.MeshBuilder.CreateCylinder("msUmb", { diameterTop: 0, diameterBottom: 3.2, height: 0.7, tessellation: 12 }, scene); um.position.set(P2.x + 8, y + 2.9, P2.z + 2); (lists.lounger = lists.lounger || []).push(um);
+    Object.keys(lists).forEach(function (k) { const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return; m.material = M[k]; m.receiveShadows = true; m.freezeWorldMatrix(); setTimeout(function () { if (shadowGen) shadowGen.addShadowCaster(m, false); }, 0); chunkAt(m).meshes.push(m); });
+    chunkOf(P2.x, P2.z).meshes.push(wtr);
+    // sliding gate (dark slats) and roll-up garage door: they move, so they are separate meshes
+    const gl = [];
+    for (let k = 0; k < 15; k++) { const s1 = BABYLON.MeshBuilder.CreateBox("msGateS", { width: 0.12, height: 2.2, depth: 0.5 }, scene); s1.position.set(0, 1.2, -3.75 + k * 0.53); gl.push(s1); }
+    const r1 = BABYLON.MeshBuilder.CreateBox("msGateR", { width: 0.14, height: 0.12, depth: 8 }, scene); r1.position.set(0, 2.3, 0); gl.push(r1);
+    const gate = BABYLON.Mesh.MergeMeshes(gl, true, true); gate.material = M.dark; gate.position.set(MS.gate.x, y, MS.gate.z); gate._z0 = MS.gate.z;
+    const dt2 = noiseTex("msDoorT", 256, [200, 202, 205], 8, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(0, k * 16 + 13, s2, 3); } });
+    const dm = pbr("msDoorM", new BABYLON.Color3(1, 1, 1), 0.45, 0.5); dm.albedoTexture = dt2;
+    const door = BABYLON.MeshBuilder.CreateBox("msDoor", { width: 7, height: GH - 0.6, depth: 0.12 }, scene); door.material = dm; door.position.set(G.door.x, y + (GH - 0.6) / 2, G.door.z - 0.05); door._y0 = door.position.y;
+    [gate, door].forEach(function (m) { chunkOf(m.position.x, m.position.z).meshes.push(m); setTimeout(function () { if (shadowGen) shadowGen.addShadowCaster(m, false); }, 0); });
+    mansionFx.gate = gate; mansionFx.door = door;
+    // palm trees: curved trunk and drooping fronds
+    const leafT = new BABYLON.DynamicTexture("palmLeafT", { width: 128, height: 256 }, scene, true);
+    (function () { const c = leafT.getContext(); c.clearRect(0, 0, 128, 256); c.strokeStyle = "#4f6b2a"; c.lineWidth = 4; c.beginPath(); c.moveTo(64, 0); c.lineTo(64, 256); c.stroke();
+      for (let k = 0; k < 34; k++) { const y2 = 8 + k * 7, l = 58 * Math.sin((k + 2) / 36 * Math.PI); c.strokeStyle = k % 2 ? "#3f6a24" : "#5b8a2f"; c.lineWidth = 5; c.beginPath(); c.moveTo(64, y2); c.lineTo(64 - l, y2 + 14); c.moveTo(64, y2); c.lineTo(64 + l, y2 + 14); c.stroke(); } leafT.hasAlpha = true; leafT.update(); })();
+    const leafM = new BABYLON.StandardMaterial("palmLeafM", scene); leafM.diffuseTexture = leafT; leafM.useAlphaFromDiffuseTexture = true; leafM.backFaceCulling = false; leafM.specularColor = BABYLON.Color3.Black(); leafM.transparencyMode = 1; leafM.alphaCutOff = 0.4;
+    const barkM = pbr("palmBark", new BABYLON.Color3(0.48, 0.4, 0.3), 0.95);
+    barkM.albedoTexture = noiseTex("palmBarkT", 64, [130, 110, 85], 25, function (ctx, s2) { for (let k = 0; k < 8; k++) { ctx.fillStyle = "rgba(40,30,20,0.4)"; ctx.fillRect(0, k * 8, s2, 2); } }); barkM.albedoTexture.vScale = 8;
+    const trunks = [], fronds = [];
+    function palm(px2, pz2, hgt, lean, seed) {
+      const gy = W.groundH(px2, pz2); let cx = px2, cy = gy, cz = pz2;
+      const ang = seed * 2.4, dx = Math.cos(ang) * lean, dz = Math.sin(ang) * lean;
+      for (let k = 0; k < 6; k++) {
+        const seg = BABYLON.MeshBuilder.CreateCylinder("pt", { height: hgt / 6 + 0.05, diameterTop: 0.42 - k * 0.03, diameterBottom: 0.48 - k * 0.03, tessellation: 7 }, scene);
+        const nx = cx + dx * (k + 1) * (k + 1) / 36 * 3, nz = cz + dz * (k + 1) * (k + 1) / 36 * 3, ny = gy + hgt * (k + 1) / 6;
+        seg.position.set((cx + nx) / 2, (cy + ny) / 2, (cz + nz) / 2);
+        const vx = nx - cx, vy = ny - cy, vz = nz - cz;
+        seg.rotation.set(Math.atan2(vz, vy), 0, -Math.atan2(vx, vy));          // lean the trunk piece along the curve
+        trunks.push(seg); cx = nx; cy = ny; cz = nz;
+      }
+      for (let f = 0; f < 10; f++) {
+        const a = f / 10 * Math.PI * 2 + seed;
+        [0, 1].forEach(function (part) {
+          const pl3 = BABYLON.MeshBuilder.CreatePlane("pf", { width: 1.3, height: 2.4 }, scene);
+          const droop = part ? 1.05 : 0.35, off = part ? 2.2 : 0.9;
+          pl3.position.set(cx + Math.cos(a) * off, cy + (part ? -0.5 : 0.25), cz + Math.sin(a) * off);
+          pl3.rotation.set(Math.PI / 2 - droop, -a + Math.PI / 2, 0);
+          fronds.push(pl3);
+        });
+      }
+    }
+    MS.palms.forEach(function (q, i) { palm(X + q[0], Z + q[1], 8 + (i % 3) * 1.6, 0.35 + (i % 2) * 0.3, i * 1.7); });
+    [[262, 645], [278, 630], [292, 618], [255, 690], [255, 640]].forEach(function (q, i) { palm(q[0], q[1], 9, 0.4, i * 2.3 + 1); });
+    for (let i = 0; i < 12; i++) palm(300 + i * 26, 708 + (i % 2) * 6, 8.5 + (i % 3), 0.35, i * 1.3);         // palm boulevard in the villa district
+    const tm = BABYLON.Mesh.MergeMeshes(trunks, true, true); tm.material = barkM; tm.receiveShadows = true; tm.freezeWorldMatrix(); chunkAt(tm).meshes.push(tm);
+    const fm = BABYLON.Mesh.MergeMeshes(fronds, true, true); fm.material = leafM; fm.freezeWorldMatrix(); chunkAt(fm).meshes.push(fm);
+    setTimeout(function () { if (shadowGen) { shadowGen.addShadowCaster(tm, false); shadowGen.addShadowCaster(fm, false); } }, 0);
+  })();
+  // the gate slides open and the garage door rolls up when you (or your car) come close
+  function mansionTick(dt) {
+    const MS = W.MANSION; if (!mansionFx.gate || !MS) return;
+    const px = mode === "car" ? st.x : pl.x, pz = mode === "car" ? st.z : pl.z;
+    const gWant = Math.hypot(px - MS.gate.x, pz - MS.gate.z) < 16 ? 1 : 0;
+    const dWant = Math.hypot(px - MS.garage.door.x, pz - MS.garage.door.z) < 13 ? 1 : 0;
+    mansionFx.gOpen += Math.max(-dt * 0.6, Math.min(dt * 0.6, gWant - mansionFx.gOpen));
+    mansionFx.dOpen += Math.max(-dt * 0.5, Math.min(dt * 0.5, dWant - mansionFx.dOpen));
+    mansionFx.gate.position.z = mansionFx.gate._z0 + mansionFx.gOpen * 8.3;                 // slides along the wall
+    const d = mansionFx.door; d.position.y = d._y0 + mansionFx.dOpen * (MS.garage.h - 0.7); d.scaling.y = 1 - mansionFx.dOpen * 0.85;
+    MS.gateCol.hd = mansionFx.gOpen > 0.85 ? 0.01 : 4; MS.gateCol.hw = mansionFx.gOpen > 0.85 ? 0.01 : 0.3;
+    MS.doorCol.hw = mansionFx.dOpen > 0.85 ? 0.01 : 3.5; MS.doorCol.hd = mansionFx.dOpen > 0.85 ? 0.01 : 0.3;
+  }
+
   // ---------- Wolf Army Base (GTA 5 Fort Zancudo style) ----------
   (function () {
     const A = W.ARMY; if (!A) return;
@@ -5067,7 +5186,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80]].forEach(function (t) {
+    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80], ["MANSION", W.MANSION.x, W.MANSION.z + 45]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -8238,6 +8357,7 @@
     updateSun();
     updateShells(dt);
     jailTick(dt);
+    mansionTick(dt);
     n2oTick();
     updateCamera(dt);
     updateMarkers(clock);
