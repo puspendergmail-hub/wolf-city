@@ -1,11 +1,49 @@
 [
  {
-  "name": "s1",
+  "name": "t1_city",
   "car": [
-   181.5,
-   -300,
+   -85,
+   -430,
    0
   ],
-  "wait": 20000
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';",
+  "cam": [
+   60,
+   95,
+   -560,
+   -140,
+   20,
+   -250
+  ],
+  "wait": 35000
+ },
+ {
+  "name": "t2_glass",
+  "cam": [
+   -60,
+   6,
+   -395,
+   -85,
+   24,
+   -357
+  ],
+  "wait": 6000
+ },
+ {
+  "name": "t3_glass_close",
+  "cam": [
+   -70,
+   4,
+   -382,
+   -85,
+   14,
+   -369
+  ],
+  "wait": 5000
+ },
+ {
+  "name": "t4_wallcam",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.respawn({x:-85,z:-371,heading:3.14});",
+  "wait": 8000
  }
 ]

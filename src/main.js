@@ -163,7 +163,7 @@
     if (lampGlow) lampGlow.setEnabled(night);
     if (night !== dnNight) {
       dnNight = night;
-      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.2 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
+      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.06 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
     }
     headLight.intensity = night && mode !== "foot" ? 3.2 : 0;
     if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
@@ -3370,43 +3370,36 @@
     { base: "#8f4a36", win: "#26303a", frame: "#e6dccb", band: "#7a3d2c", lit: 0.2, metal: 0.05, rough: 0.7, kind: "punched" }
   ];
   const nightMats = [];
-  // clear (white) glass towers: you see the offices inside — desks, people, plants, ceiling lights (4 windows x 2 floors per picture)
+  // curtain-wall towers: real-looking reflective glass in aluminium frames, spandrel bands between floors,
+  // blinds at different heights and faint office lights behind the glass (4 panels x 2 floors per picture)
   function glassOfficeTex(name, night) {
     const S = 1024, tex = new BABYLON.DynamicTexture(name, { width: S, height: S }, scene, true), c = tex.getContext();
-    const cw = S / 4, ch = S / 2;
-    const walls = ["#e9e4da", "#dfe6ea", "#efe8dc", "#e4e0d6", "#dde3e0", "#f0ebe2", "#e2ddd2", "#e8eef0"];
+    const cw = S / 4, ch = S / 2, sp = ch * 0.18;                       // spandrel (opaque band at the floor slab)
     for (let fy = 0; fy < 2; fy++) for (let wx = 0; wx < 4; wx++) {
-      const x0 = wx * cw, y0 = fy * ch, k = fy * 4 + wx, on = !night || Math.random() < 0.55;
-      // room box in perspective: back wall, floor, ceiling, side walls
-      const bx0 = x0 + cw * 0.16, bx1 = x0 + cw * 0.84, by0 = y0 + ch * 0.22, by1 = y0 + ch * 0.8;
-      c.fillStyle = night ? (on ? "#c9b98f" : "#1a1d22") : walls[k]; c.fillRect(x0, y0, cw, ch);
-      c.fillStyle = night ? (on ? "#efe2bd" : "#22262c") : "#f6f4ef"; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + cw, y0); c.lineTo(bx1, by0); c.lineTo(bx0, by0); c.fill();       // ceiling
-      c.fillStyle = night ? (on ? "#6b5a44" : "#121417") : ["#8a7b68", "#6f7378", "#9b8b72", "#7b6f62"][k % 4]; c.beginPath(); c.moveTo(x0, y0 + ch); c.lineTo(x0 + cw, y0 + ch); c.lineTo(bx1, by1); c.lineTo(bx0, by1); c.fill();   // floor
-      c.fillStyle = "rgba(0,0,0,0.12)"; c.beginPath(); c.moveTo(x0, y0); c.lineTo(bx0, by0); c.lineTo(bx0, by1); c.lineTo(x0, y0 + ch); c.fill();
-      c.fillStyle = "rgba(0,0,0,0.07)"; c.beginPath(); c.moveTo(x0 + cw, y0); c.lineTo(bx1, by0); c.lineTo(bx1, by1); c.lineTo(x0 + cw, y0 + ch); c.fill();
-      if (on) { c.fillStyle = night ? "#fff8e0" : "#ffffff"; for (let l = 0; l < 2; l++) c.fillRect(x0 + cw * (0.25 + l * 0.32), y0 + ch * (0.07 + l * 0.05), cw * 0.2, ch * 0.025); }   // ceiling lights
-      if (!night || on) {
-        // back wall: art / whiteboard / window
-        c.fillStyle = ["#3d6b8f", "#ffffff", "#8a4b3a", "#2f5d3a"][k % 4]; c.fillRect(bx0 + (bx1 - bx0) * 0.3, by0 + (by1 - by0) * 0.15, (bx1 - bx0) * 0.35, (by1 - by0) * 0.3);
-        // desks with monitors and people
-        const n = 1 + (k % 3);
-        for (let d = 0; d < n; d++) {
-          const dx = x0 + cw * (0.18 + d * 0.27 + (k % 2) * 0.06), dy = y0 + ch * 0.72;
-          c.fillStyle = "#5a4636"; c.fillRect(dx, dy, cw * 0.24, ch * 0.03); c.fillRect(dx + 3, dy, 4, ch * 0.12); c.fillRect(dx + cw * 0.24 - 7, dy, 4, ch * 0.12);
-          c.fillStyle = "#15171a"; c.fillRect(dx + cw * 0.06, dy - ch * 0.09, cw * 0.1, ch * 0.08); c.fillStyle = night ? "#8fc4ff" : "#4f86c0"; c.fillRect(dx + cw * 0.065, dy - ch * 0.085, cw * 0.09, ch * 0.065);
-          if ((k + d) % 2 === 0) {                                                                                 // a person at the desk
-            const px = dx + cw * 0.18; c.fillStyle = ["#2b3d5c", "#6b2b2b", "#2f4a2f", "#3a3a3a", "#7a5a2a"][(k + d) % 5]; c.fillRect(px - 9, dy - ch * 0.12, 18, ch * 0.14);
-            c.fillStyle = ["#c99b78", "#8a5a3c", "#e0b896", "#6b4430"][(k * 3 + d) % 4]; c.beginPath(); c.arc(px, dy - ch * 0.15, 8, 0, 7); c.fill();
-            c.fillStyle = "#1c1c1c"; c.beginPath(); c.arc(px, dy - ch * 0.162, 8, Math.PI, 0); c.fill();
-          }
-        }
-        if (k % 3 === 1) { c.fillStyle = "#3f2a1c"; c.fillRect(x0 + cw * 0.82, y0 + ch * 0.68, 12, ch * 0.1); c.fillStyle = "#2f6b33"; c.beginPath(); c.arc(x0 + cw * 0.82 + 6, y0 + ch * 0.64, 18, 0, 7); c.fill(); }   // plant
+      const x0 = wx * cw, y0 = fy * ch, gh = ch - sp;
+      // glass: sky reflection, lighter at the top, slightly different tint per pane
+      const t = Math.random() * 14;
+      const g = c.createLinearGradient(x0, y0, x0 + cw * 0.3, y0 + gh);
+      if (night) { g.addColorStop(0, "#1c2632"); g.addColorStop(1, "#0d131b"); }
+      else { g.addColorStop(0, "rgb(" + (150 + t) + "," + (176 + t) + "," + (198 + t) + ")"); g.addColorStop(0.55, "rgb(" + (92 + t) + "," + (116 + t) + "," + (138 + t) + ")"); g.addColorStop(1, "rgb(" + (70 + t) + "," + (88 + t) + "," + (106 + t) + ")"); }
+      c.fillStyle = g; c.fillRect(x0, y0, cw, gh);
+      const lit = night ? Math.random() < 0.45 : Math.random() < 0.6;
+      if (lit) {
+        // the office behind: a soft warm/cool glow, ceiling light rows seen through the glass
+        c.fillStyle = night ? "rgba(255,226,170,0.75)" : "rgba(235,240,245,0.16)"; c.fillRect(x0 + 6, y0 + gh * 0.12, cw - 12, gh * 0.88);
+        c.fillStyle = night ? "rgba(255,250,230,0.9)" : "rgba(255,255,255,0.28)";
+        for (let l = 0; l < 3; l++) c.fillRect(x0 + cw * (0.08 + l * 0.32), y0 + gh * 0.06, cw * 0.22, 4);
+        if (Math.random() < 0.5) { c.fillStyle = night ? "rgba(40,30,20,0.55)" : "rgba(40,50,60,0.18)"; c.fillRect(x0 + cw * (0.15 + Math.random() * 0.4), y0 + gh * 0.62, cw * 0.3, gh * 0.12); }   // desk / furniture shadow
       }
-      // white clear glass: soft sky reflection streak, thin white mullions, floor slab
-      const g = c.createLinearGradient(x0, y0, x0 + cw, y0 + ch); g.addColorStop(0, "rgba(255,255,255,0.32)"); g.addColorStop(0.45, "rgba(255,255,255,0.05)"); g.addColorStop(0.55, "rgba(255,255,255,0.18)"); g.addColorStop(1, "rgba(220,235,245,0.06)");
-      c.fillStyle = night ? "rgba(255,255,255,0.03)" : g; c.fillRect(x0, y0, cw, ch);
-      c.fillStyle = night ? "#3a3f45" : "#f4f6f8"; c.fillRect(x0, y0, 5, ch); c.fillRect(x0 + cw / 2 - 2, y0, 4, ch);
-      c.fillStyle = night ? "#2a2e33" : "#c9d2d8"; c.fillRect(x0, y0 + ch - 16, cw, 16);
+      // blinds pulled down to a random height
+      const bl = Math.random() < 0.55 ? gh * (0.1 + Math.random() * 0.6) : 0;
+      if (bl) { c.fillStyle = night ? (lit ? "rgba(230,210,170,0.9)" : "rgba(60,64,70,0.9)") : "rgba(214,218,220,0.82)"; c.fillRect(x0 + 4, y0, cw - 8, bl); c.fillStyle = "rgba(0,0,0,0.06)"; for (let k = 0; k < bl; k += 6) c.fillRect(x0 + 4, y0 + k, cw - 8, 1); }
+      // diagonal reflection streak
+      if (!night) { c.fillStyle = "rgba(255,255,255,0.07)"; c.beginPath(); c.moveTo(x0 + cw * 0.55, y0); c.lineTo(x0 + cw * 0.8, y0); c.lineTo(x0 + cw * 0.35, y0 + gh); c.lineTo(x0 + cw * 0.1, y0 + gh); c.fill(); }
+      // spandrel panel and aluminium mullions / transoms
+      c.fillStyle = night ? "#171b20" : "#3e4852"; c.fillRect(x0, y0 + gh, cw, sp);
+      c.fillStyle = night ? "#2a3038" : "#b9c0c6"; c.fillRect(x0, y0, 6, ch); c.fillRect(x0, y0 + gh - 3, cw, 6); c.fillRect(x0, y0 + ch - 3, cw, 3);
+      c.fillStyle = night ? "#22272e" : "#9ea6ad"; c.fillRect(x0 + cw / 2 - 2, y0, 4, gh);
     }
     tex.update(); return tex;
   }
@@ -3415,8 +3408,8 @@
     if (st.kind === "curtain") {
       const dayT = glassOfficeTex("towerGlassDay", false), nightT = glassOfficeTex("towerGlassNight", true);
       [dayT, nightT].forEach(function (t) { t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; });
-      m.albedoTexture = dayT; m.albedoColor = new BABYLON.Color3(0.9, 0.92, 0.94); m.metallic = 0.05; m.roughness = 0.22; m.environmentIntensity = 0.35;
-      m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.2, 0.2, 0.2);         // lit offices show through the glass
+      m.albedoTexture = dayT; m.metallic = 0.55; m.roughness = 0.14; m.environmentIntensity = 0.9;     // reflective glass
+      m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.06, 0.06, 0.06);
       m._dayEm = dayT; m._nightEm = nightT; m._glassOffice = true;
       nightMats.push(m);
       return m;
@@ -4571,7 +4564,9 @@
     const tx = st.x - fx * dd * cp, tz = st.z - fz * dd * cp;
     const ty = Math.max(st.y + m.h + Math.sin(camPitch) * dd, W.groundH(tx, tz, st.y) + 1.2);
     camTarget.set(tx, ty, tz);
+    camBlock(st.x, st.y + 1.4, st.z, camTarget);
     BABYLON.Vector3.LerpToRef(camPos, camTarget, Math.min(1, dt * (dragId !== null ? 14 : 5)), camPos);
+    if (camTarget._hit) camPos.copyFrom(camTarget);              // a wall is in the way: no lag, never inside the wall
     camera.position.copyFrom(camPos);
     if (camShake > 0) {
       camera.position.x += (Math.random() - 0.5) * camShake * 0.4;
@@ -4586,6 +4581,33 @@
     const nb = document.getElementById("nitroBar"); if (nb) nb.style.width = Math.round(st.n2o === undefined ? 100 : st.n2o) + "%";
   }
 
+  // camera collision: if a building/wall stands between the player and the camera, the camera comes in front of it
+  const cbList = [];
+  function camBlock(px, py, pz, T) {
+    T._hit = false;
+    const dx = T.x - px, dz = T.z - pz, len = Math.hypot(dx, dz); if (len < 0.3) return;
+    W.nearColliders(px, pz, cbList);
+    let tMin = 1;
+    for (let i = 0; i < cbList.length; i++) {
+      const c = cbList[i];
+      if (c.top !== undefined && Math.min(py, T.y) > c.top) continue;
+      if (c.bot !== undefined && Math.max(py, T.y) < c.bot) continue;
+      let t0 = 0, t1 = 1;
+      if (c.r !== undefined) {                       // round pillar: treat as a box
+        if (!slab(px, dx, c.x - c.r, c.x + c.r) || !slab(pz, dz, c.z - c.r, c.z + c.r)) continue;
+      } else if (!slab(px, dx, c.x - c.hw, c.x + c.hw) || !slab(pz, dz, c.z - c.hd, c.z + c.hd)) continue;
+      if (t0 < tMin && t1 > t0 && t0 > 0.02) tMin = t0;
+      function slab(o, d, lo, hi) {
+        if (Math.abs(d) < 1e-6) return o > lo && o < hi;
+        let a = (lo - o) / d, b = (hi - o) / d; if (a > b) { const q = a; a = b; b = q; }
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b); return t0 <= t1;
+      }
+    }
+    if (tMin < 1) {
+      const k = Math.max(0.08, tMin - 0.35 / len);
+      T.x = px + dx * k; T.z = pz + dz * k; T.y = py + (T.y - py) * Math.max(k, 0.4); T._hit = true;
+    }
+  }
   function footCamera(dt) {
     const yaw = footYaw + camYaw;
     const dist = weapon && firing ? 2.6 : 3.6;
@@ -4596,6 +4618,7 @@
     const tx = pl.x - fx * dist * cp + rx * 0.6, tz = pl.z - fz * dist * cp + rz * 0.6;
     const ty = Math.max(pl.y + 1.7 + Math.sin(camPitch) * dist, W.groundH(tx, tz) + 0.5);
     camTarget.set(tx, ty, tz);
+    camBlock(pl.x, pl.y + 1.6, pl.z, camTarget);
     camera.minZ = 0.3;
     const hwc = hotelWhere();
     if (hwc === "lobby" || hwc === "rooms") {
