@@ -54,7 +54,7 @@
   // more mansions in other places, each its own design: a house of 3-4 floors on a deck, a big parking level under it
   // (reached by a ramp just inside the auto gate). Square plots, half size E.A; the parking level is E.dig lower.
   W.ESTATES = [
-    { id: "sky", name: "Sky Mansion", x: 60, z: 1140, style: 0 },
+    { id: "crest", name: "Hill Crest Mansion", x: -620, z: -840, style: 0 },
     { id: "ocean", name: "Ocean Villa", x: 460, z: -880, style: 1 },
     { id: "lake", name: "Lakeview Estate", x: 860, z: 480, style: 2 }
   ];

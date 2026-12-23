@@ -1455,7 +1455,9 @@
     [M.glass, M.rail].forEach(function (g) { g.alpha = g === M.rail ? 0.2 : 0.24; g.backFaceCulling = false; g.environmentIntensity = 1.2; });
     M.light.emissiveColor = C3(1, 0.95, 0.84); M.light.disableLighting = true;
     M.water.alpha = 0.86;
-    [M.gfloor, M.concrete, M.paint, M.yellow].forEach(function (m) { m.emissiveColor = C3(0.1, 0.1, 0.1); });     // the parking is lit by its ceiling lights
+    // the parking is lit by its ceiling lights, not by the sky
+    [M.gfloor, M.concrete, M.paint, M.yellow].forEach(function (m) { m.emissiveColor = C3(0.05, 0.05, 0.05); m.environmentIntensity = 0.25; });
+    M.gfloor.albedoColor = C3(0.3, 0.31, 0.33); M.gfloor.roughness = 0.55; M.paint.albedoColor = C3(0.8, 0.8, 0.78);
     usePh(M.stone, "beige_wall_001", 3, 1);
     M.tile.albedoTexture = noiseTex("esTileT", 256, [214, 208, 196], 6, function (ctx, s2) { ctx.fillStyle = "rgba(120,110,100,0.5)"; for (let k = 0; k <= 4; k++) { ctx.fillRect(0, k * 64, s2, 2); ctx.fillRect(k * 64, 0, 2, s2); } });
     M.tile.albedoTexture.uScale = 18; M.tile.albedoTexture.vScale = 18;

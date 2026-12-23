@@ -1,125 +1,39 @@
 [
  {
-  "name": "e0_aerial",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';window.WC_DEBUG.respawn({x:108,z:1160,heading:0});",
+  "name": "c_aerial",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.respawn({x:-668,z:-860,heading:0});",
   "cam": [
-   145,
-   285,
-   1200,
-   60,
-   252,
-   1140
+   -705,
+   53.5,
+   -900,
+   -620,
+   20.5,
+   -840
   ],
   "wait": 40000
  },
  {
-  "name": "e0_house",
+  "name": "c_ramp",
   "cam": [
-   120,
-   254,
-   1165,
-   45,
-   253,
-   1131
+   -666,
+   20.5,
+   -860,
+   -626,
+   11.7,
+   -860
   ],
   "wait": 5000
  },
  {
-  "name": "e0_ramp",
+  "name": "c_garage",
   "cam": [
-   106,
-   252,
-   1160,
-   66,
-   243.2,
-   1160
-  ],
-  "wait": 5000
- },
- {
-  "name": "e0_garage",
-  "cam": [
-   90,
-   244.6,
-   1112,
-   48,
-   243.4,
-   1144
-  ],
-  "wait": 20000
- },
- {
-  "name": "e1_aerial",
-  "js": "window.WC_DEBUG.respawn({x:480,z:-928,heading:0});",
-  "cam": [
-   520,
-   48.7,
-   -965,
-   460,
-   15.7,
-   -880
-  ],
-  "wait": 16000
- },
- {
-  "name": "e1_house",
-  "cam": [
-   485,
-   17.7,
-   -940,
-   451,
-   16.7,
-   -865
-  ],
-  "wait": 5000
- },
- {
-  "name": "e1_ramp",
-  "cam": [
-   480,
-   15.7,
-   -926,
-   480,
-   6.9,
-   -886
-  ],
-  "wait": 5000
- },
- {
-  "name": "e1_garage",
-  "cam": [
-   432,
-   8.3,
-   -910,
-   464,
-   7.1,
-   -868
-  ],
-  "wait": 20000
- },
- {
-  "name": "e2_aerial",
-  "js": "window.WC_DEBUG.respawn({x:908,z:500,heading:0});",
-  "cam": [
-   945,
-   44.1,
-   540,
-   860,
-   11.1,
-   480
-  ],
-  "wait": 16000
- },
- {
-  "name": "e2_house",
-  "cam": [
-   920,
+   -650,
    13.1,
-   505,
-   845,
-   12.1,
-   471
+   -812,
+   -608,
+   11.9,
+   -844
   ],
-  "wait": 5000
+  "wait": 20000
  }
 ]
