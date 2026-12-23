@@ -1830,7 +1830,11 @@
     };
     M.glass.alpha = 0.45; M.glass.backFaceCulling = false; M.water.alpha = 0.6;
     usePh(M.marble, "marble_01", 6, 6); M.marble.roughness = 0.1; usePh(M.tile, "rectangular_paving", 10, 10);
-    usePh(M.stone, "beige_wall_001", 8, 2);
+    usePh(M.stone, "beige_wall_001", 8, 2); M.stone.albedoColor = C3(1.25, 1.2, 1.1);
+    // hotel tower: reflective curtain wall with offices behind the glass
+    M.tglass = pbr("caTGlass", C3(1, 1, 1), 0.12, 0.55); M.tglass.albedoTexture = glassOfficeTex("caTowerGlass", false);
+    M.tglass.albedoTexture.wrapU = M.tglass.albedoTexture.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; M.tglass.albedoTexture.uScale = 2.7; M.tglass.albedoTexture.vScale = 11;
+    M.tglass.emissiveTexture = M.tglass.albedoTexture; M.tglass.emissiveColor = C3(0.08, 0.08, 0.08);
     // carpet: deep purple with a gold diamond pattern
     M.carpet.albedoTexture = noiseTex("caCarpetT", 256, [58, 20, 52], 6, function (ctx, s2) {
       ctx.strokeStyle = "rgba(214,170,80,0.9)"; ctx.lineWidth = 3;
@@ -1867,16 +1871,19 @@
     const signM = new BABYLON.StandardMaterial("caSignM", scene); signM.emissiveTexture = sign; signM.diffuseColor = C3(0, 0, 0); signM.disableLighting = true;
     [[x0 - 26.5, Y + 10.5, -373, 30, 7.5, -Math.PI / 2], [x0 + 6, Y + H + 5, -373, 48, 12, -Math.PI / 2]].forEach(function (q) {
       const p = BABYLON.MeshBuilder.CreatePlane("caSign", { width: q[3], height: q[4], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
-      p.position.set(q[0], q[1], q[2]); p.rotation.y = q[5]; p.material = signM; chunkOf(q[0], q[2]).meshes.push(p);
+      p.position.set(q[0], q[1], q[2]); p.rotation.y = -q[5]; p.material = signM; chunkOf(q[0], q[2]).meshes.push(p);
     });
     bx("gold", 1, 9, 50, x0 + 6, Y + H + 4.5 - 6, -373);
     const dia = BABYLON.MeshBuilder.CreatePolyhedron("caDiamond", { type: 1, size: 4 }, scene); dia.scaling.y = 1.4; dia.position.set(x1 - 4, Y + H + 12, z1 - 4); dia.material = M.neon; chunkOf(dia.position.x, dia.position.z).meshes.push(dia);
     C.diamond = dia;
     // hotel tower at the back: glass with gold fins, lit crown
     const tx = x1 - 20, tz = z0 + 18, th2 = 78;
-    bx("glass", 32, th2, 28, tx, Y + H + th2 / 2, tz); bx("stone", 33, 1, 29, tx, Y + H + th2, tz); bx("glow", 33.2, 0.4, 29.2, tx, Y + H + th2 + 0.7, tz);
+    bx("tglass", 32, th2, 28, tx, Y + H + th2 / 2, tz); bx("stone", 33, 1, 29, tx, Y + H + th2, tz); bx("glow", 33.2, 0.4, 29.2, tx, Y + H + th2 + 0.7, tz);
     for (let k = 0; k < 9; k++) { bx("gold", 0.35, th2, 0.6, tx - 16 + k * 4, Y + H + th2 / 2, tz - 14.2); bx("gold", 0.35, th2, 0.6, tx - 16 + k * 4, Y + H + th2 / 2, tz + 14.2); }
-    for (let k = 0; k < th2 / 3.6; k++) bx("stone", 32.4, 0.25, 28.4, tx, Y + H + k * 3.6, tz);
+    // gold light lines up the tower corners and round the casino roof, warm uplights on the stone walls
+    [[-16, -14], [16, -14], [-16, 14], [16, 14]].forEach(function (q) { bx("glow", 0.25, th2, 0.25, tx + q[0], Y + H + th2 / 2, tz + q[1]); });
+    bx("glow", W2 + 1.2, 0.2, 0.2, cx, Y + H + 0.6, z0 - 0.6); bx("glow", W2 + 1.2, 0.2, 0.2, cx, Y + H + 0.6, z1 + 0.6); bx("glow", 0.2, 0.2, D2 + 1.2, x0 - 0.6, Y + H + 0.6, cz); bx("glow", 0.2, 0.2, D2 + 1.2, x1 + 0.6, Y + H + 0.6, cz);
+    for (let z = z0 + 8; z <= z1 - 8; z += 6) if (Math.abs(z - -373) >= 12) bx("glow", 0.3, 0.3, 1.2, x0 - 0.9, Y + 0.3, z + 3);
     // fountain with jets and a diamond on a plinth
     const Fo = C.fountain;
     cyl("stone", Fo.r * 2 + 1, 0.9, Fo.x, Y + 0.45, Fo.z, 40); cyl("water", Fo.r * 2 - 0.4, 0.1, Fo.x, Y + 0.85, Fo.z, 40);
@@ -4950,9 +4957,9 @@
     // landing: the body drops onto the springs and bounces back
     if (landSquash > 0.0005) {
       landSquash *= Math.exp(-dt * 5);
-      carBody.position.y = -((save.mod && save.mod.low) || 0) - landSquash * Math.cos(clock * 22) ;
+      carBody.position.y = modBaseY() - landSquash * Math.cos(clock * 22);
       carBody.rotation.x += landSquash * 0.25 * Math.sin(clock * 18);
-    } else if (landSquash) { landSquash = 0; carBody.position.y = -((save.mod && save.mod.low) || 0); }
+    } else if (landSquash) { landSquash = 0; carBody.position.y = modBaseY(); }
 
     if (carModel && carModel.brakeMats && carModel.brakeMats.length) {
       const br = (input.brake || (input.rev && vF > 0.5) || input.hand) && !dead;
@@ -7492,7 +7499,104 @@
 
   // ---------- Modify car (paint, rims, window tint, height) ----------
   save.mod = save.mod || { paint: null, rim: null, tint: 0, low: 0 };
+  // every car keeps its own mods; ready-made modified cars start with their preset
+  save.mods = save.mods || {};
+  if (save.car && !save.mods[save.car]) save.mods[save.car] = save.mod;
+  if (save.car) save.mod = save.mods[save.car];
+  function modsFor(c) { if (!save.mods[c.id]) save.mods[c.id] = Object.assign({ paint: c.paint, rim: null, tint: 0, low: 0 }, c.preset || {}); return save.mods[c.id]; }
   const PAINTS = ["#0b0b0d", "#f2f2f2", "#b3121a", "#1b3fa8", "#e8b10f", "#1e7a3a", "#ff6a00", "#7a2fd0", "#8c9196", "#d9a5b3"];
+  // ---------- Custom mods on any car: alloy wheels (bigger, spinning), neon underglow, police lights, speaker box, lift ----------
+  const modFx = { wheels: [], neon: null, police: null, speaker: null, t: 0 };
+  const MODM = {
+    chrome: pbr("modChrome", new BABYLON.Color3(0.92, 0.93, 0.95), 0.08, 1), black: pbr("modBlack", new BABYLON.Color3(0.05, 0.05, 0.06), 0.3, 0.8),
+    gold: pbr("modGold", new BABYLON.Color3(0.85, 0.65, 0.3), 0.18, 1), tyre: pbr("modTyre", new BABYLON.Color3(0.06, 0.06, 0.065), 0.9),
+    cone: pbr("modCone", new BABYLON.Color3(0.08, 0.08, 0.09), 0.6), red: pbr("modRed", new BABYLON.Color3(0.8, 0.05, 0.05), 0.4, 0.3)
+  };
+  MODM.tyre.albedoTexture = noiseTex("modTyreT", 128, [26, 26, 28], 6, function (ctx, s2) { for (let k = 0; k < 32; k++) { ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(k * 4, 0, 2, s2); } });
+  MODM.tyre.albedoTexture.uScale = 6;
+  const WHEEL_STYLES = { stock: "Stock", chrome5: "Chrome 5-spoke", black5: "Black sport", deep: "Deep dish", mesh: "Gold mesh" };
+  // a custom wheel: tyre with tread, rim face with spokes; built facing +x, radius 1 (scaled later)
+  function buildModWheel(style) {
+    const parts = [], rimM = style === "black5" ? MODM.black : style === "mesh" ? MODM.gold : MODM.chrome;
+    const ty = BABYLON.MeshBuilder.CreateCylinder("mwT", { diameter: 2, height: 0.72, tessellation: 28 }, scene); ty.rotation.z = Math.PI / 2; ty.material = MODM.tyre; parts.push(ty);
+    const side = BABYLON.MeshBuilder.CreateTorus("mwS", { diameter: 1.72, thickness: 0.3, tessellation: 28 }, scene); side.rotation.z = Math.PI / 2; side.position.x = 0.3; side.material = MODM.tyre; parts.push(side);
+    const barrel = BABYLON.MeshBuilder.CreateCylinder("mwB", { diameter: 1.42, height: 0.6, tessellation: 28 }, scene); barrel.rotation.z = Math.PI / 2; barrel.material = style === "deep" ? MODM.chrome : MODM.black; parts.push(barrel);
+    const lip = BABYLON.MeshBuilder.CreateTorus("mwL", { diameter: 1.42, thickness: style === "deep" ? 0.12 : 0.06, tessellation: 28 }, scene); lip.rotation.z = Math.PI / 2; lip.position.x = 0.36; lip.material = rimM; parts.push(lip);
+    const face = BABYLON.MeshBuilder.CreateCylinder("mwF", { diameter: 0.34, height: 0.1, tessellation: 16 }, scene); face.rotation.z = Math.PI / 2; face.position.x = style === "deep" ? 0.16 : 0.33; face.material = rimM; parts.push(face);
+    const n = style === "mesh" ? 10 : 5;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2;
+      const sp = BABYLON.MeshBuilder.CreateBox("mwSp", { width: 0.07, height: 0.56, depth: style === "mesh" ? 0.06 : 0.16 }, scene);
+      sp.position.set(style === "deep" ? 0.16 : 0.31, Math.cos(a) * 0.38, Math.sin(a) * 0.38); sp.rotation.x = -a; sp.material = rimM; parts.push(sp);
+      if (style === "mesh") { const s2 = sp.clone("mwSp2"); s2.rotation.x = -a - 0.6; parts.push(s2); }
+    }
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 + 0.3; const nut = BABYLON.MeshBuilder.CreateCylinder("mwN", { diameter: 0.05, height: 0.06, tessellation: 6 }, scene); nut.rotation.z = Math.PI / 2; nut.position.set(0.38, Math.cos(a) * 0.1, Math.sin(a) * 0.1); nut.material = MODM.chrome; parts.push(nut); }
+    const cal = BABYLON.MeshBuilder.CreateBox("mwC", { width: 0.12, height: 0.36, depth: 0.22 }, scene); cal.position.set(0.12, 0.5, 0.25); cal.material = MODM.red; parts.push(cal);
+    const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); m.isPickable = false; return m;
+  }
+  function neonTex() {
+    if (modFx._neonT) return modFx._neonT;
+    const t = new BABYLON.DynamicTexture("neonT", { width: 128, height: 256 }, scene, true), c = t.getContext();
+    const g = c.createRadialGradient(64, 128, 10, 64, 128, 128); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(255,255,255,0.55)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.fillRect(0, 0, 128, 256); t.hasAlpha = true; t.update(); modFx._neonT = t; return t;
+  }
+  function modBaseY() { const M = save.mod || {}; return -(M.low || 0) + (M.lift || 0) + (modFx.dy || 0); }
+  function applyExtraMods() {
+    const M = save.mod || {};
+    // wheels
+    modFx.wheels.forEach(function (q) { q.m.dispose(); q.orig.forEach(function (n) { n.setEnabled(true); }); q.w.pivot.position.y = q.y0; });
+    modFx.wheels = []; modFx.dy = 0;
+    const style = M.wheel && M.wheel !== "stock" ? M.wheel : null, k = M.wsize || 1;
+    if (modelWheels.length && (style || k !== 1 || M.lift)) {
+      let rAvg = 0; modelWheels.forEach(function (w) { rAvg += w.r; }); rAvg /= modelWheels.length;
+      modFx.dy = rAvg * (k - 1);
+      modelWheels.forEach(function (w) {
+        const orig = style ? w.spin.getChildren().slice() : [];
+        const R = w.r * k;
+        const m = style ? buildModWheel(style) : null;
+        if (m) { orig.forEach(function (n) { n.setEnabled(false); }); m.parent = w.spin; m.scaling.set(R * 0.42, R, R); m.rotation.y = w.pivot.position.x < 0 ? Math.PI : 0; }
+        else if (k !== 1) w.spin.scaling.setAll(k);
+        const y0 = w.pivot.position.y; w.pivot.position.y = y0 - (M.lift || 0);
+        modFx.wheels.push({ w: w, m: m || { dispose: function () { w.spin.scaling.setAll(1); } }, orig: orig, y0: y0 });
+      });
+    }
+    carBody.position.y = modBaseY();
+    // neon under the car
+    if (modFx.neon) { modFx.neon.dispose(); modFx.neon = null; }
+    if (M.neon) {
+      const g = BABYLON.MeshBuilder.CreateGround("neon", { width: (carDims ? carDims.W : 1.9) * 1.9, height: (carDims ? carDims.L : 4.6) * 1.35 }, scene);
+      const nm = new BABYLON.StandardMaterial("neonM", scene); nm.diffuseColor = BABYLON.Color3.Black(); nm.emissiveColor = hex(M.neon); nm.opacityTexture = neonTex(); nm.disableLighting = true; nm.alphaMode = BABYLON.Engine.ALPHA_ADD; nm.zOffset = -2;
+      g.material = nm; g.parent = car; g.position.y = 0.05; g.isPickable = false; modFx.neon = g;
+    }
+    // police light bar on the roof, strobes in the grille
+    if (modFx.police) { modFx.police.forEach(function (m) { m.dispose(); }); modFx.police = null; }
+    if (M.police && carDims) {
+      const H = carDims.H, mk = function (w, h, d, x, y, z, mt) { const b = BABYLON.MeshBuilder.CreateBox("pol", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); b.material = mt; b.parent = carBody; return b; };
+      const base = mk(carDims.W * 0.62, 0.06, 0.24, 0, H + 0.02, -0.15, MODM.black);
+      const r = mk(carDims.W * 0.29, 0.1, 0.2, -carDims.W * 0.155, H + 0.1, -0.15, sirenR), bl = mk(carDims.W * 0.29, 0.1, 0.2, carDims.W * 0.155, H + 0.1, -0.15, sirenB);
+      const f1 = mk(0.12, 0.05, 0.03, -0.25, H * 0.48, carDims.L / 2 + 0.01, sirenR), f2 = mk(0.12, 0.05, 0.03, 0.25, H * 0.48, carDims.L / 2 + 0.01, sirenB);
+      modFx.police = [base, r, bl, f1, f2];
+    }
+    // speaker box: two big woofers facing back, behind the rear seats
+    if (modFx.speaker) { modFx.speaker.dispose(false, true); modFx.speaker = null; }
+    if (M.speaker && carDims) {
+      const root = new BABYLON.TransformNode("spk", scene); root.parent = carBody; root.position.set(0, carDims.H * 0.42, -carDims.L / 2 + Math.min(1, carDims.L * 0.2));
+      const box = BABYLON.MeshBuilder.CreateBox("spkB", { width: carDims.W * 0.66, height: 0.48, depth: 0.4 }, scene); box.material = MODM.black; box.parent = root;
+      [-1, 1].forEach(function (sd) {
+        const ring = BABYLON.MeshBuilder.CreateTorus("spkR", { diameter: 0.36, thickness: 0.04, tessellation: 24 }, scene); ring.rotation.x = Math.PI / 2; ring.position.set(sd * carDims.W * 0.16, 0, -0.21); ring.material = MODM.chrome; ring.parent = root;
+        const cone = BABYLON.MeshBuilder.CreateCylinder("spkC", { diameterTop: 0.08, diameterBottom: 0.34, height: 0.08, tessellation: 24 }, scene); cone.rotation.x = -Math.PI / 2; cone.position.set(sd * carDims.W * 0.16, 0, -0.2); cone.material = MODM.cone; cone.parent = root;
+        const led = BABYLON.MeshBuilder.CreateTorus("spkL", { diameter: 0.4, thickness: 0.015, tessellation: 24 }, scene); led.rotation.x = Math.PI / 2; led.position.set(sd * carDims.W * 0.16, 0, -0.215); led.parent = root;
+        const lm = new BABYLON.StandardMaterial("spkLM", scene); lm.emissiveColor = M.neon ? hex(M.neon) : new BABYLON.Color3(0.9, 0.9, 0.2); lm.disableLighting = true; led.material = lm;
+      });
+      modFx.speaker = root;
+    }
+  }
+  function modTick(dt) {
+    modFx.t += dt;
+    if (modFx.police) { const on = Math.floor(modFx.t * 6) % 2 === 0; sirenR.emissiveColor.set(on ? 1 : 0.1, 0, 0); sirenB.emissiveColor.set(0, on ? 0.02 : 0.2, on ? 0.15 : 1); }
+    if (modFx.neon) modFx.neon.material.alpha = 0.85 + Math.sin(modFx.t * 3) * 0.1;
+    if (modFx.speaker && save.radio) { const s = 1 + Math.max(0, Math.sin(modFx.t * 13)) * 0.03; modFx.speaker.scaling.set(s, s, 1); }
+  }
   function applyMods() {
     const M = save.mod;
     const prim = carMats.primary || carMats.wigeon || carMats.body || carMats.paint;
@@ -7509,7 +7613,14 @@
       mt.albedoColor = new BABYLON.Color3(0.25 * (1 - M.tint), 0.28 * (1 - M.tint), 0.3 * (1 - M.tint));
       mt.transparencyMode = 2;
     });
-    carBody.position.y = -M.low;
+    // paint on other car models: the body paint material
+    if (M.paint && !prim) Object.keys(carMats).forEach(function (n) {
+      if (!/car_?paint|carpaint|body_?paint|_paint|^paint|exterior_?paint|paint_material|primary/i.test(n) || /glass|interior|caliper|light/i.test(n)) return;
+      const mt = carMats[n]; mt.albedoTexture = null; mt.albedoColor = hex(M.paint); if (mt.metallic !== undefined) { mt.metallic = 0.6; mt.roughness = 0.25; }
+    });
+    // window tint on any model
+    if (M.tint) Object.keys(carMats).forEach(function (n) { if (!/glass|window|windscreen|kaca/i.test(n) || /light|lamp|head|tail/i.test(n)) return; const mt = carMats[n]; mt.alpha = Math.max(mt.alpha || 0.3, 0.35 + M.tint * 0.6); if (mt.albedoColor) mt.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.06); });
+    try { applyExtraMods(); } catch (e) { console.warn("mods", e); }
   }
   function openModify() {
     const M = save.mod;
@@ -7520,12 +7631,24 @@
       "<div class='row'><span><b>Alloy rims</b> · 🪙400</span></div>" + sw(["#c9ccd1", "#1a1a1a", "#c8a24a", "#b3121a", "#1b3fa8"], M.rim, "rim", 400) +
       "<div class='row'><span><b>Window tint</b> · 🪙200</span><span><button data-t='0'>0%</button> <button data-t='0.5'>50%</button> <button data-t='0.9'>90%</button></span></div>" +
       "<div class='row'><span><b>Lowered suspension</b> · 🪙250</span><span><button data-l='0'>Normal</button> <button data-l='0.05'>Low</button> <button data-l='0.1'>Very low</button></span></div>" +
+      "<div class='row'><span><b>Alloy wheels</b> · 🪙600</span><span>" + Object.keys(WHEEL_STYLES).map(function (k) { return "<button data-w='" + k + "'" + ((M.wheel || "stock") === k ? " style='outline:2px solid #ffd54a'" : "") + ">" + WHEEL_STYLES[k] + "</button>"; }).join(" ") + "</span></div>" +
+      "<div class='row'><span><b>Wheel size</b> · 🪙400</span><span><button data-ws='1'>Normal</button> <button data-ws='1.12'>Big</button> <button data-ws='1.25'>Huge</button></span></div>" +
+      "<div class='row'><span><b>Lift kit (off-road)</b> · 🪙400</span><span><button data-li='0'>Normal</button> <button data-li='0.06'>+6 cm</button> <button data-li='0.14'>+14 cm</button></span></div>" +
+      "<div class='row'><span><b>Neon underglow</b> · 🪙500</span></div>" + sw(["#2aa8ff", "#ff2a4d", "#2aff7a", "#a63cff", "#ffffff"], M.neon, "neon", 500) + "<div class='row'><span></span><span><button data-n='off'>Neon off</button></span></div>" +
+      "<div class='row'><span><b>🚨 Police lights</b> · 🪙800</span><span><button data-p='1'>ON</button> <button data-p='0'>OFF</button></span></div>" +
+      "<div class='row'><span><b>🔊 Speaker box</b> · 🪙700</span><span><button data-s='1'>ON</button> <button data-s='0'>OFF</button></span></div>" +
       (usingModel ? "" : "<small>Shown after the car model loads</small>"));
     const box = document.getElementById("minfoB");
     function pay(p) { if (save.gold < p) { toast("Not enough gold"); return false; } save.gold -= p; return true; }
     box.querySelectorAll(".swatch").forEach(function (e) { e.onclick = function () { if (!pay(+e.dataset.p)) return; M[e.dataset.k] = e.dataset.c; writeSave(); applyMods(); openModify(); }; });
     box.querySelectorAll("[data-t]").forEach(function (e) { e.onclick = function () { if (!pay(200)) return; M.tint = +e.dataset.t; writeSave(); applyMods(); }; });
     box.querySelectorAll("[data-l]").forEach(function (e) { e.onclick = function () { if (!pay(250)) return; M.low = +e.dataset.l; writeSave(); applyMods(); }; });
+    box.querySelectorAll("[data-w]").forEach(function (e) { e.onclick = function () { if (!pay(600)) return; M.wheel = e.dataset.w; writeSave(); applyMods(); openModify(); }; });
+    box.querySelectorAll("[data-ws]").forEach(function (e) { e.onclick = function () { if (!pay(400)) return; M.wsize = +e.dataset.ws; writeSave(); applyMods(); }; });
+    box.querySelectorAll("[data-li]").forEach(function (e) { e.onclick = function () { if (!pay(400)) return; M.lift = +e.dataset.li; writeSave(); applyMods(); }; });
+    box.querySelectorAll("[data-n]").forEach(function (e) { e.onclick = function () { M.neon = null; writeSave(); applyMods(); openModify(); }; });
+    box.querySelectorAll("[data-p]").forEach(function (e) { e.onclick = function () { if (e.dataset.p === "1" && !pay(800)) return; M.police = e.dataset.p === "1"; writeSave(); applyMods(); }; });
+    box.querySelectorAll("[data-s]").forEach(function (e) { e.onclick = function () { if (e.dataset.s === "1" && !pay(700)) return; M.speaker = e.dataset.s === "1"; writeSave(); applyMods(); }; });
   }
 
   // ---------- Wardrobe ----------
@@ -7708,6 +7831,19 @@
     { id: "wambu", name: "Wolf Ambulance", file: "veh/ambulance1.glb", len: 6.7, price: 15000, cur: "gold", speed: 0.95, accel: 0.95, grip: 1.0, paint: null, desc: "Emergency van" },
     { id: "wbus", name: "Wolf City Bus", file: "veh/bus_nagoya.glb", len: 10.9, price: 18000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Big city bus" },
     { id: "wfire", name: "Wolf Fire Truck", file: "veh/firetruck.glb", len: 10.0, price: 22000, cur: "gold", speed: 0.85, accel: 0.8, grip: 0.95, paint: null, desc: "Fire brigade truck" },
+    { id: "civi", name: "Wolf Civi", file: "cars/civic.glb", len: 4.65, price: 9000, cur: "gold", speed: 1.08, accel: 1.1, grip: 1.08, paint: null, desc: "Sporty city sedan" },
+    { id: "civitr", name: "Wolf Civi Type-W", file: "cars/civictr.glb", len: 4.57, price: 26000, cur: "gold", speed: 1.32, accel: 1.38, grip: 1.25, paint: null, desc: "Hot hatch for the track" },
+    { id: "carni", name: "Wolf Carni VIP", file: "cars/carnival.glb", len: 5.15, price: 22000, cur: "gold", speed: 1.0, accel: 1.0, grip: 1.02, paint: null, desc: "Luxury family van" },
+    { id: "octa", name: "Wolf Octa", file: "cars/octavia.glb", len: 4.7, price: 14000, cur: "gold", speed: 1.12, accel: 1.14, grip: 1.1, paint: null, desc: "Smart family sedan" },
+    { id: "superiorx", name: "Wolf Superior Estate", file: "cars/superbc.glb", len: 4.9, price: 17000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.1, paint: null, desc: "Big comfy estate" },
+    { id: "carryv", name: "Wolf Carry Van", file: "cars/carry.glb", len: 3.46, price: 4000, cur: "gold", speed: 0.82, accel: 0.9, grip: 0.98, paint: null, desc: "Little delivery van" },
+    { id: "fortun21", name: "Wolf Fortun 21", file: "cars/fortuner21.glb", len: 4.7, price: 26000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "New full-size SUV" },
+    { id: "fortunmod", name: "Wolf Fortun Legend MOD", file: "cars/fortuner21.glb", len: 4.7, price: 45000, cur: "gold", speed: 1.2, accel: 1.22, grip: 1.12, paint: "#f2f2f2", preset: { wheel: "chrome5", wsize: 1.12, tint: 0.9 }, desc: "White, big chrome alloys, black glass" },
+    { id: "fortunblk", name: "Wolf Fortun Black Ops", file: "cars/fortuner21.glb", len: 4.7, price: 55000, cur: "gold", speed: 1.22, accel: 1.24, grip: 1.12, paint: "#0b0b0d", preset: { wheel: "black5", wsize: 1.12, tint: 0.9, police: true }, desc: "All black with police lights" },
+    { id: "tharjaat", name: "Wolf Thar JAAT", file: "cars/thar.glb", len: 3.98, price: 30000, cur: "gold", speed: 1.08, accel: 1.15, grip: 1.15, paint: "#0b0b0d", preset: { wheel: "black5", wsize: 1.18, lift: 0.06, tint: 0.9, speaker: true }, desc: "Lifted, big wheels, speaker box" },
+    { id: "scorpneon", name: "Wolf Scorp-N Neon", file: "cars/scorpn.glb", len: 4.66, price: 35000, cur: "gold", speed: 1.15, accel: 1.2, grip: 1.1, paint: "#0b0b0d", preset: { wheel: "chrome5", wsize: 1.12, neon: "#2aa8ff", tint: 0.9 }, desc: "Black, chrome alloys, blue neon" },
+    { id: "dtmr", name: "Wolf DTM Racer", file: "cars/dtm.glb", len: 4.94, price: 220, cur: "dia", speed: 1.5, accel: 1.5, grip: 1.45, paint: null, desc: "Touring race car" },
+    { id: "formula26", name: "Wolf Formula 26", file: "cars/rb22.glb", len: 5.4, price: 320, cur: "dia", speed: 1.72, accel: 1.8, grip: 1.7, paint: null, desc: "Open-wheel race car, the quickest" },
     { id: "m5x", name: "Wolf M-Five CS", file: "veh/m5cs.glb", len: 4.98, price: 48000, cur: "gold", speed: 1.38, accel: 1.42, grip: 1.22, paint: null, desc: "Super sedan" },
     { id: "m8x", name: "Wolf M-Eight Coupe", file: "veh/m8.glb", len: 4.87, price: 62000, cur: "gold", speed: 1.42, accel: 1.45, grip: 1.25, paint: null, desc: "Big GT coupe" },
     { id: "shelby", name: "Wolf Stallion 500", file: "veh/gt500.glb", len: 4.82, price: 52000, cur: "gold", speed: 1.4, accel: 1.48, grip: 1.15, paint: null, desc: "American muscle" },
@@ -7754,7 +7890,7 @@
         const c = CARS.find(function (x) { return x.id === b.dataset.car; });
         if (c.cur === "dia") { if (save.dia < c.price) { toast("Not enough diamonds"); return; } save.dia -= c.price; }
         else { if (save.gold < c.price) { toast("Not enough gold"); return; } save.gold -= c.price; }
-        save.cars.push(c.id); save.car = c.id; save.mod = { paint: c.paint, rim: null, tint: 0, low: 0 }; writeSave(); applyCar();
+        save.cars.push(c.id); save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar();
         toast("🎉 " + c.name + " is yours!"); openCarShop();
       };
     });
@@ -7770,7 +7906,7 @@
     info("🏁 Garage", h);
     const box = document.getElementById("minfoB");
     box.querySelectorAll("[data-use]").forEach(function (b) {
-      b.onclick = function () { save.car = b.dataset.use; const c = CARS.find(function (x) { return x.id === save.car; }); save.mod = { paint: c.paint, rim: null, tint: 0, low: 0 }; writeSave(); applyCar(); openGarage(); toast(c.name + " is on the way..."); };
+      b.onclick = function () { save.car = b.dataset.use; const c = CARS.find(function (x) { return x.id === save.car; }); save.mod = modsFor(c); writeSave(); applyCar(); openGarage(); toast(c.name + " is on the way..."); };
     });
     document.getElementById("gmod").onclick = openModify;
     document.getElementById("grep").onclick = function () { if (save.gold < 100) { toast("Not enough gold"); return; } save.gold -= 100; writeSave(); repairCar(); openGarage(); };
@@ -8858,7 +8994,7 @@
   }
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
@@ -8887,6 +9023,7 @@
   window.WC_DEBUG.step = function (n, fdt) { for (let k = 0; k < (n || 1); k++) tick(fdt || 1 / 30); };
   // first start: choose the language (not on the automatic screenshot runs)
   if (window.WC_LANG && !WC_LANG.get() && !navigator.webdriver) WC_LANG.ask();
+  setTimeout(function () { if (usingModel) applyMods(); }, 0);   // car may have loaded before the mod code was ready
   engine.runRenderLoop(function () {
     if (window.WC_REC) return;
     tick(Math.min(engine.getDeltaTime() / 1000, 0.05));
@@ -8920,7 +9057,7 @@
     updateSun();
     updateShells(dt);
     jailTick(dt);
-    mansionTick(dt); estateTick(dt); casinoTick(dt);
+    mansionTick(dt); estateTick(dt); casinoTick(dt); modTick(dt);
     n2oTick();
     updateCamera(dt);
     updateMarkers(clock);
