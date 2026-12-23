@@ -137,7 +137,7 @@
   let gameHour = 10, dnT = 0, dnLast = -1, dnNight = false, sunBase = 2.6;
   // at night the street lamp nearest to you really lights the cars, people and walls around it
   const lampLight = new BABYLON.PointLight("lampLight", new BABYLON.Vector3(0, -100, 0), scene);
-  lampLight.diffuse = new BABYLON.Color3(1, 0.86, 0.62); lampLight.specular = new BABYLON.Color3(0.5, 0.42, 0.3); lampLight.range = 30; lampLight.intensity = 0;
+  lampLight.diffuse = new BABYLON.Color3(1, 0.86, 0.62); lampLight.specular = new BABYLON.Color3(0.5, 0.42, 0.3); lampLight.range = 70; lampLight.intensity = 0;
   const headLight = new BABYLON.SpotLight("headLight", new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(0, -0.15, 1), 1.0, 2, scene);
   headLight.intensity = 0; headLight.range = 70; headLight.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
   function updateDayNight(dt) {
@@ -172,7 +172,7 @@
     if (night && W.lamps && W.lamps.length) {
       const cx = camera.position.x, cz = camera.position.z; let best = null, bd = 1e9;
       for (let i = 0; i < W.lamps.length; i++) { const l = W.lamps[i], dd = (l.x - cx) * (l.x - cx) + (l.z - cz) * (l.z - cz); if (dd < bd) { bd = dd; best = l; } }
-      if (best && bd < 60 * 60) { const a2 = best.ang || 0; lampLight.position.set(best.x + Math.sin(a2) * 1.8, W.groundH(best.x, best.z) + 7.6, best.z + Math.cos(a2) * 1.8); lampLight.intensity = 260; } else lampLight.intensity = 0;
+      if (best && bd < 60 * 60) { const a2 = best.ang || 0; lampLight.position.set(best.x + Math.sin(a2) * 1.8, W.groundH(best.x, best.z) + 7.6, best.z + Math.cos(a2) * 1.8); lampLight.intensity = 55; } else lampLight.intensity = 0;
     } else lampLight.intensity = 0;
     if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
   }
@@ -1746,6 +1746,13 @@
           bx("dwood", 1.4, 0.8, 0.4, a0 + 1.2, y0 + 0.4, cb); bx("plant", 0.45, 1.2, 0.45, a0 + 2.3, y0 + 0.6, cb); bx("art", 1.2, 0.8, 0.04, a0 + 1.2, y0 + 1.6, b1 - 0.1);
         }
       });
+      // glass lift beside the stairs (to every floor and the roof)
+      if (H.lift) {
+        const lh = n * FH + 2.6;
+        [[0.9, 0], [-0.9, 0], [0, 0.9]].forEach(function (q) { bx("glass", q[1] ? 1.8 : 0.05, lh, q[1] ? 0.05 : 1.8, H.lift.a + q[0], P + lh / 2, H.lift.b + q[1]); });
+        for (let k = 0; k <= n; k++) { bx("steel", 1.9, 0.08, 1.9, H.lift.a, P + k * FH + 0.04, H.lift.b); bx("light", 0.3, 0.05, 0.3, H.lift.a, P + k * FH + 2.4, H.lift.b); }
+        [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]].forEach(function (q) { bx("mull", 0.08, lh, 0.08, H.lift.a + q[0], P + lh / 2, H.lift.b + q[1]); });
+      }
       // roof: terrace with loungers and plants, helipad with lights
       const top = R[n - 1], ry = lw(n);
       const hpA = top.a0 + 6.2, hpB = top.b0 + 6.2;
@@ -1819,6 +1826,27 @@
     }
   }
   // under the deck the camera stays below the ceiling and inside the walls
+  function nearLift() {
+    if (mode !== "foot" || !W.ESTATES) return null;
+    for (let i = 0; i < W.ESTATES.length; i++) {
+      const E = W.ESTATES[i]; if (!E.home || !E.home.lift || Math.abs(pl.x - E.x) > 60 || Math.abs(pl.z - E.z) > 60) continue;
+      const p = E.L(E.home.lift.a, E.home.lift.b);
+      if (Math.hypot(pl.x - p[0], pl.z - p[1]) < 1.6 && pl.y > E.P - 0.5) return E;
+    }
+    return null;
+  }
+  function openLift(E) {
+    const n = E.home.R.length; let h = "";
+    for (let k = n; k >= 0; k--) h += "<button data-fl='" + k + "' style='margin:3px;min-width:70px'>" + (k === n ? "ROOF 🚁" : k === 0 ? "GROUND" : "FLOOR " + k) + "</button>";
+    info("🛗 Lift", "<div style='text-align:center'>" + h + "</div>");
+    document.getElementById("minfoB").querySelectorAll("[data-fl]").forEach(function (b) {
+      b.onclick = function () {
+        const k = +b.dataset.fl; document.getElementById("menuinfo").style.display = "none";
+        const fade = document.getElementById("fade"); fade.textContent = "🛗"; fade.style.opacity = 1;
+        setTimeout(function () { const p = E.L(E.home.lift.a, E.home.lift.b - 1.6); pl.x = p[0]; pl.z = p[1]; pl.y = E.P + k * W.HOUSE_FH; pl.vy = 0; pl.air = false; person.position.set(pl.x, pl.y, pl.z); fade.style.opacity = 0; }, 600);
+      };
+    });
+  }
   function estateCam(py, T) {
     if (W.CASINO && inCasino()) { const C = W.CASINO; T.y = Math.min(T.y, C.ceil - 0.8); T.x = Math.max(C.bx0 + 0.8, Math.min(C.bx1 - 0.8, T.x)); T.z = Math.max(C.bz0 + 0.8, Math.min(C.bz1 - 0.8, T.z)); camera.minZ = 0.1; }
     if (!estateFx.length) return;
@@ -4477,10 +4505,11 @@
     W.lamps.forEach(function (l) {
       const onX = W.cityLines.some(function (v) { return Math.abs(l.x - (v + W.ROAD_W / 2 + 1.2)) < 0.5; });
       const a = l.ang !== undefined ? l.ang : (onX ? -Math.PI / 2 : 0), x = l.x + Math.sin(a) * 3.5, z = l.z + Math.cos(a) * 3.5;
-      mats.push(BABYLON.Matrix.Translation(x, W.groundH(x, z) + 0.08, z));
+      const gy = Math.abs(x) < 640 && Math.abs(z) < 640 ? Math.max(W.groundH(x, z), W.cityH(x, z) + 0.25) : W.groundH(x, z);
+      mats.push(BABYLON.Matrix.Translation(x, gy + 0.12, z));
     });
     const buf = new Float32Array(mats.length * 16); mats.forEach(function (M, i) { M.copyToArray(buf, i * 16); });
-    disc.thinInstanceSetBuffer("matrix", buf, 16, true);
+    disc.thinInstanceSetBuffer("matrix", buf, 16, true); disc.thinInstanceRefreshBoundingInfo(false); disc.alwaysSelectAsActiveMesh = true;
     disc.setEnabled(false); lampGlow = disc;
   })();
   const lamps = W.lamps.map(function (l, i) {
@@ -6412,6 +6441,7 @@
     if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; curB = null; hotelGo("lobby"); return; }
     if (nearBank()) { openBank(); return; }
     const cg = nearCasinoGame(); if (cg) { openCasinoGame(cg); return; }
+    const lf = nearLift(); if (lf) { openLift(lf); return; }
     if (nearPoliceDoor() && !inPolice()) { polFrom = { x: pl.x, z: pl.z }; policeGo(true); return; }
     if (!hotelWhere()) { const tw = nearTowerDoor(); if (tw) { hotelFrom = { x: pl.x, z: pl.z }; curB = tw; useTowerRoof(tw); hotelGo("lobby"); return; } }
     if (!hotelWhere() && !inInt()) { const c = nearBuildingDoor(); if (c) { intFrom = { x: pl.x, z: pl.z }; intGo(Math.max(c.hw, c.hd) < 11 ? "shop" : "apt"); return; } }
@@ -6855,6 +6885,7 @@
       if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
       else if (!nb && !np && nearHotelDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "HOTEL 🏨"; }
       else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
+      else if (!nb && !np && nearLift()) { actBtn2.style.display = "block"; actBtn2.textContent = "LIFT 🛗"; }
       else if (!nb && !np && nearCasinoGame()) { const cg = nearCasinoGame(); actBtn2.style.display = "block"; actBtn2.textContent = cg.kind === "slots" ? "PLAY 🎰" : cg.kind === "roulette" ? "ROULETTE 🎡" : "CARDS 🃏"; }
       else if (!nb && !np && nearPoliceDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "POLICE 👮"; }
       else if (!nb && !np && !hw2 && nearTowerDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🏢"; }

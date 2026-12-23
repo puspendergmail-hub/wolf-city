@@ -59,7 +59,8 @@
     { id: "lake", name: "Lakeview Estate", x: 860, z: 480, style: 2 },
     { id: "skyline", name: "Skyline Mansion", x: 1260, z: -340, style: 3 },
     { id: "desert", name: "Desert Palace", x: -1040, z: -540, style: 4 },
-    { id: "coast", name: "Coastline Residence", x: 280, z: -1080, style: 5, noDig: true }      // parking on the ground, garage in the house, helipad in the yard
+    { id: "coast", name: "Coastline Residence", x: 280, z: -1080, style: 6, noDig: true },     // parking on the ground, garage in the house, helipad in the yard
+    { id: "heights", name: "Wolf Heights Tower", x: -1340, z: 260, style: 5 }                    // 10-floor residential tower, lift to every floor
   ];
   W.ESTATES.forEach(function (E) { E.A = 36; E.dig = E.noDig ? 0 : 4.8; });
   W.HOUSE_FH = 3.6;
@@ -71,6 +72,8 @@
     { slab: "white", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "stone", g: "flr" }, { a: -9, b: 17, w: 38, d: 24, c: "white", g: "flrk" }, { a: -10, b: 18, w: 36, d: 22, c: "white", g: "flrk" }, { a: -9, b: 18, w: 34, d: 22, c: "wood", g: "flr" }, { a: -10, b: 19, w: 30, d: 20, c: "white", g: "flrk" }, { a: -9, b: 20, w: 24, d: 16, c: "white", g: "flr" }] },
     // 1 floor: long low bungalow
     { slab: "white", floors: [{ a: -9, b: 17, w: 50, d: 26, c: "stone", g: "flr" }], pergola: 1 },
+    // 10 floors: residential glass tower
+    { slab: "white", tower: 1, floors: (function () { const f = []; for (let k = 0; k < 10; k++) f.push({ a: -9, b: 17, w: k === 0 ? 36 : 32, d: 24, c: k % 3 === 0 ? "stone" : "white", g: "flrk" }); return f; })() },
     // 4 floors, ground floor with its own garage (no parking under the plot)
     { slab: "dark", floors: [{ a: -9, b: 17, w: 42, d: 24, c: "stone", g: "flr" }, { a: -9, b: 17, w: 40, d: 24, c: "dark", g: "flrk" }, { a: -10, b: 18, w: 36, d: 22, c: "white", g: "flr" }, { a: -9, b: 19, w: 28, d: 18, c: "dark", g: "flrk" }] }
   ];
@@ -1843,6 +1846,8 @@
           if (r.b1 - well.b1 > 0.5) wall(k, r.a0, well.b1 + 0.2, well.a0, well.b1 + 0.2, false);
         }
       }
+      // a glass lift next to the stairs goes to every floor and the roof
+      H.lift = { a: well.a0 - 1.4, b: well.b0 - 0.9 };
       // levels you can stand on: each floor slab covers the floor below it (terraces on its roof); the top one is the roof
       for (let k = 1; k <= n; k++) { const r = R[k - 1]; const p0 = L(r.a0 - 0.7, r.b0 - 0.7), p1 = L(r.a1 + 0.7, r.b1 + 0.7); H.lv.push({ y: lw(k), x0: Math.min(p0[0], p1[0]), x1: Math.max(p0[0], p1[0]), z0: Math.min(p0[1], p1[1]), z1: Math.max(p0[1], p1[1]) }); }
       W.floorsets = W.floorsets || [];
