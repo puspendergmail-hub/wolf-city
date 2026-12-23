@@ -4238,6 +4238,93 @@
     M.lv.forEach(function (r) { const x = Math.max(r.x0 + 0.6, Math.min(r.x1 - 0.6, st.x)), z = Math.max(r.z0 + 0.6, Math.min(r.z1 - 0.6, st.z)), d = Math.hypot(x - st.x, z - st.z); if (d < bd) { bd = d; best = { x: x, z: z }; } });
     return bd < 28 ? best : null;
   }
+  // ---------- EV fast chargers: a pair in every mansion garage, three at the edge of every car park, and a canopy hub with eight ----------
+  const evSpots = [];
+  (function () {
+    const C3 = BABYLON.Color3, spots = [];
+    const add = function (x, y, z, h) { spots.push({ x: x, y: y, z: z, h: h }); };
+    // mansions: next to two of the free bays (cars stand in the even ones)
+    (W.ESTATES || []).forEach(function (E) {
+      if (!E.bays || !E.L) return;
+      const floorY = E.noDig ? E.P : E.P - E.dig;
+      [1, 3].forEach(function (k) {
+        const q = E.bays[k]; if (!q) return;
+        const sg = q[1] >= 0 ? 1 : -1, p = E.L(q[0], q[1] + sg * 2.9);
+        add(p[0], floorY + 0.05, p[1], -E.r * Math.PI / 2 + (sg > 0 ? Math.PI : 0));
+      });
+    });
+    // car parks: three stalls on the near edge; the first big car park is a charging hub under a solar canopy
+    let hub = null;
+    W.lots.forEach(function (l, i) {
+      const y = l.y !== undefined ? l.y : W.groundH(l.x, l.z);
+      const n = (!hub && l.w >= 60) ? 8 : 3;
+      if (n === 8) hub = { l: l, y: y };
+      for (let k = 0; k < n; k++) add(l.x - l.w / 2 + 4 + k * 3.4, y + 0.02, l.z - l.d / 2 + 0.9, 0);
+    });
+    spots.forEach(function (s) { evSpots.push(s); });
+    // one charger, built from a few parts and drawn as thin instances
+    const mk = function (name, col, rough, metal, emis) {
+      const m = new BABYLON.PBRMaterial(name, scene); m.albedoColor = col; m.roughness = rough; m.metallic = metal || 0;
+      if (emis) { m.emissiveColor = emis; m.emissiveIntensity = 1.4; }
+      return m;
+    };
+    const mats = { body: mk("evBody", new C3(0.92, 0.93, 0.94), 0.25, 0.6), glass: mk("evGlass", new C3(0.02, 0.02, 0.025), 0.05, 0.4), led: mk("evLed", new C3(0.1, 1, 0.45), 0.5, 0, new C3(0.1, 1, 0.45)),
+      scr: mk("evScr", new C3(0.1, 0.4, 0.9), 0.3, 0, new C3(0.15, 0.45, 1)), dark: mk("evDark", new C3(0.06, 0.06, 0.07), 0.6, 0.2), cable: mk("evCable", new C3(0.03, 0.03, 0.03), 0.7) };
+    const parts = [];
+    const P = function (mesh, mat) { mesh.material = mats[mat]; mesh.isPickable = false; parts.push(mesh); return mesh; };
+    const pillar = BABYLON.MeshBuilder.CreateCapsule("evPil", { radius: 0.17, height: 1.75, tessellation: 14, subdivisions: 1 }, scene);
+    pillar.scaling.z = 0.62; pillar.bakeCurrentTransformIntoVertices(); pillar.position.y = 0.88; pillar.bakeCurrentTransformIntoVertices(); P(pillar, "body");
+    const face = BABYLON.MeshBuilder.CreateBox("evFace", { width: 0.24, height: 1.2, depth: 0.04 }, scene); face.position.set(0, 0.95, 0.095); face.bakeCurrentTransformIntoVertices(); P(face, "glass");
+    const led = BABYLON.MeshBuilder.CreateBox("evLed", { width: 0.035, height: 1.05, depth: 0.02 }, scene); led.position.set(0.105, 0.95, 0.11); led.bakeCurrentTransformIntoVertices(); P(led, "led");
+    const scr = BABYLON.MeshBuilder.CreateBox("evScr", { width: 0.16, height: 0.12, depth: 0.02 }, scene); scr.position.set(-0.01, 1.32, 0.118); scr.bakeCurrentTransformIntoVertices(); P(scr, "scr");
+    const base = BABYLON.MeshBuilder.CreateBox("evBase", { width: 0.5, height: 0.1, depth: 0.36 }, scene); base.position.y = 0.05; base.bakeCurrentTransformIntoVertices(); P(base, "dark");
+    const hol = BABYLON.MeshBuilder.CreateBox("evHol", { width: 0.09, height: 0.22, depth: 0.12 }, scene); hol.position.set(0.2, 1.0, 0.02); hol.bakeCurrentTransformIntoVertices(); P(hol, "dark");
+    const path = []; for (let i = 0; i <= 14; i++) { const t = i / 14; path.push(new BABYLON.Vector3(0.21 + Math.sin(t * Math.PI) * 0.22, 0.9 - Math.sin(t * Math.PI) * 0.75 + t * 0.0, 0.02 + Math.sin(t * Math.PI) * 0.12)); }
+    path.push(new BABYLON.Vector3(0.2, 0.92, 0.02));
+    P(BABYLON.MeshBuilder.CreateTube("evCab", { path: path, radius: 0.022, tessellation: 6 }, scene), "cable");
+    const bollard = BABYLON.MeshBuilder.CreateCylinder("evBol", { diameter: 0.14, height: 0.8, tessellation: 10 }, scene); bollard.position.set(-0.45, 0.4, 0.35); bollard.bakeCurrentTransformIntoVertices(); P(bollard, "body");
+    // green bay with a white lightning bolt and the words EV CHARGING
+    const bt = new BABYLON.DynamicTexture("evBayT", { width: 256, height: 512 }, scene, true), c = bt.getContext();
+    c.fillStyle = "#1f8f52"; c.fillRect(0, 0, 256, 512); c.strokeStyle = "#fff"; c.lineWidth = 10; c.strokeRect(6, 6, 244, 500);
+    c.fillStyle = "#fff"; c.beginPath(); c.moveTo(150, 90); c.lineTo(80, 260); c.lineTo(130, 260); c.lineTo(100, 400); c.lineTo(180, 210); c.lineTo(128, 210); c.closePath(); c.fill();
+    c.font = "bold 44px Arial"; c.textAlign = "center"; c.fillText("EV", 128, 470); bt.update();
+    const bm = new BABYLON.StandardMaterial("evBayM", scene); bm.diffuseTexture = bt; bm.specularColor = new C3(0.05, 0.05, 0.05);
+    const bay = BABYLON.MeshBuilder.CreateGround("evBay", { width: 2.7, height: 5.0 }, scene); bay.position.set(0, 0.03, 2.75); bay.bakeCurrentTransformIntoVertices(); bay.material = bm; parts.push(bay);
+    const mats4 = []; const tmp = BABYLON.Matrix.Identity();
+    spots.forEach(function (s) { mats4.push(BABYLON.Matrix.RotationY(s.h).multiply(BABYLON.Matrix.Translation(s.x, s.y, s.z))); });
+    const buf = new Float32Array(mats4.length * 16); mats4.forEach(function (m, i) { m.copyToArray(buf, i * 16); });
+    parts.forEach(function (m) { m.thinInstanceSetBuffer("matrix", buf, 16, true); m.thinInstanceRefreshBoundingInfo(); m.receiveShadows = true; m.alwaysSelectAsActiveMesh = true; });
+    spots.forEach(function (s) { W.addCollider({ x: s.x, z: s.z, r: 0.35, kind: "pillar" }); });
+    // the hub: solar canopy on steel columns, lit underneath, with a sign
+    if (hub) {
+      const l = hub.l, x0 = l.x - l.w / 2 + 4, x1 = x0 + 7 * 3.4, zc = l.z - l.d / 2 + 3.6, y = hub.y, H = 4.6;
+      const roof = BABYLON.MeshBuilder.CreateBox("evRoof", { width: x1 - x0 + 4, height: 0.35, depth: 7.5 }, scene); roof.position.set((x0 + x1) / 2, y + H, zc); roof.material = mats.body;
+      const sol = BABYLON.MeshBuilder.CreateBox("evSolar", { width: x1 - x0 + 3.6, height: 0.06, depth: 7.1 }, scene); sol.position.set((x0 + x1) / 2, y + H + 0.2, zc);
+      const sm = new BABYLON.PBRMaterial("evSolarM", scene); sm.albedoColor = new C3(0.05, 0.09, 0.2); sm.metallic = 0.6; sm.roughness = 0.15; sol.material = sm;
+      const strip = BABYLON.MeshBuilder.CreateBox("evStrip", { width: x1 - x0 + 3, height: 0.05, depth: 0.25 }, scene); strip.position.set((x0 + x1) / 2, y + H - 0.2, zc); strip.material = mats.led;
+      for (let k = 0; k < 4; k++) { const col = BABYLON.MeshBuilder.CreateCylinder("evCol", { diameter: 0.3, height: H, tessellation: 10 }, scene); col.position.set(x0 - 1 + k * (x1 - x0 + 2) / 3, y + H / 2, zc + 3); col.material = mats.body; chunkAt(col).meshes.push(col); W.addCollider({ x: col.position.x, z: col.position.z, r: 0.3, kind: "pillar" }); }
+      const st2 = new BABYLON.DynamicTexture("evSignT", { width: 1024, height: 128 }, scene, true), g = st2.getContext();
+      g.fillStyle = "#0d1117"; g.fillRect(0, 0, 1024, 128); g.fillStyle = "#2ee06f"; g.font = "bold 78px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("⚡ WOLF EV SUPERCHARGER", 512, 68); st2.update();
+      const sgm = new BABYLON.StandardMaterial("evSignM", scene); sgm.diffuseTexture = st2; sgm.emissiveTexture = st2; sgm.emissiveColor = new C3(0.6, 0.6, 0.6);
+      const sign = BABYLON.MeshBuilder.CreatePlane("evSign", { width: 12, height: 1.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); sign.position.set((x0 + x1) / 2, y + H + 1.1, zc + 3.6); sign.material = sgm;
+      [roof, sol, strip, sign].forEach(function (m) { m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); });
+      W.EV_HUB = { x: (x0 + x1) / 2, z: zc };
+    }
+  })();
+  // stop an electric car next to a charger: battery tops up, nitro refills
+  let evT = 0, evLast = 0;
+  function evTick(dt) {
+    if (mode !== "car" || !evSpots.length || Math.abs(st.vF || 0) > 1.5) { evT = 0; return; }
+    let near = false;
+    for (let i = 0; i < evSpots.length; i++) { const s = evSpots[i]; if (Math.abs(s.x - st.x) < 5 && Math.abs(s.z - st.z) < 5 && Math.abs(s.y - st.y) < 3) { near = true; break; } }
+    if (!near) { evT = 0; return; }
+    evT += dt;
+    if (evT > 1.2 && clock - evLast > 8) {
+      evLast = clock; st.n2o = 100;
+      const ev = !!curCarDef().ev;
+      toast(ev ? "⚡ Supercharging… battery 100% · NITRO full" : "⚡ EV charger: NITRO full (bring an electric car for a full charge)");
+    }
+  }
   // ---------- Luxury car showroom (glass, steel, interior) ----------
   await stage("Showroom...");
   (function () {
@@ -4996,6 +5083,7 @@
       // merged models: front direction checked by hand (1 = front at +z, -1 = front at -z)
       const FRONT = { "cars/baleno.glb": -1, "cars/ciaz.glb": -1, "cars/fortuner.glb": -1, "cars/safari.glb": -1, "veh/taxi.glb": -1, "veh/cyber_car.glb": -1, "veh/firetruck.glb": -1 };
       ["polestar", "raptor", "raptor_pd", "rrsport", "mustang_pd", "rc10", "rc14"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = -1; });
+      FRONT["cars/p911t.glb"] = -1; FRONT["cars/rrs18.glb"] = -1;
       ["policecar", "g63b", "ambulance1", "bus", "bus_nagoya", "racecar12", "vulcan", "m5cs", "m8", "gt500", "escalade", "ghost", "supramk4", "maybach", "z370", "diablo", "m5e34", "tahoe_pd", "charger_pd", "brabus", "rr23", "e46"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = 1; });
       ["thar", "supralb", "f1gt", "f1gtr", "g63", "s450", "sclass", "roma", "p1", "tuatara", "mgt3", "sian", "tourbillon", "bolide", "m4", "m3gtr", "p911", "fenomeno"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = 1; });
       const front = FRONT[file] !== undefined ? null : res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
@@ -8137,6 +8225,32 @@
     { id: "octa", name: "Wolf Octa", file: "cars/octavia.glb", len: 4.7, price: 14000, cur: "gold", speed: 1.12, accel: 1.14, grip: 1.1, paint: null, desc: "Smart family sedan" },
     { id: "superiorx", name: "Wolf Superior Estate", file: "cars/superbc.glb", len: 4.9, price: 17000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.1, paint: null, desc: "Big comfy estate" },
     { id: "carryv", name: "Wolf Carry Van", file: "cars/carry.glb", len: 3.46, price: 4000, cur: "gold", speed: 0.82, accel: 0.9, grip: 0.98, paint: null, desc: "Little delivery van" },
+    { id: "r34n", name: "Wolf Skyrun R34", file: "cars/r34n.glb", len: 4.6, price: 26000, cur: "gold", speed: 1.3, accel: 1.32, grip: 1.22, paint: null, desc: "Legendary JDM coupe" },
+    { id: "r34r", name: "Wolf Skyrun R34 Race", file: "cars/r34r.glb", len: 4.6, price: 31000, cur: "gold", speed: 1.38, accel: 1.4, grip: 1.3, paint: null, desc: "Stripped-out race build" },
+    { id: "ctsv", name: "Wolf Cadet V", file: "cars/ctsv.glb", len: 4.8, price: 15000, cur: "gold", speed: 1.18, accel: 1.2, grip: 1.1, paint: null, desc: "Muscle executive sedan" },
+    { id: "gladi", name: "Wolf Gladius Pickup", file: "cars/gladi.glb", len: 5.6, price: 19000, cur: "gold", speed: 0.98, accel: 0.95, grip: 1.08, paint: null, desc: "Off-road pickup truck" },
+    { id: "i4m", name: "Wolf i-Volt M (EV)", file: "cars/i4m.glb", len: 4.78, price: 24000, cur: "gold", speed: 1.25, accel: 1.38, grip: 1.15, paint: null, ev: true, desc: "Electric sports sedan" },
+    { id: "snake", name: "Wolf Super Viper", file: "cars/snake.glb", len: 4.8, price: 33000, cur: "gold", speed: 1.42, accel: 1.44, grip: 1.25, paint: null, desc: "Supercharged pony car" },
+    { id: "vant", name: "Wolf Vanta GT", file: "cars/vant.glb", len: 4.47, price: 38000, cur: "gold", speed: 1.44, accel: 1.42, grip: 1.3, paint: null, desc: "British grand tourer" },
+    { id: "m4f", name: "Wolf M-Four", file: "cars/m4f.glb", len: 4.67, price: 28000, cur: "gold", speed: 1.36, accel: 1.38, grip: 1.25, paint: null, desc: "Sports coupe" },
+    { id: "m4w", name: "Wolf M-Four Widebody", file: "cars/m4w.glb", len: 4.9, price: 35000, cur: "gold", speed: 1.42, accel: 1.42, grip: 1.32, paint: null, desc: "Widebody track coupe" },
+    { id: "hellc", name: "Wolf Hellhound", file: "cars/hellc.glb", len: 5.0, price: 30000, cur: "gold", speed: 1.4, accel: 1.45, grip: 1.12, paint: null, desc: "Supercharged muscle car" },
+    { id: "laf", name: "Wolf Inferno Hyper", file: "cars/laf.glb", len: 4.7, price: 95000, cur: "gold", speed: 1.62, accel: 1.66, grip: 1.45, paint: null, desc: "Hybrid hypercar" },
+    { id: "avr", name: "Wolf Aventa Roadster", file: "cars/avr.glb", len: 4.8, price: 85000, cur: "gold", speed: 1.58, accel: 1.6, grip: 1.4, paint: null, desc: "V12 roadster" },
+    { id: "sl63", name: "Wolf SL Roadster", file: "cars/sl63.glb", len: 4.7, price: 44000, cur: "gold", speed: 1.42, accel: 1.4, grip: 1.3, paint: null, desc: "Luxury roadster" },
+    { id: "p911t", name: "Wolf 9-Eleven Turbo", file: "cars/p911t.glb", len: 4.54, price: 62000, cur: "gold", speed: 1.52, accel: 1.58, grip: 1.42, paint: null, desc: "Rear-engined super coupe" },
+    { id: "gt300", name: "Wolf Supreme GT300", file: "cars/gt300.glb", len: 4.6, price: 42000, cur: "gold", speed: 1.48, accel: 1.46, grip: 1.42, paint: null, desc: "GT race car" },
+    { id: "pole1", name: "Wolf Pole One KS (EV)", file: "cars/pole1.glb", len: 4.9, price: 40000, cur: "gold", speed: 1.42, accel: 1.5, grip: 1.3, paint: null, ev: true, desc: "Hybrid track GT" },
+    { id: "m3t", name: "Wolf Volt 3 (EV)", file: "cars/m3t.glb", len: 4.69, price: 22000, cur: "gold", speed: 1.25, accel: 1.42, grip: 1.15, paint: null, ev: true, desc: "Electric family sedan" },
+    { id: "plaid", name: "Wolf Volt S Plaid (EV)", file: "cars/plaid.glb", len: 5.02, price: 55000, cur: "gold", speed: 1.45, accel: 1.72, grip: 1.25, paint: null, ev: true, desc: "Fastest electric sedan" },
+    { id: "cybt", name: "Wolf Cyber Truck (EV)", file: "cars/cybt.glb", len: 5.68, price: 48000, cur: "gold", speed: 1.2, accel: 1.45, grip: 1.15, paint: null, ev: true, desc: "Steel electric pickup" },
+    { id: "yuk", name: "Wolf Tundra XL", file: "cars/yuk.glb", len: 5.5, price: 21000, cur: "gold", speed: 1.02, accel: 0.98, grip: 1.04, paint: null, desc: "Full-size SUV" },
+    { id: "yukd", name: "Wolf Tundra XL Black", file: "cars/yukd.glb", len: 5.5, price: 25000, cur: "gold", speed: 1.04, accel: 1.0, grip: 1.05, paint: null, desc: "Luxury full-size SUV" },
+    { id: "def130", name: "Wolf Defend 130", file: "cars/def130.glb", len: 5.36, price: 32000, cur: "gold", speed: 1.05, accel: 1.02, grip: 1.12, paint: null, desc: "Adventure off-roader" },
+    { id: "rrs18", name: "Wolf Range Sport", file: "cars/rrs18.glb", len: 4.88, price: 34000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.12, paint: null, desc: "Luxury performance SUV" },
+    { id: "lc300", name: "Wolf Cruiser 300", file: "cars/lc300.glb", len: 4.98, price: 33000, cur: "gold", speed: 1.06, accel: 1.02, grip: 1.12, paint: null, desc: "Big desert SUV" },
+    { id: "tanker", name: "Wolf Fuel Tanker", file: "veh/tanker.glb", len: 16.5, price: 26000, cur: "gold", speed: 0.72, accel: 0.62, grip: 0.95, paint: null, desc: "Heavy fuel tanker truck" },
+    { id: "vhbus", name: "Wolf City Bus XL", file: "veh/vhbus.glb", len: 12.0, price: 18000, cur: "gold", speed: 0.75, accel: 0.7, grip: 0.95, paint: null, desc: "Low-floor city bus" },
     { id: "fortun21", name: "Wolf Fortun 21", file: "cars/fortuner21.glb", len: 4.7, price: 26000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "New full-size SUV" },
     { id: "fortunmod", name: "Wolf Fortun Legend MOD", file: "cars/fortuner21.glb", len: 4.7, price: 45000, cur: "gold", speed: 1.2, accel: 1.22, grip: 1.12, paint: "#f2f2f2", preset: { wheel: "chrome5", wsize: 1.12, tint: 0.9 }, desc: "White, big chrome alloys, black glass" },
     { id: "fortunblk", name: "Wolf Fortun Black Ops", file: "cars/fortuner21.glb", len: 4.7, price: 55000, cur: "gold", speed: 1.22, accel: 1.24, grip: 1.12, paint: "#0b0b0d", preset: { wheel: "black5", wsize: 1.12, tint: 0.9, police: true }, desc: "All black with police lights" },
@@ -9385,6 +9499,7 @@
     updateHud(dt);
     updateTrain(dt);
     updateBoats(dt);
+    evTick(dt);
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     if (!window.WC_REC) autoQuality(dt);

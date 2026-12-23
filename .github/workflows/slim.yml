@@ -1,0 +1,32 @@
+name: slim
+on:
+  workflow_dispatch:
+    inputs:
+      tris: { description: "triangle budget per model", default: "90000" }
+permissions:
+  contents: write
+jobs:
+  slim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: pip install numpy pillow && npm i -g gltfpack@0.22.0
+      - name: Slim processed models from the proc branch into models/
+        run: |
+          git fetch --depth 1 origin proc
+          mkdir -p work && git --work-tree=work checkout origin/proc -- cars veh
+          git reset -q
+          for f in $(cd work && ls cars/*.glb veh/*.glb); do
+            tris=$(python3 tools/glbtool.py info work/$f 2>/dev/null | grep -oE "tris=[0-9]+" | head -1 | cut -d= -f2); tris=${tris:-0}
+            r=$(python3 -c "t=$tris; print(1.0 if t<=0 else min(1.0, round(${{ github.event.inputs.tris }}/t,3)))")
+            gltfpack -i work/$f -o gp.glb -si $r -noq -km -kn >/dev/null 2>&1 || cp work/$f gp.glb
+            python3 tools/glbtool.py shrink gp.glb out.glb 1024 >/dev/null 2>&1 || cp gp.glb out.glb
+            cp out.glb models/$f; echo "$f tris=$tris r=$r $(stat -c%s work/$f) -> $(stat -c%s models/$f)"
+          done
+          rm -rf work gp.glb out.glb
+      - run: |
+          git config user.name "Wolf Studio"; git config user.email "puspendergurjar88@gmail.com"
+          git add models && git commit -qm "Add slimmed new cars" && git push
