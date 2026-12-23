@@ -5097,6 +5097,22 @@
       holder.parent = carBody;
       if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
       try { carModel.steerWheels = findSteeringWheels(res.meshes); } catch (e) { carModel.steerWheels = []; }
+      // showroom finish: clear-coated paint, glossy glass, rubber tyres, bright chrome (applied once per material)
+      try {
+        const done = new Set();
+        res.meshes.forEach(function (m) {
+          const mt = m.material; if (!mt || done.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || mt._wcFinish) return; done.add(mt); mt._wcFinish = true;
+          const nm = (mt.name + " " + m.name).toLowerCase();
+          if (/glass|window|windscreen|windshield/.test(nm) && !/light|lamp/.test(nm)) { mt.roughness = Math.min(mt.roughness === undefined ? 0.05 : mt.roughness, 0.05); mt.environmentIntensity = 1.4; return; }
+          if (/tyre|tire|rubber/.test(nm)) { mt.roughness = Math.max(mt.roughness || 0, 0.85); mt.metallic = 0; mt.environmentIntensity = 0.5; return; }
+          if (/chrome|chrom|crome|mirror|rim/.test(nm)) { mt.metallic = Math.max(mt.metallic || 0, 0.9); mt.roughness = Math.min(mt.roughness === undefined ? 0.1 : mt.roughness, 0.18); mt.environmentIntensity = 1.3; return; }
+          if (/paint|body|colou?r|pintura|exterior|carpaint|car_paint|primary|coloured|bodyl/.test(nm) && !/interior|int_|cabin|seat|leather/.test(nm)) {
+            mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 1; mt.clearCoat.roughness = 0.04;
+            mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.15);
+            if (mt.roughness === undefined || mt.roughness > 0.45) mt.roughness = 0.35;
+          }
+        });
+      } catch (e) { }
       // brake lights: materials of the rear lamps glow red when braking
       try {
         const seen = new Set(); carModel.brakeMats = [];
