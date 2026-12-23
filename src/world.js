@@ -56,6 +56,8 @@
   W.AIRBASE = { x0: -2060, x1: -1160, z0: -2060, z1: -1520, h: 6.5, gateX: -1600 };
   // farmland between the coast road and the air base
   W.FARM = { x0: -2000, x1: -1000, z0: -1470, z1: -990, h: 6.6 };
+  // Wolf State Prison on its own island in the bay (like Alcatraz)
+  W.PRISON = { x: 100, z: -1560, r: 150, h: 4.5 };
   // ---------- City levels ----------
   // the north half of the city sits higher; roads climb between z = 20 and 150.
   // in the centre block the step is a wall with a waterfall (WOLF CITY sign on top).
@@ -207,6 +209,8 @@
     h = h * (1 - fv) + W.VILLA.h * fv;
     const fA = 1 - sstep(0, z > W.ARMY.z1 ? 320 : x > W.ARMY.x1 ? 70 : 110, rectDist(x, z, W.ARMY));
     h = h * (1 - fA) + W.ARMY.h * fA;
+    const fI = 1 - sstep(W.PRISON.r * 0.72, W.PRISON.r * 1.15, Math.hypot(x - W.PRISON.x, z - W.PRISON.z));
+    h = h * (1 - fI) + (W.PRISON.h + (fbm(x * 0.03, z * 0.03, 2) - 0.5) * 0.6) * fI;
     const fB = 1 - sstep(0, 120, rectDist(x, z, W.AIRBASE));
     h = h * (1 - fB) + W.AIRBASE.h * fB;
     const fF = (1 - sstep(0, 60, rectDist(x, z, W.FARM))) * 0.85;       // fields: gentle, not quite flat
@@ -863,8 +867,11 @@
         if (busy(x, z, w / 2, d / 2)) continue;
         const north = z > 150, hgt = (north ? 40 : 24) + Math.floor(rnd() * 5) * (north ? 12 : 8);
         const y = Math.min(W.cityH(x, z - d / 2), W.cityH(x, z + d / 2));
-        W.towers.push({ x: x, z: z, w: w, d: d, h: hgt, y: y, style: Math.floor(rnd() * 4) });
-        W.addCollider({ x: x, z: z, hw: w / 2 - 0.3, hd: d / 2 - 0.3, kind: "building" });
+        const tw0 = { x: x, z: z, w: w, d: d, h: hgt, y: y, style: Math.floor(rnd() * 4) };
+        tw0.roofY = y + 0.15 + hgt + 2.4;                                   // top of the crown slab (walkable roof)
+        tw0.rw = hgt > 60 ? w * 0.72 : w; tw0.rd = hgt > 60 ? d * 0.72 : d;
+        W.towers.push(tw0);
+        tw0.col = W.addCollider({ x: x, z: z, hw: w / 2 - 0.3, hd: d / 2 - 0.3, kind: "building" });
         made++;
       }
     }
@@ -1629,6 +1636,22 @@
     F.silos = [[-1718, -1240], [-1708, -1240]];
     [F.house, F.barn].forEach(function (b) { W.addCollider({ x: b.x, z: b.z, hw: b.w / 2, hd: b.d / 2, kind: "building" }); });
     F.silos.forEach(function (q) { W.addCollider({ x: q[0], z: q[1], r: 3, kind: "building" }); });
+  })();
+  // ---------- prison walls, towers, cell block (hollow: you can walk inside), admin block ----------
+  (function () {
+    const P = W.PRISON, X = P.x, Z = P.z, t = 0.5, gw = 6;
+    const wall = function (x, z, hw, hd) { W.addCollider({ x: X + x, z: Z + z, hw: hw, hd: hd, kind: "building" }); };
+    wall(0, -60, 80, t); wall(-80, 0, t, 60); wall(80, 0, t, 60);
+    wall((-80 - gw) / 2, 60, (80 - gw) / 2, t); wall((80 + gw) / 2, 60, (80 - gw) / 2, t);
+    [[-80, -60], [80, -60], [-80, 60], [80, 60]].forEach(function (q) { wall(q[0], q[1], 2.5, 2.5); });
+    // cell block 64 x 22 centred at (0,-20), door in the middle of the north face
+    P.block = { x: X, z: Z - 20, w: 64, d: 22, h: 10 };
+    wall(0, -31, 32, t); wall(-32, -20, t, 11); wall(32, -20, t, 11); wall(-18, -9, 14, t); wall(18, -9, 14, t);
+    // 8 cells along the south wall (4 m deep, 7.5 m wide), bars on their north side
+    P.cells = [];
+    for (let k = 0; k < 8; k++) { const cx = -28 + 3.75 + k * 7.5; P.cells.push({ x: X + cx, z: Z - 31 + 2.2, x0: X + cx - 3.3, x1: X + cx + 3.3, z0: Z - 30.4, z1: Z - 27.3 }); }
+    wall(45, 35, 12, 7);                       // admin building
+    P.release = { x: X, z: Z + 72 };           // outside the gate (the ferry pier)
   })();
   W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;

@@ -163,7 +163,7 @@
     if (lampGlow) lampGlow.setEnabled(night);
     if (night !== dnNight) {
       dnNight = night;
-      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; m.emissiveColor.set(night ? 1.1 : 0.14, night ? 1.1 : 0.14, night ? 1.1 : 0.14); }); } catch (e) { /* */ }
+      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.38 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
     }
     headLight.intensity = night && mode !== "foot" ? 3.2 : 0;
     if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
@@ -390,6 +390,7 @@
       chunks.push({ cx: -W.HALF + (ci + 0.5) * CH, cz: -W.HALF + (cj + 0.5) * CH, meshes: [], terrain: m });
     }
   }
+  function chunkAt(m) { const c = m.getBoundingInfo().boundingBox.centerWorld; return chunkOf(c.x, c.z); }   // merged meshes sit at 0,0: use their real centre
   function chunkOf(x, z) {
     const ci = Math.max(0, Math.min(CHN - 1, Math.floor((x + W.HALF) / CH)));
     const cj = Math.max(0, Math.min(CHN - 1, Math.floor((z + W.HALF) / CH)));
@@ -1043,7 +1044,7 @@
     const AB = W.AIRBASE; if (!AB || !AB.runways) return;
     const y = AB.h;
     const B = function (w, h, d, x, yy, z, list, ry) { const b = BABYLON.MeshBuilder.CreateBox("afb", { width: w, height: h, depth: d }, scene); b.position.set(x, yy, z); if (ry) b.rotation.y = ry; list.push(b); return b; };
-    const merge = function (list, mat, name) { if (!list.length) return null; const m = BABYLON.Mesh.MergeMeshes(list, true, true); m.name = name; m.material = mat; m.receiveShadows = true; m.freezeWorldMatrix(); chunkOf(m.position.x, m.position.z).meshes.push(m); return m; };
+    const merge = function (list, mat, name) { if (!list.length) return null; const m = BABYLON.Mesh.MergeMeshes(list, true, true); m.name = name; m.material = mat; m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); return m; };
     const gnd = function (name, x0, x1, z0, z1, yy, mat) { const g = BABYLON.MeshBuilder.CreateGround(name, { width: x1 - x0, height: z1 - z0 }, scene); g.position.set((x0 + x1) / 2, yy, (z0 + z1) / 2); g.material = mat; g.receiveShadows = true; g.freezeWorldMatrix(); chunkOf(g.position.x, g.position.z).meshes.push(g); return g; };
     // runway texture: dark asphalt with a dashed centre line and edge lines; runs along x
     const rwM = pbr("afbRw", new BABYLON.Color3(1, 1, 1), 0.85);
@@ -1129,7 +1130,7 @@
   (function () {
     const F = W.FARM; if (!F || !F.fields) return;
     const B = function (w, h, d, x, yy, z, list, ry) { const b = BABYLON.MeshBuilder.CreateBox("fm", { width: w, height: h, depth: d }, scene); b.position.set(x, yy, z); if (ry) b.rotation.y = ry; list.push(b); return b; };
-    const merge = function (list, mat, name) { if (!list.length) return null; const m = BABYLON.Mesh.MergeMeshes(list, true, true); m.name = name; m.material = mat; m.receiveShadows = true; m.freezeWorldMatrix(); chunkOf(m.position.x, m.position.z).meshes.push(m); return m; };
+    const merge = function (list, mat, name) { if (!list.length) return null; const m = BABYLON.Mesh.MergeMeshes(list, true, true); m.name = name; m.material = mat; m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); return m; };
     // 0 wheat (golden), 1 mustard (yellow flowers), 2 sugarcane (tall green), 3 vegetables (green rows), 4 ploughed soil
     const looks = [
       { base: [176, 150, 70], row: "rgba(120,96,40,0.55)", tall: 0.9, col: new BABYLON.Color3(0.78, 0.66, 0.3) },
@@ -1216,6 +1217,76 @@
     merge(dark, pbr("farmDark", new BABYLON.Color3(0.12, 0.1, 0.09), 0.6), "farmDoors");
     merge(hay, pbr("farmHay", new BABYLON.Color3(0.82, 0.7, 0.36), 1), "farmHay");
     merge(silo, pbr("farmSilo", new BABYLON.Color3(0.78, 0.8, 0.82), 0.35, 0.8), "farmSilos");
+  })();
+
+  // ---------- Wolf State Prison (island): walls, guard towers with searchlights, hollow cell block with 8 cells, admin block, yard, pier ----------
+  (function () {
+    const P = W.PRISON; if (!P || !P.cells) return;
+    const X = P.x, Z = P.z, y = P.h;
+    const lists = {};
+    const M = {
+      wall: pbr("prWall", new BABYLON.Color3(0.72, 0.7, 0.66), 0.9), dark: pbr("prDark", new BABYLON.Color3(0.25, 0.26, 0.28), 0.6, 0.3),
+      bars: pbr("prBars", new BABYLON.Color3(0.32, 0.34, 0.36), 0.35, 0.9), orange: pbr("prOrange", new BABYLON.Color3(0.85, 0.42, 0.1), 0.7),
+      floor: pbr("prFloor", new BABYLON.Color3(0.5, 0.5, 0.48), 0.8), court: pbr("prCourt", new BABYLON.Color3(0.25, 0.42, 0.55), 0.8),
+      wood: pbr("prWood", new BABYLON.Color3(0.42, 0.3, 0.2), 0.9), white: pbr("prWhite", new BABYLON.Color3(0.9, 0.9, 0.88), 0.5),
+      glass: pbr("prGlass", new BABYLON.Color3(0.2, 0.28, 0.32), 0.1, 0.6), wire: pbr("prWire", new BABYLON.Color3(0.55, 0.57, 0.6), 0.4, 0.8)
+    };
+    usePh(M.wall, "concrete_wall_008", 4, 1);
+    const B = function (k, w, h, d, x, yy, z) { const b = BABYLON.MeshBuilder.CreateBox("pr", { width: w, height: h, depth: d }, scene); b.position.set(X + x, y + yy, Z + z); (lists[k] = lists[k] || []).push(b); return b; };
+    const C = function (k, dia, h, x, yy, z, tess) { const c = BABYLON.MeshBuilder.CreateCylinder("pr", { diameter: dia, height: h, tessellation: tess || 8 }, scene); c.position.set(X + x, y + yy, Z + z); (lists[k] = lists[k] || []).push(c); return c; };
+    // outer wall 7 m with a dark coping and barbed wire on top, gate on the north side
+    const WH = 7, gw = 6;
+    B("wall", 160, WH, 1, 0, WH / 2, -60); B("wall", 1, WH, 120, -80, WH / 2, 0); B("wall", 1, WH, 120, 80, WH / 2, 0);
+    B("wall", 80 - gw, WH, 1, (-80 - gw) / 2, WH / 2, 60); B("wall", 80 - gw, WH, 1, (80 + gw) / 2, WH / 2, 60);
+    [[0, -60, 160, 1.4], [-80, 0, 1.4, 120], [80, 0, 1.4, 120], [(-80 - gw) / 2, 60, 80 - gw, 1.4], [(80 + gw) / 2, 60, 80 - gw, 1.4]].forEach(function (q) {
+      B("dark", q[2], 0.4, q[3], q[0], WH + 0.2, q[1]);
+      const n = Math.round(Math.max(q[2], q[3]) / 1.2);
+      for (let k = 0; k < n; k++) { const f = (k + 0.5) / n - 0.5; C("wire", 0.5, q[2] > q[3] ? 0.06 : 0.06, q[0] + (q[2] > q[3] ? f * q[2] : 0), WH + 0.75, q[1] + (q[2] > q[3] ? 0 : f * q[3]), 6).rotation.z = Math.PI / 2; }
+    });
+    // gate: steel doors (open), gate house with a sign
+    B("dark", 0.4, 6, 3.2, -gw / 2 - 0.2, 3, 61.6).rotation.y = -0.9; B("dark", 0.4, 6, 3.2, gw / 2 + 0.2, 3, 61.6).rotation.y = 0.9;
+    B("wall", 3, 9, 3, -gw / 2 - 1.5, 4.5, 60); B("wall", 3, 9, 3, gw / 2 + 1.5, 4.5, 60); B("wall", gw + 6, 2, 3, 0, 9, 60);
+    // guard towers at the corners: legs, cabin, roof, searchlight
+    [[-80, -60], [80, -60], [-80, 60], [80, 60]].forEach(function (q) {
+      B("wall", 5, 12, 5, q[0], 6, q[1]); B("glass", 6, 2.6, 6, q[0], 13.3, q[1]); B("dark", 7, 0.5, 7, q[0], 14.9, q[1]);
+      C("bars", 0.8, 0.8, q[0] - Math.sign(q[0]) * 2.6, 13, q[1] - Math.sign(q[1]) * 2.6, 10);
+    });
+    // cell block: hollow building with a door in the middle of the north side, windows with bars
+    const BL = P.block, bz = -20, bh = BL.h;
+    B("floor", 64, 0.2, 22, 0, 0.1, bz);
+    B("wall", 64, bh, 0.6, 0, bh / 2, bz - 11); B("wall", 0.6, bh, 22, -32, bh / 2, bz); B("wall", 0.6, bh, 22, 32, bh / 2, bz);
+    B("wall", 28, bh, 0.6, -18, bh / 2, bz + 11); B("wall", 28, bh, 0.6, 18, bh / 2, bz + 11); B("wall", 8, bh - 4, 0.6, 0, 4 + (bh - 4) / 2, bz + 11);
+    B("dark", 66, 0.6, 24, 0, bh + 0.3, bz);
+    for (let k = 0; k < 10; k++) { const wx = -28 + k * 6.2; if (Math.abs(wx) < 5) continue; B("glass", 1.6, 1.2, 0.2, wx, 7.4, bz + 11.25); for (let b2 = 0; b2 < 4; b2++) B("bars", 0.06, 1.2, 0.06, wx - 0.6 + b2 * 0.4, 7.4, bz + 11.4); }
+    // sign over the door
+    (function () {
+      const dt = new BABYLON.DynamicTexture("prSign", { width: 1024, height: 128 }, scene, true);
+      const c = dt.getContext(); c.fillStyle = "#1c1f24"; c.fillRect(0, 0, 1024, 128); c.fillStyle = "#e8e4d8"; c.font = "bold 70px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("WOLF STATE PRISON", 512, 66); dt.update();
+      const m = new BABYLON.StandardMaterial("prSignM", scene); m.diffuseTexture = dt; m.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4); m.specularColor = BABYLON.Color3.Black();
+      const p2 = BABYLON.MeshBuilder.CreatePlane("prSignP", { width: 14, height: 1.75 }, scene); p2.position.set(X, y + 5.2, Z + bz + 11.35); p2.rotation.y = Math.PI; p2.material = m;
+      const p3 = p2.clone("prSignGate"); p3.position.set(X, y + 9, Z + 61.6); p3.scaling.set(0.8, 0.8, 0.8);
+    })();
+    // the cells: side walls, bunk, toilet, bars with a door
+    P.cells.forEach(function (c, i) {
+      const lx = c.x - X;
+      B("wall", 0.3, 4, 4, lx - 3.75, 2, -29); if (i === 7) B("wall", 0.3, 4, 4, lx + 3.75, 2, -29);
+      for (let b2 = 0; b2 < 19; b2++) C("bars", 0.07, 3.6, lx - 3.6 + b2 * 0.4, 1.8, -26.9, 6);
+      B("bars", 7.4, 0.12, 0.12, lx, 3.6, -26.9); B("bars", 7.4, 0.12, 0.12, lx, 1.1, -26.9);
+      B("wood", 2.2, 0.15, 0.9, lx - 2, 0.6, -30.3); B("wood", 2.2, 0.15, 0.9, lx - 2, 1.8, -30.3); B("orange", 2, 0.15, 0.8, lx - 2, 0.75, -30.3); B("orange", 2, 0.15, 0.8, lx - 2, 1.95, -30.3);
+      B("bars", 0.08, 2, 0.08, lx - 3.05, 1, -29.9); B("bars", 0.08, 2, 0.08, lx - 0.95, 1, -29.9);
+      B("white", 0.5, 0.45, 0.6, lx + 2.6, 0.25, -30.4); B("white", 0.6, 0.12, 0.45, lx + 1.6, 0.85, -30.6);
+    });
+    // upper walkway with railing over the cells
+    B("dark", 62, 0.25, 2.2, 0, 4.2, -25.8); for (let k = 0; k < 32; k++) B("bars", 0.06, 1, 0.06, -31 + k * 2, 4.8, -24.8); B("bars", 62, 0.08, 0.08, 0, 5.3, -24.8);
+    // admin building, yard with basketball court and hoops, benches, flagpole
+    B("wall", 24, 8, 14, 45, 4, 35); B("glass", 22, 1.4, 0.2, 45, 5, 27.9); B("glass", 22, 1.4, 0.2, 45, 2, 27.9); B("dark", 25, 0.5, 15, 45, 8.2, 35);
+    B("court", 28, 0.06, 15, -40, 0.06, 32); B("white", 28, 0.08, 0.15, -40, 0.08, 39.4); B("white", 28, 0.08, 0.15, -40, 0.08, 24.6); B("white", 0.15, 0.08, 15, -40, 0.08, 32);
+    [-53, -27].forEach(function (hx) { C("bars", 0.15, 3.2, hx, 1.6, 32); B("white", 0.1, 1.1, 1.8, hx + Math.sign(-40 - hx) * 0.15, 3.3, 32); });
+    for (let k = 0; k < 4; k++) B("wood", 3, 0.45, 0.5, -60 + k * 9, 0.25, 15);
+    C("bars", 0.18, 12, 20, 6, 50); B("orange", 2.4, 1.4, 0.05, 21.3, 11, 50);
+    // pier outside the gate
+    B("wood", 8, 0.4, 40, 0, 0.2 - (P.h - W.WATER) + 1.6, 95);
+    Object.keys(lists).forEach(function (k) { const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return; m.material = M[k]; m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); });
   })();
 
   // ---------- Wolf Army Base (GTA 5 Fort Zancudo style) ----------
@@ -2674,11 +2745,150 @@
       if (HOTEL.col) HOTEL.col.top = ry - 0.5;          // no wall to push you off the roof
     })();
   }
+  // ---------- Police station interior (front desk, offices, 3 jail cells) and the jail / prison sentence ----------
+  const POL = { x: -700, y: 480, z: -1950, w: 36, d: 26 };
+  let polBuilt = false, polFrom = null;
+  function buildPolice() {
+    if (polBuilt) return; polBuilt = true;
+    const M = {
+      floor: pbr("poFloor", new BABYLON.Color3(1, 1, 1), 0.5), wall: pbr("poWall", new BABYLON.Color3(0.86, 0.88, 0.9), 0.8),
+      blue: pbr("poBlue", new BABYLON.Color3(0.08, 0.2, 0.45), 0.5, 0.1), wood: pbr("poWood", new BABYLON.Color3(0.4, 0.27, 0.16), 0.6),
+      dark: pbr("poDark", new BABYLON.Color3(0.08, 0.08, 0.09), 0.5, 0.3), bars: pbr("poBars", new BABYLON.Color3(0.35, 0.37, 0.4), 0.3, 0.9),
+      chair: pbr("poChair", new BABYLON.Color3(0.15, 0.17, 0.2), 0.7), screen: new BABYLON.StandardMaterial("poScreen", scene), light: new BABYLON.StandardMaterial("poLight", scene),
+      white: pbr("poWhite", new BABYLON.Color3(0.92, 0.92, 0.9), 0.5), green: pbr("poGreen", new BABYLON.Color3(0.2, 0.45, 0.22), 0.8), board: pbr("poBoard", new BABYLON.Color3(0.55, 0.42, 0.3), 0.9)
+    };
+    M.floor.albedoTexture = noiseTex("poFloorT", 256, [150, 156, 162], 8, function (ctx, s2) { ctx.fillStyle = "rgba(60,64,70,0.4)"; for (let k = 0; k <= 4; k++) { ctx.fillRect(k * s2 / 4, 0, 2, s2); ctx.fillRect(0, k * s2 / 4, s2, 2); } });
+    M.floor.albedoTexture.uScale = M.floor.albedoTexture.vScale = 5;
+    M.screen.emissiveColor = new BABYLON.Color3(0.3, 0.55, 0.9); M.screen.disableLighting = true;
+    M.light.emissiveColor = new BABYLON.Color3(1, 1, 0.95); M.light.disableLighting = true;
+    const L = {}; Object.keys(M).forEach(function (k) { L[k] = []; });
+    const b = function (k, w, h, d, x, y, z) { return hotelBox(POL, w, h, d, x, y, z, L, k); };
+    const hw = POL.w / 2, hd = POL.d / 2, H = 4.2;
+    b("floor", POL.w, 0.3, POL.d, 0, -0.15, 0); b("white", POL.w, 0.2, POL.d, 0, H, 0);
+    b("wall", POL.w, H, 0.3, 0, H / 2, -hd); b("wall", POL.w, H, 0.3, 0, H / 2, hd); b("wall", 0.3, H, POL.d, -hw, H / 2, 0); b("wall", 0.3, H, POL.d, hw, H / 2, 0);
+    b("blue", POL.w, 1, 0.32, 0, 0.5, -hd + 0.01); b("blue", 0.32, 1, POL.d, -hw + 0.01, 0.5, 0); b("blue", 0.32, 1, POL.d, hw - 0.01, 0.5, 0);
+    b("dark", 3, 2.8, 0.1, 0, 1.4, -hd + 0.2);                                                      // entrance doors
+    for (let x = -12; x <= 12; x += 6) for (let z = -8; z <= 8; z += 8) b("light", 3, 0.05, 0.6, x, H - 0.12, z);
+    // front desk with POLICE sign, waiting chairs, flag, plant
+    b("wood", 10, 1.1, 1.2, -6, 0.55, -5); b("dark", 10.4, 0.08, 1.5, -6, 1.14, -5); b("screen", 0.7, 0.45, 0.05, -8, 1.45, -4.6); b("screen", 0.7, 0.45, 0.05, -4, 1.45, -4.6);
+    b("blue", 8, 1.2, 0.1, -6, 3.2, -1.8);
+    for (let k = 0; k < 5; k++) { b("chair", 0.6, 0.5, 0.6, 6 + k * 1.2, 0.25, -11.5); b("chair", 0.6, 0.6, 0.12, 6 + k * 1.2, 0.8, -11.8); }
+    b("wood", 0.08, 2.6, 0.08, 15, 1.3, -11); b("blue", 1.2, 0.8, 0.02, 15.6, 2.3, -11); b("green", 0.7, 1.4, 0.7, -16, 0.7, -11.5);
+    // WANTED board
+    (function () {
+      const dt = new BABYLON.DynamicTexture("poWanted", { width: 512, height: 256 }, scene, true), c = dt.getContext();
+      c.fillStyle = "#b89a74"; c.fillRect(0, 0, 512, 256);
+      for (let k = 0; k < 4; k++) { const x = 14 + k * 124; c.fillStyle = "#f4ecd8"; c.fillRect(x, 20, 110, 216); c.fillStyle = "#222"; c.font = "bold 22px Arial"; c.textAlign = "center"; c.fillText("WANTED", x + 55, 48);
+        c.fillStyle = "#777"; c.beginPath(); c.arc(x + 55, 110, 34, 0, 7); c.fill(); c.fillRect(x + 20, 140, 70, 50); c.fillStyle = "#a22"; c.font = "bold 18px Arial"; c.fillText("$" + (5 + k * 5) + ",000", x + 55, 220); }
+      dt.update();
+      const m = new BABYLON.StandardMaterial("poWantedM", scene); m.diffuseTexture = dt; m.specularColor = BABYLON.Color3.Black(); m.emissiveColor = new BABYLON.Color3(0.25, 0.25, 0.25);
+      const p = BABYLON.MeshBuilder.CreatePlane("poWantedP", { width: 4, height: 2 }, scene); p.position.set(POL.x + hw - 0.2, POL.y + 2.2, POL.z - 6); p.rotation.y = Math.PI / 2; p.material = m;
+      const s2 = new BABYLON.DynamicTexture("poSign", { width: 512, height: 96 }, scene, true), c2 = s2.getContext();
+      c2.fillStyle = "#0d2a5c"; c2.fillRect(0, 0, 512, 96); c2.fillStyle = "#fff"; c2.font = "bold 60px Arial"; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText("👮 POLICE", 256, 50); s2.update();
+      const m2 = new BABYLON.StandardMaterial("poSignM", scene); m2.diffuseTexture = s2; m2.emissiveColor = new BABYLON.Color3(0.6, 0.6, 0.6);
+      const p2 = BABYLON.MeshBuilder.CreatePlane("poSignP", { width: 7.6, height: 1.1 }, scene); p2.position.set(POL.x - 6, POL.y + 3.2, POL.z - 1.9); p2.rotation.y = Math.PI; p2.material = m2;
+    })();
+    // offices: desks with computers and chairs on the right side
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 3; k++) {
+      const x = 4 + k * 4.2, z = -2 + r * 4;
+      b("wood", 2.2, 0.08, 1.1, x, 0.78, z); b("dark", 0.08, 0.75, 1, x - 1, 0.38, z); b("dark", 0.08, 0.75, 1, x + 1, 0.38, z);
+      b("dark", 0.6, 0.4, 0.04, x, 1.1, z + 0.35); b("screen", 0.54, 0.34, 0.02, x, 1.1, z + 0.32); b("chair", 0.55, 0.5, 0.55, x, 0.3, z - 0.8);
+    }
+    // jail: three cells along the back wall, bars with doors, bench and bunk in each
+    for (let k = 0; k < 3; k++) {
+      const cx = -12 + k * 6;
+      b("wall", 0.25, H, 5, cx - 3, H / 2, hd - 2.5); if (k === 2) b("wall", 0.25, H, 5, cx + 3, H / 2, hd - 2.5);
+      for (let i = 0; i < 15; i++) b("bars", 0.07, H - 0.2, 0.07, cx - 2.8 + i * 0.4, (H - 0.2) / 2, hd - 5);
+      b("bars", 6, 0.12, 0.1, cx, 1.2, hd - 5); b("bars", 6, 0.12, 0.1, cx, H - 0.3, hd - 5);
+      b("wood", 2.2, 0.12, 0.8, cx - 1.6, 0.5, hd - 0.6); b("white", 2, 0.12, 0.7, cx - 1.6, 0.62, hd - 0.6); b("white", 0.5, 0.45, 0.55, cx + 2.2, 0.23, hd - 0.5);
+    }
+    hotelMerge(L, M, new BABYLON.Vector3(POL.x, POL.y + 3.5, POL.z), 40);
+    (W.basements = W.basements || []).push({ x0: POL.x - hw, x1: POL.x + hw, z0: POL.z - hd, z1: POL.z + hd, y0: POL.y, top: POL.y });
+  }
+  const POL_CELLS = [0, 1, 2].map(function (k) { const cx = POL.x - 12 + k * 6; return { x: cx, z: POL.z + POL.d / 2 - 2.5, x0: cx - 2.6, x1: cx + 2.6, z0: POL.z + POL.d / 2 - 4.7, z1: POL.z + POL.d / 2 - 0.4, y: POL.y }; });
+  function inPolice() { return polBuilt && Math.abs(pl.x - POL.x) < POL.w / 2 + 1 && Math.abs(pl.z - POL.z) < POL.d / 2 + 1 && Math.abs(pl.y - POL.y) < 4; }
+  function nearPoliceDoor() { return W.policeHQ && Math.hypot(pl.x - W.policeHQ.x, pl.z - W.policeHQ.z) < 9 && pl.y < W.groundH(pl.x, pl.z) + 3; }
+  function policeGo(inside) {
+    buildPolice();
+    const fade = document.getElementById("fade"); fade.textContent = "👮"; fade.style.opacity = 1;
+    setTimeout(function () {
+      if (inside) { pl.x = POL.x; pl.z = POL.z - POL.d / 2 + 2; pl.y = POL.y; pl.heading = footYaw = 0; }
+      else { const q = polFrom || W.policeHQ; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
+      pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
+      setTimeout(function () { fade.style.opacity = 0; }, 500);
+    }, 400);
+  }
+  function policeClamp() {
+    const hw = POL.w / 2 - 0.5, hd = POL.d / 2 - 0.5;
+    pl.x = Math.max(POL.x - hw, Math.min(POL.x + hw, pl.x)); pl.z = Math.max(POL.z - hd, Math.min(POL.z + hd, pl.z));
+    if (!jail && pl.z > POL.z + POL.d / 2 - 5.2) pl.z = POL.z + POL.d / 2 - 5.2;      // the cells are locked
+    pl.y = POL.y; person.position.set(pl.x, pl.y, pl.z);
+  }
+  // sentence: you wait in a cell (or pay bail), then you are let out
+  let jail = null, jailHud = null;
+  function goToJail(stars) {
+    const prison = stars >= 3, secs = prison ? 25 : 12, bail = Math.max(100, Math.round(save.gold * (prison ? 0.08 : 0.04)));
+    if (mode === "car") { st.vx = st.vz = 0; }
+    mode = "foot"; setMode("foot");
+    let cell;
+    if (prison) { const c = W.PRISON.cells[Math.floor(Math.random() * W.PRISON.cells.length)]; cell = { x: c.x, z: c.z, x0: c.x0, x1: c.x1, z0: c.z0, z1: c.z1, y: W.PRISON.h }; }
+    else { buildPolice(); cell = POL_CELLS[Math.floor(Math.random() * 3)]; }
+    jail = { t: secs, bail: bail, cell: cell, prison: prison };
+    pl.x = cell.x; pl.z = cell.z; pl.y = cell.y; pl.vy = 0; pl.heading = footYaw = prison ? 0 : Math.PI; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
+    toast(prison ? "⛓ Wolf State Prison: " + secs + " seconds (or pay bail)" : "🔒 Police jail: " + secs + " seconds (or pay bail)");
+  }
+  function jailTick(dt) {
+    if (!jail) { if (jailHud) jailHud.style.display = "none"; return; }
+    jail.t -= dt;
+    const c = jail.cell;
+    pl.x = Math.max(c.x0, Math.min(c.x1, pl.x)); pl.z = Math.max(c.z0, Math.min(c.z1, pl.z)); pl.y = c.y; person.position.set(pl.x, pl.y, pl.z);
+    if (!jailHud) { jailHud = document.createElement("div"); jailHud.style.cssText = "position:fixed;top:54px;left:50%;transform:translateX(-50%);background:rgba(30,10,10,.7);color:#fdd;font:700 14px/1.3 system-ui,sans-serif;padding:6px 14px;border-radius:12px;z-index:6;pointer-events:none"; document.body.appendChild(jailHud); }
+    jailHud.style.display = "block"; jailHud.textContent = (jail.prison ? "⛓ Prison " : "🔒 Jail ") + Math.ceil(Math.max(0, jail.t)) + "s";
+    if (jail.t <= 0) releaseJail();
+  }
+  function releaseJail() {
+    if (!jail) return;
+    const prison = jail.prison; jail = null;
+    const fade = document.getElementById("fade"); fade.textContent = prison ? "⛴ Released... the ferry takes you to the city" : "🚪 Released"; fade.style.opacity = 1;
+    setTimeout(function () {
+      const q = prison ? ferryLanding() : W.policeHQ;
+      respawn({ x: q.x + 6, z: q.z, heading: 0 });                 // your car waits outside
+      setMode("foot"); pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
+      setTimeout(function () { fade.style.opacity = 0; toast("You are free. Stay out of trouble!"); }, 900);
+    }, 700);
+  }
+  function ferryLanding() {
+    let best = null, bd = 1e9;
+    W.roads.forEach(function (r) { if (r.kind === "rail" || r.dirt) return; r.pts.forEach(function (p) { const d = Math.hypot(p[0] - W.PRISON.x, p[1] - (W.PRISON.z + 600)); if (d < bd && W.terrainH(p[0], p[1]) > 0) { bd = d; best = { x: p[0], z: p[1] }; } }); });
+    return best || W.policeHQ;
+  }
+  // every tall building works like the hotel: ground-floor lobby, a middle floor and its real roof (shared interior sets)
+  let curB = null;                    // the building we went into (null = the hotel)
+  const towerRoofB = { x0: 0, x1: 0, z0: 0, z1: 0, y0: -999, top: -999 };
+  let towerRoof = null;
+  function roofOf() { return curB ? towerRoof : hotelRoof; }
+  function useTowerRoof(t) {
+    const hw = t.rw / 2, hd = t.rd / 2;
+    Object.assign(towerRoofB, { x0: t.x - hw, x1: t.x + hw, z0: t.z - hd, z1: t.z + hd, y0: t.roofY, top: t.roofY });
+    if ((W.basements = W.basements || []).indexOf(towerRoofB) < 0) W.basements.push(towerRoofB);
+    if (t.col) t.col.top = t.roofY - 0.5;
+    towerRoof = { x0: t.x - hw, x1: t.x + hw, z0: t.z - hd, z1: t.z + hd, y: t.roofY, lift: { x: t.x - t.rw * 0.15, z: t.z + t.rd * 0.1 - t.rd * 0.15 - 2 } };
+  }
+  function nearTowerDoor() {
+    if (pl.y > W.groundH(pl.x, pl.z) + 3) return null;
+    let best = null;
+    (W.towers || []).forEach(function (t) {
+      const dx = Math.abs(pl.x - t.x) - t.w / 2, dz = Math.abs(pl.z - t.z) - t.d / 2, m = Math.max(dx, dz);
+      if (m < 6 && m > -1) best = t;
+    });
+    return best;
+  }
   function hotelWhere() {
     if (!hotelBuilt) return null;
     if (Math.abs(pl.x - HLOB.x) < HLOB.w / 2 + 1 && Math.abs(pl.z - HLOB.z) < HLOB.d / 2 + 1 && Math.abs(pl.y - HLOB.y) < 4) return "lobby";
     if (Math.abs(pl.x - HROOM.x) < HROOM.w / 2 + 1 && Math.abs(pl.z - HROOM.z) < HROOM.d / 2 + 1 && Math.abs(pl.y - HROOM.y) < 4) return "rooms";
-    if (hotelRoof && pl.x > hotelRoof.x0 - 1 && pl.x < hotelRoof.x1 + 1 && pl.z > hotelRoof.z0 - 1 && pl.z < hotelRoof.z1 + 1 && Math.abs(pl.y - hotelRoof.y) < 4) return "roof";
+    const RF = roofOf();
+    if (RF && pl.x > RF.x0 - 1 && pl.x < RF.x1 + 1 && pl.z > RF.z0 - 1 && pl.z < RF.z1 + 1 && Math.abs(pl.y - RF.y) < 4) return "roof";
     return null;
   }
   function nearHotelDoor() {
@@ -2692,15 +2902,15 @@
     setTimeout(function () {
       if (where === "lobby") { pl.x = HLOB.x; pl.z = HLOB.z - HLOB.d / 2 + 2.5; pl.y = HLOB.y; pl.heading = footYaw = 0; }
       else if (where === "rooms") { pl.x = HROOM.x - HROOM.w / 2 + 2; pl.z = HROOM.z - HROOM.d / 2 + 1.5; pl.y = HROOM.y; pl.heading = footYaw = Math.PI / 2; }
-      else if (where === "roof") { pl.x = hotelRoof.lift.x + 2; pl.z = hotelRoof.lift.z + 7; pl.y = hotelRoof.y; pl.heading = footYaw = 0; }
-      else { const q = hotelFrom || { x: HOTEL.x, z: HOTEL.z - HOTEL.hd - 5 }; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
+      else if (where === "roof") { const RF = roofOf(); pl.x = curB ? RF.lift.x : RF.lift.x + 2; pl.z = curB ? RF.lift.z - 4.5 : RF.lift.z + 7; pl.y = RF.y; pl.heading = footYaw = 0; }
+      else { const q = hotelFrom || { x: HOTEL.x, z: HOTEL.z - HOTEL.hd - 5 }; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); curB = null; }
       pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
       setTimeout(function () { fade.style.opacity = 0; }, 500);
     }, 400);
   }
   function openLift() {
-    info("🛗 Lift", "<div class='row'><span>Roof · helipad</span><button data-f='roof'>GO</button></div>" +
-      "<div class='row'><span>Rooms floor</span><button data-f='rooms'>GO</button></div>" +
+    info("🛗 Lift", "<div class='row'><span>" + (curB ? "Roof (top floor)" : "Roof · helipad") + "</span><button data-f='roof'>GO</button></div>" +
+      "<div class='row'><span>" + (curB ? "Middle floor" : "Rooms floor") + "</span><button data-f='rooms'>GO</button></div>" +
       "<div class='row'><span>Lobby</span><button data-f='lobby'>GO</button></div>");
     document.getElementById("minfoB").querySelectorAll("[data-f]").forEach(function (b) { b.onclick = function () { document.getElementById("menuinfo").style.display = "none"; hotelGo(b.dataset.f); }; });
   }
@@ -3137,8 +3347,56 @@
     { base: "#8f4a36", win: "#26303a", frame: "#e6dccb", band: "#7a3d2c", lit: 0.2, metal: 0.05, rough: 0.7, kind: "punched" }
   ];
   const nightMats = [];
+  // clear (white) glass towers: you see the offices inside — desks, people, plants, ceiling lights (4 windows x 2 floors per picture)
+  function glassOfficeTex(name, night) {
+    const S = 1024, tex = new BABYLON.DynamicTexture(name, { width: S, height: S }, scene, true), c = tex.getContext();
+    const cw = S / 4, ch = S / 2;
+    const walls = ["#e9e4da", "#dfe6ea", "#efe8dc", "#e4e0d6", "#dde3e0", "#f0ebe2", "#e2ddd2", "#e8eef0"];
+    for (let fy = 0; fy < 2; fy++) for (let wx = 0; wx < 4; wx++) {
+      const x0 = wx * cw, y0 = fy * ch, k = fy * 4 + wx, on = !night || Math.random() < 0.55;
+      // room box in perspective: back wall, floor, ceiling, side walls
+      const bx0 = x0 + cw * 0.16, bx1 = x0 + cw * 0.84, by0 = y0 + ch * 0.22, by1 = y0 + ch * 0.8;
+      c.fillStyle = night ? (on ? "#c9b98f" : "#1a1d22") : walls[k]; c.fillRect(x0, y0, cw, ch);
+      c.fillStyle = night ? (on ? "#efe2bd" : "#22262c") : "#f6f4ef"; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + cw, y0); c.lineTo(bx1, by0); c.lineTo(bx0, by0); c.fill();       // ceiling
+      c.fillStyle = night ? (on ? "#6b5a44" : "#121417") : ["#8a7b68", "#6f7378", "#9b8b72", "#7b6f62"][k % 4]; c.beginPath(); c.moveTo(x0, y0 + ch); c.lineTo(x0 + cw, y0 + ch); c.lineTo(bx1, by1); c.lineTo(bx0, by1); c.fill();   // floor
+      c.fillStyle = "rgba(0,0,0,0.12)"; c.beginPath(); c.moveTo(x0, y0); c.lineTo(bx0, by0); c.lineTo(bx0, by1); c.lineTo(x0, y0 + ch); c.fill();
+      c.fillStyle = "rgba(0,0,0,0.07)"; c.beginPath(); c.moveTo(x0 + cw, y0); c.lineTo(bx1, by0); c.lineTo(bx1, by1); c.lineTo(x0 + cw, y0 + ch); c.fill();
+      if (on) { c.fillStyle = night ? "#fff8e0" : "#ffffff"; for (let l = 0; l < 2; l++) c.fillRect(x0 + cw * (0.25 + l * 0.32), y0 + ch * (0.07 + l * 0.05), cw * 0.2, ch * 0.025); }   // ceiling lights
+      if (!night || on) {
+        // back wall: art / whiteboard / window
+        c.fillStyle = ["#3d6b8f", "#ffffff", "#8a4b3a", "#2f5d3a"][k % 4]; c.fillRect(bx0 + (bx1 - bx0) * 0.3, by0 + (by1 - by0) * 0.15, (bx1 - bx0) * 0.35, (by1 - by0) * 0.3);
+        // desks with monitors and people
+        const n = 1 + (k % 3);
+        for (let d = 0; d < n; d++) {
+          const dx = x0 + cw * (0.18 + d * 0.27 + (k % 2) * 0.06), dy = y0 + ch * 0.72;
+          c.fillStyle = "#5a4636"; c.fillRect(dx, dy, cw * 0.24, ch * 0.03); c.fillRect(dx + 3, dy, 4, ch * 0.12); c.fillRect(dx + cw * 0.24 - 7, dy, 4, ch * 0.12);
+          c.fillStyle = "#15171a"; c.fillRect(dx + cw * 0.06, dy - ch * 0.09, cw * 0.1, ch * 0.08); c.fillStyle = night ? "#8fc4ff" : "#4f86c0"; c.fillRect(dx + cw * 0.065, dy - ch * 0.085, cw * 0.09, ch * 0.065);
+          if ((k + d) % 2 === 0) {                                                                                 // a person at the desk
+            const px = dx + cw * 0.18; c.fillStyle = ["#2b3d5c", "#6b2b2b", "#2f4a2f", "#3a3a3a", "#7a5a2a"][(k + d) % 5]; c.fillRect(px - 9, dy - ch * 0.12, 18, ch * 0.14);
+            c.fillStyle = ["#c99b78", "#8a5a3c", "#e0b896", "#6b4430"][(k * 3 + d) % 4]; c.beginPath(); c.arc(px, dy - ch * 0.15, 8, 0, 7); c.fill();
+            c.fillStyle = "#1c1c1c"; c.beginPath(); c.arc(px, dy - ch * 0.162, 8, Math.PI, 0); c.fill();
+          }
+        }
+        if (k % 3 === 1) { c.fillStyle = "#3f2a1c"; c.fillRect(x0 + cw * 0.82, y0 + ch * 0.68, 12, ch * 0.1); c.fillStyle = "#2f6b33"; c.beginPath(); c.arc(x0 + cw * 0.82 + 6, y0 + ch * 0.64, 18, 0, 7); c.fill(); }   // plant
+      }
+      // white clear glass: soft sky reflection streak, thin white mullions, floor slab
+      const g = c.createLinearGradient(x0, y0, x0 + cw, y0 + ch); g.addColorStop(0, "rgba(255,255,255,0.32)"); g.addColorStop(0.45, "rgba(255,255,255,0.05)"); g.addColorStop(0.55, "rgba(255,255,255,0.18)"); g.addColorStop(1, "rgba(220,235,245,0.06)");
+      c.fillStyle = night ? "rgba(255,255,255,0.03)" : g; c.fillRect(x0, y0, cw, ch);
+      c.fillStyle = night ? "#3a3f45" : "#f4f6f8"; c.fillRect(x0, y0, 5, ch); c.fillRect(x0 + cw / 2 - 2, y0, 4, ch);
+      c.fillStyle = night ? "#2a2e33" : "#c9d2d8"; c.fillRect(x0, y0 + ch - 16, cw, 16);
+    }
+    tex.update(); return tex;
+  }
   const towerMats = towerStyles.map(function (st, i) {
     const m = new BABYLON.PBRMaterial("tower" + i, scene);
+    if (st.kind === "curtain") {
+      const dayT = glassOfficeTex("towerGlassDay", false), nightT = glassOfficeTex("towerGlassNight", true);
+      m.albedoTexture = dayT; m.metallic = 0.1; m.roughness = 0.08; m.environmentIntensity = 0.55;
+      m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.38, 0.38, 0.38);       // lit offices show through the glass
+      m._dayEm = dayT; m._nightEm = nightT; m._glassOffice = true;
+      nightMats.push(m);
+      return m;
+    }
     const tex = new BABYLON.DynamicTexture("towerTex" + i, { width: 256, height: 256 }, scene, true);
     const ctx = tex.getContext();
     ctx.fillStyle = st.base; ctx.fillRect(0, 0, 256, 256);
@@ -3177,8 +3435,10 @@
   const towerGroups = [[], [], [], []], extras = { lobby: [], crown: [], roofbox: [], beacon: [], dark: [] };
   const fu = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 6); };
   const roofUV = new BABYLON.Vector4(0, 0, 0.05, 0.05);
+  const fu0 = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 7); };
   function shaft(style, w, h, d, x, y, z) {
-    const b = BABYLON.MeshBuilder.CreateBox("tw", { width: w, height: h, depth: d, faceUV: [fu(w, h), fu(w, h), fu(d, h), fu(d, h), roofUV, roofUV] }, scene);
+    const F = towerStyles[style].kind === "curtain" ? fu0 : fu;
+    const b = BABYLON.MeshBuilder.CreateBox("tw", { width: w, height: h, depth: d, faceUV: [F(w, h), F(w, h), F(d, h), F(d, h), roofUV, roofUV] }, scene);
     b.position.set(x, y + h / 2, z); towerGroups[style].push(b);
   }
   function plainBox(list, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("tx", { width: w, height: h, depth: d }, scene); b.position.set(x, y + h / 2, z); list.push(b); return b; }
@@ -4566,7 +4826,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150]].forEach(function (t) {
+    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80]].forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -5133,7 +5393,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -5142,8 +5402,10 @@
     const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
     const nb = nearBorrow(); if (nb) { takeVehicle(nb); return; }
     if (nearMallDoor()) { mallEnter(); return; }
-    if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; hotelGo("lobby"); return; }
+    if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; curB = null; hotelGo("lobby"); return; }
     if (nearBank()) { openBank(); return; }
+    if (nearPoliceDoor() && !inPolice()) { polFrom = { x: pl.x, z: pl.z }; policeGo(true); return; }
+    if (!hotelWhere()) { const tw = nearTowerDoor(); if (tw) { hotelFrom = { x: pl.x, z: pl.z }; curB = tw; useTowerRoof(tw); hotelGo("lobby"); return; } }
     const np = nearPlane(); if (np) cabinBoard(np);
   });
   function setMode(m) {
@@ -5546,11 +5808,18 @@
     const nm = dCar < 5 || nt ? null : nearMetro();
     actBtn2.style.display = dCar < 5 || nt || nm ? "block" : "none";
     actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : nt ? "RIDE 🚕" : "METRO 🚇";
-    const hw2 = hotelWhere(), bed = nearBed();
+    const hw2 = hotelWhere(), bed = jail ? null : nearBed();
     if (hw2 === "lobby" || hw2 === "rooms") hotelClamp(hw2);
-    if (hw2) {
+    if (hw2 === "roof" && curB) { const RF = roofOf(); pl.x = Math.max(RF.x0 + 0.8, Math.min(RF.x1 - 0.8, pl.x)); pl.z = Math.max(RF.z0 + 0.8, Math.min(RF.z1 - 0.8, pl.z)); person.position.x = pl.x; person.position.z = pl.z; }   // the parapet keeps you on the roof
+    if (jail) {
+      actBtn.style.display = "block"; actBtn.textContent = "BAIL 🪙" + jail.bail; actBtn2.style.display = "none";
+    } else if (inPolice()) {
+      policeClamp();
+      const atDoor = pl.z < POL.z - POL.d / 2 + 3.5 && Math.abs(pl.x - POL.x) < 4;
+      actBtn.style.display = atDoor ? "block" : "none"; actBtn.textContent = "EXIT 🚪"; actBtn2.style.display = "none";
+    } else if (hw2) {
       const C = hw2 === "lobby" ? HLOB : HROOM;
-      const atLift = hw2 === "roof" ? Math.hypot(pl.x - hotelRoof.lift.x, pl.z - hotelRoof.lift.z) < 4 : hw2 === "lobby" ? pl.z > C.z + C.d / 2 - 4 && Math.abs(pl.x - C.x) < 6 : pl.x < C.x - C.w / 2 + 4;
+      const atLift = hw2 === "roof" ? Math.hypot(pl.x - roofOf().lift.x, pl.z - roofOf().lift.z) < 4 : hw2 === "lobby" ? pl.z > C.z + C.d / 2 - 4 && Math.abs(pl.x - C.x) < 6 : pl.x < C.x - C.w / 2 + 4;
       const atDoor = hw2 === "lobby" && pl.z < C.z - C.d / 2 + 3.5 && Math.abs(pl.x - C.x) < 5;
       actBtn.style.display = atLift || atDoor || bed ? "block" : "none";
       actBtn.textContent = bed ? "SLEEP 😴" : atLift ? "LIFT 🛗" : "EXIT 🚪";
@@ -5572,6 +5841,8 @@
       if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
       else if (!nb && !np && nearHotelDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "HOTEL 🏨"; }
       else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
+      else if (!nb && !np && nearPoliceDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "POLICE 👮"; }
+      else if (!nb && !np && !hw2 && nearTowerDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🏢"; }
       if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "plane" ? "PILOT ✈️" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
@@ -7346,13 +7617,12 @@
     if (bustedT > 3.5) {
       bustedT = 0;
       if (mission) { endMission(false, "Busted by the police"); }
-      const fine = Math.round(save.gold * 0.1);
+      const fine = Math.round(save.gold * 0.1), stars = wanted;
       save.gold -= fine; writeSave();
       clearWanted();
-      const fade = document.getElementById("fade"); fade.textContent = "🚔 BUSTED! Fine: 🪙" + fine; fade.style.opacity = 1;
+      const fade = document.getElementById("fade"); fade.textContent = "🚔 BUSTED! Fine: 🪙" + fine + (stars >= 3 ? " · ⛓ Prison" : " · 🔒 Jail"); fade.style.opacity = 1;
       setTimeout(function () {
-        if (mode === "foot") setMode("car");
-        repairCar(); respawn({ x: W.policeHQ.x, z: W.policeHQ.z, heading: 0 });
+        repairCar(); goToJail(stars);
         setTimeout(function () { fade.style.opacity = 0; }, 1200);
       }, 900);
       return;
@@ -7662,7 +7932,7 @@
   }
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
@@ -7723,6 +7993,7 @@
     if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
     updateSun();
     updateShells(dt);
+    jailTick(dt);
     updateCamera(dt);
     updateMarkers(clock);
     updateHud(dt);

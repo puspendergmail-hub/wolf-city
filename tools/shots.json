@@ -1,11 +1,45 @@
 [
  {
-  "name": "s1",
+  "name": "t1_glass",
   "car": [
-   181.5,
-   -300,
+   -85,
+   -410,
    0
   ],
-  "wait": 20000
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';",
+  "cam": [
+   -60,
+   6,
+   -395,
+   -85,
+   20,
+   -357
+  ],
+  "wait": 30000
+ },
+ {
+  "name": "t2_roof",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.exitCar();setTimeout(function(){D.enterTower(17);setTimeout(function(){D.hotel('roof');},3000);},2000);",
+  "wait": 14000
+ },
+ {
+  "name": "p1_police",
+  "js": "var D=window.WC_DEBUG;D.police();",
+  "wait": 8000
+ },
+ {
+  "name": "p2_jail",
+  "js": "var D=window.WC_DEBUG;D.jail(1);",
+  "wait": 7000
+ },
+ {
+  "name": "pr1_prison",
+  "js": "var D=window.WC_DEBUG;D.jail(3);window.WC_CAM=[240,70,-1420,100,0,-1560];",
+  "wait": 15000
+ },
+ {
+  "name": "pr2_cell",
+  "js": "window.WC_CAM=null;",
+  "wait": 5000
  }
 ]
