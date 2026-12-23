@@ -7658,12 +7658,21 @@
     modFx.wheels.forEach(function (q) { q.m.dispose(); q.orig.forEach(function (n) { n.setEnabled(true); }); q.w.pivot.position.y = q.y0; });
     modFx.wheels = []; modFx.dy = 0;
     const style = M.wheel && M.wheel !== "stock" ? M.wheel : null, k = M.wsize || 1;
+    // models made as one piece have no wheels of their own to turn: put turning wheels where the axles are
+    if (!modelWheels.length && style && carDims) {
+      const r0 = Math.max(0.3, carDims.H * 0.2), zA = carDims.L / 2 - carDims.L * 0.19, xA = carDims.W / 2 * 0.86;
+      [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) {
+        const pivot = new BABYLON.TransformNode("mwPivotX", scene); pivot.parent = carBody; pivot.position.set(q[0] * xA, r0, q[1] * zA);
+        const spin = new BABYLON.TransformNode("mwSpinX", scene); spin.parent = pivot;
+        modelWheels.push({ pivot: pivot, spin: spin, front: q[1] > 0, r: r0, pseudo: true });
+      });
+    }
     if (modelWheels.length && (style || k !== 1 || M.lift)) {
       let rAvg = 0; modelWheels.forEach(function (w) { rAvg += w.r; }); rAvg /= modelWheels.length;
       modFx.dy = rAvg * (k - 1);
       modelWheels.forEach(function (w) {
         const orig = style ? w.spin.getChildren().slice() : [];
-        const R = w.r * k;
+        const R = w.r * k * (w.pseudo ? 1.08 : 1);
         const m = style ? buildModWheel(style) : null;
         if (m) { orig.forEach(function (n) { n.setEnabled(false); }); m.parent = w.spin; m.scaling.set(R * 0.42, R, R); m.rotation.y = w.pivot.position.x < 0 ? Math.PI : 0; }
         else if (k !== 1) w.spin.scaling.setAll(k);
@@ -7928,7 +7937,7 @@
     { id: "pone", name: "Wolf P-One", file: "cars/p1.glb", len: 4.59, price: 85000, cur: "gold", speed: 1.55, accel: 1.58, grip: 1.32, paint: null, desc: "Hybrid hypercar" },
     { id: "tuatar", name: "Wolf Tuatar", file: "cars/tuatara.glb", len: 4.68, price: 95000, cur: "gold", speed: 1.65, accel: 1.55, grip: 1.3, paint: null, desc: "Top speed king" },
     { id: "tridentgt3", name: "Wolf Trident GT3", file: "cars/mgt3.glb", len: 4.78, price: 200, cur: "dia", speed: 1.5, accel: 1.5, grip: 1.45, paint: null, desc: "GT3 race car" },
-    { id: "thar3", name: "Wolf Thar 4x4", file: "cars/thar.glb", len: 3.98, price: 14000, cur: "gold", speed: 1.05, accel: 1.12, grip: 1.12, paint: null, desc: "King of off-road" },
+    { id: "thar3", name: "Wolf Thar 4x4", file: "cars/thar.glb", len: 3.98, preset: { wheel: "black5" }, price: 14000, cur: "gold", speed: 1.05, accel: 1.12, grip: 1.12, paint: null, desc: "King of off-road" },
     { id: "balen", name: "Wolf Balen", file: "cars/baleno.glb", len: 3.99, price: 7000, cur: "gold", speed: 1.0, accel: 1.08, grip: 1.06, paint: null, desc: "Premium hatchback" },
     { id: "safar", name: "Wolf Safar", file: "cars/safari.glb", len: 4.66, price: 19000, cur: "gold", speed: 1.12, accel: 1.15, grip: 1.08, paint: null, desc: "Big 7-seater SUV" },
     { id: "ciazo", name: "Wolf Ciazo", file: "cars/ciaz.glb", len: 4.49, price: 8500, cur: "gold", speed: 1.05, accel: 1.08, grip: 1.06, paint: null, desc: "Comfort sedan" },
