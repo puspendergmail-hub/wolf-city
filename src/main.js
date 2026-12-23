@@ -4069,7 +4069,7 @@
 
   // ---------- Wolf Marina pier, office and boats; ships and yachts sailing at sea ----------
   const SEA_DRAFT = { yacht: 2.2, speedboat: 0.6, jetski: 0.35, cargoship: 8 };
-  const seaMovers = [];
+  const seaMovers = []; window.__seaM = seaMovers;
   (function () {
     const M = W.MARINA2; if (!M) return;
     const wood = pbr("marWood", new BABYLON.Color3(1, 1, 1), 0.8); wood.albedoTexture = noiseTex("marWoodT", 256, [150, 110, 72], 12, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(60,35,15,0.45)"; ctx.fillRect(0, k * 16, s2, 2); } });
