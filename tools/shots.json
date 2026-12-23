@@ -1,1 +1,42 @@
-[{"name":"s1","car":[181.5,-300,0],"wait":20000}]
+[
+ {
+  "name": "fly_jet",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';setTimeout(function(){console.log('FLY '+JSON.stringify(D.flyTest('bizjet')));},2000);setTimeout(function(){D.input.gas=true;},12000);setTimeout(function(){D.fly({up:1});},40000);setTimeout(function(){D.fly({up:0});console.log('JET '+JSON.stringify(D.fly({})));},52000);",
+  "wait": 70000
+ },
+ {
+  "name": "fly_jet2",
+  "js": "console.log('JET2 '+JSON.stringify(window.WC_DEBUG.fly({})));",
+  "wait": 8000
+ },
+ {
+  "name": "fly_heli",
+  "js": "var D=window.WC_DEBUG;D.input.gas=false;setTimeout(function(){console.log('HELI '+JSON.stringify(D.flyTest('dauphin')));},1000);setTimeout(function(){D.fly({up:1});},15000);setTimeout(function(){D.fly({up:0});D.input.gas=true;},25000);setTimeout(function(){console.log('HELIPOS '+JSON.stringify(D.fly({})));},40000);",
+  "wait": 45000
+ },
+ {
+  "name": "night_city",
+  "js": "var D=window.WC_DEBUG;D.input.gas=false;D.save.dn='Night';D.respawn({x:-160,z:-320,heading:0});",
+  "cam": [
+   -162,
+   5,
+   -380,
+   -170,
+   3,
+   -250
+  ],
+  "wait": 25000
+ },
+ {
+  "name": "night_city2",
+  "cam": [
+   -120,
+   30,
+   -420,
+   -170,
+   0,
+   -250
+  ],
+  "wait": 5000
+ }
+]

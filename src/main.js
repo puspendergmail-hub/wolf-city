@@ -135,6 +135,9 @@
 
   // ---------- Day and night: one game day lasts 24 real minutes (Settings can fix it at day or night) ----------
   let gameHour = 10, dnT = 0, dnLast = -1, dnNight = false, sunBase = 2.6;
+  // at night the street lamp nearest to you really lights the cars, people and walls around it
+  const lampLight = new BABYLON.PointLight("lampLight", new BABYLON.Vector3(0, -100, 0), scene);
+  lampLight.diffuse = new BABYLON.Color3(1, 0.86, 0.62); lampLight.specular = new BABYLON.Color3(0.5, 0.42, 0.3); lampLight.range = 30; lampLight.intensity = 0;
   const headLight = new BABYLON.SpotLight("headLight", new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(0, -0.15, 1), 1.0, 2, scene);
   headLight.intensity = 0; headLight.range = 70; headLight.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
   function updateDayNight(dt) {
@@ -150,10 +153,10 @@
     sun.direction.set(-Math.cos(az) * 0.6, -Math.max(0.15, Math.abs(el)), -Math.sin(az) * 0.6 - 0.2);
     const warm = 1 - Math.min(1, Math.max(0, el * 3));                // orange near sunrise / sunset
     if (d < 0.2) sun.diffuse.set(0.55, 0.65, 1); else sun.diffuse.set(1, 0.96 - warm * 0.3, 0.88 - warm * 0.5);   // moonlight at night
-    sunBase = 0.4 + 2.2 * d; sun.intensity = sunBase;
-    hemi.intensity = 0.22 + 0.23 * d;
-    hemi.diffuse.set(0.55 + 0.45 * d, 0.6 + 0.4 * d, 0.85 + 0.15 * d);
-    scene.environmentIntensity = 0.28 + 0.72 * d;
+    sunBase = 0.6 + 2.0 * d; sun.intensity = sunBase;
+    hemi.intensity = 0.42 + 0.03 * d;                                // nights are moonlit, not pitch black
+    hemi.diffuse.set(0.62 + 0.38 * d, 0.66 + 0.34 * d, 0.85 + 0.15 * d);
+    scene.environmentIntensity = 0.42 + 0.58 * d;
     if (scene.environmentTexture) scene.environmentTexture.level = 0.15 + 0.85 * d;
     if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = 0.08 + 0.92 * d;
     scene.fogColor.set(0.08 + 0.66 * d, 0.1 + 0.7 * d, 0.16 + 0.72 * d);
@@ -166,6 +169,11 @@
       try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.06 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
     }
     headLight.intensity = night && mode !== "foot" ? 3.2 : 0;
+    if (night && W.lamps && W.lamps.length) {
+      const cx = camera.position.x, cz = camera.position.z; let best = null, bd = 1e9;
+      for (let i = 0; i < W.lamps.length; i++) { const l = W.lamps[i], dd = (l.x - cx) * (l.x - cx) + (l.z - cz) * (l.z - cz); if (dd < bd) { bd = dd; best = l; } }
+      if (best && bd < 60 * 60) { const a2 = best.ang || 0; lampLight.position.set(best.x + Math.sin(a2) * 1.8, W.groundH(best.x, best.z) + 7.6, best.z + Math.cos(a2) * 1.8); lampLight.intensity = 260; } else lampLight.intensity = 0;
+    } else lampLight.intensity = 0;
     if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
   }
   let lampGlow = null;
@@ -4460,15 +4468,15 @@
   // light pools under the street lamps (shown at night)
   (function () {
     const t = new BABYLON.DynamicTexture("glowT", { width: 128, height: 128 }, scene, true), c = t.getContext();
-    const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, "rgba(255,220,150,0.75)"); g.addColorStop(1, "rgba(255,200,120,0)");
+    const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, "rgba(255,226,170,0.95)"); g.addColorStop(0.45, "rgba(255,212,150,0.55)"); g.addColorStop(1, "rgba(255,200,120,0)");
     c.fillStyle = g; c.fillRect(0, 0, 128, 128); t.update(); t.hasAlpha = true;
     const m = new BABYLON.StandardMaterial("glowM", scene); m.diffuseTexture = t; m.emissiveTexture = t; m.useAlphaFromDiffuseTexture = true; m.disableLighting = true; m.backFaceCulling = false;
     m.alphaMode = BABYLON.Engine.ALPHA_ADD;
-    const disc = BABYLON.MeshBuilder.CreateGround("lampGlow", { width: 12, height: 12 }, scene); disc.material = m; disc.isPickable = false;
+    const disc = BABYLON.MeshBuilder.CreateGround("lampGlow", { width: 26, height: 26 }, scene); disc.material = m; disc.isPickable = false;
     const mats = [];
     W.lamps.forEach(function (l) {
       const onX = W.cityLines.some(function (v) { return Math.abs(l.x - (v + W.ROAD_W / 2 + 1.2)) < 0.5; });
-      const a = l.ang !== undefined ? l.ang : (onX ? -Math.PI / 2 : 0), x = l.x + Math.sin(a) * 1.8, z = l.z + Math.cos(a) * 1.8;
+      const a = l.ang !== undefined ? l.ang : (onX ? -Math.PI / 2 : 0), x = l.x + Math.sin(a) * 3.5, z = l.z + Math.cos(a) * 3.5;
       mats.push(BABYLON.Matrix.Translation(x, W.groundH(x, z) + 0.08, z));
     });
     const buf = new Float32Array(mats.length * 16); mats.forEach(function (M, i) { M.copyToArray(buf, i * 16); });
@@ -6399,7 +6407,7 @@
     if (Math.hypot(pl.x - st.x, pl.z - st.z) < 5) { startEnter("pass"); return; }
     const t = nearTraffic(); if (t) { seq = { kind: "rideIn", car: t, t: 0 }; return; }
     const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
-    const nb = nearBorrow(); if (nb) { takeVehicle(nb); return; }
+    const nb = nearBorrow(); if (nb) { if (!airOwned(nb.key)) { buyAircraft(nb); return; } takeVehicle(nb); return; }
     if (nearMallDoor()) { mallEnter(); return; }
     if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; curB = null; hotelGo("lobby"); return; }
     if (nearBank()) { openBank(); return; }
@@ -6851,7 +6859,8 @@
       else if (!nb && !np && nearPoliceDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "POLICE 👮"; }
       else if (!nb && !np && !hw2 && nearTowerDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🏢"; }
       else if (!nb && !np && !hw2 && nearBuildingDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🚪"; }
-      if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "plane" ? "PILOT ✈️" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
+      if (nb && !airOwned(nb.key)) { actBtn2.style.display = "block"; actBtn2.textContent = "BUY JET 💰"; }
+      else if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "plane" ? "PILOT ✈️" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
     // leave a borrowed vehicle far behind and it goes back to its place; your own car comes back
@@ -8416,10 +8425,23 @@
   const flyers = [], parkedRot = [];
   // ---------- Army tanks, trucks and helicopters you can take (they go back to their place when you leave them) ----------
   const BORROW_KIND = { abrams: "tank", t90: "tank", leopard: "tank", armytruck: "truck", md84: "truck", tiger: "truck", bmp3: "tank", type10: "tank",
-    f16: "plane", kf21: "plane",
+    f16: "plane", kf21: "plane", bizjet: "plane", crj: "plane",
     heli1: "heli", apache: "heli", blackhawk: "heli", seahawk: "heli", comanche: "heli", huey: "heli", dauphin: "heli", griffon: "heli" };
   const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 }, plane: { speed: 1, accel: 1, grip: 1 } };
   const borrowSpots = [];
+  // private aircraft you buy once (like GTA): walk up to one at the airport, buy it, then fly it any time
+  const AIR_SALE = { bizjet: { name: "Wolf Private Jet", price: 300000 }, crj: { name: "Wolf Business Jet XL", price: 650000 } };
+  function airOwned(key) { return !AIR_SALE[key] || !!(save.air && save.air[key]); }
+  function buyAircraft(b) {
+    const S = AIR_SALE[b.key];
+    info("✈️ " + S.name, "<div class='row'><span><b>Your own aircraft</b><br><small>Parked at the airport, ready to fly any time. Take off from the runway.</small></span></div>" +
+      "<div class='row'><span><b>Price</b></span><span>" + money(S.price) + "</span></div><div class='row'><span></span><button id='airBuy'>BUY</button></div>");
+    document.getElementById("airBuy").onclick = function () {
+      if (save.gold < S.price) { toast("Not enough gold"); return; }
+      save.gold -= S.price; save.air = save.air || {}; save.air[b.key] = true; writeSave(); updateHud();
+      document.getElementById("menuinfo").style.display = "none"; toast("🎉 " + S.name + " is yours! Tap FLY to take off");
+    };
+  }
   function nearBorrow() {
     let best = null, bd = 9;
     borrowSpots.forEach(function (b) { if (b === tempSpot) return; const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d < bd && Math.abs(pl.y - b.y) < 4) { bd = d; best = b; } });
@@ -9068,7 +9090,7 @@
   }
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, flyTest: function (key) { const b = borrowSpots.filter(function (q) { return q.key === key; })[0]; if (!b) return 'none'; save.air = save.air || {}; save.air[key] = true; if (mode === 'car') exitCar(); pl.x = b.x + 4; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
