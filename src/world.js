@@ -56,14 +56,23 @@
   W.ESTATES = [
     { id: "crest", name: "Hill Crest Mansion", x: -620, z: -840, style: 0 },
     { id: "ocean", name: "Ocean Villa", x: 460, z: -880, style: 1 },
-    { id: "lake", name: "Lakeview Estate", x: 860, z: 480, style: 2 }
+    { id: "lake", name: "Lakeview Estate", x: 860, z: 480, style: 2 },
+    { id: "skyline", name: "Skyline Mansion", x: 1260, z: -340, style: 3 },
+    { id: "desert", name: "Desert Palace", x: -1040, z: -540, style: 4 },
+    { id: "coast", name: "Coastline Residence", x: 280, z: -1080, style: 5, noDig: true }      // parking on the ground, garage in the house, helipad in the yard
   ];
-  W.ESTATES.forEach(function (E) { E.A = 36; E.dig = 4.8; });
+  W.ESTATES.forEach(function (E) { E.A = 36; E.dig = E.noDig ? 0 : 4.8; });
   W.HOUSE_FH = 3.6;
   W.HOUSE_STYLES = [
     { slab: "white", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "white", g: "flr" }, { a: -13, b: 15, w: 34, d: 22, c: "white", g: "flr" }, { a: -5, b: 18, w: 28, d: 18, c: "wood", g: "fr" }, { a: -10, b: 20, w: 20, d: 14, c: "white", g: "flrk" }] },
     { slab: "white", floors: [{ a: -9, b: 17, w: 42, d: 24, c: "stone", g: "f" }, { a: -9, b: 18, w: 38, d: 22, c: "white", g: "flr" }, { a: -9, b: 21, w: 30, d: 16, c: "wood", g: "flr" }], pergola: 1 },
-    { slab: "dark", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "dark", g: "flr" }, { a: -7, b: 17, w: 38, d: 24, c: "dark", g: "flrk" }, { a: -11, b: 18, w: 32, d: 20, c: "stone", g: "flr" }, { a: -9, b: 20, w: 22, d: 14, c: "dark", g: "fl" }] }
+    { slab: "dark", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "dark", g: "flr" }, { a: -7, b: 17, w: 38, d: 24, c: "dark", g: "flrk" }, { a: -11, b: 18, w: 32, d: 20, c: "stone", g: "flr" }, { a: -9, b: 20, w: 22, d: 14, c: "dark", g: "fl" }] },
+    // 6 floors: glass tower-mansion, every floor a little smaller
+    { slab: "white", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "stone", g: "flr" }, { a: -9, b: 17, w: 38, d: 24, c: "white", g: "flrk" }, { a: -10, b: 18, w: 36, d: 22, c: "white", g: "flrk" }, { a: -9, b: 18, w: 34, d: 22, c: "wood", g: "flr" }, { a: -10, b: 19, w: 30, d: 20, c: "white", g: "flrk" }, { a: -9, b: 20, w: 24, d: 16, c: "white", g: "flr" }] },
+    // 1 floor: long low bungalow
+    { slab: "white", floors: [{ a: -9, b: 17, w: 50, d: 26, c: "stone", g: "flr" }], pergola: 1 },
+    // 4 floors, ground floor with its own garage (no parking under the plot)
+    { slab: "dark", floors: [{ a: -9, b: 17, w: 42, d: 24, c: "stone", g: "flr" }, { a: -9, b: 17, w: 40, d: 24, c: "dark", g: "flrk" }, { a: -10, b: 18, w: 36, d: 22, c: "white", g: "flr" }, { a: -9, b: 19, w: 28, d: 18, c: "dark", g: "flrk" }] }
   ];
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
   W.ARMY = { x0: 960, x1: 1380, z0: 640, z1: 1200, h: 6, gateX: 1100 };   // its own valley north-east of the city (top right on the map), gate facing the city
@@ -326,7 +335,7 @@
         if (d > 40) continue;
         const f = 1 - sstep(0, 40, d), k = j * NP + i;
         H[k] = H[k] * (1 - f) + E.P * f;
-        if (rectDist(x, z, pit) === 0) H[k] = E.P - E.dig;
+        if (!E.noDig && rectDist(x, z, pit) === 0) H[k] = E.P - E.dig;
       }
     });
   })();
@@ -927,13 +936,24 @@
       });
     }
   });
-  // street lamps along the city streets (breakable), every 60 m
+  // street lamps on both sides of every city street (breakable), every 34 m, arms over the road
   lines.forEach(function (v) {
-    for (let t = -W.CITY_R + 40; t < W.CITY_R; t += 60) {
-      if (lines.some(function (l) { return Math.abs(l - t) < 14; })) continue;
-      W.lamps.push({ x: v + W.hxOf(v) + 1.2, z: t });
-      W.lamps.push({ x: t, z: v - half - 1.2 });
+    for (let t = -W.CITY_R - 80; t < W.CITY_R + 80; t += 34) {
+      if (lines.some(function (l) { return Math.abs(l - t) < 16; })) continue;
+      const sh = ((t / 34) | 0) % 2 ? 17 : 0;                                   // the two sides alternate
+      W.lamps.push({ x: v + W.hxOf(v) + 1.2, z: t, ang: -Math.PI / 2 });
+      W.lamps.push({ x: v - W.hxOf(v) - 1.2, z: t + sh, ang: Math.PI / 2 });
+      W.lamps.push({ x: t, z: v - half - 1.2, ang: 0 });
+      W.lamps.push({ x: t + sh, z: v + half + 1.2, ang: Math.PI });
     }
+  });
+  // overhead sign gantries over the city streets and the ring highway
+  W.gantries = [];
+  lines.forEach(function (v, li) {
+    [-310, 0, 310].forEach(function (t, ti) {
+      if (v !== W.BLVD.x) W.gantries.push({ x: v, z: t, along: "z", w: W.hxOf(v) * 2, n: li * 3 + ti });
+      W.gantries.push({ x: t, z: v, along: "x", w: half * 2, n: li * 3 + ti + 1 });
+    });
   });
 
   // ---------- Villa district ----------
@@ -1361,7 +1381,7 @@
   })();
   // ---------- Street lights along the highways and main roads ----------
   W.roads.forEach(function (rd) {
-    if (rd.kind !== "rural" || rd.elevated || rd.dirt || rd.track || rd.w < 12 || rd.cityRoad) return;
+    if (rd.kind !== "rural" || rd.elevated || rd.dirt || rd.track || rd.w < 7 || rd.cityRoad || rd.drive || rd.estate || rd.lane || rd.mansion) return;
     let acc = 0, side = 1;
     for (let i = 1; i < rd.pts.length; i++) {
       acc += Math.hypot(rd.pts[i][0] - rd.pts[i - 1][0], rd.pts[i][1] - rd.pts[i - 1][1]);
@@ -1373,6 +1393,18 @@
       side = rd.highway || rd.lanes4 ? side : -side;
     }
   });
+  // sign gantries on the ring highway every ~260 m
+  (function () {
+    const rd = W.roads.find(function (r) { return r.highway; }); if (!rd) return;
+    let acc = 0, n = 0;
+    for (let i = 1; i < rd.pts.length; i++) {
+      acc += Math.hypot(rd.pts[i][0] - rd.pts[i - 1][0], rd.pts[i][1] - rd.pts[i - 1][1]);
+      if (acc < 260) continue; acc = 0;
+      const a = rd.pts[i - 1], b = rd.pts[i];
+      if (W.riverDist(b[0], b[1]) < 60 || W.canalDist(b[0], b[1]) < 20) continue;
+      W.gantries.push({ x: b[0], z: b[1], ang: Math.atan2(b[0] - a[0], b[1] - a[1]), w: rd.w + 2, y: rd.h ? rd.h[i] : undefined, n: 100 + n++ });
+    }
+  })();
   // ---------- Railway station building and platform ----------
   W.stationB = { x: 1100, z: 506, w: 96, d: 20, h: 14, y: W.STATION.h };
   W.addCollider({ x: W.stationB.x, z: W.stationB.z, hw: W.stationB.w / 2, hd: W.stationB.d / 2, kind: "building" });
@@ -1714,29 +1746,37 @@
     const L = E.L = function (a, b) { return [E.x + a * c - b * sn, E.z + a * sn + b * c]; };
     const col = function (a, b, ha, hb, extra) { const p = L(a, b); const o = Object.assign({ x: p[0], z: p[1], hw: E.r % 2 ? hb : ha, hd: E.r % 2 ? ha : hb, kind: "building" }, extra || {}); return W.addCollider(o); };
     // the plot: deck on top (P), parking level under it (F)
-    W.basements.push({ x0: E.x - A - 14, x1: E.x + A + 14, z0: E.z - A - 14, z1: E.z + A + 14, y0: F, top: P, estate: E });
+    if (!E.noDig) W.basements.push({ x0: E.x - A - 14, x1: E.x + A + 14, z0: E.z - A - 14, z1: E.z + A + 14, y0: F, top: P, estate: E });
     // walls round the plot, gate gap in the front
     E.gate = { a: 20, b: -A, w: 8 };
     col(-10, -A, 26, 0.35); col(30, -A, 6, 0.35); col(0, A, A, 0.35); col(-A, 0, 0.35, A); col(A, 0, 0.35, A);
     E.gateCol = col(20, -A, 4, 0.35);
+    if (E.noDig) {
+      // everything on the ground: cars park in the yard, a helipad on the right, the house has its own garage
+      E.bays = [];
+      for (let a = -31; a <= 7; a += 4.4) E.bays.push([a, -29, 0]);
+      E.pad = { a: 22, b: -10, r: 8 };
+      E.pillars = [];
+    } else {
     // ramp down to the parking (a 16.5..23.5, b -27 top .. -1 bottom), walls on both sides
-    const t0 = L(20, -27), t1 = L(20, -1);
-    const dx = t1[0] - t0[0], dz = t1[1] - t0[1], len = Math.hypot(dx, dz);
-    W.slopes.push({ x: t0[0], z: t0[1], dx: dx / len, dz: dz / len, len: len, hw: 3.6, h0: P, h1: F, bx0: Math.min(t0[0], t1[0]) - 4, bx1: Math.max(t0[0], t1[0]) + 4, bz0: Math.min(t0[1], t1[1]) - 4, bz1: Math.max(t0[1], t1[1]) + 4 });
-    E.ramp = { a0: 16, a1: 24, b0: -27, b1: -1 };
-    col(15.8, -14, 0.25, 13); col(24.2, -14, 0.25, 13);
-    col(15.8, -31.5, 0.25, 4.5, { top: P - 0.6 }); col(24.2, -31.5, 0.25, 4.5, { top: P - 0.6 });
-    // garage door at the foot of the ramp (only down in the parking)
-    E.door = { a: 20, b: -1 };
-    E.doorCol = col(20, -0.8, 3.8, 0.25, { top: P - 0.6 });
-    // pillars in the parking
-    E.pillars = [];
-    [-28, -19, -10, -1, 8].forEach(function (a) { [-24, -12, 6, 20].forEach(function (b) { E.pillars.push([a, b]); col(a, b, 0.4, 0.4, { kind: "pillar", top: P - 0.4 }); }); });
-    [[30, 8], [30, 20]].forEach(function (q) { E.pillars.push(q); col(q[0], q[1], 0.4, 0.4, { kind: "pillar", top: P - 0.4 }); });
-    // parking bays: back row and a middle row
-    E.bays = [];
-    for (let a = -31; a <= 31; a += 4.4) E.bays.push([a, A - 3.4, 0]);
-    for (let a = -27; a <= 3; a += 4.4) E.bays.push([a, 0, Math.PI]);
+      const t0 = L(20, -27), t1 = L(20, -1);
+      const dx = t1[0] - t0[0], dz = t1[1] - t0[1], len = Math.hypot(dx, dz);
+      W.slopes.push({ x: t0[0], z: t0[1], dx: dx / len, dz: dz / len, len: len, hw: 3.6, h0: P, h1: F, bx0: Math.min(t0[0], t1[0]) - 4, bx1: Math.max(t0[0], t1[0]) + 4, bz0: Math.min(t0[1], t1[1]) - 4, bz1: Math.max(t0[1], t1[1]) + 4 });
+      E.ramp = { a0: 16, a1: 24, b0: -27, b1: -1 };
+      col(15.8, -14, 0.25, 13); col(24.2, -14, 0.25, 13);
+      col(15.8, -31.5, 0.25, 4.5, { top: P - 0.6 }); col(24.2, -31.5, 0.25, 4.5, { top: P - 0.6 });
+      // garage door at the foot of the ramp (only down in the parking)
+      E.door = { a: 20, b: -1 };
+      E.doorCol = col(20, -0.8, 3.8, 0.25, { top: P - 0.6 });
+      // pillars in the parking
+      E.pillars = [];
+      [-28, -19, -10, -1, 8].forEach(function (a) { [-24, -12, 6, 20].forEach(function (b) { E.pillars.push([a, b]); col(a, b, 0.4, 0.4, { kind: "pillar", top: P - 0.4 }); }); });
+      [[30, 8], [30, 20]].forEach(function (q) { E.pillars.push(q); col(q[0], q[1], 0.4, 0.4, { kind: "pillar", top: P - 0.4 }); });
+      // parking bays: back row and a middle row
+      E.bays = [];
+      for (let a = -31; a <= 31; a += 4.4) E.bays.push([a, A - 3.4, 0]);
+      for (let a = -27; a <= 3; a += 4.4) E.bays.push([a, 0, Math.PI]);
+    }
     // house on the deck (style decides the shape), pool in front
     // house on the deck: a real home you walk into. Floors from W.HOUSE_STYLES; a switch-back stair in a well at the back
     // right goes up floor by floor and on to the roof (terrace and helipad). Rooms: hall, kitchen, dining, bathrooms, bedrooms.
@@ -1765,12 +1805,19 @@
       for (let k = 0; k < n; k++) {
         const r = R[k], dA = r.a0 + (r.a1 - r.a0) * 0.8;
         // outer walls: a door in the front on every floor (front door below, terrace doors above)
-        wall(k, r.a0, r.b0, r.a1, r.b0, true, [[dA - 0.8, dA + 0.8]]);
+        wall(k, r.a0, r.b0, r.a1, r.b0, true, k === 0 && E.noDig ? [[dA - 0.8, dA + 0.8], [r.a0 + 2, r.a0 + 10]] : [[dA - 0.8, dA + 0.8]]);
         wall(k, r.a0, r.b1, r.a1, r.b1, true); wall(k, r.a0, r.b0, r.a0, r.b1, true); wall(k, r.a1, r.b0, r.a1, r.b1, true);
         const cb = well.b0 - 1.8;                                       // corridor runs along the front of the stair well
         if (k === 0) {
           // ground floor: big hall in front; kitchen, dining and a guest bathroom at the back
-          room(0, "hall", r.a0, r.a1, r.b0, cb);
+          if (E.noDig) {
+            // garage for two cars at the front left, a door into the hall
+            room(0, "garage", r.a0, r.a0 + 12, r.b0, cb);
+            wall(0, r.a0 + 12, r.b0, r.a0 + 12, cb, false, [[cb - 2.4, cb - 1.4]]);
+            E.homeGarage = { a: r.a0 + 6, b: (r.b0 + cb) / 2, door: { a: r.a0 + 6, b: r.b0 } };
+            room(0, "hall", r.a0 + 12, r.a1, r.b0, cb);
+            E.bays.push([r.a0 + 3, (r.b0 + cb) / 2, Math.PI], [r.a0 + 9, (r.b0 + cb) / 2, Math.PI]);
+          } else room(0, "hall", r.a0, r.a1, r.b0, cb);
           wall(0, r.a0, cb, well.a0 - 0.2, cb, false, [[r.a0 + 6, r.a0 + 10], [well.a0 - 4, well.a0 - 1.5]]);
           room(0, "bath", r.a0, r.a0 + 4, r.b1 - 4, r.b1); wall(0, r.a0 + 4, r.b1 - 4, r.a0 + 4, r.b1, false, [[r.b1 - 3.2, r.b1 - 2.2]]); wall(0, r.a0, r.b1 - 4, r.a0 + 4, r.b1 - 4, false);
           room(0, "kitchen", r.a0 + 4, Math.min(well.a0 - 6, r.a0 + 14), cb, r.b1);
@@ -1818,8 +1865,10 @@
         col(well.a0 + 2, (well.b0 + well.b1) / 2, 0.08, (well.b1 - well.b0) / 2 - 1.2, { bot: lw(k) - 0.3, top: lw(k + 1) + 1, kind: "pillar" });
       }
     })();
-    E.pool = { a: -20, b: -20, w: 16, d: 7 };
-    col(E.pool.a, E.pool.b, E.pool.w / 2, E.pool.d / 2, { kind: "pillar", bot: P - 0.4 });
+    if (!E.noDig) {
+      E.pool = { a: -20, b: -20, w: 16, d: 7 };
+      col(E.pool.a, E.pool.b, E.pool.w / 2, E.pool.d / 2, { kind: "pillar", bot: P - 0.4 });
+    }
     E.palms = [[-33, -33], [-33, -8], [-6, -10], [8, -14], [33, -33], [33, -12], [33, 33], [-33, 33], [12, 4]];
     // driveway to the gate
     const g = L(20, -A - 1), g2 = L(20, -A - 14);

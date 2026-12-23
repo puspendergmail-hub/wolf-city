@@ -1,1 +1,79 @@
-[{"name":"s1","car":[181.5,-300,0],"wait":20000}]
+[
+ {
+  "name": "n0_skyline",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';window.WC_DEBUG.respawn({x:1240,z:-292,heading:0});",
+  "cam": [
+   1195,
+   54.7,
+   -250,
+   1260,
+   20.7,
+   -340
+  ],
+  "wait": 45000
+ },
+ {
+  "name": "n1_desert",
+  "js": "window.WC_DEBUG.respawn({x:-1088,z:-560,heading:0});",
+  "cam": [
+   -1130,
+   49.4,
+   -605,
+   -1040,
+   15.4,
+   -540
+  ],
+  "wait": 30000
+ },
+ {
+  "name": "n2_coast",
+  "js": "window.WC_DEBUG.respawn({x:260,z:-1032,heading:0});",
+  "cam": [
+   215,
+   52.9,
+   -990,
+   280,
+   18.9,
+   -1080
+  ],
+  "wait": 30000
+ },
+ {
+  "name": "coast_garage",
+  "cam": [
+   310,
+   14.9,
+   -1035,
+   289,
+   12.9,
+   -1090
+  ],
+  "wait": 20000
+ },
+ {
+  "name": "street_lamps",
+  "js": "window.WC_DEBUG.respawn({x:-160,z:-320,heading:0});",
+  "cam": [
+   -162,
+   5,
+   -380,
+   -170,
+   4,
+   -250
+  ],
+  "wait": 25000
+ },
+ {
+  "name": "street_night",
+  "js": "window.WC_DEBUG.save.dn='Night';",
+  "cam": [
+   -162,
+   5,
+   -380,
+   -170,
+   4,
+   -250
+  ],
+  "wait": 8000
+ }
+]

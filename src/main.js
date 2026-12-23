@@ -1551,6 +1551,7 @@
     W.ESTATES.forEach(function (E) {
       const P = E.P, F = P - E.dig, A = E.A, th = E.r * Math.PI / 2, lists = {};
       const bx = function (k, w, h, d, a, y, b) { const m = BABYLON.MeshBuilder.CreateBox("es", { width: w, height: h, depth: d }, scene); const p = E.L(a, b); m.position.set(p[0], y, p[1]); m.rotation.y = -th; (lists[k] = lists[k] || []).push(m); return m; };
+      if (!E.noDig) {
       // ----- deck (the roof of the parking), hole for the ramp -----
       bx("tile", 52, 0.5, 72, -10, P - 0.25, 0); bx("tile", 12, 0.5, 72, 30, P - 0.25, 0);
       bx("tile", 8, 0.5, 9, 20, P - 0.25, -31.5); bx("tile", 8, 0.5, 37, 20, P - 0.25, 17.5);
@@ -1563,6 +1564,13 @@
       // ----- walls: solid down in the parking, low wall with a glass top above the deck, gate gap -----
       bx("concrete", 2 * A, E.dig, 0.6, 0, F + E.dig / 2, -A); bx("concrete", 2 * A, E.dig, 0.6, 0, F + E.dig / 2, A);
       bx("concrete", 0.6, E.dig, 2 * A, -A, F + E.dig / 2, 0); bx("concrete", 0.6, E.dig, 2 * A, A, F + E.dig / 2, 0);
+      } else {
+        // ground estate: paved court, lawns, painted bays in the yard, helipad
+        bx("tile", 2 * A, 0.12, 2 * A, 0, P + 0.03, 0); bx("lawn", 10, 0.1, 30, 30, P + 0.12, 20); bx("lawn", 6, 0.1, 36, -33, P + 0.12, -6); bx("lawn", 44, 0.1, 5, -8, P + 0.12, 33.5);
+        bx("tile", 12, 0.12, 14, 20, P + 0.03, -A - 7);
+        E.bays.forEach(function (q) { if (q[1] > 0) return; bx("paint", 0.12, 0.02, 5.2, q[0] - 2.2, P + 0.1, q[1]); bx("paint", 0.12, 0.02, 5.2, q[0] + 2.2, P + 0.1, q[1]); });
+        if (E.pad) { const pd = bx("pad", E.pad.r * 2, 0.08, E.pad.r * 2, E.pad.a, P + 0.1, E.pad.b); for (let q = 0; q < 12; q++) { const an = q / 12 * Math.PI * 2; bx("light", 0.2, 0.1, 0.2, E.pad.a + Math.cos(an) * (E.pad.r - 0.4), P + 0.16, E.pad.b + Math.sin(an) * (E.pad.r - 0.4)); } }
+      }
       [[-10, -A, 52, 0.5], [30, -A, 12, 0.5], [0, A, 2 * A, 0.5], [-A, 0, 0.5, 2 * A], [A, 0, 0.5, 2 * A]].forEach(function (q) {
         // sandstone wall with a dark metal coping and a glass top; a clipped hedge inside
         bx("wallS", q[2], 1.2, q[3], q[0], P + 0.6, q[1]); bx("mull", q[2] + (q[3] < 1 ? 0.1 : 0.2), 0.08, q[3] + (q[3] < 1 ? 0.2 : 0.1), q[0], P + 1.24, q[1]);
@@ -1571,6 +1579,7 @@
         if (!(q[1] === -A && q[0] > 20)) bx("hedge", q[3] < 1 ? q[2] - 2 : 1.1, 1.5, q[3] < 1 ? 1.1 : q[2] - 2, q[0] + inA, P + 0.75, q[1] + inB);
       });
       [16, 24].forEach(function (a) { bx("wallS", 1, 3.2, 1, a + (a < 20 ? -0.5 : 0.5), P + 1.6, -A); bx("light", 0.1, 0.3, 0.3, a + (a < 20 ? -0.5 : 0.5), P + 2.8, -A - 0.55); });
+      if (!E.noDig) {
       // ----- ramp: sloped drive, concrete side walls, glass rails at the top -----
       const rl = Math.hypot(26, E.dig);
       const rp = bx("concrete", 7.8, 0.4, rl, 20, (P + F) / 2 - 0.2, -14); rp.rotation.x = Math.atan2(E.dig, 26);
@@ -1583,9 +1592,11 @@
       E.pillars.forEach(function (q) { bx("paint", 0.8, E.dig - 0.5, 0.8, q[0], F + (E.dig - 0.5) / 2, q[1]); bx("yellow", 0.82, 0.6, 0.82, q[0], F + 0.35, q[1]); });
       E.bays.forEach(function (q) { bx("paint", 0.12, 0.02, 5.2, q[0] - 2.2, F + 0.07, q[1]); bx("paint", 0.12, 0.02, 5.2, q[0] + 2.2, F + 0.07, q[1]); });
       for (let a = -30; a <= 30; a += 10) for (let b = -26; b <= 30; b += 8) { if (a >= 14 && a <= 26 && b < 0) continue; bx("light", 0.25, 0.05, 4, a, P - 0.53, b); }
+      }
       // ----- pool on the deck: white rim, water, wooden deck, loungers -----
       // raised pool: blue mosaic basin you see through clear water, stone coping, underwater lights, steps, wooden deck with loungers
-      const pq = E.pool, ph2 = 0.95;
+      const pq = E.pool || { a: 0, b: 0, w: 0, d: 0 }, ph2 = 0.95;
+      if (E.pool) {
       bx("deck", pq.w + 7, 0.16, pq.d + 6, pq.a, P + 0.08, pq.b);
       bx("poolT", pq.w, 0.06, pq.d, pq.a, P + 0.19, pq.b);
       [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (q) {
@@ -1601,6 +1612,7 @@
         const la = pq.a - 6 + k * 3.4, lb = pq.b + pq.d / 2 + 2.2;
         bx("dwood", 0.8, 0.25, 2, la, P + 0.3, lb); bx("bed", 0.75, 0.1, 1.95, la, P + 0.47, lb); bx("bed", 0.75, 0.1, 0.7, la, P + 0.65, lb + 0.75).rotation.x = -0.5;
         if (k % 2) { bx("steel", 0.06, 2.5, 0.06, la + 1.7, P + 1.25, lb); const um = bx("bed", 2.6, 0.08, 2.6, la + 1.7, P + 2.5, lb); um.rotation.z = 0.04; }
+      }
       }
       // planters for the palms on the deck
       E.palms.forEach(function (q) { bx("pot", 1.6, 0.6, 1.6, q[0], P + 0.3, q[1]); bx("hedge", 1.4, 0.1, 1.4, q[0], P + 0.62, q[1]); });
@@ -1647,7 +1659,7 @@
       });
       bx("plaster", 0.16, n * FH, well.b1 - well.b0 - 2.4, well.a0 + 2, P + n * FH / 2, (well.b0 + well.b1) / 2);
       // rooms: floors, lights and furniture
-      const FLOOR = { hall: "marble", dining: "marble", corridor: "marble", lounge: "marble", study: "woodF", kitchen: "marble", bed: "woodF", master: "woodF", closet: "woodF", bath: "bathT", stair: "marble" };
+      const FLOOR = { garage: "gfloor", hall: "marble", dining: "marble", corridor: "marble", lounge: "marble", study: "woodF", kitchen: "marble", bed: "woodF", master: "woodF", closet: "woodF", bath: "bathT", stair: "marble" };
       H.rooms.forEach(function (rm) {
         const y0 = lw(rm.k), a0 = rm.a0, a1 = rm.a1, b0 = rm.b0, b1 = rm.b1, w = a1 - a0, d = b1 - b0, ca = (a0 + a1) / 2, cb = (b0 + b1) / 2;
         if (w < 1 || d < 1) return;
@@ -1752,9 +1764,10 @@
       const gp = E.L(E.gate.a, E.gate.b); gate.position.set(gp[0], P, gp[1]); gate.rotation.y = -th; gate._p0 = [gp[0], gp[1]];
       const dT = noiseTex("esDoorT" + E.id, 256, [200, 202, 205], 8, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(0, k * 16 + 13, s2, 3); } });
       const dm = pbr("esDoorM" + E.id, C3(1, 1, 1), 0.45, 0.5); dm.albedoTexture = dT; dm.emissiveColor = C3(0.08, 0.08, 0.08);
-      const door = BABYLON.MeshBuilder.CreateBox("esDoor", { width: 7.6, height: 3.4, depth: 0.12 }, scene); door.material = dm;
-      const dp = E.L(E.door.a, E.door.b - 0.3); door.position.set(dp[0], F + 1.7, dp[1]); door.rotation.y = -th; door._y0 = door.position.y;
-      [gate, door].forEach(function (m) { chunkOf(m.position.x, m.position.z).meshes.push(m); (window.__lateShadow = window.__lateShadow || []).push(m); });
+      let door = null;
+      if (E.door) { door = BABYLON.MeshBuilder.CreateBox("esDoor", { width: 7.6, height: 3.4, depth: 0.12 }, scene); door.material = dm;
+        const dp = E.L(E.door.a, E.door.b - 0.3); door.position.set(dp[0], F + 1.7, dp[1]); door.rotation.y = -th; door._y0 = door.position.y; }
+      [gate, door].filter(Boolean).forEach(function (m) { chunkOf(m.position.x, m.position.z).meshes.push(m); (window.__lateShadow = window.__lateShadow || []).push(m); });
       estateFx.push({ E: E, gate: gate, door: door, g: 0, d: 0, cars: false });
     });
   })();
@@ -1767,18 +1780,24 @@
       const X = estateFx[i], E = X.E;
       const far = Math.abs(px - E.x) > 160 || Math.abs(pz - E.z) > 160;
       if (far && X.g === 0 && X.d === 0 && !(X.carNodes && X.carsOn)) continue;
-      const g = E.L(E.gate.a, E.gate.b), d = E.L(E.door.a, E.door.b);
+      const g = E.L(E.gate.a, E.gate.b), d = E.door ? E.L(E.door.a, E.door.b) : g;
       const gW = Math.hypot(px - g[0], pz - g[1]) < 16 ? 1 : 0;
       const dW = Math.hypot(px - d[0], pz - d[1]) < 14 && py < E.P - 0.5 ? 1 : 0;
       X.g += Math.max(-dt * 0.6, Math.min(dt * 0.6, gW - X.g));
       X.d += Math.max(-dt * 0.5, Math.min(dt * 0.5, dW - X.d));
       X.gate.position.x = X.gate._p0[0] + E.c * X.g * 8.3; X.gate.position.z = X.gate._p0[1] + E.s * X.g * 8.3;     // slides along the wall
-      X.door.position.y = X.door._y0 + X.d * 2.75; X.door.scaling.y = 1 - X.d * 0.85;
+      if (X.door) { X.door.position.y = X.door._y0 + X.d * 2.75; X.door.scaling.y = 1 - X.d * 0.85; }
       const gOpen = X.g > 0.85, dOpen = X.d > 0.85;
       E.gateCol.hw = gOpen ? 0.01 : (E.r % 2 ? 0.35 : 4); E.gateCol.hd = gOpen ? 0.01 : (E.r % 2 ? 4 : 0.35);
-      E.doorCol.hw = dOpen ? 0.01 : (E.r % 2 ? 0.25 : 3.8); E.doorCol.hd = dOpen ? 0.01 : (E.r % 2 ? 3.8 : 0.25);
+      if (E.doorCol) { E.doorCol.hw = dOpen ? 0.01 : (E.r % 2 ? 0.25 : 3.8); E.doorCol.hd = dOpen ? 0.01 : (E.r % 2 ? 3.8 : 0.25); }
       // parked cars in the garage, loaded the first time you come close
       if (X.carNodes) { const on = !far; if (X.carsOn !== on) { X.carsOn = on; X.carNodes.forEach(function (n) { n.setEnabled(on); }); } }
+      if (!X.cars && !far && E.pad) {
+        // a helicopter waits on the pad in the yard: walk up and FLY
+        const hp = E.L(E.pad.a, E.pad.b), spot = { key: "dauphin", x: hp[0], z: hp[1], h: -E.r * Math.PI / 2, y: E.P + 0.15, o: null };
+        borrowSpots.push(spot);
+        libSpawn("dauphin").then(function (o) { o.node.position.set(hp[0], E.P + 0.15, hp[1]); o.node.rotation.y = spot.h; spot.o = o; if (spot === tempSpot) o.node.setEnabled(false); }).catch(function () {});
+      }
       if (!X.cars && !far) {
         X.cars = true; X.carNodes = []; X.carsOn = true;
         let n = 0;
@@ -4468,6 +4487,52 @@
     return lamp;
   });
   const falling = [];
+  // ---------- Overhead sign gantries: two steel posts, a truss over the road, green direction boards lit at night ----------
+  (function () {
+    if (!W.gantries || !W.gantries.length) return;
+    const DEST = [["AIRPORT", "↗"], ["WOLF CASINO", "→"], ["DOWNTOWN", "↑"], ["BEACH", "↓"], ["STATION", "↗"], ["ARMY BASE", "↑"], ["MANSIONS", "←"], ["PORT", "→"], ["MOUNTAINS", "↑"], ["RACE TRACK", "←"], ["FARMS", "↙"], ["EAST TOWN", "→"]];
+    const signMats = [];
+    for (let k = 0; k < 6; k++) {
+      const t = new BABYLON.DynamicTexture("gSignT" + k, { width: 512, height: 160 }, scene, true), c = t.getContext();
+      c.fillStyle = "#0b6b3a"; c.fillRect(0, 0, 512, 160); c.strokeStyle = "#ffffff"; c.lineWidth = 6; c.strokeRect(8, 8, 496, 144);
+      const a = DEST[(k * 2) % DEST.length], b = DEST[(k * 2 + 1) % DEST.length];
+      c.fillStyle = "#ffffff"; c.font = "bold 44px Arial"; c.textBaseline = "middle";
+      c.fillText(a[0], 28, 52); c.fillText(b[0], 28, 112);
+      c.font = "bold 54px Arial"; c.textAlign = "right"; c.fillText(a[1], 486, 52); c.fillText(b[1], 486, 112);
+      t.update();
+      const m = new BABYLON.StandardMaterial("gSignM" + k, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new BABYLON.Color3(0.25, 0.25, 0.25); m.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+      signMats.push(m);
+    }
+    const steel = pbr("gSteel", new BABYLON.Color3(0.62, 0.64, 0.66), 0.4, 0.85);
+    const byChunk = new Map();
+    W.gantries.forEach(function (g) {
+      const ang = g.ang !== undefined ? g.ang : (g.along === "z" ? 0 : Math.PI / 2);      // direction the road runs
+      const y = g.y !== undefined ? g.y : W.groundH(g.x, g.z), half = g.w / 2 + 1.2, H = 6.4;
+      const rx = Math.cos(ang), rz = -Math.sin(ang);                                     // across the road
+      const ch = chunkOf(g.x, g.z); if (!byChunk.has(ch)) byChunk.set(ch, { steel: [], signs: {} }); const B = byChunk.get(ch);
+      const box = function (w, h, d, ox, oy, list) { const m = BABYLON.MeshBuilder.CreateBox("gt", { width: w, height: h, depth: d }, scene); m.position.set(g.x + rx * ox, y + oy, g.z + rz * ox); m.rotation.y = ang; list.push(m); return m; };
+      [-1, 1].forEach(function (sd) {
+        box(0.45, H + 0.6, 0.45, sd * half, (H + 0.6) / 2, B.steel); box(1.2, 0.3, 1.2, sd * half, 0.15, B.steel);
+        W.addCollider({ x: g.x + rx * sd * half, z: g.z + rz * sd * half, r: 0.35, kind: "pillar" });
+      });
+      box(half * 2 + 0.6, 0.25, 0.25, 0, H, B.steel); box(half * 2 + 0.6, 0.25, 0.25, 0, H + 0.9, B.steel);
+      for (let k = -half; k <= half; k += 1.5) box(0.08, 0.9, 0.08, k, H + 0.45, B.steel);
+      // two boards each way, lights over them
+      const n = g.n || 0;
+      [[-half * 0.45, n % 6], [half * 0.45, (n + 3) % 6]].forEach(function (q) {
+        [1, -1].forEach(function (face) {
+          const p = BABYLON.MeshBuilder.CreatePlane("gs", { width: Math.min(7.5, half * 0.85), height: 2.3 }, scene);
+          p.position.set(g.x + rx * q[0] - Math.sin(ang) * 0 + Math.sin(ang) * 0.2 * face, y + H + 0.45, g.z + rz * q[0] + Math.cos(ang) * 0.2 * face);
+          p.rotation.y = ang + (face > 0 ? Math.PI : 0);
+          (B.signs[q[1]] = B.signs[q[1]] || []).push(p);
+        });
+      });
+    });
+    byChunk.forEach(function (B, ch) {
+      const m = BABYLON.Mesh.MergeMeshes(B.steel, true, true); if (m) { m.material = steel; m.freezeWorldMatrix(); ch.meshes.push(m); (window.__lateShadow = window.__lateShadow || []).push(m); }
+      Object.keys(B.signs).forEach(function (k) { const sm = BABYLON.Mesh.MergeMeshes(B.signs[k], true, true); if (sm) { sm.material = signMats[k]; sm.freezeWorldMatrix(); ch.meshes.push(sm); } });
+    });
+  })();
 
   // ---------- Buildings from GLB models (streamed by distance) ----------
   const LOAD_DIST = 520, UNLOAD_DIST = 720;
@@ -4709,6 +4774,7 @@
         const bb = root.getHierarchyBoundingVectors(true);
         const size = bb.max.subtract(bb.min);
         holder.scaling.setAll(len / (Math.max(size.x, size.z) || 1));
+        const hDef = curCarDef().h; if (hDef && size.y > 0) holder.scaling.y = hDef / size.y;      // real roof height for models that come out too tall
         holder.computeWorldMatrix(true);
         const bb2 = root.getHierarchyBoundingVectors(true);
         const c = bb2.min.add(bb2.max).scale(0.5);
@@ -4749,15 +4815,18 @@
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
       const wDummy = res.transformNodes.find(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
-      const wheelNodes = (wDummy && wDummy.getChildren().length >= 2) ? wDummy.getChildren().filter(function (n) { return n.getChildMeshes; })
+      const wDums = res.transformNodes.filter(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
+      const wheelNodes = (wDummy && wDummy.getChildren().length >= 2) ? [].concat.apply([], wDums.map(function (d) { return d.getChildren().filter(function (n) { return n.getChildMeshes; }); }))
         : res.transformNodes.filter(function (n) { return /^(roda|wheel)(_[lr][fr])?(\.\d+)?$/i.test(n.name); });
       const wheelMeshSet = new Set();
       // wheels split into several parts (wheel_lf, wheel_lf.001 ...) turn together around one centre
       const wGroups = [];
       wheelNodes.forEach(function (n) {
         const mm = /^(wheel_[lr][fr])(\.\d+)?$/i.exec(n.name);
-        const g = mm ? wGroups.find(function (q) { return q.key === mm[1].toLowerCase(); }) : null;
-        if (g) g.nodes.push(n); else wGroups.push({ key: mm ? mm[1].toLowerCase() : null, nodes: [n] });
+        // parts of one wheel share a name and sit together; some models name all four wheels alike, so group by place too
+        const bb0 = n.getHierarchyBoundingVectors(true), c0 = isFinite(bb0.min.x) ? bb0.min.add(bb0.max).scale(0.5) : null;
+        const g = mm ? wGroups.find(function (q) { return q.key === mm[1].toLowerCase() && (!c0 || !q.c || BABYLON.Vector3.Distance(q.c, c0) < 0.5 * (len / 4.6) * (carDims ? 1 : 1)); }) : null;
+        if (g) g.nodes.push(n); else wGroups.push({ key: mm ? mm[1].toLowerCase() : null, nodes: [n], c: c0 });
       });
       wGroups.forEach(function (g) {
         let mn = null, mx = null;
@@ -7823,7 +7892,7 @@
     { id: "balen", name: "Wolf Balen", file: "cars/baleno.glb", len: 3.99, price: 7000, cur: "gold", speed: 1.0, accel: 1.08, grip: 1.06, paint: null, desc: "Premium hatchback" },
     { id: "safar", name: "Wolf Safar", file: "cars/safari.glb", len: 4.66, price: 19000, cur: "gold", speed: 1.12, accel: 1.15, grip: 1.08, paint: null, desc: "Big 7-seater SUV" },
     { id: "ciazo", name: "Wolf Ciazo", file: "cars/ciaz.glb", len: 4.49, price: 8500, cur: "gold", speed: 1.05, accel: 1.08, grip: 1.06, paint: null, desc: "Comfort sedan" },
-    { id: "fortun", name: "Wolf Fortun", file: "cars/fortuner.glb", len: 4.8, price: 24000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "Powerful full-size SUV" },
+    { id: "fortun", name: "Wolf Fortun", file: "cars/fortuner.glb", len: 4.8, h: 1.86, price: 24000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "Powerful full-size SUV" },
     { id: "supralbw", name: "Wolf R-Sport LB", file: "cars/supralb.glb", len: 4.6, price: 150, cur: "dia", speed: 1.45, accel: 1.55, grip: 1.3, paint: null, desc: "Liberty-walk widebody" },
     { id: "vulkan", name: "Wolf Vulkan GT", file: "veh/vulcan.glb", len: 4.73, price: 220, cur: "dia", speed: 1.55, accel: 1.55, grip: 1.45, paint: null, desc: "Track-only V12 monster" },
     { id: "formularc", name: "Wolf Formula RC", file: "veh/racecar12.glb", len: 5.0, price: 260, cur: "dia", speed: 1.6, accel: 1.7, grip: 1.6, paint: null, desc: "Open-wheel race car" },
