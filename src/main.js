@@ -2885,6 +2885,157 @@
     W.roads.forEach(function (r) { if (r.kind === "rail" || r.dirt) return; r.pts.forEach(function (p) { const d = Math.hypot(p[0] - W.PRISON.x, p[1] - (W.PRISON.z + 600)); if (d < bd && W.terrainH(p[0], p[1]) > 0) { bd = d; best = { x: p[0], z: p[1] }; } }); });
     return best || W.policeHQ;
   }
+  // ---------- Walk-in interiors for every other building: apartments (living room, kitchen, bedroom) and shops ----------
+  const INTS = {
+    apt: { x: -1200, y: 500, z: -1950, w: 16, d: 12, h: 3.1, built: false, name: "🏠 Apartment" },
+    shop: { x: 1700, y: 500, z: -1950, w: 16, d: 11, h: 3.6, built: false, name: "🛒 Shop" }
+  };
+  let intFrom = null;
+  function intCol(I, x, z, w, d) { W.addCollider({ x: I.x + x, z: I.z + z, hw: w / 2, hd: d / 2, bot: I.y - 1, top: I.y + 3.5, kind: "building" }); }
+  function plankTex(name, base) {
+    const t = noiseTex(name, 512, base, 10, function (ctx, s2) {
+      for (let r = 0; r < 8; r++) { const y = r * s2 / 8; ctx.fillStyle = "rgba(0,0,0," + (0.05 + Math.random() * 0.08) + ")"; ctx.fillRect(0, y, s2, s2 / 8); ctx.fillStyle = "rgba(40,20,5,0.35)"; ctx.fillRect(0, y, s2, 2);
+        for (let k = 0; k < 3; k++) ctx.fillRect(Math.random() * s2, y, 2, s2 / 8);
+        for (let k = 0; k < 14; k++) { ctx.fillStyle = "rgba(60,30,10," + (Math.random() * 0.12) + ")"; ctx.fillRect(0, y + Math.random() * s2 / 8, s2, 1); } }
+    });
+    return t;
+  }
+  function paintingTex(name, seed) {
+    const t = new BABYLON.DynamicTexture(name, { width: 256, height: 192 }, scene, true), c = t.getContext();
+    const g = c.createLinearGradient(0, 0, 0, 192); g.addColorStop(0, ["#f4b26b", "#8fc3e6", "#e7d9b8"][seed % 3]); g.addColorStop(1, ["#7b3f6e", "#2f6b8f", "#6f8c4a"][seed % 3]); c.fillStyle = g; c.fillRect(0, 0, 256, 192);
+    c.fillStyle = "rgba(20,30,40,0.55)"; c.beginPath(); c.moveTo(0, 150); for (let x = 0; x <= 256; x += 32) c.lineTo(x, 110 + Math.sin(x * 0.05 + seed) * 25); c.lineTo(256, 192); c.lineTo(0, 192); c.fill();
+    c.fillStyle = "#fff6"; c.beginPath(); c.arc(190, 50, 18, 0, 7); c.fill(); t.update(); return t;
+  }
+  function buildApt() {
+    const I = INTS.apt; if (I.built) return; I.built = true;
+    const M = {
+      floor: pbr("apFloor", new BABYLON.Color3(1, 1, 1), 0.55), wall: pbr("apWall", new BABYLON.Color3(0.93, 0.91, 0.87), 0.9), accent: pbr("apAccent", new BABYLON.Color3(0.32, 0.42, 0.4), 0.9),
+      ceil: pbr("apCeil", new BABYLON.Color3(0.97, 0.97, 0.96), 0.9), fabric: pbr("apFabric", new BABYLON.Color3(0.45, 0.47, 0.5), 1), cushion: pbr("apCush", new BABYLON.Color3(0.82, 0.6, 0.35), 1),
+      wood: pbr("apWood", new BABYLON.Color3(0.45, 0.3, 0.18), 0.5), dark: pbr("apDark", new BABYLON.Color3(0.07, 0.07, 0.08), 0.3, 0.4), white: pbr("apWhite", new BABYLON.Color3(0.95, 0.95, 0.94), 0.35),
+      steel: pbr("apSteel", new BABYLON.Color3(0.75, 0.76, 0.78), 0.25, 0.9), stone: pbr("apStone", new BABYLON.Color3(0.18, 0.19, 0.2), 0.25), rug: pbr("apRug", new BABYLON.Color3(0.62, 0.55, 0.48), 1),
+      bed: pbr("apBed", new BABYLON.Color3(0.92, 0.92, 0.9), 0.9), blanket: pbr("apBlanket", new BABYLON.Color3(0.2, 0.3, 0.45), 1), green: pbr("apGreen", new BABYLON.Color3(0.18, 0.42, 0.2), 0.9),
+      curtain: pbr("apCurtain", new BABYLON.Color3(0.85, 0.82, 0.74), 1), light: new BABYLON.StandardMaterial("apLight", scene), sky: new BABYLON.StandardMaterial("apSky", scene), tv: new BABYLON.StandardMaterial("apTv", scene),
+      book: pbr("apBook", new BABYLON.Color3(1, 1, 1), 0.8), art: new BABYLON.StandardMaterial("apArt", scene)
+    };
+    M.floor.albedoTexture = plankTex("apFloorT", [150, 104, 66]); M.floor.albedoTexture.uScale = 3; M.floor.albedoTexture.vScale = 6;
+    M.rug.albedoTexture = noiseTex("apRugT", 128, [170, 150, 128], 25, function (ctx, s2) { ctx.strokeStyle = "rgba(90,60,40,0.5)"; ctx.lineWidth = 6; ctx.strokeRect(10, 10, s2 - 20, s2 - 20); ctx.strokeRect(24, 24, s2 - 48, s2 - 48); });
+    M.light.emissiveColor = new BABYLON.Color3(1, 0.95, 0.85); M.light.disableLighting = true;
+    const skyT = new BABYLON.DynamicTexture("apSkyT", { width: 256, height: 256 }, scene, true); (function () { const c = skyT.getContext(); const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, "#7fb2e0"); g.addColorStop(0.7, "#cfe3f2"); g.addColorStop(1, "#9aa8a0"); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+      c.fillStyle = "#8a96a6"; for (let k = 0; k < 9; k++) { const w = 20 + Math.random() * 25, h = 60 + Math.random() * 120; c.fillRect(k * 30, 256 - h, w, h); } c.fillStyle = "#ffffff"; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(40 + k * 60, 50 + (k % 2) * 20, 22, 0, 7); c.fill(); } skyT.update(); })();
+    M.sky.emissiveTexture = skyT; M.sky.diffuseColor = BABYLON.Color3.Black(); M.sky.disableLighting = true;
+    const tvT = paintingTex("apTvT", 1); M.tv.emissiveTexture = tvT; M.tv.disableLighting = true;
+    M.art.diffuseTexture = paintingTex("apArtT", 0); M.art.emissiveColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+    const L = {}; Object.keys(M).forEach(function (k) { L[k] = []; });
+    const b = function (k, w, h, d, x, y, z) { return hotelBox(I, w, h, d, x, y, z, L, k); };
+    const hw = I.w / 2, hd = I.d / 2, H = I.h;
+    b("floor", I.w, 0.2, I.d, 0, -0.1, 0); b("ceil", I.w, 0.15, I.d, 0, H, 0);
+    b("wall", I.w, H, 0.2, 0, H / 2, -hd); b("wall", I.w, H, 0.2, 0, H / 2, hd); b("wall", 0.2, H, I.d, -hw, H / 2, 0); b("accent", 0.2, H, I.d, hw, H / 2, 0);
+    b("wood", I.w, 0.1, 0.03, 0, 0.05, -hd + 0.11); b("wood", I.w, 0.1, 0.03, 0, 0.05, hd - 0.11);
+    b("dark", 1.0, 2.15, 0.06, -hw + 2, 1.07, -hd + 0.12);                                       // front door
+    // big window with a city view and curtains (living room, back wall)
+    b("sky", 4.2, 1.8, 0.05, -4, 1.55, hd - 0.12); b("white", 4.4, 0.08, 0.12, -4, 2.47, hd - 0.15); b("white", 4.4, 0.08, 0.12, -4, 0.63, hd - 0.15); b("white", 0.06, 1.8, 0.1, -4, 1.55, hd - 0.15);
+    b("curtain", 0.7, 2.5, 0.08, -6.5, 1.35, hd - 0.25); b("curtain", 0.7, 2.5, 0.08, -1.5, 1.35, hd - 0.25);
+    // living room: L-sofa, cushions, coffee table, rug, TV wall, shelf with books, floor lamp, plant, painting
+    b("rug", 4, 0.02, 3, -4, 0.02, 1);
+    b("fabric", 3.2, 0.45, 0.95, -4, 0.23, 3.2); b("fabric", 3.2, 0.75, 0.25, -4, 0.55, 3.62); b("fabric", 0.95, 0.45, 2.2, -6.1, 0.23, 2.1); b("fabric", 0.25, 0.75, 2.2, -6.5, 0.55, 2.1);
+    b("cushion", 0.5, 0.4, 0.15, -3, 0.65, 3.45); b("cushion", 0.5, 0.4, 0.15, -5, 0.65, 3.45);
+    b("wood", 1.4, 0.06, 0.8, -4, 0.42, 1.1); b("wood", 0.06, 0.4, 0.06, -4.6, 0.2, 0.8); b("wood", 0.06, 0.4, 0.06, -3.4, 0.2, 0.8); b("wood", 0.06, 0.4, 0.06, -4.6, 0.2, 1.4); b("wood", 0.06, 0.4, 0.06, -3.4, 0.2, 1.4);
+    b("wood", 2.6, 0.5, 0.45, -4, 0.25, -1.4); b("dark", 2.0, 1.15, 0.06, -4, 1.35, -1.55); b("tv", 1.92, 1.07, 0.02, -4, 1.35, -1.51);
+    b("wood", 0.35, 2.2, 1.6, -hw + 0.3, 1.1, -0.3); for (let s3 = 0; s3 < 4; s3++) { b("wood", 0.36, 0.04, 1.6, -hw + 0.3, 0.3 + s3 * 0.55, -0.3); for (let k = 0; k < 7; k++) { const bk = b("book", 0.25, 0.3 + Math.random() * 0.12, 0.08, -hw + 0.32, 0.5 + s3 * 0.55, -0.95 + k * 0.17); bk.scaling.y = 1; } }
+    b("steel", 0.04, 1.6, 0.04, -7.2, 0.8, 3.6); b("light", 0.4, 0.3, 0.4, -7.2, 1.7, 3.6);
+    b("dark", 0.4, 0.45, 0.4, -1.6, 0.22, 3.6); b("green", 0.6, 0.8, 0.6, -1.6, 0.85, 3.6);
+    b("art", 1.4, 0.9, 0.03, -hw + 0.12, 1.7, 2.4).rotation.y = Math.PI / 2;
+    // kitchen (front right): counters with stone top, cabinets, sink, stove, fridge, upper cabinets, dining table
+    b("white", 4.6, 0.88, 0.62, 4.6, 0.44, -hd + 0.42); b("stone", 4.7, 0.05, 0.66, 4.6, 0.9, -hd + 0.42);
+    for (let k = 0; k < 6; k++) b("dark", 0.02, 0.7, 0.02, 2.55 + k * 0.78, 0.5, -hd + 0.74);
+    b("steel", 0.6, 0.04, 0.4, 3.4, 0.93, -hd + 0.45); b("dark", 0.6, 0.02, 0.5, 5.4, 0.94, -hd + 0.45);
+    b("white", 4.6, 0.7, 0.35, 4.6, 2.1, -hd + 0.28); b("steel", 0.85, 1.9, 0.7, 7.4, 0.95, -hd + 0.45); b("dark", 0.02, 0.5, 0.02, 7.05, 1.2, -hd + 0.82);
+    b("wood", 1.6, 0.05, 0.9, 4.6, 0.75, -2.2); [[-0.7, -0.35], [0.7, -0.35], [-0.7, 0.35], [0.7, 0.35]].forEach(function (q) { b("wood", 0.05, 0.73, 0.05, 4.6 + q[0], 0.37, -2.2 + q[1]); });
+    [[-0.5, -0.75], [0.5, -0.75], [-0.5, 0.75], [0.5, 0.75]].forEach(function (q) { b("dark", 0.42, 0.05, 0.42, 4.6 + q[0], 0.46, -2.2 + q[1]); b("dark", 0.42, 0.45, 0.04, 4.6 + q[0], 0.7, -2.2 + q[1] + Math.sign(q[1]) * 0.2); });
+    b("light", 0.5, 0.12, 0.5, 4.6, 2.3, -2.2); b("dark", 0.01, 0.7, 0.01, 4.6, 2.7, -2.2);
+    // bedroom (back right) behind a partition with a doorway: double bed, pillows, blanket, nightstands with lamps, wardrobe
+    b("wall", 0.15, H, 4.4, 1.4, H / 2, 3.8); b("wall", 2.2, H, 0.15, 2.5, H / 2, 0.5); b("wall", 3.5, H, 0.15, 6.25, H / 2, 0.5);
+    b("wood", 2.0, 0.35, 2.3, 5, 0.18, 4.6); b("bed", 1.9, 0.25, 2.1, 5, 0.47, 4.55); b("blanket", 1.95, 0.08, 1.4, 5, 0.62, 4.15); b("wood", 2.1, 1.1, 0.1, 5, 0.55, hd - 0.12);
+    b("white", 0.7, 0.14, 0.4, 4.55, 0.65, 5.4); b("white", 0.7, 0.14, 0.4, 5.45, 0.65, 5.4);
+    [3.55, 6.45].forEach(function (x) { b("wood", 0.5, 0.5, 0.45, x, 0.25, 5.5); b("light", 0.25, 0.3, 0.25, x, 0.7, 5.5); });
+    b("wood", 0.6, 2.2, 2, hw - 0.4, 1.1, 2.2); b("dark", 0.02, 0.6, 0.02, hw - 0.71, 1.1, 2.1); b("dark", 0.02, 0.6, 0.02, hw - 0.71, 1.1, 2.3);
+    b("art", 1.0, 0.7, 0.03, 5, 2.1, hd - 0.18);
+    // ceiling lights
+    [[-4, 1], [4.6, -2.2], [5, 3.5], [-1, -3]].forEach(function (q) { b("light", 0.9, 0.04, 0.9, q[0], H - 0.05, q[1]); });
+    hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 2.6, I.z), 25);
+    (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
+    intCol(I, -4, 3.3, 3.3, 1.1); intCol(I, -6.2, 2.1, 1.1, 2.2); intCol(I, -4, -1.4, 2.6, 0.5); intCol(I, -hw + 0.3, -0.3, 0.4, 1.6);
+    intCol(I, 4.6, -hd + 0.42, 4.7, 0.7); intCol(I, 7.4, -hd + 0.45, 0.85, 0.7); intCol(I, 4.6, -2.2, 1.6, 0.9);
+    intCol(I, 1.4, 3.8, 0.2, 4.4); intCol(I, 2.5, 0.5, 2.2, 0.2); intCol(I, 6.25, 0.5, 3.5, 0.2); intCol(I, 5, 4.6, 2.0, 2.3); intCol(I, hw - 0.4, 2.2, 0.6, 2);
+    bedSpots.push({ x: I.x + 5, z: I.z + 3.2, y: I.y + 0.5 });
+  }
+  function buildShop() {
+    const I = INTS.shop; if (I.built) return; I.built = true;
+    const M = {
+      floor: pbr("spFloor", new BABYLON.Color3(1, 1, 1), 0.3), wall: pbr("spWall", new BABYLON.Color3(0.94, 0.94, 0.92), 0.8), ceil: pbr("spCeil", new BABYLON.Color3(0.95, 0.95, 0.95), 0.9),
+      shelf: pbr("spShelf", new BABYLON.Color3(0.82, 0.83, 0.85), 0.4, 0.6), red: pbr("spRed", new BABYLON.Color3(0.78, 0.16, 0.12), 0.5), yellow: pbr("spYel", new BABYLON.Color3(0.95, 0.76, 0.15), 0.5),
+      blue: pbr("spBlue", new BABYLON.Color3(0.12, 0.35, 0.72), 0.5), green: pbr("spGreen", new BABYLON.Color3(0.2, 0.6, 0.28), 0.5), orange: pbr("spOrange", new BABYLON.Color3(0.95, 0.5, 0.12), 0.5),
+      white: pbr("spWhite", new BABYLON.Color3(0.96, 0.96, 0.96), 0.5), dark: pbr("spDark", new BABYLON.Color3(0.08, 0.08, 0.09), 0.4, 0.3), wood: pbr("spWood", new BABYLON.Color3(0.5, 0.34, 0.2), 0.6),
+      fridge: new BABYLON.StandardMaterial("spFridge", scene), light: new BABYLON.StandardMaterial("spLight", scene), sign: new BABYLON.StandardMaterial("spSign", scene)
+    };
+    M.floor.albedoTexture = noiseTex("spFloorT", 256, [218, 216, 210], 6, function (ctx, s2) { ctx.fillStyle = "rgba(90,90,90,0.35)"; for (let k = 0; k <= 4; k++) { ctx.fillRect(k * s2 / 4, 0, 2, s2); ctx.fillRect(0, k * s2 / 4, s2, 2); } });
+    M.floor.albedoTexture.uScale = M.floor.albedoTexture.vScale = 6;
+    M.light.emissiveColor = new BABYLON.Color3(1, 1, 0.97); M.light.disableLighting = true;
+    const fT = new BABYLON.DynamicTexture("spFridgeT", { width: 256, height: 256 }, scene, true); (function () { const c = fT.getContext(); c.fillStyle = "#cfe8f5"; c.fillRect(0, 0, 256, 256);
+      for (let r = 0; r < 5; r++) { c.fillStyle = "#9aa"; c.fillRect(0, r * 51 + 48, 256, 3); for (let k = 0; k < 14; k++) { c.fillStyle = ["#d22", "#2a5", "#f90", "#14c", "#eee", "#a2d"][(r * 3 + k) % 6]; c.fillRect(6 + k * 18, r * 51 + 14, 12, 34); c.fillStyle = "#fff8"; c.fillRect(8 + k * 18, r * 51 + 18, 3, 22); } } fT.update(); })();
+    M.fridge.emissiveTexture = fT; M.fridge.diffuseColor = BABYLON.Color3.Black();
+    const sT = new BABYLON.DynamicTexture("spSignT", { width: 512, height: 96 }, scene, true); (function () { const c = sT.getContext(); c.fillStyle = "#c0392b"; c.fillRect(0, 0, 512, 96); c.fillStyle = "#fff"; c.font = "bold 58px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("WOLF MART", 256, 50); sT.update(); })();
+    M.sign.emissiveTexture = sT; M.sign.disableLighting = true;
+    const L = {}; Object.keys(M).forEach(function (k) { L[k] = []; });
+    const b = function (k, w, h, d, x, y, z) { return hotelBox(I, w, h, d, x, y, z, L, k); };
+    const hw = I.w / 2, hd = I.d / 2, H = I.h, cols = ["red", "yellow", "blue", "green", "orange", "white"];
+    b("floor", I.w, 0.2, I.d, 0, -0.1, 0); b("ceil", I.w, 0.15, I.d, 0, H, 0);
+    b("wall", I.w, H, 0.2, 0, H / 2, -hd); b("wall", I.w, H, 0.2, 0, H / 2, hd); b("wall", 0.2, H, I.d, -hw, H / 2, 0); b("wall", 0.2, H, I.d, hw, H / 2, 0);
+    b("dark", 2.2, 2.4, 0.06, -hw + 2.5, 1.2, -hd + 0.12); b("sign", 4, 0.75, 0.04, 0, H - 0.6, hd - 0.13);
+    // three double-sided shelf aisles full of products
+    for (let a = 0; a < 3; a++) {
+      const sx = -3 + a * 3.4;
+      b("shelf", 0.9, 1.9, 6, sx, 0.95, 0.6);
+      for (let lv = 0; lv < 4; lv++) {
+        b("shelf", 1.1, 0.04, 6, sx, 0.15 + lv * 0.5, 0.6);
+        [-1, 1].forEach(function (sd) { for (let k = 0; k < 12; k++) { const h2 = 0.18 + ((a * 7 + lv * 3 + k) % 4) * 0.06; b(cols[(a + lv * 2 + k) % cols.length], 0.25, h2, 0.42, sx + sd * 0.38, 0.17 + lv * 0.5 + h2 / 2, -2.1 + k * 0.45); } });
+      }
+      intCol(I, sx, 0.6, 1.1, 6);
+    }
+    // drinks fridges along the right wall, checkout counter with a register near the door
+    for (let k = 0; k < 4; k++) { b("dark", 1.2, 2.2, 0.75, hw - 0.45, 1.1, -2.6 + k * 1.3); b("fridge", 0.04, 1.9, 1.05, hw - 0.84, 1.1, -2.6 + k * 1.3); }
+    intCol(I, hw - 0.45, -0.65, 0.8, 5.2);
+    b("wood", 3, 1, 0.8, -hw + 2.6, 0.5, -1.6); b("dark", 3.1, 0.06, 0.9, -hw + 2.6, 1.02, -1.6); b("dark", 0.45, 0.3, 0.4, -hw + 2, 1.2, -1.6); b("blue", 0.4, 0.25, 0.05, -hw + 2, 1.45, -1.75);
+    intCol(I, -hw + 2.6, -1.6, 3, 0.8);
+    for (let x = -6; x <= 6; x += 3) for (let z = -3; z <= 4; z += 3.5) b("light", 1.8, 0.04, 0.35, x, H - 0.05, z);
+    hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 3, I.z), 25);
+    (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
+  }
+  function inInt() { for (const k in INTS) { const I = INTS[k]; if (I.built && Math.abs(pl.x - I.x) < I.w / 2 + 1 && Math.abs(pl.z - I.z) < I.d / 2 + 1 && Math.abs(pl.y - I.y) < 4) return I; } return null; }
+  // any other building you stand right next to (not towers, hotel, police, bank or houses: they have their own)
+  const intNear = [];
+  function nearBuildingDoor() {
+    if (pl.y > W.groundH(pl.x, pl.z) + 3) return null;
+    W.nearColliders(pl.x, pl.z, intNear);
+    let best = null;
+    for (let i = 0; i < intNear.length; i++) {
+      const c = intNear[i];
+      if (c.kind !== "building" || c.hw === undefined || Math.min(c.hw, c.hd) < 3.5 || Math.max(c.hw, c.hd) > 70 || c.bot !== undefined) continue;
+      const m = Math.max(Math.abs(pl.x - c.x) - c.hw, Math.abs(pl.z - c.z) - c.hd);
+      if (m < 2.5 && m > -0.5) { best = c; break; }
+    }
+    return best;
+  }
+  function intGo(kind) {
+    const fade = document.getElementById("fade"); fade.textContent = kind ? INTS[kind].name : "🚪"; fade.style.opacity = 1;
+    setTimeout(function () {
+      if (kind) { const I = INTS[kind]; if (kind === "apt") buildApt(); else buildShop(); pl.x = I.x - I.w / 2 + 2; pl.z = I.z - I.d / 2 + 1.2; pl.y = I.y; pl.heading = footYaw = 0; }
+      else { const q = intFrom; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
+      pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
+      setTimeout(function () { fade.style.opacity = 0; }, 450);
+    }, 380);
+  }
+  function intClamp(I) { pl.x = Math.max(I.x - I.w / 2 + 0.4, Math.min(I.x + I.w / 2 - 0.4, pl.x)); pl.z = Math.max(I.z - I.d / 2 + 0.4, Math.min(I.z + I.d / 2 - 0.4, pl.z)); pl.y = I.y; person.position.set(pl.x, pl.y, pl.z); }
   // every tall building works like the hotel: ground-floor lobby, a middle floor and its real roof (shared interior sets)
   let curB = null;                    // the building we went into (null = the hotel)
   const towerRoofB = { x0: 0, x1: 0, z0: 0, z1: 0, y0: -999, top: -999 };
@@ -4628,6 +4779,12 @@
       camera.minZ = 0.05;
     }
     // police station and jail cells: the camera stays inside (in a cell it comes close over the shoulder)
+    const II = inInt();
+    if (II) {
+      camTarget.set(Math.max(II.x - II.w / 2 + 0.35, Math.min(II.x + II.w / 2 - 0.35, camTarget.x)), Math.min(II.y + II.h - 0.35, Math.max(II.y + 1, camTarget.y)), Math.max(II.z - II.d / 2 + 0.35, Math.min(II.z + II.d / 2 - 0.35, camTarget.z)));
+      if (BABYLON.Vector3.Distance(camPos, camTarget) > 8) camPos.copyFrom(camTarget);
+      camera.minZ = 0.05;
+    }
     if (jail || inPolice()) {
       let bx0, bx1, bz0, bz1, by0, by1;
       if (jail) {   // look in through the bars from the corridor
@@ -5477,7 +5634,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -5490,6 +5647,7 @@
     if (nearBank()) { openBank(); return; }
     if (nearPoliceDoor() && !inPolice()) { polFrom = { x: pl.x, z: pl.z }; policeGo(true); return; }
     if (!hotelWhere()) { const tw = nearTowerDoor(); if (tw) { hotelFrom = { x: pl.x, z: pl.z }; curB = tw; useTowerRoof(tw); hotelGo("lobby"); return; } }
+    if (!hotelWhere() && !inInt()) { const c = nearBuildingDoor(); if (c) { intFrom = { x: pl.x, z: pl.z }; intGo(Math.max(c.hw, c.hd) < 11 ? "shop" : "apt"); return; } }
     const np = nearPlane(); if (np) cabinBoard(np);
   });
   function setMode(m) {
@@ -5897,6 +6055,11 @@
     if (hw2 === "roof" && curB) { const RF = roofOf(); pl.x = Math.max(RF.x0 + 0.8, Math.min(RF.x1 - 0.8, pl.x)); pl.z = Math.max(RF.z0 + 0.8, Math.min(RF.z1 - 0.8, pl.z)); person.position.x = pl.x; person.position.z = pl.z; }   // the parapet keeps you on the roof
     if (jail) {
       actBtn.style.display = "block"; actBtn.textContent = "BAIL 🪙" + jail.bail; actBtn2.style.display = "none";
+    } else if (inInt()) {
+      const I = inInt(); intClamp(I);
+      const atDoor = pl.z < I.z - I.d / 2 + 2.2 && pl.x < I.x - I.w / 2 + 4;
+      const bd = nearBed();
+      actBtn.style.display = atDoor || bd ? "block" : "none"; actBtn.textContent = bd && !atDoor ? "SLEEP 😴" : "EXIT 🚪"; actBtn2.style.display = "none";
     } else if (inPolice()) {
       policeClamp();
       const atDoor = pl.z < POL.z - POL.d / 2 + 3.5 && Math.abs(pl.x - POL.x) < 4;
@@ -5927,6 +6090,7 @@
       else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
       else if (!nb && !np && nearPoliceDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "POLICE 👮"; }
       else if (!nb && !np && !hw2 && nearTowerDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🏢"; }
+      else if (!nb && !np && !hw2 && nearBuildingDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🚪"; }
       if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "plane" ? "PILOT ✈️" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
@@ -8012,7 +8176,7 @@
   }
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
