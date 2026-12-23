@@ -59,6 +59,12 @@
     { id: "lake", name: "Lakeview Estate", x: 860, z: 480, style: 2 }
   ];
   W.ESTATES.forEach(function (E) { E.A = 36; E.dig = 4.8; });
+  W.HOUSE_FH = 3.6;
+  W.HOUSE_STYLES = [
+    { slab: "white", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "white", g: "flr" }, { a: -13, b: 15, w: 34, d: 22, c: "white", g: "flr" }, { a: -5, b: 18, w: 28, d: 18, c: "wood", g: "fr" }, { a: -10, b: 20, w: 20, d: 14, c: "white", g: "flrk" }] },
+    { slab: "white", floors: [{ a: -9, b: 17, w: 42, d: 24, c: "stone", g: "f" }, { a: -9, b: 18, w: 38, d: 22, c: "white", g: "flr" }, { a: -9, b: 21, w: 30, d: 16, c: "wood", g: "flr" }], pergola: 1 },
+    { slab: "dark", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "dark", g: "flr" }, { a: -7, b: 17, w: 38, d: 24, c: "dark", g: "flrk" }, { a: -11, b: 18, w: 32, d: 20, c: "stone", g: "flr" }, { a: -9, b: 20, w: 22, d: 14, c: "dark", g: "fl" }] }
+  ];
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
   W.ARMY = { x0: 960, x1: 1380, z0: 640, z1: 1200, h: 6, gateX: 1100 };   // its own valley north-east of the city (top right on the map), gate facing the city
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
@@ -1482,6 +1488,11 @@
       const hh = S.h0 + (S.h1 - S.h0) * t;
       if (yRef === undefined || Math.abs(yRef - hh) < 3.2) return hh;
     }
+    if (W.floorsets && yRef !== undefined) for (let q = 0; q < W.floorsets.length; q++) {
+      const FS = W.floorsets[q];
+      if (x < FS.x0 || x > FS.x1 || z < FS.z0 || z > FS.z1) continue;
+      for (let k = 0; k < FS.lv.length; k++) { const L = FS.lv[k]; if (x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1 && yRef > L.y - 0.8) return L.y; }
+    }
     if (W.basements) for (let b = 0; b < W.basements.length; b++) {
       const B = W.basements[b];
       if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) return (yRef !== undefined && yRef > B.y0 + 3.6) ? B.top : B.y0;
@@ -1684,8 +1695,86 @@
     for (let a = -31; a <= 31; a += 4.4) E.bays.push([a, A - 3.4, 0]);
     for (let a = -27; a <= 3; a += 4.4) E.bays.push([a, 0, Math.PI]);
     // house on the deck (style decides the shape), pool in front
-    E.house = { a: -9, b: 17, w: 42, d: 26 };
-    col(E.house.a, E.house.b, E.house.w / 2, E.house.d / 2, { bot: P - 0.4, enter: true });
+    // house on the deck: a real home you walk into. Floors from W.HOUSE_STYLES; a switch-back stair in a well at the back
+    // right goes up floor by floor and on to the roof (terrace and helipad). Rooms: hall, kitchen, dining, bathrooms, bedrooms.
+    (function () {
+      const S = W.HOUSE_STYLES[E.style % W.HOUSE_STYLES.length], FL = S.floors, FH = W.HOUSE_FH, n = FL.length;
+      const R = FL.map(function (f) { return { a0: f.a - f.w / 2, a1: f.a + f.w / 2, b0: f.b - f.d / 2, b1: f.b + f.d / 2 }; });
+      const I = { a0: Math.max.apply(null, R.map(function (r) { return r.a0; })), a1: Math.min.apply(null, R.map(function (r) { return r.a1; })), b0: Math.max.apply(null, R.map(function (r) { return r.b0; })), b1: Math.min.apply(null, R.map(function (r) { return r.b1; })) };
+      const well = { a0: I.a1 - 4.6, a1: I.a1 - 0.6, b0: I.b1 - 7.6, b1: I.b1 - 0.6 };
+      const H = E.home = { S: S, R: R, well: well, walls: [], rooms: [], doors: [], lv: [] };
+      const lw = function (k) { return P + k * FH; };
+      // a wall piece (local a/b), on floor k; ext = outer wall (drawn by the facade code), gaps = door openings along it
+      const wall = function (k, a0, b0, a1, b1, ext, gaps) {
+        const horiz = Math.abs(b1 - b0) < 1e-3, L0 = horiz ? a0 : b0, L1 = horiz ? a1 : b1;
+        let cuts = [[Math.min(L0, L1), Math.max(L0, L1)]];
+        (gaps || []).forEach(function (g) { const nc = []; cuts.forEach(function (c) { if (g[1] <= c[0] || g[0] >= c[1]) nc.push(c); else { if (g[0] > c[0]) nc.push([c[0], g[0]]); if (g[1] < c[1]) nc.push([g[1], c[1]]); } }); cuts = nc; });
+        cuts.forEach(function (c) {
+          if (c[1] - c[0] < 0.05) return;
+          const seg = horiz ? { k: k, a0: c[0], a1: c[1], b0: b0, b1: b0, ext: ext } : { k: k, a0: a0, a1: a0, b0: c[0], b1: c[1], ext: ext };
+          H.walls.push(seg);
+          const ca = (seg.a0 + seg.a1) / 2, cb = (seg.b0 + seg.b1) / 2;
+          col(ca, cb, Math.max(0.12, (seg.a1 - seg.a0) / 2), Math.max(0.12, (seg.b1 - seg.b0) / 2), { bot: lw(k) - 0.3, top: lw(k) + FH - 0.5, kind: "pillar" });
+        });
+        (gaps || []).forEach(function (g) { H.doors.push(horiz ? { k: k, a: (g[0] + g[1]) / 2, b: b0, w: g[1] - g[0], ax: 0, ext: ext } : { k: k, a: a0, b: (g[0] + g[1]) / 2, w: g[1] - g[0], ax: 1, ext: ext }); });
+      };
+      const room = function (k, type, a0, a1, b0, b1) { H.rooms.push({ k: k, type: type, a0: a0, a1: a1, b0: b0, b1: b1 }); };
+      for (let k = 0; k < n; k++) {
+        const r = R[k], dA = r.a0 + (r.a1 - r.a0) * 0.8;
+        // outer walls: a door in the front on every floor (front door below, terrace doors above)
+        wall(k, r.a0, r.b0, r.a1, r.b0, true, [[dA - 0.8, dA + 0.8]]);
+        wall(k, r.a0, r.b1, r.a1, r.b1, true); wall(k, r.a0, r.b0, r.a0, r.b1, true); wall(k, r.a1, r.b0, r.a1, r.b1, true);
+        const cb = well.b0 - 1.8;                                       // corridor runs along the front of the stair well
+        if (k === 0) {
+          // ground floor: big hall in front; kitchen, dining and a guest bathroom at the back
+          room(0, "hall", r.a0, r.a1, r.b0, cb);
+          wall(0, r.a0, cb, well.a0 - 0.2, cb, false, [[r.a0 + 6, r.a0 + 10], [well.a0 - 4, well.a0 - 1.5]]);
+          room(0, "bath", r.a0, r.a0 + 4, r.b1 - 4, r.b1); wall(0, r.a0 + 4, r.b1 - 4, r.a0 + 4, r.b1, false, [[r.b1 - 3.2, r.b1 - 2.2]]); wall(0, r.a0, r.b1 - 4, r.a0 + 4, r.b1 - 4, false);
+          room(0, "kitchen", r.a0 + 4, Math.min(well.a0 - 6, r.a0 + 14), cb, r.b1);
+          room(0, "dining", Math.min(well.a0 - 6, r.a0 + 14), well.a0 - 0.2, cb, r.b1);
+          room(0, "stair", well.a0, well.a1, well.b0, well.b1);
+          if (r.a1 - well.a1 > 3) room(0, "study", well.a1, r.a1, cb, r.b1);
+        } else {
+          // upper floors: bedrooms side by side at the front, each with its own bathroom; corridor to the stairs
+          const span = well.a0 - 0.2 - r.a0, nRooms = Math.max(1, Math.min(3, Math.floor(span / 7)));
+          wall(k, r.a0, cb, well.a0 - 0.2, cb, false, (function () { const g = []; for (let q = 0; q < nRooms; q++) { const ra1 = r.a0 + span * (q + 1) / nRooms; g.push([ra1 - 2.2, ra1 - 1.2]); } return g; })());
+          for (let q = 0; q < nRooms; q++) {
+            const ra0 = r.a0 + span * q / nRooms, ra1 = r.a0 + span * (q + 1) / nRooms;
+            if (q < nRooms - 1) wall(k, ra1, r.b0, ra1, cb, false);
+            room(k, q === 0 && k === n - 1 ? "master" : "bed", ra0, ra1, r.b0, cb - 3.2);
+            room(k, "bath", ra0, ra0 + 3.4, cb - 3.2, cb);
+            wall(k, ra0, cb - 3.2, ra0 + 3.4, cb - 3.2, false, [[ra0 + 1.2, ra0 + 2.2]]); wall(k, ra0 + 3.4, cb - 3.2, ra0 + 3.4, cb, false);
+            room(k, "closet", ra0 + 3.4, ra1, cb - 3.2, cb);
+          }
+          room(k, "corridor", r.a0, well.a0, cb, r.b1);
+          room(k, "stair", well.a0, well.a1, well.b0, well.b1);
+          if (r.a1 - well.a1 > 3) room(k, "lounge", well.a1, r.a1, r.b0, r.b1);
+          // a wall closes the space behind the corridor
+          if (r.b1 - well.b1 > 0.5) wall(k, r.a0, well.b1 + 0.2, well.a0, well.b1 + 0.2, false);
+        }
+      }
+      // levels you can stand on: each floor slab covers the floor below it (terraces on its roof); the top one is the roof
+      for (let k = 1; k <= n; k++) { const r = R[k - 1]; const p0 = L(r.a0 - 0.7, r.b0 - 0.7), p1 = L(r.a1 + 0.7, r.b1 + 0.7); H.lv.push({ y: lw(k), x0: Math.min(p0[0], p1[0]), x1: Math.max(p0[0], p1[0]), z0: Math.min(p0[1], p1[1]), z1: Math.max(p0[1], p1[1]) }); }
+      W.floorsets = W.floorsets || [];
+      W.floorsets.push({ x0: Math.min.apply(null, H.lv.map(function (q) { return q.x0; })), x1: Math.max.apply(null, H.lv.map(function (q) { return q.x1; })), z0: Math.min.apply(null, H.lv.map(function (q) { return q.z0; })), z1: Math.max.apply(null, H.lv.map(function (q) { return q.z1; })), lv: H.lv.slice().reverse() });
+      // glass rail round every terrace / the roof edge (people don't fall off)
+      for (let k = 1; k <= n; k++) {
+        const r = R[k - 1], yk = lw(k), e = 0.6, o = { bot: yk - 0.3, top: yk + 1.6, kind: "pillar" };
+        col((r.a0 + r.a1) / 2, r.b0 - e, (r.a1 - r.a0) / 2 + e, 0.1, o); col((r.a0 + r.a1) / 2, r.b1 + e, (r.a1 - r.a0) / 2 + e, 0.1, o);
+        col(r.a0 - e, (r.b0 + r.b1) / 2, 0.1, (r.b1 - r.b0) / 2 + e, o); col(r.a1 + e, (r.b0 + r.b1) / 2, 0.1, (r.b1 - r.b0) / 2 + e, o);
+      }
+      // switch-back stairs: even flights go back along the left lane, odd flights come forward on the right lane
+      H.flights = [];
+      for (let k = 0; k < n; k++) {
+        const left = k % 2 === 0, la = left ? well.a0 + 1 : well.a1 - 1;
+        const s0 = left ? well.b0 + 0.3 : well.b1 - 0.3, s1 = left ? well.b1 - 0.3 : well.b0 + 0.3;
+        const t0 = L(la, s0), t1 = L(la, s1), dx = t1[0] - t0[0], dz = t1[1] - t0[1], len = Math.hypot(dx, dz);
+        W.slopes.push({ x: t0[0], z: t0[1], dx: dx / len, dz: dz / len, len: len, hw: 1.0, h0: lw(k), h1: lw(k + 1), bx0: Math.min(t0[0], t1[0]) - 2, bx1: Math.max(t0[0], t1[0]) + 2, bz0: Math.min(t0[1], t1[1]) - 2, bz1: Math.max(t0[1], t1[1]) + 2 });
+        H.flights.push({ k: k, a: la, b0: s0, b1: s1 });
+        // the middle wall between the lanes and the rail round the hole above
+        col(well.a0 + 2, (well.b0 + well.b1) / 2, 0.08, (well.b1 - well.b0) / 2 - 1.2, { bot: lw(k) - 0.3, top: lw(k + 1) + 1, kind: "pillar" });
+      }
+    })();
     E.pool = { a: -20, b: -20, w: 16, d: 7 };
     col(E.pool.a, E.pool.b, E.pool.w / 2, E.pool.d / 2, { kind: "pillar", bot: P - 0.4 });
     E.palms = [[-33, -33], [-33, -8], [-6, -10], [8, -14], [33, -33], [33, -12], [33, 33], [-33, 33], [12, 4]];

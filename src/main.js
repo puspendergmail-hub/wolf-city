@@ -1374,45 +1374,94 @@
     const door = BABYLON.MeshBuilder.CreateBox("msDoor", { width: 7, height: GH - 0.6, depth: 0.12 }, scene); door.material = dm; door.position.set(G.door.x, y + (GH - 0.6) / 2, G.door.z - 0.05); door._y0 = door.position.y;
     [gate, door].forEach(function (m) { chunkOf(m.position.x, m.position.z).meshes.push(m); (window.__lateShadow = window.__lateShadow || []).push(m); });
     mansionFx.gate = gate; mansionFx.door = door;
-    // palm trees: curved trunk and drooping fronds
-    const leafT = new BABYLON.DynamicTexture("palmLeafT", { width: 128, height: 256 }, scene, true);
-    (function () { const c = leafT.getContext(); c.clearRect(0, 0, 128, 256); c.strokeStyle = "#4f6b2a"; c.lineWidth = 4; c.beginPath(); c.moveTo(64, 0); c.lineTo(64, 256); c.stroke();
-      for (let k = 0; k < 34; k++) { const y2 = 8 + k * 7, l = 58 * Math.sin((k + 2) / 36 * Math.PI); c.strokeStyle = k % 2 ? "#3f6a24" : "#5b8a2f"; c.lineWidth = 5; c.beginPath(); c.moveTo(64, y2); c.lineTo(64 - l, y2 + 14); c.moveTo(64, y2); c.lineTo(64 + l, y2 + 14); c.stroke(); } leafT.hasAlpha = true; leafT.update(); })();
-    const leafM = new BABYLON.StandardMaterial("palmLeafM", scene); leafM.diffuseTexture = leafT; leafM.useAlphaFromDiffuseTexture = true; leafM.backFaceCulling = false; leafM.specularColor = BABYLON.Color3.Black(); leafM.transparencyMode = 1; leafM.alphaCutOff = 0.4;
-    const barkM = pbr("palmBark", new BABYLON.Color3(0.48, 0.4, 0.3), 0.95);
-    barkM.albedoTexture = noiseTex("palmBarkT", 64, [130, 110, 85], 25, function (ctx, s2) { for (let k = 0; k < 8; k++) { ctx.fillStyle = "rgba(40,30,20,0.4)"; ctx.fillRect(0, k * 8, s2, 2); } }); barkM.albedoTexture.vScale = 8;
-    const trunks = [], fronds = [];
+    // palm trees (realistic): one detailed palm model - curved ringed trunk, arched V-folded fronds with fine leaflets,
+    // dry brown fronds under the crown, coconuts - drawn many times (thin instances), each one turned, leaned and sized
+    const palmTex = new BABYLON.DynamicTexture("palmFrondT", { width: 512, height: 1024 }, scene, true);
+    (function () {
+      const c = palmTex.getContext(); c.clearRect(0, 0, 512, 1024);
+      // left half green fronds, right half dry ones; v = 0 at the stem end
+      [[0, ["#2f5a1c", "#3d6e22", "#4f8529", "#5f9632", "#6fa33a"], "#6b5a2a"], [256, ["#7a5f32", "#8a6c3a", "#9b7a44", "#a7864d", "#6f5530"], "#5d4626"]].forEach(function (q) {
+        const ox = q[0], cols = q[1];
+        for (let k = 0; k < 92; k++) {
+          const t = k / 92, y2 = 1024 - (20 + t * 990), L = 118 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)) + 6;
+          [-1, 1].forEach(function (sd) {
+            const col = cols[(k * 3 + (sd > 0 ? 1 : 0)) % cols.length];
+            const g = c.createLinearGradient(ox + 128, y2, ox + 128 + sd * L, y2 - L * 0.55);
+            g.addColorStop(0, col); g.addColorStop(1, cols[(k + 2) % cols.length]);
+            c.fillStyle = g; c.beginPath();
+            c.moveTo(ox + 128, y2); c.quadraticCurveTo(ox + 128 + sd * L * 0.55, y2 - L * 0.2 - 7, ox + 128 + sd * L, y2 - L * 0.62);
+            c.quadraticCurveTo(ox + 128 + sd * L * 0.5, y2 - L * 0.12 + 3, ox + 128, y2 + 7); c.fill();
+          });
+        }
+        c.strokeStyle = q[2]; c.lineWidth = 7; c.beginPath(); c.moveTo(ox + 128, 1024); c.lineTo(ox + 128, 10); c.stroke();
+      });
+      palmTex.hasAlpha = true; palmTex.update();
+    })();
+    const frondM = new BABYLON.StandardMaterial("palmFrondM", scene); frondM.diffuseTexture = palmTex; frondM.useAlphaFromDiffuseTexture = true;
+    frondM.backFaceCulling = false; frondM.specularColor = new BABYLON.Color3(0.08, 0.1, 0.06); frondM.transparencyMode = 1; frondM.alphaCutOff = 0.45; frondM.twoSidedLighting = true;
+    const barkM = pbr("palmBark", new BABYLON.Color3(1, 1, 1), 0.95);
+    barkM.albedoTexture = noiseTex("palmBarkT", 128, [128, 112, 92], 22, function (ctx, s2) {
+      for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(60,48,36,0.55)"; ctx.fillRect(0, k * 8, s2, 2); ctx.fillStyle = "rgba(170,150,120,0.35)"; ctx.fillRect(0, k * 8 + 3, s2, 2); }
+      for (let k = 0; k < 40; k++) { ctx.fillStyle = "rgba(70,60,45,0.3)"; ctx.fillRect(Math.random() * s2, Math.random() * s2, 1, 6); }
+    });
+    barkM.albedoTexture.vScale = 10; barkM.albedoTexture.uScale = 2;
+    const nutM = pbr("palmNut", new BABYLON.Color3(0.35, 0.3, 0.12), 0.6);
+    const palmT = (function () {
+      const parts = [], H0 = 8;
+      // trunk: 9 pieces along a gentle curve, wider at the base, a smooth green crown shaft at the top
+      let cx = 0, cy = 0, cz = 0;
+      for (let k = 0; k < 9; k++) {
+        const t1 = (k + 1) / 9, nx = 0.9 * t1 * t1, ny = H0 * t1;
+        const seg = BABYLON.MeshBuilder.CreateCylinder("pt", { height: Math.hypot(nx - cx, ny - cy) + 0.04, diameterTop: 0.5 - t1 * 0.16, diameterBottom: 0.56 - (k / 9) * 0.16 + (k === 0 ? 0.18 : 0), tessellation: 10 }, scene);
+        seg.position.set((cx + nx) / 2, (cy + ny) / 2, 0); seg.rotation.z = -Math.atan2(nx - cx, ny - cy); seg.material = barkM; parts.push(seg);
+        cx = nx; cy = ny;
+      }
+      const top = new BABYLON.Vector3(cx, cy, cz);
+      for (let q = 0; q < 6; q++) { const nb = BABYLON.MeshBuilder.CreateSphere("pn", { diameter: 0.26, segments: 6 }, scene); const an = q * 1.05; nb.position.set(cx + Math.cos(an) * 0.28, cy - 0.35 - (q % 2) * 0.12, Math.sin(an) * 0.28); nb.material = nutM; parts.push(nb); }
+      // fronds: spine bends outward and droops; three vertices across (V fold); u 0..0.5 green, 0.5..1 dry
+      function frond(az, el, len, dry, droop) {
+        const pos = [], uv = [], idx = [], N = 10, u0 = dry ? 0.5 : 0;
+        let px = top.x, py = top.y + 0.05, pz = top.z, pitch = el;
+        for (let i = 0; i <= N; i++) {
+          const t = i / N, w = 1.15 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.95)) * (len / 4.6) + 0.05;
+          const dx = Math.cos(pitch) * Math.cos(az), dy = Math.sin(pitch), dz = Math.cos(pitch) * Math.sin(az);
+          const sx = -Math.sin(az), sz = Math.cos(az);                                // sideways, level
+          const fold = w * 0.32;
+          pos.push(px + sx * w, py - fold, pz + sz * w, px, py, pz, px - sx * w, py - fold, pz - sz * w);
+          uv.push(u0, t, u0 + 0.25, t, u0 + 0.5, t);
+          if (i < N) { const b = i * 3; idx.push(b, b + 3, b + 1, b + 1, b + 3, b + 4, b + 1, b + 4, b + 2, b + 2, b + 4, b + 5); }
+          px += dx * len / N; py += dy * len / N; pz += dz * len / N; pitch -= droop / N;
+        }
+        const m = new BABYLON.Mesh("pf", scene), vd = new BABYLON.VertexData(), nrm = [];
+        BABYLON.VertexData.ComputeNormals(pos, idx, nrm);
+        vd.positions = pos; vd.indices = idx; vd.uvs = uv; vd.normals = nrm; vd.applyToMesh(m);
+        m.material = frondM; parts.push(m);
+      }
+      for (let f = 0; f < 16; f++) { const az = f / 16 * Math.PI * 2 + (f % 2) * 0.15; frond(az, 0.75 - (f % 3) * 0.32, 4.2 + (f % 4) * 0.35, false, 1.5 + (f % 3) * 0.35); }
+      for (let f = 0; f < 6; f++) { const az = f / 6 * Math.PI * 2 + 0.4; frond(az, -0.9, 2.8, true, 0.6); }
+      for (let f = 0; f < 4; f++) { const az = f / 4 * Math.PI * 2 + 0.8; frond(az, 1.25, 2.6, false, 0.5); }     // young fronds pointing up
+      const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+      m.isVisible = false; return m;
+    })();
+    let palmBuf = [];
     function palm(px2, pz2, hgt, lean, seed, baseY) {
-      const gy = baseY !== undefined ? baseY : W.groundH(px2, pz2); let cx = px2, cy = gy, cz = pz2;
-      const ang = seed * 2.4, dx = Math.cos(ang) * lean, dz = Math.sin(ang) * lean;
-      for (let k = 0; k < 6; k++) {
-        const seg = BABYLON.MeshBuilder.CreateCylinder("pt", { height: hgt / 6 + 0.05, diameterTop: 0.42 - k * 0.03, diameterBottom: 0.48 - k * 0.03, tessellation: 7 }, scene);
-        const nx = cx + dx * (k + 1) * (k + 1) / 36 * 3, nz = cz + dz * (k + 1) * (k + 1) / 36 * 3, ny = gy + hgt * (k + 1) / 6;
-        seg.position.set((cx + nx) / 2, (cy + ny) / 2, (cz + nz) / 2);
-        const vx = nx - cx, vy = ny - cy, vz = nz - cz;
-        seg.rotation.set(Math.atan2(vz, vy), 0, -Math.atan2(vx, vy));          // lean the trunk piece along the curve
-        trunks.push(seg); cx = nx; cy = ny; cz = nz;
-      }
-      for (let f = 0; f < 10; f++) {
-        const a = f / 10 * Math.PI * 2 + seed;
-        [0, 1].forEach(function (part) {
-          const pl3 = BABYLON.MeshBuilder.CreatePlane("pf", { width: 1.3, height: 2.4 }, scene);
-          const droop = part ? 1.05 : 0.35, off = part ? 2.2 : 0.9;
-          pl3.position.set(cx + Math.cos(a) * off, cy + (part ? -0.5 : 0.25), cz + Math.sin(a) * off);
-          pl3.rotation.set(Math.PI / 2 - droop, -a + Math.PI / 2, 0);
-          fronds.push(pl3);
-        });
-      }
+      const gy = baseY !== undefined ? baseY : W.groundH(px2, pz2), s = hgt / 8;
+      const mat = BABYLON.Matrix.Compose(new BABYLON.Vector3(s * (0.92 + (seed * 7 % 1) * 0.16), s, s * (0.92 + (seed * 13 % 1) * 0.16)),
+        BABYLON.Quaternion.RotationYawPitchRoll(seed * 2.4, 0, lean * 0.25), new BABYLON.Vector3(px2, gy, pz2));
+      palmBuf.push(mat);
     }
     MS.palms.forEach(function (q, i) { palm(X + q[0], Z + q[1], 8 + (i % 3) * 1.6, 0.35 + (i % 2) * 0.3, i * 1.7); });
     [[262, 645], [278, 630], [292, 618], [255, 690], [255, 640]].forEach(function (q, i) { palm(q[0], q[1], 9, 0.4, i * 2.3 + 1); });
     for (let i = 0; i < 12; i++) palm(300 + i * 26, 708 + (i % 2) * 6, 8.5 + (i % 3), 0.35, i * 1.3);         // palm boulevard in the villa district
     function flushPalms() {
-      if (!trunks.length) return;
-      const tm = BABYLON.Mesh.MergeMeshes(trunks, true, true); tm.material = barkM; tm.receiveShadows = true; tm.freezeWorldMatrix(); chunkAt(tm).meshes.push(tm);
-      const fm = BABYLON.Mesh.MergeMeshes(fronds, true, true); fm.material = leafM; fm.freezeWorldMatrix(); chunkAt(fm).meshes.push(fm);
-      (window.__lateShadow = window.__lateShadow || []).push(tm, fm);
-      trunks.length = 0; fronds.length = 0;
+      if (!palmBuf.length) return;
+      const m = palmT.clone("palms"); m.makeGeometryUnique(); m.isVisible = true;
+      const buf = new Float32Array(palmBuf.length * 16); palmBuf.forEach(function (q, i) { q.copyToArray(buf, i * 16); });
+      m.thinInstanceSetBuffer("matrix", buf, 16, true); m.thinInstanceRefreshBoundingInfo(false); m.receiveShadows = true;
+      let sx = 0, sz = 0; palmBuf.forEach(function (q) { sx += q.m[12]; sz += q.m[14]; });
+      chunkOf(sx / palmBuf.length, sz / palmBuf.length).meshes.push(m);
+      (window.__lateShadow = window.__lateShadow || []).push(m);
+      palmBuf = [];
     }
     flushPalms();
     // the other estates: palms on the deck and along the drive outside the gate
@@ -1449,6 +1498,12 @@
       table: pbr("esTable", C3(0.35, 0.24, 0.16), 0.4), bed: pbr("esBed", C3(0.97, 0.97, 0.96), 0.9), plant: pbr("esPlant", C3(0.2, 0.45, 0.18), 0.9),
       tile: pbr("esTile", C3(1, 1, 1), 0.6), lawn: pbr("esLawn", C3(0.38, 0.6, 0.26), 0.95), deck: pbr("esDeck", C3(1, 1, 1), 0.7),
       water: pbr("esWater", C3(0.1, 0.5, 0.68), 0.04, 0.2), concrete: pbr("esConc", C3(0.62, 0.62, 0.6), 0.85), gfloor: pbr("esGFloor", C3(0.42, 0.43, 0.45), 0.3, 0.1),
+      plaster: pbr("esPlaster", C3(0.94, 0.92, 0.88), 0.9), ceilW: pbr("esCeil", C3(0.97, 0.97, 0.96), 0.95), marble: pbr("esMarble", C3(1, 1, 1), 0.15), woodF: pbr("esWoodF", C3(1, 1, 1), 0.45),
+      bathT: pbr("esBathT", C3(1, 1, 1), 0.3), tileW: pbr("esTileW", C3(0.9, 0.9, 0.9), 0.2), rug: pbr("esRug", C3(0.72, 0.68, 0.62), 1), cush2: pbr("esCush2", C3(0.75, 0.55, 0.35), 0.95),
+      stoneTop: pbr("esStoneTop", C3(0.95, 0.95, 0.94), 0.12), dwood: pbr("esDWood", C3(0.28, 0.18, 0.11), 0.45), tv: pbr("esTv", C3(0.02, 0.02, 0.03), 0.1, 0.3), pot: pbr("esPot", C3(0.2, 0.2, 0.21), 0.6),
+      art: pbr("esArt", C3(1, 1, 1), 0.7), art2: pbr("esArt2", C3(1, 1, 1), 0.7), piano: pbr("esPiano", C3(0.02, 0.02, 0.02), 0.08, 0.1), cabinet: pbr("esCab", C3(0.9, 0.88, 0.84), 0.5),
+      mirror: pbr("esMirror", C3(0.95, 0.97, 1), 0.02, 1), ceramic: pbr("esCeram", C3(0.98, 0.98, 0.98), 0.1), headb: pbr("esHeadb", C3(0.45, 0.4, 0.36), 0.95), shelf: pbr("esShelf", C3(0.35, 0.25, 0.17), 0.5),
+      books: pbr("esBooks", C3(1, 1, 1), 0.8), pad: pbr("esPad", C3(1, 1, 1), 0.8), hedge: pbr("esHedge", C3(1, 1, 1), 0.95), poolT: pbr("esPoolT", C3(1, 1, 1), 0.25), wallS: pbr("esWallS", C3(1, 1, 1), 0.85),
       paint: pbr("esPaint", C3(0.95, 0.95, 0.9), 0.6), yellow: pbr("esYellow", C3(0.95, 0.75, 0.1), 0.6), light: new BABYLON.StandardMaterial("esLight", scene), gate: pbr("esGate", C3(0.08, 0.08, 0.09), 0.35, 0.6)
     };
     // clear glass: almost colourless, sharp reflections, you see the rooms inside
@@ -1463,13 +1518,33 @@
     M.tile.albedoTexture.uScale = 18; M.tile.albedoTexture.vScale = 18;
     M.deck.albedoTexture = noiseTex("esDeckT", 256, [170, 122, 80], 10, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(60,30,10,0.35)"; ctx.fillRect(0, k * 16, s2, 2); } });
     M.deck.albedoTexture.uScale = 4; M.deck.albedoTexture.vScale = 4;
-    // house designs: floors from the ground up {a,b,w,d, clad, glass sides f/k/l/r (front, back, left, right), bal = glass rail on the terrace in front}
-    const STYLES = [
-      { slab: "white", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "white", g: "flr" }, { a: -13, b: 15, w: 34, d: 22, c: "white", g: "flr", bal: 1 }, { a: -5, b: 18, w: 28, d: 18, c: "wood", g: "fr", bal: 1 }, { a: -10, b: 20, w: 18, d: 14, c: "white", g: "flrk", bal: 1 }] },
-      { slab: "white", floors: [{ a: -9, b: 17, w: 42, d: 24, c: "stone", g: "f" }, { a: -9, b: 18, w: 38, d: 22, c: "white", g: "flr", bal: 1 }, { a: -9, b: 21, w: 30, d: 16, c: "wood", g: "flr", bal: 1 }], pergola: 1 },
-      { slab: "dark", floors: [{ a: -9, b: 17, w: 40, d: 24, c: "dark", g: "flr" }, { a: -7, b: 17, w: 38, d: 24, c: "dark", g: "flrk", bal: 1 }, { a: -11, b: 18, w: 32, d: 20, c: "stone", g: "flr", bal: 1 }, { a: -9, b: 20, w: 22, d: 14, c: "dark", g: "fl", bal: 1 }] }
-    ];
-    const FH = 3.6;
+    const FH = W.HOUSE_FH;
+    usePh(M.marble, "marble_01", 3, 3); M.marble.roughness = 0.12; usePh(M.woodF, "laminate_floor_02", 3, 3);
+    M.bathT.albedoTexture = noiseTex("esBathTT", 256, [120, 122, 126], 5, function (ctx, s2) { ctx.fillStyle = "rgba(40,40,45,0.6)"; for (let k = 0; k <= 4; k++) { ctx.fillRect(0, k * 64, s2, 2); ctx.fillRect(k * 64, 0, 2, s2); } }); M.bathT.albedoTexture.uScale = 3; M.bathT.albedoTexture.vScale = 3;
+    // abstract paintings
+    [[M.art, ["#1d3557", "#e63946", "#f1faee", "#a8dadc"]], [M.art2, ["#283618", "#dda15e", "#fefae0", "#bc6c25"]]].forEach(function (q, qi) {
+      const t = new BABYLON.DynamicTexture("esArtT" + qi, { width: 256, height: 256 }, scene, true), c = t.getContext();
+      c.fillStyle = q[1][2]; c.fillRect(0, 0, 256, 256);
+      for (let k = 0; k < 9; k++) { c.fillStyle = q[1][k % 4]; c.globalAlpha = 0.75; c.beginPath(); c.arc(40 + ((k * 97) % 200), 40 + ((k * 61) % 190), 20 + (k * 13) % 50, 0, 7); c.fill(); }
+      c.globalAlpha = 1; c.strokeStyle = "#111"; c.lineWidth = 10; c.strokeRect(0, 0, 256, 256); t.update(); q[0].albedoTexture = t;
+    });
+    M.books.albedoTexture = noiseTex("esBooksT", 256, [120, 90, 60], 10, function (ctx, s2) { const cols = ["#7b2d26", "#1b4965", "#2d6a4f", "#e9c46a", "#3d405b", "#f4f1de"]; for (let r = 0; r < 4; r++) for (let k = 0; k < 40; k++) { ctx.fillStyle = cols[(k * 7 + r) % 6]; ctx.fillRect(k * 6.4, r * 64 + 6, 5, 54 - (k % 3) * 6); } });
+    // helipad: dark pad, yellow circle, white H
+    (function () { const t = new BABYLON.DynamicTexture("esPadT", { width: 256, height: 256 }, scene, true), c = t.getContext();
+      c.fillStyle = "#2b2c2e"; c.fillRect(0, 0, 256, 256); c.strokeStyle = "#f2c230"; c.lineWidth = 10; c.beginPath(); c.arc(128, 128, 100, 0, 7); c.stroke();
+      c.strokeStyle = "#fff"; c.lineWidth = 6; c.strokeRect(6, 6, 244, 244); c.fillStyle = "#fff"; c.fillRect(88, 70, 18, 116); c.fillRect(150, 70, 18, 116); c.fillRect(88, 119, 80, 18); t.update(); M.pad.albedoTexture = t; })();
+    // hedges: dense small leaves
+    M.hedge.albedoTexture = noiseTex("esHedgeT", 256, [52, 88, 38], 18, function (ctx, s2) { for (let k = 0; k < 1400; k++) { const g = 70 + Math.random() * 70; ctx.fillStyle = "rgba(" + (30 + Math.random() * 30 | 0) + "," + (g | 0) + "," + (20 + Math.random() * 25 | 0) + ",0.9)"; ctx.beginPath(); ctx.ellipse(Math.random() * s2, Math.random() * s2, 3 + Math.random() * 4, 2 + Math.random() * 2, Math.random() * 3, 0, 7); ctx.fill(); } });
+    M.hedge.albedoTexture.uScale = 24; M.hedge.albedoTexture.vScale = 1.5;
+    // pool: blue glass mosaic
+    M.poolT.albedoTexture = noiseTex("esPoolTT", 256, [40, 140, 190], 14, function (ctx, s2) { for (let y2 = 0; y2 < 16; y2++) for (let x2 = 0; x2 < 16; x2++) { ctx.fillStyle = "rgba(" + (20 + Math.random() * 40 | 0) + "," + (120 + Math.random() * 60 | 0) + "," + (170 + Math.random() * 60 | 0) + ",1)"; ctx.fillRect(x2 * 16 + 1, y2 * 16 + 1, 14, 14); } });
+    M.poolT.albedoTexture.uScale = 6; M.poolT.albedoTexture.vScale = 3; M.poolT.emissiveColor = C3(0.05, 0.12, 0.16);
+    M.water.albedoColor = C3(0.25, 0.75, 0.88); M.water.alpha = 0.42; M.water.roughness = 0.02; M.water.metallic = 0.05; M.water.backFaceCulling = false;
+    // boundary walls: warm sandstone blocks
+    M.wallS.albedoTexture = noiseTex("esWallST", 256, [196, 178, 150], 12, function (ctx, s2) { ctx.fillStyle = "rgba(110,95,75,0.55)"; for (let r = 0; r < 4; r++) { ctx.fillRect(0, r * 64, s2, 3); for (let k = 0; k < 3; k++) ctx.fillRect(((k * 96) + (r % 2) * 48) % s2, r * 64, 3, 64); } });
+    M.wallS.albedoTexture.uScale = 18; M.wallS.albedoTexture.vScale = 1;
+    // lawn: real grass picture instead of a flat colour
+    usePh(M.lawn, "aerial_grass_rock", 6, 6); M.lawn.albedoColor = C3(0.78, 0.9, 0.72);
     W.ESTATES.forEach(function (E) {
       const P = E.P, F = P - E.dig, A = E.A, th = E.r * Math.PI / 2, lists = {};
       const bx = function (k, w, h, d, a, y, b) { const m = BABYLON.MeshBuilder.CreateBox("es", { width: w, height: h, depth: d }, scene); const p = E.L(a, b); m.position.set(p[0], y, p[1]); m.rotation.y = -th; (lists[k] = lists[k] || []).push(m); return m; };
@@ -1486,11 +1561,13 @@
       bx("concrete", 2 * A, E.dig, 0.6, 0, F + E.dig / 2, -A); bx("concrete", 2 * A, E.dig, 0.6, 0, F + E.dig / 2, A);
       bx("concrete", 0.6, E.dig, 2 * A, -A, F + E.dig / 2, 0); bx("concrete", 0.6, E.dig, 2 * A, A, F + E.dig / 2, 0);
       [[-10, -A, 52, 0.5], [30, -A, 12, 0.5], [0, A, 2 * A, 0.5], [-A, 0, 0.5, 2 * A], [A, 0, 0.5, 2 * A]].forEach(function (q) {
-        const st = E.style === 2 ? "dark" : E.style === 1 ? "stone" : "white";
-        bx(st, q[2], 1.1, q[3], q[0], P + 0.55, q[1]); bx("rail", q[2], 0.9, q[3] < 1 ? 0.05 : q[3], q[0], P + 1.55, q[1]);
-        if (q[3] < 1) bx("steel", q[2], 0.05, 0.08, q[0], P + 2.0, q[1]); else bx("steel", 0.08, 0.05, q[3], q[0], P + 2.0, q[1]);
+        // sandstone wall with a dark metal coping and a glass top; a clipped hedge inside
+        bx("wallS", q[2], 1.2, q[3], q[0], P + 0.6, q[1]); bx("mull", q[2] + (q[3] < 1 ? 0.1 : 0.2), 0.08, q[3] + (q[3] < 1 ? 0.2 : 0.1), q[0], P + 1.24, q[1]);
+        bx("rail", q[2], 0.8, q[3] < 1 ? 0.05 : q[3], q[0], P + 1.68, q[1]);
+        const inA = q[3] < 1 ? 0 : (q[0] < 0 ? 0.9 : -0.9), inB = q[3] < 1 ? (q[1] < 0 ? 0.9 : -0.9) : 0;
+        if (!(q[1] === -A && q[0] > 20)) bx("hedge", q[3] < 1 ? q[2] - 2 : 1.1, 1.5, q[3] < 1 ? 1.1 : q[2] - 2, q[0] + inA, P + 0.75, q[1] + inB);
       });
-      [16, 24].forEach(function (a) { bx(E.style === 2 ? "dark" : "white", 1, 3.2, 1, a + (a < 20 ? -0.5 : 0.5), P + 1.6, -A); bx("light", 0.1, 0.3, 0.3, a + (a < 20 ? -0.5 : 0.5), P + 2.8, -A - 0.55); });
+      [16, 24].forEach(function (a) { bx("wallS", 1, 3.2, 1, a + (a < 20 ? -0.5 : 0.5), P + 1.6, -A); bx("light", 0.1, 0.3, 0.3, a + (a < 20 ? -0.5 : 0.5), P + 2.8, -A - 0.55); });
       // ----- ramp: sloped drive, concrete side walls, glass rails at the top -----
       const rl = Math.hypot(26, E.dig);
       const rp = bx("concrete", 7.8, 0.4, rl, 20, (P + F) / 2 - 0.2, -14); rp.rotation.x = Math.atan2(E.dig, 26);
@@ -1504,58 +1581,155 @@
       E.bays.forEach(function (q) { bx("paint", 0.12, 0.02, 5.2, q[0] - 2.2, F + 0.07, q[1]); bx("paint", 0.12, 0.02, 5.2, q[0] + 2.2, F + 0.07, q[1]); });
       for (let a = -30; a <= 30; a += 10) for (let b = -26; b <= 30; b += 8) { if (a >= 14 && a <= 26 && b < 0) continue; bx("light", 0.25, 0.05, 4, a, P - 0.53, b); }
       // ----- pool on the deck: white rim, water, wooden deck, loungers -----
-      const pq = E.pool;
-      bx("deck", pq.w + 6, 0.16, pq.d + 5, pq.a, P + 0.08, pq.b); bx("white", pq.w + 0.6, 0.35, pq.d + 0.6, pq.a, P + 0.2, pq.b);
-      bx("water", pq.w, 0.05, pq.d, pq.a, P + 0.34, pq.b);
-      for (let k = 0; k < 4; k++) { bx("bed", 0.8, 0.35, 2, pq.a - 6 + k * 3.4, P + 0.35, pq.b + pq.d / 2 + 1.6); }
-      // planters for the palms on the deck
-      E.palms.forEach(function (q) { bx(E.style === 2 ? "dark" : "white", 1.6, 0.6, 1.6, q[0], P + 0.3, q[1]); });
-      // ----- the house -----
-      const S = STYLES[E.style % STYLES.length];
-      S.floors.forEach(function (f, i) {
-        const y0 = P + i * FH, wh = FH - 0.35, wy = y0 + wh / 2;
-        const sides = { f: [f.a, f.b - f.d / 2, f.w, 0], k: [f.a, f.b + f.d / 2, f.w, 0], l: [f.a - f.w / 2, f.b, f.d, 1], r: [f.a + f.w / 2, f.b, f.d, 1] };
-        Object.keys(sides).forEach(function (sd) {
-          const q = sides[sd], along = q[3] ? 0 : 1;
-          if (f.g.indexOf(sd) >= 0) {
-            // full-height clear glass with thin dark frames every 3 m
-            bx("glass", along ? q[2] - 0.2 : 0.06, wh, along ? 0.06 : q[2] - 0.2, q[0], wy, q[1]);
-            const n = Math.max(2, Math.round(q[2] / 3));
-            for (let k = 0; k <= n; k++) { const t = -q[2] / 2 + q[2] * k / n; bx("mull", 0.1, wh, 0.1, q[0] + (along ? t : 0), wy, q[1] + (along ? 0 : t)); }
-            bx("mull", along ? q[2] : 0.12, 0.1, along ? 0.12 : q[2], q[0], y0 + 0.05, q[1]);
-          } else bx(f.c, along ? q[2] : 0.3, wh, along ? 0.3 : q[2], q[0], wy, q[1]);
-        });
-        // slab above this floor, with a little overhang; floor finish inside
-        bx(S.slab, f.w + 1.4, 0.35, f.d + 1.4, f.a, y0 + FH - 0.175, f.b);
-        bx("floorIn", f.w - 0.6, 0.04, f.d - 0.6, f.a, y0 + 0.02, f.b);
-        // lights in the ceiling
-        for (let k = 0; k < 3; k++) bx("light", f.w * 0.22, 0.04, 0.5, f.a - f.w * 0.3 + k * f.w * 0.3, y0 + FH - 0.38, f.b - f.d * 0.15);
-        // furniture you see through the glass
-        const fa = f.a, fb = f.b, hw = f.w / 2, hd = f.d / 2;
-        if (i === 0) {
-          bx("sofa", 6, 0.45, 2, fa - hw * 0.4, y0 + 0.25, fb - hd + 4); bx("sofa", 6, 0.9, 0.5, fa - hw * 0.4, y0 + 0.5, fb - hd + 4.8);
-          bx("cush", 1, 0.5, 0.25, fa - hw * 0.4 - 2, y0 + 0.75, fb - hd + 4.5); bx("cush", 1, 0.5, 0.25, fa - hw * 0.4 + 2, y0 + 0.75, fb - hd + 4.5);
-          bx("table", 2.4, 0.4, 1.2, fa - hw * 0.4, y0 + 0.2, fb - hd + 2.2);
-          bx("table", 4, 0.08, 1.6, fa + hw * 0.45, y0 + 0.78, fb - hd + 4); bx("table", 0.2, 0.75, 1.2, fa + hw * 0.45 - 1.6, y0 + 0.38, fb - hd + 4); bx("table", 0.2, 0.75, 1.2, fa + hw * 0.45 + 1.6, y0 + 0.38, fb - hd + 4);
-          bx("plant", 0.8, 1.6, 0.8, fa - hw + 1.2, y0 + 0.8, fb - hd + 1.2); bx("plant", 0.8, 1.6, 0.8, fa + hw - 1.2, y0 + 0.8, fb - hd + 1.2);
-          bx("dark", 4, 2.2, 0.15, fa - hw * 0.4, y0 + 1.8, fb + hd - 0.4);                      // TV wall
-        } else {
-          bx("bed", 2.2, 0.55, 2.4, fa - hw * 0.35, y0 + 0.3, fb - hd + 4); bx("table", 2.4, 1.1, 0.15, fa - hw * 0.35, y0 + 0.6, fb - hd + 5.2);
-          bx("cush", 2.2, 0.08, 1, fa - hw * 0.35, y0 + 0.6, fb - hd + 3.4);
-          bx("sofa", 2.4, 0.45, 1, fa + hw * 0.4, y0 + 0.25, fb - hd + 2.5); bx("plant", 0.6, 1.4, 0.6, fa + hw - 1, y0 + 0.7, fb - hd + 1);
-        }
-        // terrace rail in front of this floor on the roof of the floor below
-        if (f.bal && i > 0) { const pf = S.floors[i - 1], fz = pf.b - pf.d / 2 - 0.6; bx("rail", pf.w + 1.2, 1.05, 0.05, pf.a, y0 + 0.55, fz); bx("steel", pf.w + 1.2, 0.06, 0.08, pf.a, y0 + 1.1, fz); }
-        // entrance on the ground floor
-        if (i === 0) { bx(S.slab, 6, 0.3, 4, f.a + f.w * 0.3, y0 + FH - 0.2, f.b - f.d / 2 - 2); bx("dark", 2.2, 2.8, 0.12, f.a + f.w * 0.3, y0 + 1.4, f.b - f.d / 2 - 0.05); }
+      // raised pool: blue mosaic basin you see through clear water, stone coping, underwater lights, steps, wooden deck with loungers
+      const pq = E.pool, ph2 = 0.95;
+      bx("deck", pq.w + 7, 0.16, pq.d + 6, pq.a, P + 0.08, pq.b);
+      bx("poolT", pq.w, 0.06, pq.d, pq.a, P + 0.19, pq.b);
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (q) {
+        const along = q[1] !== 0, L2 = along ? pq.w + 0.8 : pq.d;
+        bx("poolT", along ? pq.w : 0.08, ph2 - 0.2, along ? 0.08 : pq.d, pq.a + q[0] * (pq.w / 2 - 0.04), P + 0.2 + (ph2 - 0.2) / 2, pq.b + q[1] * (pq.d / 2 - 0.04));
+        bx("wallS", along ? L2 : 0.4, ph2, along ? 0.4 : L2 + 0.8, pq.a + q[0] * (pq.w / 2 + 0.2), P + ph2 / 2, pq.b + q[1] * (pq.d / 2 + 0.2));
+        bx("stoneTop", along ? L2 + 0.2 : 0.6, 0.06, along ? 0.6 : L2 + 1, pq.a + q[0] * (pq.w / 2 + 0.2), P + ph2 + 0.03, pq.b + q[1] * (pq.d / 2 + 0.2));
       });
-      // roof: parapet, solar panels and AC units (style 1: wooden pergola)
-      const top = S.floors[S.floors.length - 1], ry = P + S.floors.length * FH;
-      bx("rail", top.w + 1.2, 1, 0.05, top.a, ry + 0.5, top.b - top.d / 2 - 0.6);
-      for (let k = 0; k < 4; k++) bx("dark", 1.8, 0.06, 1.1, top.a - top.w * 0.3 + k * 2.1, ry + 0.4, top.b + top.d * 0.25);
-      bx("steel", 1.2, 0.9, 1.2, top.a + top.w * 0.32, ry + 0.45, top.b + top.d * 0.3);
-      if (S.pergola) for (let k = 0; k < 9; k++) bx("wood", 0.18, 0.25, top.d * 0.6, top.a - top.w * 0.4 + k * top.w * 0.1, ry + 2.6, top.b - top.d * 0.1);
-      if (S.pergola) [[-0.4, -0.35], [0.4, -0.35], [-0.4, 0.15], [0.4, 0.15]].forEach(function (q) { bx("wood", 0.25, 2.6, 0.25, top.a + top.w * q[0], ry + 1.3, top.b + top.d * q[1]); });
+      bx("water", pq.w - 0.1, 0.02, pq.d - 0.1, pq.a, P + ph2 - 0.12, pq.b);
+      for (let k = 0; k < 4; k++) bx("light", 0.3, 0.12, 0.03, pq.a - pq.w * 0.375 + k * pq.w * 0.25, P + 0.5, pq.b + pq.d / 2 - 0.1);
+      for (let k = 0; k < 3; k++) bx("stoneTop", 1.6, 0.06, 0.4, pq.a + pq.w / 2 - 1, P + 0.35 + k * 0.2, pq.b - pq.d / 2 + 0.3 + k * 0.4);
+      for (let k = 0; k < 4; k++) {
+        const la = pq.a - 6 + k * 3.4, lb = pq.b + pq.d / 2 + 2.2;
+        bx("dwood", 0.8, 0.25, 2, la, P + 0.3, lb); bx("bed", 0.75, 0.1, 1.95, la, P + 0.47, lb); bx("bed", 0.75, 0.1, 0.7, la, P + 0.65, lb + 0.75).rotation.x = -0.5;
+        if (k % 2) { bx("steel", 0.06, 2.5, 0.06, la + 1.7, P + 1.25, lb); const um = bx("bed", 2.6, 0.08, 2.6, la + 1.7, P + 2.5, lb); um.rotation.z = 0.04; }
+      }
+      // planters for the palms on the deck
+      E.palms.forEach(function (q) { bx("pot", 1.6, 0.6, 1.6, q[0], P + 0.3, q[1]); bx("hedge", 1.4, 0.1, 1.4, q[0], P + 0.62, q[1]); });
+      // ----- the house: facade, rooms with real walls and doors, furniture, stairs, roof terrace and helipad -----
+      const H = E.home, S = H.S, R = H.R, n = R.length, well = H.well;
+      const lw = function (k) { return P + k * FH; };
+      const colE = function (a, b, ha, hb, y0, h) { const p = E.L(a, b); W.addCollider({ x: p[0], z: p[1], hw: E.r % 2 ? hb : ha, hd: E.r % 2 ? ha : hb, kind: "pillar", bot: y0 - 0.3, top: y0 + (h || 1) }); };
+      // walls: outer ones are glass (with thin frames) or the floor's cladding; inner ones are plaster with door openings
+      H.walls.forEach(function (w2) {
+        const k = w2.k, r = R[k], f = S.floors[k], y0 = lw(k), wh = FH - 0.35, horiz = w2.b0 === w2.b1;
+        const len = horiz ? w2.a1 - w2.a0 : w2.b1 - w2.b0, ca = (w2.a0 + w2.a1) / 2, cb = (w2.b0 + w2.b1) / 2;
+        if (w2.ext) {
+          const side = horiz ? (Math.abs(w2.b0 - r.b0) < 0.01 ? "f" : "k") : (Math.abs(w2.a0 - r.a0) < 0.01 ? "l" : "r");
+          if (f.g.indexOf(side) >= 0) {
+            bx("glass", horiz ? len : 0.06, wh, horiz ? 0.06 : len, ca, y0 + wh / 2, cb);
+            const nn = Math.max(1, Math.round(len / 3));
+            for (let q = 0; q <= nn; q++) { const t = -len / 2 + len * q / nn; bx("mull", 0.09, wh, 0.09, ca + (horiz ? t : 0), y0 + wh / 2, cb + (horiz ? 0 : t)); }
+            bx("mull", horiz ? len : 0.1, 0.08, horiz ? 0.1 : len, ca, y0 + 0.04, cb);
+          } else bx(f.c, horiz ? len : 0.3, wh, horiz ? 0.3 : len, ca, y0 + wh / 2, cb);
+        } else bx("plaster", horiz ? len : 0.14, wh, horiz ? 0.14 : len, ca, y0 + wh / 2, cb);
+      });
+      // doorways: frame and a wall piece above the opening
+      H.doors.forEach(function (d) {
+        const y0 = lw(d.k), wh = FH - 0.35, top = 2.3;
+        const mat = d.ext ? "mull" : "plaster";
+        if (d.ax === 0) { bx(mat, d.w, wh - top, d.ext ? 0.1 : 0.14, d.a, y0 + top + (wh - top) / 2, d.b); bx("wood", 0.06, top, 0.18, d.a - d.w / 2, y0 + top / 2, d.b); bx("wood", 0.06, top, 0.18, d.a + d.w / 2, y0 + top / 2, d.b); }
+        else { bx(mat, d.ext ? 0.1 : 0.14, wh - top, d.w, d.a, y0 + top + (wh - top) / 2, d.b); bx("wood", 0.18, top, 0.06, d.a, y0 + top / 2, d.b - d.w / 2); bx("wood", 0.18, top, 0.06, d.a, y0 + top / 2, d.b + d.w / 2); }
+      });
+      // slabs over every floor (hole for the stairs), white ceilings inside, little overhang outside
+      for (let k = 0; k < n; k++) {
+        const r = R[k], y = lw(k + 1), o = 0.7, mat = S.slab;
+        const A0 = r.a0 - o, A1 = r.a1 + o, B0 = r.b0 - o, B1 = r.b1 + o;
+        const piece = function (a0, a1, b0, b1) { if (a1 - a0 > 0.05 && b1 - b0 > 0.05) { bx(mat, a1 - a0, 0.35, b1 - b0, (a0 + a1) / 2, y - 0.175, (b0 + b1) / 2); } };
+        piece(A0, A1, B0, well.b0); piece(A0, A1, well.b1, B1); piece(A0, well.a0, well.b0, well.b1); piece(well.a1, A1, well.b0, well.b1);
+        const ceil = function (a0, a1, b0, b1) { if (a1 - a0 > 0.05 && b1 - b0 > 0.05) bx("ceilW", a1 - a0, 0.02, b1 - b0, (a0 + a1) / 2, y - 0.36, (b0 + b1) / 2); };
+        ceil(r.a0 + 0.2, r.a1 - 0.2, r.b0 + 0.2, well.b0); ceil(r.a0 + 0.2, r.a1 - 0.2, well.b1, r.b1 - 0.2); ceil(r.a0 + 0.2, well.a0, well.b0, well.b1); ceil(well.a1, r.a1 - 0.2, well.b0, well.b1);
+        if (k > 0) { const pr = R[k - 1]; bx("rail", pr.a1 - pr.a0 + 1.4, 1.05, 0.05, (pr.a0 + pr.a1) / 2, lw(k) + 0.55, pr.b0 - 0.6); bx("steel", pr.a1 - pr.a0 + 1.4, 0.05, 0.07, (pr.a0 + pr.a1) / 2, lw(k) + 1.1, pr.b0 - 0.6); }
+      }
+      // stairs: floating wooden steps, a plaster wall between the two lanes
+      H.flights.forEach(function (fl) {
+        const y0 = lw(fl.k), dirB = fl.b1 > fl.b0 ? 1 : -1, run = Math.abs(fl.b1 - fl.b0) / 12;
+        for (let s2 = 0; s2 < 12; s2++) bx("wood", 1.8, 0.12, run + 0.05, fl.a, y0 + (s2 + 1) * FH / 12 - 0.06, fl.b0 + dirB * (s2 + 0.5) * run);
+        bx("steel", 0.06, 0.06, Math.abs(fl.b1 - fl.b0), fl.a + (fl.a < (well.a0 + well.a1) / 2 ? -0.95 : 0.95), y0 + FH / 2 + 0.9, (fl.b0 + fl.b1) / 2).rotation.x = -dirB * Math.atan2(FH, Math.abs(fl.b1 - fl.b0));
+      });
+      bx("plaster", 0.16, n * FH, well.b1 - well.b0 - 2.4, well.a0 + 2, P + n * FH / 2, (well.b0 + well.b1) / 2);
+      // rooms: floors, lights and furniture
+      const FLOOR = { hall: "marble", dining: "marble", corridor: "marble", lounge: "marble", study: "woodF", kitchen: "marble", bed: "woodF", master: "woodF", closet: "woodF", bath: "bathT", stair: "marble" };
+      H.rooms.forEach(function (rm) {
+        const y0 = lw(rm.k), a0 = rm.a0, a1 = rm.a1, b0 = rm.b0, b1 = rm.b1, w = a1 - a0, d = b1 - b0, ca = (a0 + a1) / 2, cb = (b0 + b1) / 2;
+        if (w < 1 || d < 1) return;
+        bx(FLOOR[rm.type] || "marble", w - 0.1, 0.04, d - 0.1, ca, y0 + 0.02, cb);
+        // ceiling down-lights
+        const nl = Math.max(1, Math.round(w / 4)), nd = Math.max(1, Math.round(d / 4));
+        for (let i = 0; i < nl; i++) for (let j = 0; j < nd; j++) bx("light", 0.35, 0.03, 0.35, a0 + w * (i + 0.5) / nl, y0 + FH - 0.39, b0 + d * (j + 0.5) / nd);
+        const T = rm.type;
+        if (T === "hall") {
+          // L-shaped sofa, coffee table, rug, armchairs, TV wall, floor lamp, plants, art
+          const sa = ca - w * 0.15, sb = b0 + Math.min(6, d * 0.45);
+          bx("rug", 6, 0.02, 4, sa, y0 + 0.05, sb - 1.6);
+          bx("sofa", 5, 0.42, 1, sa, y0 + 0.21, sb); bx("sofa", 5, 0.75, 0.25, sa, y0 + 0.5, sb + 0.5); bx("sofa", 1, 0.42, 3, sa - 3, y0 + 0.21, sb - 1); bx("sofa", 0.25, 0.75, 3, sa - 3.4, y0 + 0.5, sb - 1);
+          for (let q = 0; q < 4; q++) bx(q % 2 ? "cush" : "cush2", 0.55, 0.45, 0.18, sa - 1.8 + q * 1.2, y0 + 0.62, sb + 0.32);
+          colE(sa, sb, 2.5, 0.6, y0, 0.8); colE(sa - 3.2, sb - 1, 0.6, 1.5, y0, 0.8);
+          bx("stoneTop", 1.8, 0.06, 1, sa, y0 + 0.42, sb - 2); bx("dwood", 1.7, 0.36, 0.9, sa, y0 + 0.2, sb - 2);
+          bx("sofa", 1, 0.45, 1, sa + 2.6, y0 + 0.22, sb - 3); bx("sofa", 1, 0.45, 1, sa + 1.2, y0 + 0.22, sb - 3.6);
+          bx("dwood", 4, 0.5, 0.45, sa, y0 + 0.25, b1 - 0.4); bx("tv", 2.6, 1.5, 0.06, sa, y0 + 1.55, b1 - 0.2);
+          bx("steel", 0.04, 1.7, 0.04, sa + 3, y0 + 0.85, sb + 0.4); bx("light", 0.4, 0.3, 0.4, sa + 3, y0 + 1.75, sb + 0.4);
+          bx("plant", 0.7, 1.7, 0.7, a0 + 0.8, y0 + 0.85, b0 + 0.8); bx("plant", 0.7, 1.7, 0.7, a1 - 0.8, y0 + 0.85, b0 + 0.8); bx("pot", 0.6, 0.5, 0.6, a0 + 0.8, y0 + 0.25, b0 + 0.8); bx("pot", 0.6, 0.5, 0.6, a1 - 0.8, y0 + 0.25, b0 + 0.8);
+          bx("art", 2.4, 1.4, 0.05, ca + w * 0.25, y0 + 1.7, b1 - 0.12); bx("art2", 1.4, 1.8, 0.05, ca - w * 0.4, y0 + 1.6, b1 - 0.12);
+          bx("piano", 1.5, 1, 1.8, ca + w * 0.3, y0 + 0.5, cb + 0.5); colE(ca + w * 0.3, cb + 0.5, 0.75, 0.9, y0, 1);
+        } else if (T === "kitchen") {
+          // counter along the back wall, wall cabinets, fridge, island with stools, hood
+          const L2 = w - 1.4;
+          bx("cabinet", L2, 0.86, 0.62, ca, y0 + 0.43, b1 - 0.4); bx("stoneTop", L2 + 0.04, 0.05, 0.66, ca, y0 + 0.885, b1 - 0.4);
+          bx("cabinet", L2, 0.75, 0.36, ca, y0 + 2.2, b1 - 0.25); bx("steel", 0.9, 0.5, 0.5, ca, y0 + 1.75, b1 - 0.35);
+          bx("steel", 0.9, 0.02, 0.55, ca, y0 + 0.92, b1 - 0.4); bx("steel", 0.5, 0.02, 0.4, ca + L2 * 0.3, y0 + 0.92, b1 - 0.4);
+          bx("steel", 0.9, 2.1, 0.7, a1 - 0.7, y0 + 1.05, b1 - 0.45); colE(ca, b1 - 0.4, L2 / 2 + 0.6, 0.35, y0, 1);
+          bx("cabinet", Math.min(3.2, w - 3), 0.9, 1.1, ca, y0 + 0.45, cb - 0.4); bx("stoneTop", Math.min(3.4, w - 2.8), 0.05, 1.3, ca, y0 + 0.925, cb - 0.4); colE(ca, cb - 0.4, Math.min(1.7, (w - 2.8) / 2), 0.65, y0, 1);
+          for (let q = 0; q < 3; q++) { bx("dwood", 0.42, 0.06, 0.42, ca - 1 + q, y0 + 0.75, cb - 1.4); bx("steel", 0.05, 0.72, 0.05, ca - 1 + q, y0 + 0.36, cb - 1.4); }
+          for (let q = 0; q < 3; q++) bx("light", 0.25, 0.25, 0.25, ca - 1 + q, y0 + 2.4, cb - 0.4);
+        } else if (T === "dining") {
+          const tw = Math.min(3.4, w - 1.6);
+          bx("dwood", tw, 0.06, 1.2, ca, y0 + 0.76, cb); bx("dwood", 0.1, 0.72, 1, ca - tw / 2 + 0.3, y0 + 0.37, cb); bx("dwood", 0.1, 0.72, 1, ca + tw / 2 - 0.3, y0 + 0.37, cb);
+          colE(ca, cb, tw / 2, 0.6, y0, 0.8);
+          const nc = Math.max(2, Math.floor(tw / 0.85));
+          for (let q = 0; q < nc; q++) { const qa = ca - tw / 2 + tw * (q + 0.5) / nc; [-1, 1].forEach(function (sd) { bx("sofa", 0.48, 0.08, 0.48, qa, y0 + 0.46, cb + sd * 0.85); bx("sofa", 0.48, 0.55, 0.07, qa, y0 + 0.75, cb + sd * 1.08); bx("steel", 0.04, 0.44, 0.04, qa, y0 + 0.22, cb + sd * 0.85); }); }
+          for (let q = 0; q < 3; q++) bx("light", 0.5, 0.18, 0.5, ca - tw / 3 + q * tw / 3, y0 + 2.2, cb);
+          bx("art", 2, 1.2, 0.05, ca, y0 + 1.7, b1 - 0.12);
+        } else if (T === "bath") {
+          // vanity with mirror, toilet, glass shower (a bathtub where there is room)
+          const along = w >= d;
+          bx("stoneTop", along ? Math.min(2, w - 1) : 0.55, 0.08, along ? 0.55 : Math.min(2, d - 1), along ? ca - 0.3 : a0 + 0.35, y0 + 0.86, along ? b0 + 0.35 : cb);
+          bx("cabinet", along ? Math.min(2, w - 1) : 0.5, 0.5, along ? 0.5 : Math.min(2, d - 1), along ? ca - 0.3 : a0 + 0.35, y0 + 0.57, along ? b0 + 0.35 : cb);
+          bx("mirror", along ? Math.min(1.8, w - 1.2) : 0.03, 1, along ? 0.03 : Math.min(1.8, d - 1.2), along ? ca - 0.3 : a0 + 0.08, y0 + 1.6, along ? b0 + 0.08 : cb);
+          bx("ceramic", 0.4, 0.42, 0.6, a1 - 0.45, y0 + 0.21, b1 - 0.5); bx("ceramic", 0.4, 0.6, 0.18, a1 - 0.45, y0 + 0.55, b1 - 0.18);
+          bx("tileW", 1.3, 0.05, 1.3, a0 + 0.75, y0 + 0.04, b1 - 0.75); bx("glass", 1.3, 2.1, 0.04, a0 + 0.75, y0 + 1.05, b1 - 1.45); bx("steel", 0.05, 0.05, 0.4, a0 + 0.75, y0 + 2.05, b1 - 0.25);
+        } else if (T === "bed" || T === "master") {
+          // bed with headboard against the back wall, nightstands with lamps, rug, armchair and desk by the window
+          const big = T === "master", bw = big ? 2.2 : 1.8, bl = 2.2, hb = b1 - 0.15, bc = hb - bl / 2 - 0.1;
+          bx("rug", bw + 1.8, 0.02, 2.8, ca, y0 + 0.05, bc - 0.4);
+          bx("dwood", bw + 0.1, 0.3, bl, ca, y0 + 0.2, bc); bx("bed", bw, 0.28, bl - 0.1, ca, y0 + 0.48, bc); bx("cush2", bw, 0.06, 0.9, ca, y0 + 0.63, bc - 0.5);
+          bx("headb", bw + 0.4, 1.2, 0.12, ca, y0 + 0.6, hb); bx("bed", 0.65, 0.18, 0.4, ca - bw / 4, y0 + 0.7, hb - 0.35); bx("bed", 0.65, 0.18, 0.4, ca + bw / 4, y0 + 0.7, hb - 0.35);
+          colE(ca, bc, bw / 2 + 0.05, bl / 2, y0, 0.7);
+          [-1, 1].forEach(function (sd) { bx("dwood", 0.5, 0.5, 0.45, ca + sd * (bw / 2 + 0.4), y0 + 0.25, hb - 0.3); bx("light", 0.25, 0.3, 0.25, ca + sd * (bw / 2 + 0.4), y0 + 0.68, hb - 0.3); });
+          bx("dwood", 1.4, 0.05, 0.6, a0 + 1.1, y0 + 0.75, b0 + 0.8); bx("dwood", 0.05, 0.72, 0.5, a0 + 0.45, y0 + 0.37, b0 + 0.8); bx("dwood", 0.05, 0.72, 0.5, a0 + 1.75, y0 + 0.37, b0 + 0.8);
+          bx("sofa", 0.5, 0.45, 0.5, a0 + 1.1, y0 + 0.23, b0 + 1.4); bx("sofa", 0.9, 0.45, 0.9, a1 - 1, y0 + 0.22, b0 + 1.1); bx("cush", 0.9, 0.5, 0.2, a1 - 1, y0 + 0.6, b0 + 1.5);
+          bx("plant", 0.5, 1.2, 0.5, a1 - 0.5, y0 + 0.6, b1 - 0.5); bx("art2", 1.6, 0.9, 0.05, ca, y0 + 1.75, hb - 0.08);
+          if (big) bx("tv", 1.8, 1, 0.05, ca, y0 + 1.4, b0 + 0.2 + (d > 8 ? d - 6.5 : 0));
+        } else if (T === "closet") {
+          if (w > 1.5) { bx("cabinet", w - 0.4, 2.3, 0.6, ca, y0 + 1.15, b1 - 0.35); colE(ca, b1 - 0.35, (w - 0.4) / 2, 0.3, y0, 2); }
+        } else if (T === "lounge") {
+          bx("dwood", Math.min(3, w - 1), 1.05, 0.6, ca, y0 + 0.52, cb); bx("stoneTop", Math.min(3.1, w - 0.9), 0.05, 0.7, ca, y0 + 1.07, cb); colE(ca, cb, Math.min(1.5, (w - 1) / 2), 0.3, y0, 1.1);
+          for (let q = 0; q < 3; q++) { bx("sofa", 0.4, 0.06, 0.4, ca - 0.9 + q * 0.9, y0 + 0.75, cb - 0.8); bx("steel", 0.05, 0.72, 0.05, ca - 0.9 + q * 0.9, y0 + 0.36, cb - 0.8); }
+          bx("sofa", Math.min(3, w - 1), 0.42, 0.9, ca, y0 + 0.21, b0 + 1.2); bx("plant", 0.6, 1.5, 0.6, a1 - 0.6, y0 + 0.75, b1 - 0.6);
+        } else if (T === "study") {
+          bx("dwood", Math.min(2, w - 1), 0.05, 0.8, ca, y0 + 0.75, cb); bx("sofa", 0.55, 0.9, 0.55, ca, y0 + 0.45, cb + 0.8); bx("tv", 0.7, 0.45, 0.03, ca, y0 + 1.05, cb - 0.25);
+          bx("shelf", 0.4, 2.4, Math.min(4, d - 1), a1 - 0.3, y0 + 1.2, cb); bx("books", 0.32, 1.8, Math.min(3.8, d - 1.2), a1 - 0.35, y0 + 1.2, cb);
+        } else if (T === "corridor") {
+          bx("dwood", 1.4, 0.8, 0.4, a0 + 1.2, y0 + 0.4, cb); bx("plant", 0.45, 1.2, 0.45, a0 + 2.3, y0 + 0.6, cb); bx("art", 1.2, 0.8, 0.04, a0 + 1.2, y0 + 1.6, b1 - 0.1);
+        }
+      });
+      // roof: terrace with loungers and plants, helipad with lights
+      const top = R[n - 1], ry = lw(n);
+      const hpA = top.a0 + 6.2, hpB = top.b0 + 6.2;
+      bx("pad", 11.5, 0.06, 11.5, hpA, ry + 0.03, hpB);
+      for (let q = 0; q < 12; q++) { const an = q / 12 * Math.PI * 2; bx("light", 0.2, 0.1, 0.2, hpA + Math.cos(an) * 5.4, ry + 0.1, hpB + Math.sin(an) * 5.4); }
+      if (top.a1 - well.a1 > 2.5 || well.a0 - (top.a0 + 12.5) > 2.5) {
+        const la = well.a0 - (top.a0 + 12.5) > 2.5 ? (top.a0 + 12.5 + well.a0) / 2 : (well.a1 + top.a1) / 2;
+        for (let q = 0; q < 2; q++) { bx("bed", 0.8, 0.3, 2, la - 0.6 + q * 1.2, ry + 0.3, top.b0 + 2); }
+        bx("plant", 0.7, 1.4, 0.7, la, ry + 0.7, top.b0 + 4);
+      }
+      bx("steel", 1.2, 0.9, 1.2, (well.a0 + well.a1) / 2, ry + 0.45, top.b1 - 0.9 > well.b1 + 0.8 ? top.b1 - 0.9 : well.b0 - 1.2);
+      E.helipad = { a: hpA, b: hpB, y: ry };
       // merge per material
       Object.keys(lists).forEach(function (k) {
         const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return;
@@ -1614,6 +1788,19 @@
     if (!estateFx.length) return;
     for (let i = 0; i < estateFx.length; i++) {
       const E = estateFx[i].E;
+      // inside the house: the camera stays under the ceiling of the floor you are on
+      if (E.home && mode === "foot") {
+        const dx = pl.x - E.x, dz = pl.z - E.z, la = dx * E.c + dz * E.s, lb = -dx * E.s + dz * E.c, k = Math.round((py - E.P) / W.HOUSE_FH);
+        const r = E.home.R[k];
+        if (r && k >= 0 && Math.abs(py - E.P - k * W.HOUSE_FH) < 0.6 && la > r.a0 && la < r.a1 && lb > r.b0 && lb < r.b1) {
+          const y0 = E.P + k * W.HOUSE_FH; T.y = Math.max(y0 + 0.6, Math.min(y0 + W.HOUSE_FH - 0.7, T.y));
+          const tx = T.x - E.x, tz = T.z - E.z; let ta = tx * E.c + tz * E.s, tb = -tx * E.s + tz * E.c;
+          ta = Math.max(r.a0 + 0.3, Math.min(r.a1 - 0.3, ta)); tb = Math.max(r.b0 + 0.3, Math.min(r.b1 - 0.3, tb));
+          T.x = E.x + ta * E.c - tb * E.s; T.z = E.z + ta * E.s + tb * E.c;
+          camera.minZ = 0.05;
+          continue;
+        }
+      }
       if (py > E.P - 1.2 || Math.abs(T.x - E.x) > E.A + 20 || Math.abs(T.z - E.z) > E.A + 20) continue;
       T.y = Math.min(T.y, E.P - 0.8);
       T.x = Math.max(E.x - E.A + 0.6, Math.min(E.x + E.A - 0.6, T.x)); T.z = Math.max(E.z - E.A + 0.6, Math.min(E.z + E.A - 0.6, T.z));
@@ -5083,8 +5270,8 @@
     const tx = pl.x - fx * dist * cp + rx * 0.6, tz = pl.z - fz * dist * cp + rz * 0.6;
     const ty = Math.max(pl.y + 1.7 + Math.sin(camPitch) * dist, W.groundH(tx, tz) + 0.5);
     camTarget.set(tx, ty, tz);
-    camBlock(pl.x, pl.y + 1.6, pl.z, camTarget); estateCam(pl.y, camTarget);
-    camera.minZ = 0.3;
+    camBlock(pl.x, pl.y + 1.6, pl.z, camTarget);
+    camera.minZ = 0.3; estateCam(pl.y, camTarget);
     const hwc = hotelWhere();
     if (hwc === "lobby" || hwc === "rooms") {
       const C = hwc === "lobby" ? HLOB : HROOM, top = hwc === "lobby" ? 6 : 2.7;
