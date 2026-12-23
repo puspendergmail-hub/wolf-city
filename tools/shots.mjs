@@ -26,6 +26,7 @@ for (const s of shots) {
     await page.waitForTimeout(s.wait || 20000);
     await page.screenshot({ path: "out/" + s.name + ".jpg", type: "jpeg", quality: 90, timeout: 180000 });
   } catch (e) { log.push("SHOT FAILED " + s.name + ": " + e.message); }
+  fs.writeFileSync("out/console.txt", log.join("\n"));
 }
 fs.writeFileSync("out/console.txt", log.join("\n"));
 await browser.close();

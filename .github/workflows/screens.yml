@@ -10,13 +10,15 @@ concurrency: { group: screens, cancel-in-progress: true }
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i playwright@1.47.2 && npx playwright install --with-deps chromium
       - run: (python3 -m http.server 8080 >/dev/null 2>&1 &) && sleep 2 && node tools/shots.mjs
+        timeout-minutes: 95
+        continue-on-error: true
       - name: Push screenshots to the "screens" branch
         run: |
           cd out
