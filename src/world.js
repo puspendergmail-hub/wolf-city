@@ -51,6 +51,14 @@
   W.VILLA = { x0: 260, x1: 620, z0: 600, z1: 780, h: 6 };      // luxury villa district
   // Wolf Hill Mansion: the player's own modern villa (auto gate, garage under the house, pool, palms)
   W.MANSION = { x: 205, z: 668, w: 80, d: 72, h: 7, x0: 165, x1: 245, z0: 632, z1: 704 };
+  // more mansions in other places, each its own design: a house of 3-4 floors on a deck, a big parking level under it
+  // (reached by a ramp just inside the auto gate). Square plots, half size E.A; the parking level is E.dig lower.
+  W.ESTATES = [
+    { id: "sky", name: "Sky Mansion", x: 60, z: 1140, style: 0 },
+    { id: "ocean", name: "Ocean Villa", x: 460, z: -880, style: 1 },
+    { id: "lake", name: "Lakeview Estate", x: 860, z: 480, style: 2 }
+  ];
+  W.ESTATES.forEach(function (E) { E.A = 36; E.dig = 4.8; });
   // Wolf Army Base (like Fort Zancudo): big fenced base with runway, hangars, barracks, towers
   W.ARMY = { x0: 960, x1: 1380, z0: 640, z1: 1200, h: 6, gateX: 1100 };   // its own valley north-east of the city (top right on the map), gate facing the city
   W.DOCK = { x0: 780, x1: 1180, z0: -1260, z1: -1125 };   // deep water basin for ships
@@ -294,6 +302,26 @@
           H[key] = H[key] * (1 - k) + Math.min(H[key], W.WATER - 2.5) * k;
         }
       });
+    });
+  })();
+  // estates: flat pad at the land's own height, the parking level dug in under the plot
+  (function carveEstates() {
+    W.ESTATES.forEach(function (E) {
+      const pad = { x0: E.x - E.A - 14, x1: E.x + E.A + 14, z0: E.z - E.A - 14, z1: E.z + E.A + 14 };
+      const pit = { x0: E.x - E.A - 7, x1: E.x + E.A + 7, z0: E.z - E.A - 7, z1: E.z + E.A + 7 };
+      let sum = 0, c = 0;
+      for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+        const x = -W.HALF + i * W.CELL, z = -W.HALF + j * W.CELL;
+        if (rectDist(x, z, pad) === 0) { sum += H[j * NP + i]; c++; }
+      }
+      E.P = Math.max(W.WATER + 2.5, c ? sum / c : 5);
+      for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+        const x = -W.HALF + i * W.CELL, z = -W.HALF + j * W.CELL, d = rectDist(x, z, pad);
+        if (d > 40) continue;
+        const f = 1 - sstep(0, 40, d), k = j * NP + i;
+        H[k] = H[k] * (1 - f) + E.P * f;
+        if (rectDist(x, z, pit) === 0) H[k] = E.P - E.dig;
+      }
     });
   })();
   function gridH0(x, z) {
@@ -1446,6 +1474,14 @@
   // ground height including sidewalks (car rides up on them)
   W.groundH = function (x, z, yRef) {
     let h = gridH(x, z);
+    if (W.slopes) for (let q = 0; q < W.slopes.length; q++) {
+      const S = W.slopes[q];
+      if (x < S.bx0 || x > S.bx1 || z < S.bz0 || z > S.bz1) continue;
+      const rx = x - S.x, rz = z - S.z, t = (rx * S.dx + rz * S.dz) / S.len, l = Math.abs(-rx * S.dz + rz * S.dx);
+      if (t < 0 || t > 1 || l > S.hw) continue;
+      const hh = S.h0 + (S.h1 - S.h0) * t;
+      if (yRef === undefined || Math.abs(yRef - hh) < 3.2) return hh;
+    }
     if (W.basements) for (let b = 0; b < W.basements.length; b++) {
       const B = W.basements[b];
       if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) return (yRef !== undefined && yRef > B.y0 + 3.6) ? B.top : B.y0;
@@ -1608,6 +1644,56 @@
   W.copPosts = [];
   [[-170, -170], [170, -170], [-170, 170], [170, 170], [-450, -170], [450, 170], [-170, 450], [170, -450]].forEach(function (c, i) {
     W.copPosts.push({ x: c[0] + 11, z: c[1] + 11, h: Math.PI * 1.25 });
+  });
+
+  // ---------- Estates layout (local a = across, b = depth; the gate is on the b = -A side, facing the nearest road) ----------
+  W.slopes = W.slopes || [];
+  W.ESTATES.forEach(function (E) {
+    const A = E.A, P = E.P, F = P - E.dig;
+    // nearest road decides which way the house faces
+    let best = null, bd = 1e9;
+    W.roads.forEach(function (r) { if (r.kind === "rail" || r.mansion || r.estate) return; r.pts.forEach(function (p) { const d = Math.hypot(p[0] - E.x, p[1] - E.z); if (d < bd) { bd = d; best = p; } }); });
+    const vx = best[0] - E.x, vz = best[1] - E.z;
+    E.r = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? 1 : 3) : (vz > 0 ? 2 : 0);
+    const th = E.r * Math.PI / 2, c = Math.round(Math.cos(th)), sn = Math.round(Math.sin(th));
+    E.c = c; E.s = sn;
+    const L = E.L = function (a, b) { return [E.x + a * c - b * sn, E.z + a * sn + b * c]; };
+    const col = function (a, b, ha, hb, extra) { const p = L(a, b); const o = Object.assign({ x: p[0], z: p[1], hw: E.r % 2 ? hb : ha, hd: E.r % 2 ? ha : hb, kind: "building" }, extra || {}); return W.addCollider(o); };
+    // the plot: deck on top (P), parking level under it (F)
+    W.basements.push({ x0: E.x - A - 14, x1: E.x + A + 14, z0: E.z - A - 14, z1: E.z + A + 14, y0: F, top: P, estate: E });
+    // walls round the plot, gate gap in the front
+    E.gate = { a: 20, b: -A, w: 8 };
+    col(-10, -A, 26, 0.35); col(30, -A, 6, 0.35); col(0, A, A, 0.35); col(-A, 0, 0.35, A); col(A, 0, 0.35, A);
+    E.gateCol = col(20, -A, 4, 0.35);
+    // ramp down to the parking (a 16.5..23.5, b -27 top .. -1 bottom), walls on both sides
+    const t0 = L(20, -27), t1 = L(20, -1);
+    const dx = t1[0] - t0[0], dz = t1[1] - t0[1], len = Math.hypot(dx, dz);
+    W.slopes.push({ x: t0[0], z: t0[1], dx: dx / len, dz: dz / len, len: len, hw: 3.6, h0: P, h1: F, bx0: Math.min(t0[0], t1[0]) - 4, bx1: Math.max(t0[0], t1[0]) + 4, bz0: Math.min(t0[1], t1[1]) - 4, bz1: Math.max(t0[1], t1[1]) + 4 });
+    E.ramp = { a0: 16, a1: 24, b0: -27, b1: -1 };
+    col(15.8, -14, 0.25, 13); col(24.2, -14, 0.25, 13);
+    col(15.8, -31.5, 0.25, 4.5, { top: P - 0.6 }); col(24.2, -31.5, 0.25, 4.5, { top: P - 0.6 });
+    // garage door at the foot of the ramp (only down in the parking)
+    E.door = { a: 20, b: -1 };
+    E.doorCol = col(20, -0.8, 3.8, 0.25, { top: P - 0.6 });
+    // pillars in the parking
+    E.pillars = [];
+    [-28, -19, -10, -1, 8].forEach(function (a) { [-24, -12, 6, 20].forEach(function (b) { E.pillars.push([a, b]); col(a, b, 0.4, 0.4, { kind: "pillar", top: P - 0.4 }); }); });
+    [[30, 8], [30, 20]].forEach(function (q) { E.pillars.push(q); col(q[0], q[1], 0.4, 0.4, { kind: "pillar", top: P - 0.4 }); });
+    // parking bays: back row and a middle row
+    E.bays = [];
+    for (let a = -31; a <= 31; a += 4.4) E.bays.push([a, A - 3.4, 0]);
+    for (let a = -27; a <= 3; a += 4.4) E.bays.push([a, 0, Math.PI]);
+    // house on the deck (style decides the shape), pool in front
+    E.house = { a: -9, b: 17, w: 42, d: 26 };
+    col(E.house.a, E.house.b, E.house.w / 2, E.house.d / 2, { bot: P - 0.4, enter: true });
+    E.pool = { a: -20, b: -20, w: 16, d: 7 };
+    col(E.pool.a, E.pool.b, E.pool.w / 2, E.pool.d / 2, { kind: "pillar", bot: P - 0.4 });
+    E.palms = [[-33, -33], [-33, -8], [-6, -10], [8, -14], [33, -33], [33, -12], [33, 33], [-33, 33], [12, 4]];
+    // driveway to the gate
+    const g = L(20, -A - 1), g2 = L(20, -A - 14);
+    const dp = catmull([[best[0], best[1]], [(best[0] + g2[0]) / 2, (best[1] + g2[1]) / 2], [g2[0], g2[1]], [g[0], g[1]]], 3);
+    W.roads.push({ pts: dp, w: 8, kind: "rural", estate: true, drive: true, h: dp.map(function (p) { return (Math.abs(p[0] - E.x) < A + 15 && Math.abs(p[1] - E.z) < A + 15) ? P : gridH(p[0], p[1]); }) });
+    W.trees = W.trees.filter(function (t) { return Math.abs(t.x - E.x) > A + 18 || Math.abs(t.z - E.z) > A + 18; });
   });
 
   // roads added after the terrain pass simply follow the ground
