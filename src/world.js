@@ -1759,7 +1759,7 @@
     lot(M.x, M.z0 + 12, 46, 16);
     // big ships sail a long loop out at sea; a yacht and speedboats cruise nearer the coast
     W.seaRoutes = [
-      { kind: "cargoship", cx: 550, cz: -1880, rx: 950, rz: 110, speed: 7, t: 0 }, { kind: "cargoship", cx: 550, cz: -1880, rx: 950, rz: 110, speed: 7, t: 0.5 },
+      { kind: "cargoship", cx: 550, cz: -1880, rx: 950, rz: 110, speed: 7, t: 0.22 }, { kind: "cargoship", cx: 550, cz: -1880, rx: 950, rz: 110, speed: 7, t: 0.72 },
       { kind: "yacht", cx: 760, cz: -1420, rx: 260, rz: 90, speed: 6, t: 0.2 }, { kind: "speedboat", cx: 300, cz: -1330, rx: 180, rz: 60, speed: 15, t: 0.6 }, { kind: "jetski", cx: 620, cz: -1300, rx: 90, rz: 45, speed: 12, t: 0.1 }
     ];
   })();
