@@ -853,8 +853,8 @@
     const tFrame = pbr("tFrame", new BABYLON.Color3(0.82, 0.84, 0.86), 0.3, 0.85);
     const tFloor = pbr("tFloor", new BABYLON.Color3(0.86, 0.85, 0.82), 0.18);
     tFloor.albedoTexture = noiseTex("tFloorT", 256, [222, 220, 214], 6, function (ctx, s2) { ctx.strokeStyle = "rgba(120,120,120,0.35)"; ctx.lineWidth = 2; for (let i = 0; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * s2 / 4, 0); ctx.lineTo(i * s2 / 4, s2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, i * s2 / 4); ctx.lineTo(s2, i * s2 / 4); ctx.stroke(); } });
-    tFloor.albedoTexture.uScale = T.w / 8; tFloor.albedoTexture.vScale = T.d / 8; tFloor.emissiveColor = new BABYLON.Color3(0.06, 0.06, 0.06);
-    const tWhite = pbr("tWhite", new BABYLON.Color3(0.93, 0.93, 0.92), 0.5); tWhite.emissiveColor = new BABYLON.Color3(0.04, 0.04, 0.04);
+    tFloor.albedoTexture.uScale = T.w / 8; tFloor.albedoTexture.vScale = T.d / 8; tFloor.albedoColor = new BABYLON.Color3(0.72, 0.71, 0.69); tFloor.roughness = 0.35;
+    const tWhite = pbr("tWhite", new BABYLON.Color3(0.62, 0.64, 0.67), 0.5, 0.3);      // metal roof (was blinding white)
     const tDark = pbr("tDark", new BABYLON.Color3(0.12, 0.13, 0.15), 0.4, 0.3);
     const tBlue = pbr("tBlue", new BABYLON.Color3(0.1, 0.3, 0.6), 0.4); tBlue.emissiveColor = new BABYLON.Color3(0.03, 0.08, 0.16);
     const tWood = pbr("tWood", new BABYLON.Color3(0.55, 0.38, 0.22), 0.55);
