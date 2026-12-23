@@ -1,27 +1,11 @@
 [
  {
-  "name": "i0_street",
+  "name": "s1",
   "car": [
-   -420,
-   -207,
+   181.5,
+   -300,
    0
   ],
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';setTimeout(function(){D.exitCar();},15000);",
-  "wait": 24000
- },
- {
-  "name": "i1_apt",
-  "js": "window.WC_DEBUG.intGo('apt');",
-  "wait": 10000
- },
- {
-  "name": "i2_apt_turn",
-  "js": "window.WC_DEBUG.stick.y=1;setTimeout(function(){window.WC_DEBUG.stick.y=0;},2500);",
-  "wait": 6000
- },
- {
-  "name": "i3_shop",
-  "js": "var D=window.WC_DEBUG;D.intGo(null);setTimeout(function(){D.intGo('shop');},2500);",
-  "wait": 12000
+  "wait": 20000
  }
 ]
