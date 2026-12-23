@@ -163,7 +163,7 @@
     if (lampGlow) lampGlow.setEnabled(night);
     if (night !== dnNight) {
       dnNight = night;
-      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.1 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
+      try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.2 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
     }
     headLight.intensity = night && mode !== "foot" ? 3.2 : 0;
     if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
@@ -2824,7 +2824,13 @@
   }
   const POL_CELLS = [0, 1, 2].map(function (k) { const cx = POL.x - 12 + k * 6; return { x: cx, z: POL.z + POL.d / 2 - 2.5, x0: cx - 2.6, x1: cx + 2.6, z0: POL.z + POL.d / 2 - 4.7, z1: POL.z + POL.d / 2 - 0.4, y: POL.y }; });
   function inPolice() { return polBuilt && Math.abs(pl.x - POL.x) < POL.w / 2 + 1 && Math.abs(pl.z - POL.z) < POL.d / 2 + 1 && Math.abs(pl.y - POL.y) < 4; }
-  function nearPoliceDoor() { return W.policeHQ && Math.hypot(pl.x - W.policeHQ.x, pl.z - W.policeHQ.z) < 9 && pl.y < W.groundH(pl.x, pl.z) + 3; }
+  function nearPoliceDoor() {
+    if (pl.y > W.groundH(pl.x, pl.z) + 3) return false;
+    if (W.policeHQ && Math.hypot(pl.x - W.policeHQ.x, pl.z - W.policeHQ.z) < 9) return true;
+    const P2 = (W.civic || []).find(function (c) { return c.police; });           // the big Police HQ on the plaza too
+    if (P2) { const m = Math.max(Math.abs(pl.x - P2.x) - P2.w / 2, Math.abs(pl.z - P2.z) - P2.d / 2); if (m < 6 && m > -1) return true; }
+    return false;
+  }
   function policeGo(inside) {
     buildPolice();
     const fade = document.getElementById("fade"); fade.textContent = "👮"; fade.style.opacity = 1;
@@ -3408,8 +3414,8 @@
     const m = new BABYLON.PBRMaterial("tower" + i, scene);
     if (st.kind === "curtain") {
       const dayT = glassOfficeTex("towerGlassDay", false), nightT = glassOfficeTex("towerGlassNight", true);
-      m.albedoTexture = dayT; m.albedoColor = new BABYLON.Color3(0.8, 0.84, 0.88); m.metallic = 0.3; m.roughness = 0.1; m.environmentIntensity = 0.7;
-      m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.1, 0.1, 0.1);         // lit offices show through the glass
+      m.albedoTexture = dayT; m.albedoColor = new BABYLON.Color3(0.9, 0.92, 0.94); m.metallic = 0.05; m.roughness = 0.12; m.environmentIntensity = 0.35;
+      m.emissiveTexture = dayT; m.emissiveColor = new BABYLON.Color3(0.2, 0.2, 0.2);         // lit offices show through the glass
       m._dayEm = dayT; m._nightEm = nightT; m._glassOffice = true;
       nightMats.push(m);
       return m;
