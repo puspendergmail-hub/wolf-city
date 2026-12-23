@@ -6,6 +6,7 @@ on:
     inputs:
       start: { description: "first line", default: "1" }
       count: { description: "how many lines", default: "200" }
+      tris: { description: "triangle budget per model", default: "250000" }
 permissions:
   contents: write
 jobs:
@@ -31,7 +32,7 @@ jobs:
             curl -sSL --retry 3 -o raw.glb "https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t" || { echo "FAIL download $title" | tee -a ../manifest.txt; continue; }
             if [ "$(head -c 4 raw.glb)" != "glTF" ]; then echo "FAIL notglb $title $(stat -c%s raw.glb)" | tee -a ../manifest.txt; continue; fi
             tris=$(python3 ../tools/glbtool.py info raw.glb 2>/dev/null | grep -oE "tris=[0-9]+" | head -1 | cut -d= -f2); tris=${tris:-0}
-            r=$(python3 -c "t=$tris; print(1.0 if t<=0 else min(1.0, round(250000/t,3)))")
+            r=$(python3 -c "t=$tris; print(1.0 if t<=0 else min(1.0, round(${{ github.event.inputs.tris }}/t,3)))")
             gltfpack -i raw.glb -o gp.glb -si $r -noq -km >/dev/null 2>&1 || cp raw.glb gp.glb
             python3 ../tools/glbtool.py shrink gp.glb "$name.glb" 1024 >/dev/null 2>&1 || cp gp.glb "$name.glb"
             echo "OK $name raw=$(stat -c%s raw.glb) tris=$tris out=$(stat -c%s $name.glb)" | tee -a ../manifest.txt
