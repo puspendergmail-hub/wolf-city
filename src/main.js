@@ -4306,7 +4306,7 @@
       const st2 = new BABYLON.DynamicTexture("evSignT", { width: 1024, height: 128 }, scene, true), g = st2.getContext();
       g.fillStyle = "#0d1117"; g.fillRect(0, 0, 1024, 128); g.fillStyle = "#2ee06f"; g.font = "bold 78px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("⚡ WOLF EV SUPERCHARGER", 512, 68); st2.update();
       const sgm = new BABYLON.StandardMaterial("evSignM", scene); sgm.diffuseTexture = st2; sgm.emissiveTexture = st2; sgm.emissiveColor = new C3(0.6, 0.6, 0.6);
-      const sign = BABYLON.MeshBuilder.CreatePlane("evSign", { width: 12, height: 1.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); sign.position.set((x0 + x1) / 2, y + H + 1.1, zc + 3.6); sign.material = sgm;
+      const sign = BABYLON.MeshBuilder.CreatePlane("evSign", { width: 12, height: 1.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); sign.position.set((x0 + x1) / 2, y + H + 1.1, zc + 3.6); sign.rotation.y = Math.PI; sign.material = sgm;
       [roof, sol, strip, sign].forEach(function (m) { m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); });
       W.EV_HUB = { x: (x0 + x1) / 2, z: zc };
     }
