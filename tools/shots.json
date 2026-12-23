@@ -1,7 +1,20 @@
 [
  {
-  "name": "dbg_scorp",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.respawn({x:181.5,z:-300,heading:0});D.carNow('scorpneon');setTimeout(function(){console.log('WHEELS '+D.wheelsN()+' MOD '+JSON.stringify(D.save.mod)+' DBG '+JSON.stringify(window.__modDbg||null));},70000);",
+  "name": "t_scorp_plain",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.mods={};D.respawn({x:181.5,z:-300,heading:0});D.carNow('scorp');",
+  "cam": [
+   176.5,
+   1.6,
+   -294,
+   181.5,
+   0.6,
+   -300
+  ],
+  "wait": 80000
+ },
+ {
+  "name": "t_fortunmod",
+  "js": "var D=window.WC_DEBUG;D.carNow('fortunmod');setTimeout(function(){console.log('WHEELS2 '+D.wheelsN()+' DBG '+JSON.stringify(window.__modDbg||null));},70000);",
   "cam": [
    176.5,
    1.6,
