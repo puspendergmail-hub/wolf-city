@@ -1469,6 +1469,8 @@
     (W.ESTATES || []).forEach(function (E) {
       E.palms.forEach(function (q, i) { const p = E.L(q[0], q[1]); palm(p[0], p[1], 7.5 + (i % 3) * 1.6, 0.3 + (i % 2) * 0.3, i * 1.9 + E.style, E.P + 0.6); });
       [[12, -E.A - 4], [28, -E.A - 4], [12, -E.A - 11], [28, -E.A - 11], [-20, -E.A - 6], [0, -E.A - 6]].forEach(function (q, i) { const p = E.L(q[0], q[1]); palm(p[0], p[1], 9 + (i % 2), 0.4, i * 2.1 + 3, E.P); });
+      // palms both sides of the drive up to the gate
+      if (E.drive) for (let i = 2; i < E.drive.length - 2; i += 4) { const q = E.drive[i], r2 = E.drive[i + 1], dx = r2[0] - q[0], dz = r2[1] - q[1], l = Math.hypot(dx, dz) || 1; [-1, 1].forEach(function (sd) { const x = q[0] + dz / l * 7.5 * sd, z = q[1] - dx / l * 7.5 * sd; palm(x, z, 8.5 + (i % 3), 0.3, i * 1.3 + sd, W.groundH(x, z, E.P + 1)); }); }
       flushPalms();
     });
   })();

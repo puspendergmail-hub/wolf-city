@@ -1824,6 +1824,9 @@
     // driveway to the gate
     const g = L(20, -A - 1), g2 = L(20, -A - 14);
     const dp = catmull([[best[0], best[1]], [(best[0] + g2[0]) / 2, (best[1] + g2[1]) / 2], [g2[0], g2[1]], [g[0], g[1]]], 3);
+    // VIP drive: street lamps along it, palms in main.js (E.drive)
+    E.drive = dp;
+    for (let i = 4; i < dp.length - 3; i += 9) { const q = dp[i], r2 = dp[i + 1], ddx = r2[0] - q[0], ddz = r2[1] - q[1], l = Math.hypot(ddx, ddz) || 1, sd = (i / 9) % 2 ? 1 : -1; W.lamps.push({ x: q[0] + ddz / l * 6.5 * sd, z: q[1] - ddx / l * 6.5 * sd, ang: Math.atan2(-ddz * sd, ddx * sd) }); }
     W.roads.push({ pts: dp, w: 8, kind: "rural", estate: true, drive: true, h: dp.map(function (p) { return (Math.abs(p[0] - E.x) < A + 15 && Math.abs(p[1] - E.z) < A + 15) ? P : gridH(p[0], p[1]); }) });
     W.trees = W.trees.filter(function (t) { return Math.abs(t.x - E.x) > A + 18 || Math.abs(t.z - E.z) > A + 18; });
   });
