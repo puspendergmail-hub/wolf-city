@@ -1657,6 +1657,49 @@
     W.copPosts.push({ x: c[0] + 11, z: c[1] + 11, h: Math.PI * 1.25 });
   });
 
+  // ---------- Wolf Casino (east of the boulevard, south block): big casino hall you walk into, hotel tower, drop-off loop ----------
+  (function () {
+    const C = W.CASINO = { x0: 195, x1: 442, z0: -442, z1: -305, bx0: 268, bx1: 432, bz0: -428, bz1: -318, H: 15 };
+    const inside = function (x, z, m) { return x > C.x0 - m && x < C.x1 + m && z > C.z0 - m && z < C.z1 + m; };
+    // clear what stood here before: towers, the parking lot, trees
+    W.towers = W.towers.filter(function (t) { if (inside(t.x, t.z, Math.max(t.w, t.d) / 2)) { if (t.col) { t.col.hw = 0.01; t.col.hd = 0.01; t.col.kind = "gone"; } return false; } return true; });
+    W.lots = W.lots.filter(function (l) { return !inside(l.x, l.z, 0); });
+    W.trees = W.trees.filter(function (t) { return !inside(t.x, t.z, 2); });
+    C.y = W.cityH((C.bx0 + C.bx1) / 2, (C.bz0 + C.bz1) / 2) + 0.15;
+    const Y = C.y, FY = Y + 0.3;                              // hall floor
+    C.floorY = FY; C.ceil = FY + 8;
+    const wcol = function (x, z, hw, hd, extra) { return W.addCollider(Object.assign({ x: x, z: z, hw: hw, hd: hd, kind: "building" }, extra || {})); };
+    // outer walls, entrance on the west side (towards the boulevard): two doors with a bollard in each
+    C.doors = [[-381, 3.2], [-365, 3.2]];
+    const zc = (C.bz0 + C.bz1) / 2;
+    wcol(C.bx0, (C.bz0 + -382.6) / 2, 0.4, (-382.6 - C.bz0) / 2); wcol(C.bx0, -373, 0.4, 4.4); wcol(C.bx0, (-363.4 + C.bz1) / 2, 0.4, (C.bz1 - -363.4) / 2);
+    C.doors.forEach(function (d) { wcol(C.bx0, d[0], 0.25, 0.25, { kind: "pillar" }); });
+    wcol(C.bx1, zc, 0.4, (C.bz1 - C.bz0) / 2); wcol((C.bx0 + C.bx1) / 2, C.bz0, (C.bx1 - C.bx0) / 2, 0.4); wcol((C.bx0 + C.bx1) / 2, C.bz1, (C.bx1 - C.bx0) / 2, 0.4);
+    W.floorsets = W.floorsets || [];
+    W.floorsets.push({ x0: C.bx0, x1: C.bx1, z0: C.bz0, z1: C.bz1, lv: [{ y: FY, x0: C.bx0, x1: C.bx1, z0: C.bz0, z1: C.bz1 }] });
+    // inside: gold columns, slot machine rows, tables, bar, cashier, VIP room (glass)
+    C.cols = []; for (let x = 290; x <= 410; x += 24) [-405, -341].forEach(function (z) { C.cols.push([x, z]); wcol(x, z, 0.7, 0.7, { kind: "pillar" }); });
+    C.slots = [];
+    for (let x = 284; x <= 392; x += 2.2) { C.slots.push([x, C.bz0 + 1.2, 0]); C.slots.push([x, C.bz1 - 1.2, Math.PI]); }
+    [[300, -373], [324, -373]].forEach(function (q) { for (let k = 0; k < 6; k++) { C.slots.push([q[0] - 5.5 + k * 2.2, q[1] - 1.1, Math.PI]); C.slots.push([q[0] - 5.5 + k * 2.2, q[1] + 1.1, 0]); } wcol(q[0], q[1], 7, 2, { kind: "pillar" }); });
+    wcol(338, C.bz0 + 1.2, 54, 0.8, { kind: "pillar" }); wcol(338, C.bz1 - 1.2, 54, 0.8, { kind: "pillar" });
+    C.roulette = [[350, -395], [372, -395], [350, -351], [372, -351]];
+    C.blackjack = [[300, -415], [324, -415], [300, -331], [324, -331]];
+    C.roulette.concat(C.blackjack).forEach(function (q) { wcol(q[0], q[1], 2.4, 1.3, { kind: "pillar", top: FY + 1.2 }); });
+    C.bar = { x: 398, z: -373, w: 6, d: 22 };
+    wcol(C.bar.x, C.bar.z, C.bar.w / 2, C.bar.d / 2, { kind: "pillar", top: FY + 1.2 });
+    C.cashier = { x: 426, z: -340, w: 8, d: 16 };
+    wcol(C.cashier.x - 3.6, C.cashier.z, 0.3, C.cashier.d / 2, { kind: "pillar" });
+    C.vip = { x0: 410, x1: C.bx1, z0: C.bz0, z1: -398 };
+    wcol(C.vip.x0, (C.vip.z0 + -402) / 2, 0.1, (-402 - C.vip.z0) / 2); wcol((C.vip.x0 + C.vip.x1) / 2 + 1, C.vip.z1, (C.vip.x1 - C.vip.x0) / 2 - 1, 0.1);
+    // drop-off loop from the boulevard to the doors, parking on both sides
+    W.roads.push({ pts: catmull([[192, -410], [222, -404], [246, -392], [252, -373], [246, -354], [222, -342], [192, -336]], 3), w: 8, kind: "rural", drive: true, casino: true });
+    lot(222, -428, 50, 22); lot(222, -318, 50, 20);
+    C.fountain = { x: 222, z: -373, r: 9 };
+    W.addCollider({ x: C.fountain.x, z: C.fountain.z, r: C.fountain.r, kind: "building" });
+    C.palms = [[200, -400], [200, -346], [262, -400], [262, -346], [236, -412], [236, -334], [205, -373]];
+  })();
+
   // ---------- Estates layout (local a = across, b = depth; the gate is on the b = -A side, facing the nearest road) ----------
   W.slopes = W.slopes || [];
   W.ESTATES.forEach(function (E) {

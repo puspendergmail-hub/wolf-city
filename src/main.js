@@ -1464,6 +1464,7 @@
       palmBuf = [];
     }
     flushPalms();
+    W._palm = palm; W._flushPalms = flushPalms;
     // the other estates: palms on the deck and along the drive outside the gate
     (W.ESTATES || []).forEach(function (E) {
       E.palms.forEach(function (q, i) { const p = E.L(q[0], q[1]); palm(p[0], p[1], 7.5 + (i % 3) * 1.6, 0.3 + (i % 2) * 0.3, i * 1.9 + E.style, E.P + 0.6); });
@@ -1666,7 +1667,12 @@
           bx("steel", 0.04, 1.7, 0.04, sa + 3, y0 + 0.85, sb + 0.4); bx("light", 0.4, 0.3, 0.4, sa + 3, y0 + 1.75, sb + 0.4);
           bx("plant", 0.7, 1.7, 0.7, a0 + 0.8, y0 + 0.85, b0 + 0.8); bx("plant", 0.7, 1.7, 0.7, a1 - 0.8, y0 + 0.85, b0 + 0.8); bx("pot", 0.6, 0.5, 0.6, a0 + 0.8, y0 + 0.25, b0 + 0.8); bx("pot", 0.6, 0.5, 0.6, a1 - 0.8, y0 + 0.25, b0 + 0.8);
           bx("art", 2.4, 1.4, 0.05, ca + w * 0.25, y0 + 1.7, b1 - 0.12); bx("art2", 1.4, 1.8, 0.05, ca - w * 0.4, y0 + 1.6, b1 - 0.12);
-          bx("piano", 1.5, 1, 1.8, ca + w * 0.3, y0 + 0.5, cb + 0.5); colE(ca + w * 0.3, cb + 0.5, 0.75, 0.9, y0, 1);
+          // grand piano: body on three legs, open lid, bench
+          const pa = ca + w * 0.3, pb = cb + 0.5;
+          bx("piano", 1.5, 0.35, 1.9, pa, y0 + 0.82, pb); bx("piano", 0.12, 0.65, 0.12, pa - 0.6, y0 + 0.33, pb - 0.8); bx("piano", 0.12, 0.65, 0.12, pa + 0.6, y0 + 0.33, pb - 0.8); bx("piano", 0.12, 0.65, 0.12, pa, y0 + 0.33, pb + 0.85);
+          const lid = bx("piano", 1.45, 0.04, 1.8, pa + 0.35, y0 + 1.3, pb); lid.rotation.z = 0.6;
+          bx("ceramic", 1.4, 0.06, 0.18, pa, y0 + 1.0, pb - 0.95); bx("piano", 0.9, 0.45, 0.4, pa, y0 + 0.23, pb - 1.5);
+          colE(pa, pb, 0.75, 0.95, y0, 1);
         } else if (T === "kitchen") {
           // counter along the back wall, wall cabinets, fridge, island with stools, hood
           const L2 = w - 1.4;
@@ -1785,6 +1791,7 @@
   }
   // under the deck the camera stays below the ceiling and inside the walls
   function estateCam(py, T) {
+    if (W.CASINO && inCasino()) { const C = W.CASINO; T.y = Math.min(T.y, C.ceil - 0.8); T.x = Math.max(C.bx0 + 0.8, Math.min(C.bx1 - 0.8, T.x)); T.z = Math.max(C.bz0 + 0.8, Math.min(C.bz1 - 0.8, T.z)); camera.minZ = 0.1; }
     if (!estateFx.length) return;
     for (let i = 0; i < estateFx.length; i++) {
       const E = estateFx[i].E;
@@ -1807,6 +1814,177 @@
     }
   }
 
+  // ---------- Wolf Casino: cream stone and gold building, glass front, giant sign, hotel tower; inside a gaming hall ----------
+  (function () {
+    const C = W.CASINO; if (!C) return;
+    const C3 = function (r, g, b) { return new BABYLON.Color3(r, g, b); };
+    const Y = C.y, FY = C.floorY, H = C.H, lists = {};
+    const em = function (name, col) { const m = new BABYLON.StandardMaterial(name, scene); m.emissiveColor = col; m.disableLighting = true; return m; };
+    const M = {
+      stone: pbr("caStone", C3(0.93, 0.89, 0.8), 0.6), gold: pbr("caGold", C3(1, 0.78, 0.36), 0.25, 1), dark: pbr("caDark", C3(0.06, 0.06, 0.07), 0.3, 0.4),
+      glass: pbr("caGlass", C3(0.55, 0.62, 0.7), 0.05, 0.5), carpet: pbr("caCarpet", C3(1, 1, 1), 0.95), felt: pbr("caFelt", C3(0.05, 0.38, 0.2), 0.95),
+      wood: pbr("caWood", C3(0.3, 0.12, 0.06), 0.35), leather: pbr("caLeather", C3(0.42, 0.06, 0.08), 0.55), marble: pbr("caMarble", C3(1, 1, 1), 0.12),
+      ceil: pbr("caCeil", C3(0.16, 0.1, 0.08), 0.6), screen: em("caScreen", C3(0.3, 0.6, 1)), screen2: em("caScreen2", C3(1, 0.35, 0.7)), glow: em("caGlow", C3(1, 0.8, 0.45)),
+      neon: em("caNeon", C3(0.6, 0.35, 1)), white: em("caWhite", C3(1, 1, 1)), crystal: em("caCrystal", C3(1, 0.95, 0.85)), water: pbr("caWater", C3(0.3, 0.75, 0.9), 0.02, 0.1),
+      bottles: em("caBottles", C3(0.9, 0.55, 0.2)), tile: pbr("caTile", C3(0.85, 0.82, 0.76), 0.3)
+    };
+    M.glass.alpha = 0.45; M.glass.backFaceCulling = false; M.water.alpha = 0.6;
+    usePh(M.marble, "marble_01", 6, 6); M.marble.roughness = 0.1; usePh(M.tile, "rectangular_paving", 10, 10);
+    usePh(M.stone, "beige_wall_001", 8, 2);
+    // carpet: deep purple with a gold diamond pattern
+    M.carpet.albedoTexture = noiseTex("caCarpetT", 256, [58, 20, 52], 6, function (ctx, s2) {
+      ctx.strokeStyle = "rgba(214,170,80,0.9)"; ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const cx = i * 64 + 32, cy = j * 64 + 32; ctx.beginPath(); ctx.moveTo(cx, cy - 22); ctx.lineTo(cx + 22, cy); ctx.lineTo(cx, cy + 22); ctx.lineTo(cx - 22, cy); ctx.closePath(); ctx.stroke(); ctx.fillStyle = "rgba(150,40,70,0.8)"; ctx.fillRect(cx - 4, cy - 4, 8, 8); }
+    });
+    M.carpet.albedoTexture.uScale = 40; M.carpet.albedoTexture.vScale = 28;
+    // felt with roulette / card markings
+    M.felt.albedoTexture = noiseTex("caFeltT", 256, [16, 100, 52], 6, function (ctx, s2) { ctx.strokeStyle = "rgba(240,230,200,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(10, 10, 236, 236); for (let k = 0; k < 12; k++) { ctx.fillStyle = k % 2 ? "rgba(170,20,20,0.85)" : "rgba(20,20,20,0.85)"; ctx.fillRect(130 + (k % 3) * 36, 30 + Math.floor(k / 3) * 40, 34, 38); } ctx.beginPath(); ctx.arc(70, 128, 50, 0, 7); ctx.stroke(); });
+    const bx = function (k, w, h, d, x, y, z, ry) { const m = BABYLON.MeshBuilder.CreateBox("ca", { width: w, height: h, depth: d }, scene); m.position.set(x, y, z); if (ry) m.rotation.y = ry; (lists[k] = lists[k] || []).push(m); return m; };
+    const cyl = function (k, d, h, x, y, z, t) { const m = BABYLON.MeshBuilder.CreateCylinder("cac", { diameter: d, height: h, tessellation: t || 20 }, scene); m.position.set(x, y, z); (lists[k] = lists[k] || []).push(m); return m; };
+    const x0 = C.bx0, x1 = C.bx1, z0 = C.bz0, z1 = C.bz1, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, W2 = x1 - x0, D2 = z1 - z0;
+    // ----- outside -----
+    bx("tile", C.x1 - C.x0, 0.2, C.z1 - C.z0, (C.x0 + C.x1) / 2, Y - 0.02, (C.z0 + C.z1) / 2);
+    // walls (stone), gold bands, a glass front between stone towers on the corners
+    bx("stone", W2, H, 0.8, cx, Y + H / 2, z0); bx("stone", W2, H, 0.8, cx, Y + H / 2, z1); bx("stone", 0.8, H, D2, x1, Y + H / 2, cz);
+    bx("stone", 0.8, H, -382.6 - z0, x0, Y + H / 2, (z0 + -382.6) / 2); bx("stone", 0.8, H, z1 - -363.4, x0, Y + H / 2, (z1 + -363.4) / 2);
+    bx("stone", 0.8, H - 4.2, 19.2, x0, Y + 4.2 + (H - 4.2) / 2, -373);                      // over the doors
+    bx("glass", 0.1, 4, 6.4, x0 - 0.2, Y + 2.2, -373);
+    [[x0, z0], [x0, z1], [x1, z0], [x1, z1]].forEach(function (q) { bx("stone", 8, H + 4, 8, q[0], Y + (H + 4) / 2, q[1]); bx("gold", 8.3, 0.5, 8.3, q[0], Y + H + 4, q[1]); });
+    [0.35, 0.68, 1].forEach(function (f) { bx("gold", W2 + 1, 0.35, 0.3, cx, Y + H * f, z0 - 0.45); bx("gold", W2 + 1, 0.35, 0.3, cx, Y + H * f, z1 + 0.45); bx("gold", 0.3, 0.35, D2 + 1, x0 - 0.45, Y + H * f, cz); bx("gold", 0.3, 0.35, D2 + 1, x1 + 0.45, Y + H * f, cz); });
+    // tall glass panels with gold fins on the front (west) wall
+    for (let z = z0 + 8; z <= z1 - 8; z += 6) { if (Math.abs(z - -373) < 12) continue; bx("glass", 0.12, H - 5, 4.8, x0 - 0.5, Y + 5 + (H - 5) / 2 - 0.5, z); bx("gold", 0.4, H - 4, 0.25, x0 - 0.6, Y + 4 + (H - 4) / 2, z + 3); }
+    // roof
+    bx("dark", W2, 0.6, D2, cx, Y + H + 0.3, cz);
+    // grand canopy over the drop-off with gold columns and a lit edge
+    bx("stone", 26, 1.2, 34, x0 - 13, Y + 7.5, -373); bx("glow", 26.4, 0.2, 34.4, x0 - 13, Y + 6.85, -373);
+    [[-386], [-360]].forEach(function (q) { [x0 - 24, x0 - 12].forEach(function (x) { cyl("gold", 1.1, 7, x, Y + 3.5, q[0]); }); });
+    bx("gold", 0.6, 0.6, 34.4, x0 - 26, Y + 8.2, -373);
+    // giant sign "WOLF CASINO" on the canopy and on the roof, glowing diamond on top
+    const sign = new BABYLON.DynamicTexture("caSignT", { width: 1024, height: 256 }, scene, true), sc = sign.getContext();
+    sc.fillStyle = "#120a14"; sc.fillRect(0, 0, 1024, 256); sc.font = "bold 150px Georgia, serif"; sc.textAlign = "center"; sc.textBaseline = "middle";
+    sc.shadowColor = "#ffcf6b"; sc.shadowBlur = 30; sc.fillStyle = "#ffd37a"; sc.fillText("WOLF CASINO", 512, 120); sc.shadowBlur = 0;
+    sc.strokeStyle = "#ffd37a"; sc.lineWidth = 8; sc.strokeRect(12, 12, 1000, 232); sign.update();
+    const signM = new BABYLON.StandardMaterial("caSignM", scene); signM.emissiveTexture = sign; signM.diffuseColor = C3(0, 0, 0); signM.disableLighting = true;
+    [[x0 - 26.5, Y + 10.5, -373, 30, 7.5, -Math.PI / 2], [x0 + 6, Y + H + 5, -373, 48, 12, -Math.PI / 2]].forEach(function (q) {
+      const p = BABYLON.MeshBuilder.CreatePlane("caSign", { width: q[3], height: q[4], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      p.position.set(q[0], q[1], q[2]); p.rotation.y = q[5]; p.material = signM; chunkOf(q[0], q[2]).meshes.push(p);
+    });
+    bx("gold", 1, 9, 50, x0 + 6, Y + H + 4.5 - 6, -373);
+    const dia = BABYLON.MeshBuilder.CreatePolyhedron("caDiamond", { type: 1, size: 4 }, scene); dia.scaling.y = 1.4; dia.position.set(x1 - 4, Y + H + 12, z1 - 4); dia.material = M.neon; chunkOf(dia.position.x, dia.position.z).meshes.push(dia);
+    C.diamond = dia;
+    // hotel tower at the back: glass with gold fins, lit crown
+    const tx = x1 - 20, tz = z0 + 18, th2 = 78;
+    bx("glass", 32, th2, 28, tx, Y + H + th2 / 2, tz); bx("stone", 33, 1, 29, tx, Y + H + th2, tz); bx("glow", 33.2, 0.4, 29.2, tx, Y + H + th2 + 0.7, tz);
+    for (let k = 0; k < 9; k++) { bx("gold", 0.35, th2, 0.6, tx - 16 + k * 4, Y + H + th2 / 2, tz - 14.2); bx("gold", 0.35, th2, 0.6, tx - 16 + k * 4, Y + H + th2 / 2, tz + 14.2); }
+    for (let k = 0; k < th2 / 3.6; k++) bx("stone", 32.4, 0.25, 28.4, tx, Y + H + k * 3.6, tz);
+    // fountain with jets and a diamond on a plinth
+    const Fo = C.fountain;
+    cyl("stone", Fo.r * 2 + 1, 0.9, Fo.x, Y + 0.45, Fo.z, 40); cyl("water", Fo.r * 2 - 0.4, 0.1, Fo.x, Y + 0.85, Fo.z, 40);
+    cyl("stone", 3, 1.8, Fo.x, Y + 1.2, Fo.z); cyl("gold", 2, 0.4, Fo.x, Y + 2.3, Fo.z);
+    for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; cyl("water", 0.18, 2.8, Fo.x + Math.cos(a) * (Fo.r - 1.5), Y + 2.2, Fo.z + Math.sin(a) * (Fo.r - 1.5), 6); }
+    const dia2 = BABYLON.MeshBuilder.CreatePolyhedron("caDia2", { type: 1, size: 1.4 }, scene); dia2.scaling.y = 1.5; dia2.position.set(Fo.x, Y + 4.3, Fo.z); dia2.material = M.crystal; chunkOf(Fo.x, Fo.z).meshes.push(dia2); C.diamond2 = dia2;
+    // red carpet to the doors and gold rope posts
+    bx("leather", 14, 0.03, 6, x0 - 7, Y + 0.12, -373);
+    for (let k = 0; k < 6; k++) [-376.5, -369.5].forEach(function (z) { cyl("gold", 0.18, 1, x0 - 13 + k * 2.4, Y + 0.6, z, 8); });
+    // ----- inside: marble entrance, carpet, coffered ceiling with chandeliers, gold columns -----
+    bx("marble", 22, 0.06, D2 - 2, x0 + 11.5, FY - 0.03, cz); bx("carpet", W2 - 24, 0.06, D2 - 2, cx + 11, FY - 0.03, cz);
+    bx("stone", W2 - 1, 0.3, D2 - 1, cx, Y + 0.15, cz);
+    bx("ceil", W2 - 1, 0.2, D2 - 1, cx, C.ceil + 0.1, cz);
+    for (let x = x0 + 12; x < x1 - 6; x += 12) bx("gold", 0.3, 0.5, D2 - 2, x, C.ceil - 0.25, cz);
+    for (let z = z0 + 12; z < z1 - 6; z += 12) bx("gold", W2 - 2, 0.5, 0.3, cx, C.ceil - 0.25, z);
+    // chandeliers: gold ring with crystal drops
+    for (let x = x0 + 30; x < x1 - 10; x += 30) [-395, -351].forEach(function (z) {
+      cyl("gold", 4, 0.25, x, C.ceil - 1.6, z, 24); cyl("crystal", 3.6, 0.15, x, C.ceil - 1.75, z, 24);
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; bx("crystal", 0.08, 0.9 + (k % 3) * 0.3, 0.08, x + Math.cos(a) * 1.8, C.ceil - 2.3, z + Math.sin(a) * 1.8); }
+      bx("gold", 0.05, 1.4, 0.05, x, C.ceil - 0.8, z);
+    });
+    C.cols.forEach(function (q) { cyl("gold", 1.4, 8, q[0], FY + 4, q[1], 16); cyl("dark", 1.8, 0.5, q[0], FY + 0.25, q[1], 16); });
+    // slot machines: cabinet, glowing screen, stool
+    C.slots.forEach(function (q, i) {
+      const fz = Math.cos(q[2]);                               // +1 faces +z, -1 faces -z
+      bx("dark", 1.6, 1.9, 0.9, q[0], FY + 0.95, q[1]); bx(i % 3 ? "screen" : "screen2", 1.3, 0.9, 0.05, q[0], FY + 1.4, q[1] + fz * 0.46);
+      bx("gold", 1.6, 0.12, 0.92, q[0], FY + 1.95, q[1]); bx("glow", 1.2, 0.25, 0.05, q[0], FY + 2.15, q[1] + fz * 0.3);
+      cyl("leather", 0.5, 0.08, q[0], FY + 0.7, q[1] + fz * 1.1, 12); cyl("gold", 0.08, 0.66, q[0], FY + 0.35, q[1] + fz * 1.1, 6);
+    });
+    // roulette and blackjack tables with chairs, the dealer side has a small gold lamp
+    C.roulette.concat(C.blackjack).forEach(function (q, i) {
+      const rou = i < C.roulette.length;
+      bx("wood", 4.6, 0.85, 2.4, q[0], FY + 0.43, q[1]); bx("felt", 4.3, 0.04, 2.1, q[0], FY + 0.87, q[1]);
+      if (rou) { cyl("wood", 1.2, 0.18, q[0] - 1.4, FY + 0.95, q[1], 24); cyl("gold", 0.3, 0.25, q[0] - 1.4, FY + 1.05, q[1], 8); }
+      for (let k = 0; k < 5; k++) { const sx = q[0] - 1.8 + k * 0.9; cyl("leather", 0.5, 0.5, sx, FY + 0.45, q[1] + 1.6, 12); bx("leather", 0.5, 0.6, 0.1, sx, FY + 0.95, q[1] + 1.85); }
+      bx("glow", 4.6, 0.1, 0.4, q[0], C.ceil - 3, q[1]);
+    });
+    // bar: marble counter, gold foot rail, lit back shelves with bottles, stools
+    const Bq = C.bar;
+    bx("wood", Bq.w, 1.1, Bq.d, Bq.x, FY + 0.55, Bq.z); bx("marble", Bq.w + 0.4, 0.06, Bq.d + 0.4, Bq.x, FY + 1.13, Bq.z);
+    bx("bottles", 0.5, 2.2, Bq.d - 4, Bq.x, FY + 2.3, Bq.z); bx("neon", Bq.w + 0.6, 0.12, Bq.d + 0.6, Bq.x, FY + 0.05, Bq.z);
+    for (let k = 0; k < 8; k++) [-1, 1].forEach(function (sd) { cyl("leather", 0.45, 0.08, Bq.x + sd * (Bq.w / 2 + 0.8), FY + 0.8, Bq.z - Bq.d / 2 + 1.5 + k * 2.6, 12); cyl("gold", 0.07, 0.78, Bq.x + sd * (Bq.w / 2 + 0.8), FY + 0.39, Bq.z - Bq.d / 2 + 1.5 + k * 2.6, 6); });
+    // cashier cage with gold bars, VIP room behind glass with sofas and a poker table
+    const Cq = C.cashier;
+    bx("wood", 0.5, 1.2, Cq.d, Cq.x - 3.6, FY + 0.6, Cq.z); for (let k = 0; k < 16; k++) bx("gold", 0.06, 1.8, 0.06, Cq.x - 3.6, FY + 2.1, Cq.z - Cq.d / 2 + 0.5 + k);
+    bx("glow", 0.1, 0.6, Cq.d, Cq.x - 3.7, FY + 3.3, Cq.z);
+    const V = C.vip;
+    bx("glass", 0.1, 7.6, -402 - V.z0, V.x0, FY + 3.8, (V.z0 + -402) / 2); bx("glass", V.x1 - V.x0 - 2, 7.6, 0.1, (V.x0 + V.x1) / 2 + 1, FY + 3.8, V.z1);
+    bx("wood", 5, 0.85, 2.6, (V.x0 + V.x1) / 2, FY + 0.43, (V.z0 + V.z1) / 2); bx("felt", 4.7, 0.04, 2.3, (V.x0 + V.x1) / 2, FY + 0.87, (V.z0 + V.z1) / 2);
+    bx("leather", 8, 0.5, 1.2, (V.x0 + V.x1) / 2, FY + 0.25, V.z0 + 2); bx("leather", 8, 0.9, 0.3, (V.x0 + V.x1) / 2, FY + 0.6, V.z0 + 1.5);
+    // neon lines along the walls inside
+    bx("neon", W2 - 2, 0.12, 0.1, cx, FY + 5.5, z0 + 0.5); bx("neon", W2 - 2, 0.12, 0.1, cx, FY + 5.5, z1 - 0.5); bx("neon", 0.1, 0.12, D2 - 2, x1 - 0.5, FY + 5.5, cz);
+    // merge per material
+    Object.keys(lists).forEach(function (k) {
+      const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return;
+      m.material = M[k]; m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m);
+      if (["stone", "dark", "wood", "gold"].indexOf(k) >= 0) (window.__lateShadow = window.__lateShadow || []).push(m);
+    });
+    if (W._palm) { C.palms.forEach(function (q, i) { W._palm(q[0], q[1], 9 + (i % 3), 0.3, i * 1.7 + 0.5, Y + 0.1); }); W._flushPalms(); }
+  })();
+  // the casino: diamonds turn, slots and roulette (you play with gold you earned in the game)
+  function casinoTick(dt) {
+    const C = W.CASINO; if (!C || !C.diamond) return;
+    if (Math.abs(me().x - 330) > 400 || Math.abs(me().z + 373) > 400) return;
+    C.diamond.rotation.y += dt * 0.6; C.diamond2.rotation.y -= dt * 0.9;
+  }
+  function inCasino() { const C = W.CASINO; if (!C || mode !== "foot") return false; return pl.x > C.bx0 && pl.x < C.bx1 && pl.z > C.bz0 && pl.z < C.bz1 && pl.y < C.floorY + 2; }
+  function nearCasinoGame() {
+    const C = W.CASINO; if (!inCasino()) return null;
+    for (let i = 0; i < C.slots.length; i++) { const q = C.slots[i], fz = Math.cos(q[2]); if (Math.hypot(pl.x - q[0], pl.z - (q[1] + fz * 1.2)) < 1.2) return { kind: "slots" }; }
+    for (let i = 0; i < C.roulette.length; i++) { const q = C.roulette[i]; if (Math.abs(pl.x - q[0]) < 3 && Math.abs(pl.z - q[1]) < 2.8) return { kind: "roulette" }; }
+    for (let i = 0; i < C.blackjack.length; i++) { const q = C.blackjack[i]; if (Math.abs(pl.x - q[0]) < 3 && Math.abs(pl.z - q[1]) < 2.8) return { kind: "cards" }; }
+    return null;
+  }
+  function openCasinoGame(g) {
+    const draw = function (msg) {
+      const bets = [100, 1000, 5000];
+      const title = g.kind === "slots" ? "🎰 Wolf Slots" : g.kind === "roulette" ? "🎡 Roulette" : "🃏 High Card";
+      let body = "<div class='row'><span><b>Cash</b></span><span>" + money(save.gold) + "</span></div>";
+      if (msg) body += "<div class='row'><span>" + msg + "</span></div>";
+      if (g.kind === "roulette") body += "<div class='row'><span>Bet on</span><span>" + bets.map(function (b) { return "<button data-b='" + b + "' data-c='red'>🔴 " + b + "</button> <button data-b='" + b + "' data-c='black'>⚫ " + b + "</button>"; }).join("<br>") + "</span></div>";
+      else body += "<div class='row'><span>Bet</span><span>" + bets.map(function (b) { return "<button data-b='" + b + "'>" + b + "</button>"; }).join(" ") + "</span></div>";
+      body += "<div class='row'><span><small>Play money only: gold you earn in the game. It can't be bought or cashed out.</small></span></div>";
+      info(title, body);
+      document.getElementById("minfoB").querySelectorAll("[data-b]").forEach(function (b) {
+        b.onclick = function () {
+          const bet = +b.dataset.b; if (save.gold < bet) { draw("Not enough cash"); return; }
+          save.gold -= bet; let win = 0, txt = "";
+          if (g.kind === "slots") {
+            const sym = ["🍒", "🍋", "🔔", "💎", "🐺", "7️⃣"], r = [0, 1, 2].map(function () { return sym[(Math.random() * sym.length) | 0]; });
+            if (r[0] === r[1] && r[1] === r[2]) win = bet * (r[0] === "🐺" ? 20 : r[0] === "💎" ? 12 : 8); else if (r[0] === r[1] || r[1] === r[2]) win = bet * 1.5;
+            txt = "<span style='font-size:28px'>" + r.join(" ") + "</span>";
+          } else if (g.kind === "roulette") {
+            const n = (Math.random() * 37) | 0, col = n === 0 ? "green" : (n % 2 ? "red" : "black");
+            if (col === b.dataset.c) win = bet * 2;
+            txt = "Ball on <b>" + n + "</b> " + (col === "red" ? "🔴" : col === "black" ? "⚫" : "🟢");
+          } else {
+            const you = 2 + ((Math.random() * 13) | 0), dealer = 2 + ((Math.random() * 13) | 0), nm = function (v) { return ["", "", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"][v]; };
+            if (you > dealer) win = bet * 2; else if (you === dealer) win = bet;
+            txt = "You " + nm(you) + " · Dealer " + nm(dealer);
+          }
+          win = Math.round(win); save.gold += win; writeSave(); updateHud();
+          draw(txt + (win > bet ? " — <b>You win " + money(win) + "!</b>" : win === bet ? " — money back" : " — no luck"));
+        };
+      });
+    };
+    draw("");
+  }
   // ---------- Wolf Army Base (GTA 5 Fort Zancudo style) ----------
   (function () {
     const A = W.ARMY; if (!A) return;
@@ -5569,7 +5747,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80], ["MANSION", W.MANSION.x, W.MANSION.z + 45]].concat((W.ESTATES || []).map(function (E) { return [E.name.toUpperCase(), E.x, E.z + 50]; })).forEach(function (t) {
+    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80], ["MANSION", W.MANSION.x, W.MANSION.z + 45], ["WOLF CASINO", 330, -373]].concat((W.ESTATES || []).map(function (E) { return [E.name.toUpperCase(), E.x, E.z + 50]; })).forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -6147,6 +6325,7 @@
     if (nearMallDoor()) { mallEnter(); return; }
     if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; curB = null; hotelGo("lobby"); return; }
     if (nearBank()) { openBank(); return; }
+    const cg = nearCasinoGame(); if (cg) { openCasinoGame(cg); return; }
     if (nearPoliceDoor() && !inPolice()) { polFrom = { x: pl.x, z: pl.z }; policeGo(true); return; }
     if (!hotelWhere()) { const tw = nearTowerDoor(); if (tw) { hotelFrom = { x: pl.x, z: pl.z }; curB = tw; useTowerRoof(tw); hotelGo("lobby"); return; } }
     if (!hotelWhere() && !inInt()) { const c = nearBuildingDoor(); if (c) { intFrom = { x: pl.x, z: pl.z }; intGo(Math.max(c.hw, c.hd) < 11 ? "shop" : "apt"); return; } }
@@ -6590,6 +6769,7 @@
       if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
       else if (!nb && !np && nearHotelDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "HOTEL 🏨"; }
       else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
+      else if (!nb && !np && nearCasinoGame()) { const cg = nearCasinoGame(); actBtn2.style.display = "block"; actBtn2.textContent = cg.kind === "slots" ? "PLAY 🎰" : cg.kind === "roulette" ? "ROULETTE 🎡" : "CARDS 🃏"; }
       else if (!nb && !np && nearPoliceDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "POLICE 👮"; }
       else if (!nb && !np && !hw2 && nearTowerDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🏢"; }
       else if (!nb && !np && !hw2 && nearBuildingDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🚪"; }
@@ -8740,7 +8920,7 @@
     updateSun();
     updateShells(dt);
     jailTick(dt);
-    mansionTick(dt); estateTick(dt);
+    mansionTick(dt); estateTick(dt); casinoTick(dt);
     n2oTick();
     updateCamera(dt);
     updateMarkers(clock);
