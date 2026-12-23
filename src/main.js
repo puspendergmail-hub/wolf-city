@@ -85,7 +85,7 @@
     pMale7: { f: "people/male7.glb", h: 1.78 }, pRaceDrv: { f: "people/racedrv.glb", h: 1.8 },
     pDancer: { f: "people/dancer.glb", h: 1.8, anim: true }, pBoy: { f: "people/schoolboy.glb", h: 1.72, anim: true },
     // more aircraft and props
-    a340: { f: "air/a340.glb", len: 75 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
+    a340: { f: "air/a340.glb", len: 75 }, yacht: { f: "sea/yacht.glb", len: 39.8 }, speedboat: { f: "sea/speedboat.glb", len: 10 }, jetski: { f: "sea/jetski.glb", len: 3.3 }, cargoship: { f: "sea/cargoship.glb", len: 150 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
     bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
     md84b: { f: "army/md84.glb", len: 6.6 }, whBig: { f: "army/warehouse_big.glb", len: 60 }, whSmall: { f: "army/warehouse_small.glb", len: 24 },
     garageCar: { f: "army/garage_car.glb", len: 30 }, milpack: { f: "army/milpack.glb", len: 0, scale: 1.5 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
@@ -4041,6 +4041,7 @@
   let boatT = 0;
   function updateBoats(dt) {
     boatT += dt;
+    updateSeaMovers(dt);
     if (fallTex) fallTex.vOffset += dt * 0.9;
     updateTrains2(dt);
     const R = W.river, n = R.length;
@@ -4066,6 +4067,82 @@
     });
   }
 
+  // ---------- Wolf Marina pier, office and boats; ships and yachts sailing at sea ----------
+  const SEA_DRAFT = { yacht: 2.2, speedboat: 0.6, jetski: 0.35, cargoship: 8 };
+  const seaMovers = [];
+  (function () {
+    const M = W.MARINA2; if (!M) return;
+    const wood = pbr("marWood", new BABYLON.Color3(1, 1, 1), 0.8); wood.albedoTexture = noiseTex("marWoodT", 256, [150, 110, 72], 12, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(60,35,15,0.45)"; ctx.fillRect(0, k * 16, s2, 2); } });
+    wood.albedoTexture.uScale = 1; wood.albedoTexture.vScale = 12;
+    const post = pbr("marPost", new BABYLON.Color3(0.32, 0.24, 0.17), 0.9), white = pbr("marWhite", new BABYLON.Color3(0.95, 0.95, 0.94), 0.5), glass = pbr("marGlass", new BABYLON.Color3(0.3, 0.42, 0.5), 0.05, 0.6);
+    const L = { wood: [], post: [], white: [], glass: [] };
+    const bx = function (k, w, h, d, x, y, z) { const m = BABYLON.MeshBuilder.CreateBox("mar", { width: w, height: h, depth: d }, scene); m.position.set(x, y, z); L[k].push(m); return m; };
+    M.lv.forEach(function (r) {
+      bx("wood", r.x1 - r.x0, 0.3, r.z1 - r.z0, (r.x0 + r.x1) / 2, M.deck - 0.15, (r.z0 + r.z1) / 2);
+      for (let x = r.x0 + 1; x < r.x1; x += 6) [r.z0 + 0.3, r.z1 - 0.3].forEach(function (z) { bx("post", 0.35, 5, 0.35, x, M.deck - 2.4, z); });
+      for (let z = r.z0 + 1; z < r.z1; z += 6) [r.x0 + 0.3, r.x1 - 0.3].forEach(function (x) { bx("post", 0.35, 5, 0.35, x, M.deck - 2.4, z); });
+    });
+    // marina office with a glass front and a sign on the shore
+    const oy = W.groundH(M.x + 24, M.z0 + 14);
+    bx("white", 14, 4, 8, M.x + 24, oy + 2, M.z0 + 14); bx("glass", 12, 2.4, 0.1, M.x + 24, oy + 1.8, M.z0 + 9.95); bx("white", 15, 0.3, 9, M.x + 24, oy + 4.1, M.z0 + 14);
+    Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.material = { wood: wood, post: post, white: white, glass: glass }[k]; m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); });
+    const st2 = new BABYLON.DynamicTexture("marSignT", { width: 512, height: 128 }, scene, true), c = st2.getContext();
+    c.fillStyle = "#0d3b66"; c.fillRect(0, 0, 512, 128); c.fillStyle = "#fff"; c.font = "bold 64px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("WOLF MARINA", 256, 66); st2.update();
+    const sm = new BABYLON.StandardMaterial("marSignM", scene); sm.diffuseTexture = st2; sm.emissiveTexture = st2; sm.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+    const sp = BABYLON.MeshBuilder.CreatePlane("marSign", { width: 10, height: 2.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); sp.position.set(M.x + 24, oy + 5.6, M.z0 + 9.9); sp.material = sm; chunkAt(sp).meshes.push(sp);
+  })();
+  function seaSpawnAll() {
+    const M = W.MARINA2; if (!M) return;
+    M.berths.forEach(function (b) {
+      const y = W.WATER - SEA_DRAFT[b.key];
+      const spot = { key: b.key, x: b.x, z: b.z, h: b.h, y: y, o: null, r: b.key === "yacht" ? 22 : b.key === "speedboat" ? 8 : 5 };
+      borrowSpots.push(spot);
+      libSpawn(b.key).then(function (o) { o.node.position.set(b.x, y, b.z); o.node.rotation.y = b.h; spot.o = o; if (spot === tempSpot) o.node.setEnabled(false); }).catch(function () {});
+    });
+    (W.seaRoutes || []).forEach(function (r) {
+      libSpawn(r.kind).then(function (o) { seaMovers.push({ r: r, o: o, t: r.t }); }).catch(function () {});
+    });
+  }
+  function updateSeaMovers(dt) {
+    for (let i = 0; i < seaMovers.length; i++) {
+      const S = seaMovers[i], r = S.r, per = 2 * Math.PI * Math.sqrt((r.rx * r.rx + r.rz * r.rz) / 2);
+      S.t = (S.t + dt * r.speed / per) % 1;
+      const a = S.t * Math.PI * 2, x = r.cx + Math.cos(a) * r.rx, z = r.cz + Math.sin(a) * r.rz;
+      const dx = -Math.sin(a) * r.rx, dz = Math.cos(a) * r.rz;
+      S.o.node.position.set(x, W.WATER - SEA_DRAFT[r.kind] + Math.sin(boatT * 1.3 + i) * (r.kind === "cargoship" ? 0.15 : 0.12), z);
+      S.o.node.rotation.y = Math.atan2(dx, dz); S.o.node.rotation.z = Math.sin(boatT * 0.9 + i) * (r.kind === "cargoship" ? 0.01 : 0.04);
+    }
+  }
+  // driving a boat: throttle and steering on the water, it leans in turns, lifts its bow at speed, stops in shallow water
+  const BOAT_MAX = { yacht: 15, speedboat: 30, jetski: 26 };
+  function updateBoat(dt) {
+    const key = tempSpot ? tempSpot.key : "speedboat", vmax = BOAT_MAX[key] || 20, draft = SEA_DRAFT[key] || 0.6, F = flight;
+    if (mode !== "car") { planeHud(null); return; }
+    const turn = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
+    if (input.gas) F.spd = Math.min(vmax, F.spd + dt * vmax * (key === "yacht" ? 0.12 : 0.35));
+    else if (input.brake || input.rev) F.spd = Math.max(-vmax * 0.3, F.spd - dt * vmax * 0.4);
+    else F.spd *= Math.exp(-dt * 0.35);
+    st.heading += turn * dt * (key === "yacht" ? 0.35 : 0.9) * Math.min(1, Math.abs(F.spd) / 4 + 0.15) * Math.sign(F.spd || 1);
+    const nx = st.x + Math.sin(st.heading) * F.spd * dt, nz = st.z + Math.cos(st.heading) * F.spd * dt;
+    if (W.terrainH(nx, nz) < W.WATER - draft * 0.7 - 0.3) { st.x = nx; st.z = nz; }
+    else { F.spd = -F.spd * 0.2; camShake = Math.max(camShake, 0.3); if (!F.shallowT || clock - F.shallowT > 3) { F.shallowT = clock; toast("⚠ Too shallow - turn back to open water"); } }
+    const lim = W.HALF - 30; st.x = Math.max(-lim, Math.min(lim, st.x)); st.z = Math.max(-lim, Math.min(lim, st.z));
+    st.vx = Math.sin(st.heading) * F.spd; st.vz = Math.cos(st.heading) * F.spd; st.vF = F.spd;
+    const k = F.spd / vmax;
+    st.y = W.WATER - draft + Math.sin(clock * 1.7) * 0.08 + k * (key === "yacht" ? 0.1 : 0.35);
+    st.pitch = -Math.max(0, k) * (key === "yacht" ? 0.03 : 0.1) + Math.sin(clock * 1.3) * 0.012;
+    st.roll = turn * k * (key === "jetski" ? 0.35 : 0.14) + Math.sin(clock * 1.1) * 0.02;
+    st.air = false;
+    car.position.set(st.x, st.y, st.z); car.rotation.set(st.pitch, st.heading, st.roll);
+    blob.visibility = 0;
+    planeHud("🚤 " + Math.round(Math.abs(F.spd) * 3.6) + " km/h   GAS = go, BRAKE = back, steer to turn" + (Math.hypot(st.x - W.MARINA2.x, st.z - (W.MARINA2.z0 - 50)) < 60 ? "   · EXIT at the pier" : ""));
+  }
+  // getting off a boat: onto the nearest pier deck (boats can only be left at the marina)
+  function boatExitPoint() {
+    const M = W.MARINA2; if (!M) return null; let best = null, bd = 1e9;
+    M.lv.forEach(function (r) { const x = Math.max(r.x0 + 0.6, Math.min(r.x1 - 0.6, st.x)), z = Math.max(r.z0 + 0.6, Math.min(r.z1 - 0.6, st.z)), d = Math.hypot(x - st.x, z - st.z); if (d < bd) { bd = d; best = { x: x, z: z }; } });
+    return bd < 28 ? best : null;
+  }
   // ---------- Luxury car showroom (glass, steel, interior) ----------
   await stage("Showroom...");
   (function () {
@@ -4944,6 +5021,7 @@
     const isHeli = !!(tempCar && tempCar.kind === "heli"), isPlane = !!(tempCar && tempCar.kind === "plane");
     showHeliUI((isHeli || isPlane) && mode === "car" && pl.seat !== "pass");
     if (isHeli) { updateHeli(dt); return; }
+    if (tempCar && tempCar.kind === "boat") { updateBoat(dt); return; }
     if (isPlane) { if (mode === "car") updatePlane(dt); else planeHud(null); return; }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading);
     const rx = fz, rz = -fx;
@@ -5862,7 +5940,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80], ["MANSION", W.MANSION.x, W.MANSION.z + 45], ["WOLF CASINO", 330, -373]].concat((W.ESTATES || []).map(function (E) { return [E.name.toUpperCase(), E.x, E.z + 50]; })).forEach(function (t) {
+    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80], ["MANSION", W.MANSION.x, W.MANSION.z + 45], ["WOLF CASINO", 330, -373], ["WOLF MARINA", 460, -1190]].concat((W.ESTATES || []).map(function (E) { return [E.name.toUpperCase(), E.x, E.z + 50]; })).forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -6661,6 +6739,11 @@
     return best;
   }
   function exitCar() {
+    if (tempCar && tempCar.kind === "boat") {
+      const ep = boatExitPoint(); if (!ep) { toast("🚤 Sail back to Wolf Marina to get off"); return; }
+      if (Math.abs(flight.spd) > 3) { toast("Slow down first"); return; }
+      pl.x = ep.x; pl.z = ep.z; pl.y = W.MARINA2.deck; pl.heading = st.heading; pl.vy = 0; pl.seat = null; flight.spd = 0; st.vx = st.vz = 0; camYaw = 0; footYaw = st.heading; planeHud(null); setMode("foot"); return;
+    }
     if (Math.hypot(st.vx, st.vz) > 4) { toast("Stop the car first"); return; }
     if (!arguments[0]) {
       const lx = Math.cos(st.heading), lz = -Math.sin(st.heading);
@@ -6890,7 +6973,8 @@
       else if (!nb && !np && nearPoliceDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "POLICE 👮"; }
       else if (!nb && !np && !hw2 && nearTowerDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🏢"; }
       else if (!nb && !np && !hw2 && nearBuildingDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "ENTER 🚪"; }
-      if (nb && !airOwned(nb.key)) { actBtn2.style.display = "block"; actBtn2.textContent = "BUY JET 💰"; }
+      if (nb && !airOwned(nb.key)) { actBtn2.style.display = "block"; actBtn2.textContent = AIR_SALE[nb.key].boat ? "BUY BOAT 💰" : "BUY JET 💰"; }
+      else if (nb && BORROW_KIND[nb.key] === "boat") { actBtn2.style.display = "block"; actBtn2.textContent = "BOAT 🚤"; }
       else if (nb) { actBtn2.style.display = "block"; actBtn2.textContent = BORROW_KIND[nb.key] === "heli" ? "FLY 🚁" : BORROW_KIND[nb.key] === "plane" ? "PILOT ✈️" : BORROW_KIND[nb.key] === "tank" ? "TANK 🪖" : "TRUCK 🚚"; }
       else if (np) { actBtn2.style.display = "block"; actBtn2.textContent = "BOARD ✈"; }
     }
@@ -8465,26 +8549,27 @@
   const flyers = [], parkedRot = [];
   // ---------- Army tanks, trucks and helicopters you can take (they go back to their place when you leave them) ----------
   const BORROW_KIND = { abrams: "tank", t90: "tank", leopard: "tank", armytruck: "truck", md84: "truck", tiger: "truck", bmp3: "tank", type10: "tank",
-    f16: "plane", kf21: "plane", bizjet: "plane", crj: "plane",
+    f16: "plane", kf21: "plane", bizjet: "plane", crj: "plane", yacht: "boat", speedboat: "boat", jetski: "boat",
     heli1: "heli", apache: "heli", blackhawk: "heli", seahawk: "heli", comanche: "heli", huey: "heli", dauphin: "heli", griffon: "heli" };
-  const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 }, plane: { speed: 1, accel: 1, grip: 1 } };
+  const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 }, plane: { speed: 1, accel: 1, grip: 1 }, boat: { speed: 1, accel: 1, grip: 1 } };
   const borrowSpots = [];
   // private aircraft you buy once (like GTA): walk up to one at the airport, buy it, then fly it any time
-  const AIR_SALE = { bizjet: { name: "Wolf Private Jet", price: 300000 }, crj: { name: "Wolf Business Jet XL", price: 650000 } };
+  const AIR_SALE = { bizjet: { name: "Wolf Private Jet", price: 300000 }, crj: { name: "Wolf Business Jet XL", price: 650000 },
+    yacht: { name: "Wolf Super Yacht", price: 450000, boat: true }, speedboat: { name: "Wolf Speedboat", price: 45000, boat: true }, jetski: { name: "Wolf Jet Ski", price: 15000, boat: true } };
   function airOwned(key) { return !AIR_SALE[key] || !!(save.air && save.air[key]); }
   function buyAircraft(b) {
     const S = AIR_SALE[b.key];
-    info("✈️ " + S.name, "<div class='row'><span><b>Your own aircraft</b><br><small>Parked at the airport, ready to fly any time. Take off from the runway.</small></span></div>" +
+    info((S.boat ? "🛥 " : "✈️ ") + S.name, "<div class='row'><span><b>" + (S.boat ? "Your own boat" : "Your own aircraft") + "</b><br><small>" + (S.boat ? "Moored at Wolf Marina, ready to sail any time." : "Parked at the airport, ready to fly any time. Take off from the runway.") + "</small></span></div>" +
       "<div class='row'><span><b>Price</b></span><span>" + money(S.price) + "</span></div><div class='row'><span></span><button id='airBuy'>BUY</button></div>");
     document.getElementById("airBuy").onclick = function () {
       if (save.gold < S.price) { toast("Not enough gold"); return; }
       save.gold -= S.price; save.air = save.air || {}; save.air[b.key] = true; writeSave(); updateHud();
-      document.getElementById("menuinfo").style.display = "none"; toast("🎉 " + S.name + " is yours! Tap FLY to take off");
+      document.getElementById("menuinfo").style.display = "none"; toast("🎉 " + S.name + " is yours! " + (S.boat ? "Tap BOAT to sail" : "Tap FLY to take off"));
     };
   }
   function nearBorrow() {
     let best = null, bd = 9;
-    borrowSpots.forEach(function (b) { if (b === tempSpot) return; const d = Math.hypot(b.x - pl.x, b.z - pl.z); if (d < bd && Math.abs(pl.y - b.y) < 4) { bd = d; best = b; } });
+    borrowSpots.forEach(function (b) { if (b === tempSpot) return; const d = Math.hypot(b.x - pl.x, b.z - pl.z) - (b.r ? b.r - 9 : 0); if (d < bd && Math.abs(pl.y - b.y) < 4) { bd = d; best = b; } });
     return best;
   }
   function takeVehicle(b) {
@@ -8502,6 +8587,7 @@
       respawn({ x: b.x, z: b.z, heading: b.h + (L.flip && kind !== "plane" ? Math.PI : 0) });
       st.y = b.y; pl.seat = "driver"; enterCar(true);
       if (kind === "plane") { flight.home = { x: b.x, z: b.z, h: b.h, y: b.y }; toast("✈️ Pilot seat: GAS = more power, BRAKE = less power. Taxi to a runway, over 220 km/h press ▲ to take off. Steer to bank and turn, ▼ to dive. Land slowly and level!"); } else
+      if (kind === "boat") { flight.spd = 0; toast("🚤 GAS to go, steer to turn. Get off at the marina pier."); return; }
       toast(kind === "heli" ? "Helicopter: ▲ ▼ to go up and down, steer to turn, gas to fly forward" : kind === "tank" ? "Tank: slow but heavy 🪖" : "Army truck 🚚");
     });
   }
@@ -8620,6 +8706,7 @@
     };
     const R = W.runway, A = W.ARMY;
     // airport: airliners at the gates of both terminals, cargo and business jets, heliport
+    seaSpawnAll();
     W.terminals.forEach(function (TT, ti) {
       place(ti ? "a340" : "jet787", TT.x + TT.w / 2 + (ti ? 78 : 70), TT.doorsE[0][0] + 4, -Math.PI / 2);
       place(ti ? "a320" : "jet787", TT.x + TT.w / 2 + 70, TT.doorsE[2][0] + 4, -Math.PI / 2);

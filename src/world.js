@@ -1735,6 +1735,35 @@
     C.palms = [[200, -400], [200, -346], [262, -400], [262, -346], [236, -412], [236, -334], [205, -373]];
   })();
 
+  // ---------- Wolf Marina on the south coast: pier with yachts, speedboats and jet skis you can buy and drive ----------
+  (function () {
+    const M = W.MARINA2 = { x: 460, z0: -1148, z1: -1240, deck: W.WATER + 1.25 };
+    W.floorsets = W.floorsets || [];
+    const lv = [];
+    const rect = function (x0, x1, z0, z1) { lv.push({ y: M.deck, x0: x0, x1: x1, z0: z0, z1: z1 }); };
+    rect(M.x - 2.5, M.x + 2.5, M.z1, M.z0 + 6);                       // main pier, out to sea
+    M.fingers = [-1175, -1195, -1215, -1232];
+    M.fingers.forEach(function (z) { rect(M.x - 36, M.x + 36, z - 1.5, z + 1.5); });
+    W.floorsets.push({ x0: M.x - 40, x1: M.x + 40, z0: M.z1 - 2, z1: M.z0 + 8, lv: lv });
+    M.lv = lv;
+    // boats at their berths (bow out to sea), heading pi = towards -z
+    M.berths = [
+      { key: "yacht", x: M.x - 22, z: -1253, h: Math.PI }, { key: "yacht", x: M.x + 22, z: -1253, h: Math.PI },
+      { key: "speedboat", x: M.x - 12, z: -1185, h: Math.PI }, { key: "speedboat", x: M.x + 12, z: -1185, h: Math.PI }, { key: "speedboat", x: M.x - 12, z: -1205, h: Math.PI },
+      { key: "jetski", x: M.x + 8, z: -1205, h: Math.PI }, { key: "jetski", x: M.x + 12, z: -1205, h: Math.PI }, { key: "jetski", x: M.x + 16, z: -1205, h: Math.PI }
+    ];
+    // road to the marina car park
+    let best = null, bd = 1e9;
+    W.roads.forEach(function (r) { if (r.kind === "rail" || r.estate || r.drive) return; r.pts.forEach(function (q) { const d = Math.hypot(q[0] - M.x, q[1] - (M.z0 + 25)); if (d < bd) { bd = d; best = q; } }); });
+    if (best && bd < 400) W.roads.push({ pts: catmull([[best[0], best[1]], [(best[0] + M.x) / 2, (best[1] + M.z0 + 20) / 2], [M.x, M.z0 + 22]], 4), w: 8, kind: "rural", drive: true, marina: true });
+    lot(M.x, M.z0 + 12, 46, 16);
+    // big ships sail a long loop out at sea; a yacht and speedboats cruise nearer the coast
+    W.seaRoutes = [
+      { kind: "cargoship", cx: 550, cz: -1880, rx: 950, rz: 110, speed: 7, t: 0 }, { kind: "cargoship", cx: 550, cz: -1880, rx: 950, rz: 110, speed: 7, t: 0.5 },
+      { kind: "yacht", cx: 760, cz: -1420, rx: 260, rz: 90, speed: 6, t: 0.2 }, { kind: "speedboat", cx: 300, cz: -1330, rx: 180, rz: 60, speed: 15, t: 0.6 }, { kind: "jetski", cx: 620, cz: -1300, rx: 90, rz: 45, speed: 12, t: 0.1 }
+    ];
+  })();
+
   // ---------- Estates layout (local a = across, b = depth; the gate is on the b = -A side, facing the nearest road) ----------
   W.slopes = W.slopes || [];
   W.ESTATES.forEach(function (E) {

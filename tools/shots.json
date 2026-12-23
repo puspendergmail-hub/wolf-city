@@ -1,1 +1,44 @@
-[{"name":"s1","car":[181.5,-300,0],"wait":20000}]
+[
+ {
+  "name": "marina",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.respawn({x:440,z:-1110,heading:3.14});",
+  "cam": [
+   520,
+   22,
+   -1140,
+   450,
+   0,
+   -1215
+  ],
+  "wait": 50000
+ },
+ {
+  "name": "sea_ships",
+  "cam": [
+   560,
+   60,
+   -1500,
+   560,
+   0,
+   -1880
+  ],
+  "wait": 8000
+ },
+ {
+  "name": "boat_ride",
+  "js": "var D=window.WC_DEBUG;console.log('BOAT '+JSON.stringify(D.flyTest('speedboat')));",
+  "wait": 30000
+ },
+ {
+  "name": "yacht_close",
+  "cam": [
+   470,
+   8,
+   -1225,
+   438,
+   2,
+   -1255
+  ],
+  "wait": 5000
+ }
+]
