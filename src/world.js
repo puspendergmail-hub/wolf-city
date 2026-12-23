@@ -667,7 +667,7 @@
     const cx = Math.floor(x / GRID), cz = Math.floor(z / GRID);
     for (let a = cx - 1; a <= cx + 1; a++) for (let b = cz - 1; b <= cz + 1; b++) {
       const l = cells.get(cellKey(a, b));
-      if (l) for (let i = 0; i < l.length; i++) if (out.indexOf(l[i]) < 0) out.push(l[i]);
+      if (l) for (let i = 0; i < l.length; i++) if (!l[i].off && out.indexOf(l[i]) < 0) out.push(l[i]);
     }
     return out;
   };
@@ -1517,6 +1517,7 @@
     let h = gridH(x, z);
     if (W.slopes) for (let q = 0; q < W.slopes.length; q++) {
       const S = W.slopes[q];
+      if (S.off) continue;
       if (x < S.bx0 || x > S.bx1 || z < S.bz0 || z > S.bz1) continue;
       const rx = x - S.x, rz = z - S.z, t = (rx * S.dx + rz * S.dz) / S.len, l = Math.abs(-rx * S.dz + rz * S.dx);
       if (t < 0 || t > 1 || l > S.hw) continue;
@@ -1525,6 +1526,7 @@
     }
     if (W.floorsets && yRef !== undefined) for (let q = 0; q < W.floorsets.length; q++) {
       const FS = W.floorsets[q];
+      if (FS.off) continue;
       if (x < FS.x0 || x > FS.x1 || z < FS.z0 || z > FS.z1) continue;
       for (let k = 0; k < FS.lv.length; k++) { const L = FS.lv[k]; if (x > L.x0 && x < L.x1 && z > L.z0 && z < L.z1 && yRef > L.y - 0.8) return L.y; }
     }
@@ -1748,10 +1750,51 @@
     M.lv = lv;
     // boats at their berths (bow out to sea), heading pi = towards -z
     M.berths = [
-      { key: "yacht", x: M.x - 22, z: -1253, h: Math.PI }, { key: "yacht", x: M.x + 22, z: -1253, h: Math.PI },
+      { key: "yacht", x: M.x - 22, z: -1256, h: Math.PI }, { key: "yacht", x: M.x + 22, z: -1256, h: Math.PI },
       { key: "speedboat", x: M.x - 12, z: -1185, h: Math.PI }, { key: "speedboat", x: M.x + 12, z: -1185, h: Math.PI }, { key: "speedboat", x: M.x - 12, z: -1205, h: Math.PI },
       { key: "jetski", x: M.x + 8, z: -1205, h: Math.PI }, { key: "jetski", x: M.x + 12, z: -1205, h: Math.PI }, { key: "jetski", x: M.x + 16, z: -1205, h: Math.PI }
     ];
+    // a moored super yacht you can walk aboard: passerelle from the pier, decks, saloon, sky lounge and sun deck joined by stairs.
+    // Model coordinates (x across, z towards the bow, y above the waterline); the boat lies with its bow to -z, so world = (X - x, Z - z).
+    M.berths.forEach(function (B) {
+      if (B.key !== "yacht") return;
+      const X = B.x, Z = B.z, WY = W.WATER, Yd = { main: WY + 2.85, up: WY + 5.78, sky: WY + 8.33 };
+      const D = B.deck = { floorsets: [], slopes: [], cols: [], cams: [], Y: Yd };
+      const R = function (y, x0, x1, z0, z1) { return { y: y, x0: X - x1, x1: X - x0, z0: Z - z1, z1: Z - z0 }; };
+      const lv = [R(Yd.sky, -3.3, 3.3, -10.5, -1), R(Yd.sky, -2.4, 2.4, -1, 2.6),
+        R(Yd.up, -3.8, 3.8, -15, 2), R(Yd.up, -2.8, 2.8, 2, 6),
+        R(Yd.main, -3.75, 3.75, -19, 12), R(Yd.main, -2.6, 2.6, 12, 17.5)];
+      D.floorsets.push({ x0: X - 4.2, x1: X + 4.2, z0: Z - 18, z1: Z + 19.5, lv: lv });
+      const slope = function (lx, lz0, lz1, y0, y1, hw) {     // a stair along the boat
+        const x = X - lx, za = Z - lz0, zb = Z - lz1, len = Math.abs(zb - za), dz = Math.sign(zb - za);
+        D.slopes.push({ x: x, z: za, dx: 0, dz: dz, len: len, hw: hw, h0: y0, h1: y1, bx0: x - hw, bx1: x + hw, bz0: Math.min(za, zb), bz1: Math.max(za, zb) });
+      };
+      slope(0, -21.6, -17.2, M.deck, Yd.main, 0.7);           // passerelle from the pier finger
+      slope(-1.9, 7.0, 2.2, Yd.main, Yd.up, 0.5);             // saloon stair up to the sky lounge
+      slope(1.0, 3.2, -1.2, Yd.up, Yd.sky, 0.45);             // lounge stair up to the sun deck
+      const wall = function (x0, z0, x1, z1, bot, top) {      // a thin wall between two model points, in short boxes
+        const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.8));
+        for (let i = 0; i < n; i++) {
+          const ax = x0 + (x1 - x0) * (i + 0.5) / n, az = z0 + (z1 - z0) * (i + 0.5) / n;
+          D.cols.push(W.addCollider({ x: X - ax, z: Z - az, hw: Math.max(0.12, Math.abs(x1 - x0) / n / 2), hd: Math.max(0.12, Math.abs(z1 - z0) / n / 2), kind: "yacht", bot: bot, top: top }));
+        }
+      };
+      const mb = Yd.main - 0.4, mt = Yd.main + 2.5, ub = Yd.up - 0.4, ut = Yd.up + 2.2, sb = Yd.sky - 0.4, stp = Yd.sky + 1.4;
+      [-1, 1].forEach(function (sd) {
+        wall(sd * 3.95, -19, sd * 3.95, 12, mb, mt); wall(sd * 3.95, 12, sd * 0.6, 18.6, mb, mt);      // guard rails along the hull
+        wall(sd * 0.8, -19, sd * 3.95, -19, mb, mt);                                                  // stern, gap for the passerelle
+        wall(sd * 3.35, -12, sd * 3.35, 4, mb, mt); wall(sd * 3.35, 4, sd * 1.3, 10.8, mb, mt);         // saloon walls
+        wall(sd * 0.9, -12, sd * 3.35, -12, mb, mt);                                                  // saloon back wall with the door
+        wall(sd * 3.85, -15, sd * 3.85, 2, ub, ut); wall(sd * 3.85, 2, sd * 2.8, 7.2, ub, ut); wall(sd * 0.0001 + sd * 0.9, -15, sd * 3.85, -15, ub, ut);
+        wall(sd * 3.0, -8.5, sd * 3.0, 0, ub, ut); wall(sd * 3.0, 0, sd * 1.1, 5.4, ub, ut); wall(sd * 0.9, -8.5, sd * 3.0, -8.5, ub, ut);
+        wall(sd * 3.4, -10.5, sd * 3.4, -1, sb, stp); wall(sd * 3.4, -1, sd * 2.4, 2.8, sb, stp); wall(0, -10.5, sd * 3.4, -10.5, sb, stp);
+      });
+      wall(-0.9, -15, 0.9, -15, ub, ut);                                                              // upper deck aft balustrade
+      // interiors where the camera stays under the ceiling
+      D.cams.push({ x0: X - 3.2, x1: X + 3.2, z0: Z - 10.2, z1: Z + 11.8, y0: Yd.main, y1: Yd.up - 0.25 });
+      D.cams.push({ x0: X - 2.9, x1: X + 2.9, z0: Z - 5.2, z1: Z + 8.3, y0: Yd.up, y1: Yd.sky - 0.25 });
+      D.floorsets.forEach(function (f) { W.floorsets.push(f); }); W.slopes = W.slopes || []; D.slopes.forEach(function (q) { W.slopes.push(q); });
+    });
     // road to the marina car park
     let best = null, bd = 1e9;
     W.roads.forEach(function (r) { if (r.kind === "rail" || r.estate || r.drive) return; r.pts.forEach(function (q) { const d = Math.hypot(q[0] - M.x, q[1] - (M.z0 + 25)); if (d < bd) { bd = d; best = q; } }); });

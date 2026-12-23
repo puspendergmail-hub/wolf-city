@@ -1848,6 +1848,7 @@
     });
   }
   function estateCam(py, T) {
+    if (typeof yachtCam === "function" && yachtCam(py, T)) return;
     if (W.CASINO && inCasino()) { const C = W.CASINO; T.y = Math.min(T.y, C.ceil - 0.8); T.x = Math.max(C.bx0 + 0.8, Math.min(C.bx1 - 0.8, T.x)); T.z = Math.max(C.bz0 + 0.8, Math.min(C.bz1 - 0.8, T.z)); camera.minZ = 0.1; }
     if (!estateFx.length) return;
     for (let i = 0; i < estateFx.length; i++) {
@@ -4110,13 +4111,82 @@
     const sm = new BABYLON.StandardMaterial("marSignM", scene); sm.diffuseTexture = st2; sm.emissiveTexture = st2; sm.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4);
     const sp = BABYLON.MeshBuilder.CreatePlane("marSign", { width: 10, height: 2.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); sp.position.set(M.x + 24, oy + 5.6, M.z0 + 9.9); sp.material = sm; chunkAt(sp).meshes.push(sp);
   })();
+  // ---------- inside a moored super yacht: saloon, dining, bar, master bed, sky lounge, stairs and the passerelle ----------
+  let yachtMats = null;
+  function yachtInterior(node, deck) {
+    if (!yachtMats) {
+      const C = BABYLON.Color3;
+      yachtMats = { carpet: pbr("yCarpet", new C(0.82, 0.78, 0.7), 0.95), wood: pbr("yWood", new C(1, 1, 1), 0.45), sofa: pbr("ySofa", new C(0.9, 0.88, 0.83), 0.9),
+        sofaD: pbr("ySofaD", new C(0.22, 0.24, 0.28), 0.85), black: pbr("yBlack", new C(0.03, 0.03, 0.035), 0.15, 0.3), chrome: pbr("yChrome", new C(0.9, 0.9, 0.92), 0.08, 1),
+        marble: pbr("yMarble", new C(1, 1, 1), 0.2), teak: pbr("yTeak", new C(0.55, 0.38, 0.22), 0.6), glow: new BABYLON.StandardMaterial("yGlow", scene),
+        screen: new BABYLON.StandardMaterial("yScreen", scene), bed: pbr("yBed", new C(0.95, 0.95, 0.93), 0.9), gold: pbr("yGold", new C(0.85, 0.66, 0.3), 0.25, 1) };
+      usePh(yachtMats.wood, "laminate_floor_02", 1, 1); usePh(yachtMats.marble, "marble_01", 1, 1);
+      yachtMats.glow.emissiveColor = new BABYLON.Color3(1, 0.93, 0.8); yachtMats.glow.disableLighting = true;
+      yachtMats.screen.emissiveColor = new BABYLON.Color3(0.12, 0.25, 0.4); yachtMats.screen.diffuseColor = new BABYLON.Color3(0, 0, 0);
+    }
+    const Y = yachtMats, OY = 2.2, lists = {};    // node space = model space lifted by the draft
+    const bx = function (m, x, y, z, w, h, d) { const b = BABYLON.MeshBuilder.CreateBox("yi", { width: w, height: h, depth: d }, scene); b.position.set(x, y + OY, z); (lists[m] = lists[m] || []).push(b); return b; };
+    const cy = function (m, x, y, z, r, h) { const b = BABYLON.MeshBuilder.CreateCylinder("yi", { diameter: r * 2, height: h, tessellation: 18 }, scene); b.position.set(x, y + OY, z); (lists[m] = lists[m] || []).push(b); return b; };
+    const yM = 2.86, yU = 5.79, yS = 8.34;
+    // floors
+    bx("carpet", 0, yM, -4, 6.4, 0.04, 15.8); bx("wood", 0, yM + 0.005, 7, 4.6, 0.04, 6.2);
+    bx("wood", 0, yU, -1.5, 5.8, 0.04, 13.4);
+    // saloon: L sofa, coffee table, rug, TV wall
+    bx("sofa", 2.75, yM + 0.22, -7.5, 0.9, 0.44, 5.2); bx("sofa", 3.1, yM + 0.6, -7.5, 0.2, 0.75, 5.2); bx("sofa", 1.8, yM + 0.22, -10.0, 2.0, 0.44, 0.9);
+    for (let z = -9.5; z <= -5.5; z += 1.3) bx("sofaD", 2.98, yM + 0.62, z, 0.12, 0.42, 0.42);
+    bx("marble", 1.0, yM + 0.38, -7.5, 1.1, 0.06, 2.0); bx("chrome", 1.0, yM + 0.18, -7.5, 0.9, 0.34, 1.8);
+    bx("sofaD", 1.0, yM + 0.01, -7.5, 3.2, 0.02, 4.2);
+    bx("black", -3.15, yM + 1.4, -7.5, 0.06, 1.2, 2.1); bx("screen", -3.11, yM + 1.4, -7.5, 0.01, 1.1, 2.0); bx("wood", -3.0, yM + 0.3, -7.5, 0.45, 0.5, 3.0);
+    // dining for eight and the bar
+    bx("wood", 0.6, yM + 0.75, -0.8, 1.2, 0.06, 2.8); cy("chrome", 0.6, yM + 0.37, -0.8, 0.1, 0.72);
+    for (let k = 0; k < 4; k++) [-0.15, 1.35].forEach(function (x) { bx("sofaD", x, yM + 0.45, -1.9 + k * 0.75, 0.45, 0.08, 0.45); bx("sofaD", x + (x < 0.6 ? -0.2 : 0.2), yM + 0.75, -1.9 + k * 0.75, 0.06, 0.6, 0.45); });
+    bx("marble", -2.75, yM + 1.05, -3.2, 0.6, 0.06, 2.6); bx("wood", -2.75, yM + 0.52, -3.2, 0.55, 1.02, 2.5);
+    for (let k = 0; k < 3; k++) { cy("black", -2.15, yM + 0.75, -4.0 + k * 0.8, 0.2, 0.06); cy("chrome", -2.15, yM + 0.38, -4.0 + k * 0.8, 0.03, 0.74); }
+    bx("glow", -3.25, yM + 1.8, -3.2, 0.05, 0.05, 2.4);
+    // master suite in the bow
+    bx("wood", 1.4, yM + 0.25, 7.2, 1.9, 0.5, 2.2); bx("bed", 1.4, yM + 0.6, 7.2, 1.8, 0.22, 2.1); bx("sofaD", 1.4, yM + 0.72, 6.5, 1.8, 0.04, 0.6);
+    bx("bed", 0.95, yM + 0.82, 8.05, 0.6, 0.18, 0.3); bx("bed", 1.85, yM + 0.82, 8.05, 0.6, 0.18, 0.3); bx("wood", 1.4, yM + 1.0, 8.4, 2.1, 1.4, 0.1);
+    // ceiling light strips on both decks
+    [[yM + 2.55, -11, 3.5, 3.0], [yU + 2.2, -8, 4.5, 2.6]].forEach(function (q) { for (let z = q[1]; z <= q[2]; z += 2.5) bx("glow", 0, q[0], z, q[3], 0.03, 0.12); });
+    // sky lounge: U sofa, bar, screen
+    bx("sofa", 0, yU + 0.22, -7.6, 4.6, 0.44, 0.9); bx("sofa", 0, yU + 0.6, -8.1, 4.6, 0.75, 0.2);
+    bx("sofa", -2.2, yU + 0.22, -5.8, 0.9, 0.44, 2.8); bx("sofa", 2.2, yU + 0.22, -5.8, 0.9, 0.44, 2.8);
+    bx("marble", 0, yU + 0.36, -5.6, 1.6, 0.06, 1.4); bx("gold", 0, yU + 0.17, -5.6, 1.2, 0.3, 1.0);
+    bx("black", 0, yU + 1.3, 1.0, 2.0, 1.1, 0.06); bx("screen", 0, yU + 1.3, 0.96, 1.9, 1.0, 0.01);
+    bx("marble", 2.3, yU + 1.05, -2.3, 0.6, 0.06, 2.0); bx("wood", 2.3, yU + 0.52, -2.3, 0.55, 1.02, 1.9);
+    // stairs (steps follow the walkable slopes) and the passerelle to the pier
+    const steps = function (x, z0, z1, y0, y1, w) { const n = Math.round((y1 - y0) / 0.19); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; bx("teak", x, y0 + (y1 - y0) * (i + 1) / n - 0.03, z0 + (z1 - z0) * t, w, 0.06, Math.abs(z1 - z0) / n + 0.04); } bx("chrome", x - w / 2, (y0 + y1) / 2 + 0.85, (z0 + z1) / 2, 0.04, 0.04, Math.hypot(z1 - z0, y1 - y0)).rotation.x = Math.atan2(y1 - y0, z1 - z0) * (z1 > z0 ? -1 : 1); };
+    steps(-1.9, 7.0, 2.2, yM, yU, 1.0); steps(1.0, 3.2, -1.2, yU, yS, 0.9);
+    const pierY = W.MARINA2.deck - W.WATER, pz0 = -21.6, pz1 = -17.2;
+    const plank = bx("teak", 0, (pierY + yM) / 2, (pz0 + pz1) / 2, 1.2, 0.08, Math.hypot(pz1 - pz0, yM - pierY)); plank.rotation.x = -Math.atan2(yM - pierY, pz1 - pz0);
+    [-0.6, 0.6].forEach(function (x) { const r = bx("chrome", x, (pierY + yM) / 2 + 0.9, (pz0 + pz1) / 2, 0.04, 0.04, 4.8); r.rotation.x = plank.rotation.x; });
+    Object.keys(lists).forEach(function (k) {
+      const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return;
+      m.material = Y[k]; m.parent = node; m.receiveShadows = k !== "glow";
+    });
+  }
+  function setDeck(D, on) { if (!D) return; D.floorsets.forEach(function (f) { f.off = !on; }); D.slopes.forEach(function (f) { f.off = !on; }); D.cols.forEach(function (f) { f.off = !on; }); }
+  function yachtCam(py, T) {
+    const M = W.MARINA2; if (!M || mode !== "foot" || Math.abs(pl.z - (M.z1 - 16)) > 40) return false;
+    for (let i = 0; i < M.berths.length; i++) {
+      const D = M.berths[i].deck; if (!D || D.cols[0].off) continue;
+      for (let k = 0; k < D.cams.length; k++) {
+        const c = D.cams[k];
+        if (pl.x > c.x0 && pl.x < c.x1 && pl.z > c.z0 && pl.z < c.z1 && py > c.y0 - 0.5 && py < c.y1 - 0.5) {
+          T.y = Math.max(c.y0 + 0.6, Math.min(c.y1 - 0.35, T.y)); T.x = Math.max(c.x0 + 0.25, Math.min(c.x1 - 0.25, T.x)); T.z = Math.max(c.z0 + 0.25, Math.min(c.z1 - 0.25, T.z));
+          camera.minZ = 0.05; return true;
+        }
+      }
+    }
+    return false;
+  }
   function seaSpawnAll() {
     const M = W.MARINA2; if (!M) return;
     M.berths.forEach(function (b) {
       const y = W.WATER - SEA_DRAFT[b.key];
-      const spot = { key: b.key, x: b.x, z: b.z, h: b.h, y: y, o: null, r: b.key === "yacht" ? 22 : b.key === "speedboat" ? 8 : 5 };
+      const spot = { key: b.key, x: b.x, z: b.z, h: b.h, y: y, o: null, r: b.key === "yacht" ? 22 : b.key === "speedboat" ? 8 : 5, deck: b.deck };
       borrowSpots.push(spot);
-      libSpawn(b.key).then(function (o) { o.node.position.set(b.x, y, b.z); o.node.rotation.y = b.h; spot.o = o; if (spot === tempSpot) o.node.setEnabled(false); }).catch(function () {});
+      libSpawn(b.key).then(function (o) { o.node.position.set(b.x, y, b.z); o.node.rotation.y = b.h; spot.o = o; if (b.deck) yachtInterior(o.node, b.deck); if (spot === tempSpot) o.node.setEnabled(false); }).catch(function (e) { console.warn("sea", e); });
     });
     (W.seaRoutes || []).forEach(function (r) {
       libSpawn(r.kind).then(function (o) { seaMovers.push({ r: r, o: o, t: r.t }); }).catch(function () {});
@@ -8599,9 +8669,10 @@
   }
   function takeVehicle(b) {
     if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
+    if (tempSpot) setDeck(tempSpot.deck, true);
     const L = LIB[b.key], kind = BORROW_KIND[b.key];
     tempCar = Object.assign({ id: "b_" + b.key, name: b.key, file: L.f, len: L.len || 8, cur: "gold", price: 0, paint: null, desc: "", kind: kind, flip: !!L.flip }, BORROW_STATS[kind]);
-    tempSpot = b; if (b.o) b.o.node.setEnabled(false);
+    tempSpot = b; if (b.o) b.o.node.setEnabled(false); setDeck(b.deck, false);
     flight.on = false; flight.alt = 0; flight.thr = 0; flight.spd = 0; flight.pitch = 0; flight.bank = 0; flight.vy = 0;
     tempCar.loading = true;
     const tc = tempCar;
@@ -8619,6 +8690,7 @@
   function returnVehicle() {
     if (!tempCar || tempCar.loading) return;
     if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
+    if (tempSpot) setDeck(tempSpot.deck, true);
     tempCar = null; tempSpot = null; flight.on = false; planeHud(null);
     applyCar();
   }
@@ -9240,6 +9312,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
+  window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
     return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, flyTest: function (key) { const b = borrowSpots.filter(function (q) { return q.key === key; })[0]; if (!b) return 'none'; save.air = save.air || {}; save.air[key] = true; if (mode === 'car') exitCar(); pl.x = b.x + 4; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
