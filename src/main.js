@@ -7560,6 +7560,7 @@
         else if (k !== 1) w.spin.scaling.setAll(k);
         const y0 = w.pivot.position.y; w.pivot.position.y = y0 - (M.lift || 0);
         modFx.wheels.push({ w: w, m: m || { dispose: function () { w.spin.scaling.setAll(1); } }, orig: orig, y0: y0 });
+        window.__modDbg = { n: modelWheels.length, r: w.r, R: R, orig: orig.length, spinKids: w.spin.getChildren().length, pos: [w.pivot.position.x, w.pivot.position.y, w.pivot.position.z], m: !!m, mv: m ? m.getTotalVertices() : 0 };
       });
     }
     carBody.position.y = modBaseY();
@@ -7844,6 +7845,8 @@
     { id: "fortunblk", name: "Wolf Fortun Black Ops", file: "cars/fortuner21.glb", len: 4.7, price: 55000, cur: "gold", speed: 1.22, accel: 1.24, grip: 1.12, paint: "#0b0b0d", preset: { wheel: "black5", wsize: 1.12, tint: 0.9, police: true }, desc: "All black with police lights" },
     { id: "tharjaat", name: "Wolf Thar JAAT", file: "cars/thar.glb", len: 3.98, price: 30000, cur: "gold", speed: 1.08, accel: 1.15, grip: 1.15, paint: "#0b0b0d", preset: { wheel: "black5", wsize: 1.18, lift: 0.06, tint: 0.9, speaker: true }, desc: "Lifted, big wheels, speaker box" },
     { id: "scorpneon", name: "Wolf Scorp-N Neon", file: "cars/scorpn.glb", len: 4.66, price: 35000, cur: "gold", speed: 1.15, accel: 1.2, grip: 1.1, paint: "#0b0b0d", preset: { wheel: "chrome5", wsize: 1.12, neon: "#2aa8ff", tint: 0.9 }, desc: "Black, chrome alloys, blue neon" },
+    { id: "jettyx", name: "Wolf Jetty GLX", file: "cars/jetta.glb", len: 4.76, price: 15000, cur: "gold", speed: 1.18, accel: 1.2, grip: 1.12, paint: null, desc: "Sporty sedan" },
+    { id: "coachx", name: "Wolf Touring Coach", file: "cars/coach.glb", len: 14.85, price: 32000, cur: "gold", speed: 0.82, accel: 0.75, grip: 0.95, paint: null, desc: "Long-distance luxury coach" },
     { id: "dtmr", name: "Wolf DTM Racer", file: "cars/dtm.glb", len: 4.94, price: 220, cur: "dia", speed: 1.5, accel: 1.5, grip: 1.45, paint: null, desc: "Touring race car" },
     { id: "formula26", name: "Wolf Formula 26", file: "cars/rb22.glb", len: 5.4, price: 320, cur: "dia", speed: 1.72, accel: 1.8, grip: 1.7, paint: null, desc: "Open-wheel race car, the quickest" },
     { id: "m5x", name: "Wolf M-Five CS", file: "veh/m5cs.glb", len: 4.98, price: 48000, cur: "gold", speed: 1.38, accel: 1.42, grip: 1.22, paint: null, desc: "Super sedan" },

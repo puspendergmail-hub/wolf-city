@@ -1,7 +1,7 @@
 [
  {
-  "name": "m_fortunmod",
-  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.respawn({x:181.5,z:-300,heading:0});D.carNow('fortunmod');",
+  "name": "dbg_scorp",
+  "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.respawn({x:181.5,z:-300,heading:0});D.carNow('scorpneon');setTimeout(function(){console.log('WHEELS '+D.wheelsN()+' MOD '+JSON.stringify(D.save.mod)+' DBG '+JSON.stringify(window.__modDbg||null));},70000);",
   "cam": [
    176.5,
    1.6,
@@ -11,57 +11,5 @@
    -300
   ],
   "wait": 80000
- },
- {
-  "name": "m_scorpneon",
-  "js": "var D=window.WC_DEBUG;D.respawn({x:181.5,z:-300,heading:0});D.carNow('scorpneon');",
-  "cam": [
-   176.5,
-   1.6,
-   -294,
-   181.5,
-   0.6,
-   -300
-  ],
-  "wait": 80000
- },
- {
-  "name": "m_tharjaat",
-  "js": "var D=window.WC_DEBUG;D.respawn({x:181.5,z:-300,heading:0});D.carNow('tharjaat');",
-  "cam": [
-   176.5,
-   1.6,
-   -294,
-   181.5,
-   0.6,
-   -300
-  ],
-  "wait": 80000
- },
- {
-  "name": "m_neon_night",
-  "js": "var D=window.WC_DEBUG;D.carNow('scorpneon');D.save.dn='Night';",
-  "cam": [
-   176.5,
-   1.6,
-   -294,
-   181.5,
-   0.4,
-   -300
-  ],
-  "wait": 60000
- },
- {
-  "name": "vip_drive",
-  "js": "window.WC_DEBUG.save.dn='Day';window.WC_DEBUG.respawn({x:480,z:-970,heading:0});",
-  "cam": [
-   480,
-   16.715573205254895,
-   -970,
-   480,
-   13.715573205254895,
-   -920
-  ],
-  "wait": 25000
  }
 ]
