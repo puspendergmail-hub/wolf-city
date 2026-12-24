@@ -1519,13 +1519,13 @@
     };
     // every mansion has its own rich palette: warm stucco, travertine, graphite, terracotta, bronze window frames, dark woods
     const PAL = [
-      { white: [0.86, 0.76, 0.6], wood: [0.36, 0.22, 0.13], mull: [0.42, 0.31, 0.19, 0.8], wallS: [0.8, 0.7, 0.55] },
-      { white: [0.91, 0.86, 0.75], wood: [0.55, 0.36, 0.2], mull: [0.68, 0.6, 0.45, 0.85], stone: [0.82, 0.74, 0.62] },
-      { dark: [0.2, 0.2, 0.22], stone: [0.52, 0.47, 0.41], mull: [0.06, 0.06, 0.07, 0.4], wood: [0.42, 0.27, 0.16] },
-      { white: [0.79, 0.75, 0.69], wood: [0.3, 0.2, 0.13], mull: [0.05, 0.05, 0.06, 0.4], stone: [0.62, 0.58, 0.52] },
-      { white: [0.82, 0.6, 0.44], stone: [0.74, 0.57, 0.42], mull: [0.3, 0.2, 0.12, 0.8], wood: [0.45, 0.28, 0.16], wallS: [0.78, 0.58, 0.42] },
-      { white: [0.84, 0.78, 0.67], stone: [0.3, 0.3, 0.32], mull: [0.62, 0.5, 0.3, 0.9] },
-      { white: [0.9, 0.86, 0.78], stone: [0.76, 0.68, 0.56], mull: [0.42, 0.31, 0.19, 0.8], dark: [0.22, 0.21, 0.2] }];
+      { white: [0.74, 0.62, 0.46], wood: [0.36, 0.22, 0.13], mull: [0.42, 0.31, 0.19, 0.8], wallS: [0.7, 0.58, 0.44], plaster: [0.86, 0.8, 0.7], ceilW: [0.9, 0.85, 0.76], tile: [0.66, 0.6, 0.52] },
+      { white: [0.82, 0.75, 0.62], wood: [0.55, 0.36, 0.2], mull: [0.68, 0.6, 0.45, 0.85], stone: [0.78, 0.7, 0.58], plaster: [0.9, 0.86, 0.78], ceilW: [0.92, 0.88, 0.8], tile: [0.76, 0.7, 0.6] },
+      { white: [0.36, 0.34, 0.32], dark: [0.2, 0.2, 0.22], stone: [0.52, 0.47, 0.41], mull: [0.06, 0.06, 0.07, 0.4], wood: [0.42, 0.27, 0.16], plaster: [0.62, 0.58, 0.53], ceilW: [0.7, 0.66, 0.6], tile: [0.46, 0.45, 0.43] },
+      { white: [0.66, 0.63, 0.58], wood: [0.3, 0.2, 0.13], mull: [0.05, 0.05, 0.06, 0.4], stone: [0.58, 0.54, 0.48], plaster: [0.8, 0.77, 0.72], ceilW: [0.84, 0.81, 0.76], tile: [0.56, 0.55, 0.53] },
+      { white: [0.74, 0.5, 0.34], stone: [0.7, 0.53, 0.38], mull: [0.3, 0.2, 0.12, 0.8], wood: [0.45, 0.28, 0.16], wallS: [0.72, 0.5, 0.36], plaster: [0.88, 0.76, 0.62], ceilW: [0.9, 0.8, 0.68], tile: [0.7, 0.52, 0.38] },
+      { white: [0.72, 0.66, 0.55], stone: [0.3, 0.3, 0.32], mull: [0.62, 0.5, 0.3, 0.9], plaster: [0.85, 0.8, 0.72], ceilW: [0.88, 0.84, 0.76], tile: [0.58, 0.55, 0.5] },
+      { white: [0.8, 0.74, 0.64], stone: [0.72, 0.64, 0.52], mull: [0.42, 0.31, 0.19, 0.8], dark: [0.22, 0.21, 0.2], plaster: [0.86, 0.81, 0.73], ceilW: [0.9, 0.86, 0.78], tile: [0.6, 0.57, 0.52] }];
     const palCache = {};
     function palMat(k, style) {
       const p = PAL[style] && PAL[style][k]; if (!p) return M[k];
@@ -2255,7 +2255,7 @@
       paint: pbr("mlPaint", new C3(0.95, 0.95, 0.92), 0.6), yel: pbr("mlYel", new C3(0.95, 0.72, 0.05), 0.5), rail: pbr("mlRail", new C3(0.55, 0.7, 0.75), 0.05, 0.3),
       light: new BABYLON.StandardMaterial("mlLight", scene), shop: pbr("mlShop", new C3(1, 0.95, 0.85), 0.4)
     };
-    usePh(mats.stone, "beige_wall_001", 8, 2); usePh(mats.conc, "concrete_pavement_02", 8, 8); usePh(mats.asph, "asphalt_02", 10, 10);
+    usePh(mats.stone, "beige_wall_001", 8, 2); usePh(mats.conc, "concrete_pavement_02", 8, 8); mats.asph.metallic = 0; mats.asph.roughness = 1; mats.asph.environmentIntensity = 0.25;
     mats.rail.alpha = 0.45; mats.light.emissiveColor = new C3(1, 0.97, 0.9); mats.light.disableLighting = true;
     mats.shop.emissiveColor = new C3(0.55, 0.48, 0.36);
     const bx = function (m, cx, cy, cz, w, h, d, rx, ry) { const b = BABYLON.MeshBuilder.CreateBox("ml", { width: w, height: h, depth: d }, scene); b.position.set(cx, cy, cz); if (rx) b.rotation.x = rx; if (ry) b.rotation.y = ry; (L[m] = L[m] || []).push(b); return b; };
