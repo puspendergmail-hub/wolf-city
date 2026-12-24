@@ -1000,7 +1000,7 @@
       c.front = P2(0, deep / 2 + 9);
     });
     const cols = { wall: null, white: pbr("cvWhite", new BABYLON.Color3(0.95, 0.94, 0.9), 0.6), dark: pbr("cvWin", new BABYLON.Color3(0.12, 0.17, 0.22), 0.15, 0.6), gold: pbr("cvGold", new BABYLON.Color3(0.86, 0.68, 0.25), 0.35, 0.8), blue: pbr("cvBlue", new BABYLON.Color3(0.1, 0.25, 0.65), 0.4), roof: pbr("cvRoof", new BABYLON.Color3(0.82, 0.78, 0.68), 0.7) };
-    cols.wall = pbr("cvWall", new BABYLON.Color3(0.9, 0.86, 0.76), 0.75);
+    cols.wall = pbr("cvWall", new BABYLON.Color3(0.84, 0.74, 0.6), 0.7); usePh(cols.wall, "beige_wall_001", 6, 2); cols.white.albedoColor = new BABYLON.Color3(0.9, 0.84, 0.72); cols.roof.albedoColor = new BABYLON.Color3(0.35, 0.33, 0.32);
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const mm = BABYLON.Mesh.MergeMeshes(L[k], true, true); mm.name = "civic_" + k; mm.material = cols[k]; mm.receiveShadows = true; mm.freezeWorldMatrix(); });
     // police cars and officers at the Police HQ, staff at the courthouse and city hall
     setTimeout(function () {
@@ -1517,6 +1517,22 @@
       books: pbr("esBooks", C3(1, 1, 1), 0.8), pad: pbr("esPad", C3(1, 1, 1), 0.8), hedge: pbr("esHedge", C3(1, 1, 1), 0.95), poolT: pbr("esPoolT", C3(1, 1, 1), 0.25), wallS: pbr("esWallS", C3(1, 1, 1), 0.85),
       paint: pbr("esPaint", C3(0.95, 0.95, 0.9), 0.6), yellow: pbr("esYellow", C3(0.95, 0.75, 0.1), 0.6), light: new BABYLON.StandardMaterial("esLight", scene), gate: pbr("esGate", C3(0.08, 0.08, 0.09), 0.35, 0.6)
     };
+    // every mansion has its own rich palette: warm stucco, travertine, graphite, terracotta, bronze window frames, dark woods
+    const PAL = [
+      { white: [0.86, 0.76, 0.6], wood: [0.36, 0.22, 0.13], mull: [0.42, 0.31, 0.19, 0.8], wallS: [0.8, 0.7, 0.55] },
+      { white: [0.91, 0.86, 0.75], wood: [0.55, 0.36, 0.2], mull: [0.68, 0.6, 0.45, 0.85], stone: [0.82, 0.74, 0.62] },
+      { dark: [0.2, 0.2, 0.22], stone: [0.52, 0.47, 0.41], mull: [0.06, 0.06, 0.07, 0.4], wood: [0.42, 0.27, 0.16] },
+      { white: [0.79, 0.75, 0.69], wood: [0.3, 0.2, 0.13], mull: [0.05, 0.05, 0.06, 0.4], stone: [0.62, 0.58, 0.52] },
+      { white: [0.82, 0.6, 0.44], stone: [0.74, 0.57, 0.42], mull: [0.3, 0.2, 0.12, 0.8], wood: [0.45, 0.28, 0.16], wallS: [0.78, 0.58, 0.42] },
+      { white: [0.84, 0.78, 0.67], stone: [0.3, 0.3, 0.32], mull: [0.62, 0.5, 0.3, 0.9] },
+      { white: [0.9, 0.86, 0.78], stone: [0.76, 0.68, 0.56], mull: [0.42, 0.31, 0.19, 0.8], dark: [0.22, 0.21, 0.2] }];
+    const palCache = {};
+    function palMat(k, style) {
+      const p = PAL[style] && PAL[style][k]; if (!p) return M[k];
+      const id = k + "_" + style; if (palCache[id]) return palCache[id];
+      const m = M[k].clone("esPal_" + id); m.albedoColor = C3(p[0], p[1], p[2]); if (p[3] !== undefined) { m.metallic = p[3]; m.roughness = 0.3; }
+      return (palCache[id] = m);
+    }
     // clear glass: almost colourless, sharp reflections, you see the rooms inside
     [M.glass, M.rail].forEach(function (g) { g.alpha = g === M.rail ? 0.2 : 0.24; g.backFaceCulling = false; g.environmentIntensity = 1.2; });
     M.light.emissiveColor = C3(1, 0.95, 0.84); M.light.disableLighting = true;
@@ -1768,7 +1784,7 @@
       // merge per material
       Object.keys(lists).forEach(function (k) {
         const m = BABYLON.Mesh.MergeMeshes(lists[k], true, true); if (!m) return;
-        m.material = M[k]; m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m);
+        m.material = palMat(k, E.style); m.receiveShadows = true; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m);
         if (k !== "light" && k !== "glass" && k !== "rail" && k !== "water") (window.__lateShadow = window.__lateShadow || []).push(m);
       });
       // ----- moving parts: sliding gate and roll-up garage door -----
@@ -1848,6 +1864,10 @@
     });
   }
   function estateCam(py, T) {
+    const MP = W.mall && W.mall.park;
+    if (MP && py < MP.G - 2 && pl.x > MP.R.x0 && pl.x < MP.R.x1 && pl.z > MP.R.z0 && pl.z < MP.R.z1) {
+      T.y = Math.min(T.y, MP.G - 0.8); T.x = Math.max(MP.R.x0 + 1, Math.min(MP.R.x1 - 1, T.x)); T.z = Math.max(MP.R.z0 + 1, Math.min(W.mall.z + W.mall.d / 2 - 1, T.z)); camera.minZ = 0.1; return;
+    }
     if (typeof yachtCam === "function" && yachtCam(py, T)) return;
     if (W.CASINO && inCasino()) { const C = W.CASINO; T.y = Math.min(T.y, C.ceil - 0.8); T.x = Math.max(C.bx0 + 0.8, Math.min(C.bx1 - 0.8, T.x)); T.z = Math.max(C.bz0 + 0.8, Math.min(C.bz1 - 0.8, T.z)); camera.minZ = 0.1; }
     if (!estateFx.length) return;
@@ -2223,33 +2243,109 @@
     });
   })();
 
-  // ---------- Shopping mall ----------
+  // ---------- Wolf Mall: big glass-and-stone mall with a car park on the roof and a garage underneath ----------
+  const mallFx = { cars: false, nodes: [], on: true };
   (function () {
-    const M = W.mall;
-    const wallMat = new BABYLON.PBRMaterial("mallMat", scene);
-    wallMat.albedoTexture = noiseTex("mallTex", 256, [222, 218, 210], 8, function (ctx) {
-      ctx.fillStyle = "#2a3d4d"; ctx.fillRect(0, 150, 256, 90);          // glass shop fronts
-      ctx.fillStyle = "#c9c4b8"; for (let i = 0; i < 8; i++) ctx.fillRect(i * 32, 150, 3, 90);
-      ctx.fillStyle = "#b02a2a"; ctx.fillRect(0, 120, 256, 18);          // red band
+    const M = W.mall, P = M.park, G = P.G, y0 = P.y0, Gr = P.roof, Gm = P.mid;
+    const x0 = M.x - M.w / 2, x1 = M.x + M.w / 2, z0 = M.z - M.d / 2, z1 = M.z + M.d / 2, Ln = P.lane, Wd = P.west, R = P.R;
+    const C3 = BABYLON.Color3, L = {};
+    const mats = {
+      stone: pbr("mlStone", new C3(0.86, 0.8, 0.7), 0.55), glass: pbr("mlGlass", new C3(0.1, 0.2, 0.24), 0.06, 0.85), fin: pbr("mlFin", new C3(0.75, 0.62, 0.4), 0.3, 0.9),
+      dark: pbr("mlDark", new C3(0.16, 0.16, 0.18), 0.5, 0.3), conc: pbr("mlConc", new C3(0.62, 0.62, 0.6), 0.85), asph: pbr("mlAsph", new C3(0.17, 0.17, 0.18), 0.9),
+      paint: pbr("mlPaint", new C3(0.95, 0.95, 0.92), 0.6), yel: pbr("mlYel", new C3(0.95, 0.72, 0.05), 0.5), rail: pbr("mlRail", new C3(0.55, 0.7, 0.75), 0.05, 0.3),
+      light: new BABYLON.StandardMaterial("mlLight", scene), shop: pbr("mlShop", new C3(1, 0.95, 0.85), 0.4)
+    };
+    usePh(mats.stone, "beige_wall_001", 8, 2); usePh(mats.conc, "concrete_pavement_02", 8, 8); usePh(mats.asph, "asphalt_02", 10, 10);
+    mats.rail.alpha = 0.45; mats.light.emissiveColor = new C3(1, 0.97, 0.9); mats.light.disableLighting = true;
+    mats.shop.emissiveColor = new C3(0.55, 0.48, 0.36);
+    const bx = function (m, cx, cy, cz, w, h, d, rx, ry) { const b = BABYLON.MeshBuilder.CreateBox("ml", { width: w, height: h, depth: d }, scene); b.position.set(cx, cy, cz); if (rx) b.rotation.x = rx; if (ry) b.rotation.y = ry; (L[m] = L[m] || []).push(b); return b; };
+    const H1 = 7, ww = x1 - x0, dd = z1 - z0;
+    // ground floor: stone piers with lit glass shop fronts; first floor: glass curtain wall with bronze fins
+    bx("stone", M.x, G + H1 / 2, M.z, ww, H1, dd);
+    [[z1 + 0.3, 0], [z0 - 0.3, 0]].forEach(function (f) { for (let x = x0 + 4; x < x1 - 4; x += 12) bx("shop", x + 4, G + 3.0, f[0], 8.6, 4.6, 0.2); });
+    [[x0 - 0.3], [x1 + 0.3]].forEach(function (f) { for (let z = z0 + 4; z < z1 - 4; z += 12) bx("shop", f[0], G + 3.0, z + 4, 0.2, 4.6, 8.6); });
+    bx("glass", M.x, G + H1 + (M.h - H1) / 2, M.z, ww - 1, M.h - H1, dd - 1);
+    for (let x = x0 + 1; x <= x1 - 1; x += 3) { bx("fin", x, G + H1 + (M.h - H1) / 2, z1 - 0.2, 0.18, M.h - H1, 0.9); bx("fin", x, G + H1 + (M.h - H1) / 2, z0 + 0.2, 0.18, M.h - H1, 0.9); }
+    for (let z = z0 + 1; z <= z1 - 1; z += 3) { bx("fin", x0 + 0.2, G + H1 + (M.h - H1) / 2, z, 0.9, M.h - H1, 0.18); bx("fin", x1 - 0.2, G + H1 + (M.h - H1) / 2, z, 0.9, M.h - H1, 0.18); }
+    bx("stone", M.x, G + H1, M.z, ww + 1.2, 0.6, dd + 1.2);
+    // grand entrance on the road side: tall glass atrium and canopy
+    bx("glass", M.x, G + 9, z1 + 3, 34, 18, 6); bx("fin", M.x, G + 18.2, z1 + 3, 35, 0.5, 6.6); bx("stone", M.x, G + 5.2, z1 + 9, 40, 0.5, 8);
+    [-16, 16].forEach(function (dx) { bx("stone", M.x + dx, G + 9, z1 + 6, 2, 18, 2); });
+    // roof: car park deck with lines, glass parapet and lamp posts
+    bx("asph", M.x, Gr - 0.25, M.z, ww, 0.5, dd);
+    bx("asph", (Wd.xb + x0) / 2, Gr - 0.25, z1 - 6, x0 - Wd.xb, 0.5, 12);
+    [[M.x, z0, ww, 0.1], [M.x, z1, ww, 0.1]].forEach(function (q) { bx("rail", q[0], Gr + 0.6, q[1], q[2], 1.2, q[3]); });
+    bx("rail", x1, Gr + 0.6, M.z, 0.1, 1.2, dd); bx("rail", x0, Gr + 0.6, M.z - 6, 0.1, 1.2, dd - 12);
+    P.roofBays.forEach(function (b) { bx("paint", b[0] - 1.6, Gr + 0.02, b[2], 0.12, 0.02, 5.2); });
+    [z0 + 10.2, z1 - 10.2, M.z].forEach(function (z) { bx("paint", M.x, Gr + 0.02, z, ww - 12, 0.02, 0.15); });
+    for (let x = x0 + 10; x < x1; x += 30) [M.z - 15, M.z + 15].forEach(function (z) { bx("dark", x, Gr + 3, z, 0.25, 6, 0.25); bx("light", x, Gr + 6, z, 1.6, 0.15, 0.5); });
+    // west ramps up to the roof: two decks, a U-turn landing, parapets and columns
+    const ramp = function (xa, za, xb, zb, ha, hb, w) {
+      const len = Math.hypot(xb - xa, zb - za, hb - ha), m = bx("conc", (xa + xb) / 2, (ha + hb) / 2 - 0.2, (za + zb) / 2, w, 0.4, len);
+      m.rotation.x = -Math.atan2((hb - ha) * Math.sign(zb - za), Math.abs(zb - za)); return m;
+    };
+    const xA = (Wd.xa + Wd.xb) / 2, xB = Wd.xb + 4;
+    ramp(xA, Wd.zTop, xA, Wd.zBot, G + 0.05, Gm, 8); ramp(xB, Wd.zBot, xB, z1 - 2, Gm, Gr, 8);
+    bx("conc", (Wd.xa + Wd.xb + 8) / 2, Gm - 0.2, (Wd.land0 + Wd.zBot + 2) / 2, 16, 0.4, Wd.zBot + 2 - Wd.land0);
+    for (let z = Wd.zBot; z < Wd.zTop; z += 8) {
+      const a = G + (Gm - G) * (Wd.zTop - z) / (Wd.zTop - Wd.zBot), b = Gm + (Gr - Gm) * (z - Wd.zBot) / (z1 - 2 - Wd.zBot);
+      bx("stone", Wd.xa, a + 0.55, z + 4, 0.3, 1.1, 8); if (z < z1 - 14) bx("stone", Wd.xb + 8, b + 0.55, z + 4, 0.3, 1.1, 8);
+      if (z > Wd.zBot + 6) bx("stone", Wd.xb, (a + b) / 2 + 0.55, z + 4, 0.3, Math.abs(b - a) + 1.1, 8);
+      bx("conc", xB, (G + b) / 2 - 0.3, z + 4, 0.6, b - G - 0.4, 0.6);
+    }
+    bx("stone", (Wd.xa + Wd.xb + 8) / 2, Gm + 0.55, Wd.land0, 16, 1.1, 0.3);
+    [[Wd.xa + 1, Wd.land0 + 1], [Wd.xb + 7, Wd.land0 + 1]].forEach(function (q) { bx("conc", q[0], (G + Gm) / 2, q[1], 0.6, Gm - G, 0.6); });
+    // the garage: floor, ceiling, walls, columns, lights, bay lines
+    bx("asph", M.x, y0 - 0.1, M.z, ww, 0.2, dd); bx("conc", M.x, G - 0.4, M.z, ww, 0.3, dd);
+    bx("conc", M.x, (y0 + G) / 2, z1, ww, G - y0, 0.4); bx("conc", x0, (y0 + G) / 2, M.z, 0.4, G - y0, dd); bx("conc", x1, (y0 + G) / 2, M.z, 0.4, G - y0, dd);
+    bx("conc", (x0 + Ln.ramp1 + 2) / 2, (y0 + G) / 2, z0, Ln.ramp1 + 2 - x0, G - y0, 0.4); bx("conc", (Ln.ramp1 + 30 + x1) / 2, (y0 + G) / 2, z0, x1 - Ln.ramp1 - 30, G - y0, 0.4);
+    for (let x = x0 + 14; x < x1 - 6; x += 18) for (let z = z0 + 12; z < z1 - 6; z += 16) { bx("conc", x, (y0 + G) / 2, z, 0.9, G - y0, 0.9); bx("yel", x, y0 + 0.5, z, 0.95, 1.0, 0.95); }
+    for (let x = x0 + 8; x < x1 - 4; x += 12) for (let z = z0 + 6; z < z1 - 3; z += 9) bx("light", x, G - 0.6, z, 2.4, 0.06, 0.25);
+    P.bays.forEach(function (b) { bx("paint", b[0] - 1.6, y0 + 0.01, b[2] + (b[3] ? 2.6 : -2.6), 0.12, 0.02, 5.2); });
+    // the ramp down (near the casino), its walls and a lit PARKING portal; pavement over the edges of the pit
+    const zl = (Ln.z0 + Ln.z1) / 2, rl = Math.hypot(Ln.ramp1 - Ln.x0, G - y0);
+    const rm = bx("conc", (Ln.x0 + Ln.ramp1) / 2, (G + y0) / 2 - 0.2, zl, rl, 0.4, Ln.z1 - Ln.z0); rm.rotation.z = Math.atan2(G - y0, Ln.ramp1 - Ln.x0) * -1;
+    bx("asph", (Ln.ramp1 + Ln.ramp1 + 30) / 2, y0 - 0.1, zl, 30, 0.2, Ln.z1 - Ln.z0);
+    [Ln.z0, Ln.z1].forEach(function (z) { bx("stone", (Ln.x0 + Ln.ramp1 + 30) / 2, (y0 + G + 1.1) / 2, z, Ln.ramp1 + 30 - Ln.x0, G + 1.1 - y0, 0.4); });
+    bx("stone", Ln.ramp1 + 30, (y0 + G + 1.1) / 2, zl, 0.4, G + 1.1 - y0, Ln.z1 - Ln.z0);
+    bx("conc", R.x0 + (R.x1 - R.x0) / 2, G - 0.15, (R.z0 + Ln.z0) / 2, R.x1 - R.x0, 0.3, Ln.z0 - R.z0);
+    bx("conc", R.x0 + (R.x1 - R.x0) / 2, G - 0.15, (Ln.z1 + z0) / 2, R.x1 - R.x0, 0.3, z0 - Ln.z1);
+    bx("conc", (Ln.ramp1 + 30 + R.x1) / 2, G - 0.15, zl, R.x1 - Ln.ramp1 - 30, 0.3, Ln.z1 - Ln.z0);
+    bx("conc", (R.x0 + Ln.x0) / 2, G - 0.15, zl, Ln.x0 - R.x0, 0.3, Ln.z1 - Ln.z0);
+    bx("conc", (R.x0 + x0) / 2, G - 0.15, M.z, x0 - R.x0, 0.3, dd); bx("conc", (x1 + R.x1) / 2, G - 0.15, M.z, R.x1 - x1, 0.3, dd);
+    Object.keys(L).forEach(function (k) {
+      const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); if (!m) return;
+      m.material = mats[k]; m.receiveShadows = k !== "light"; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m);
+      if (k === "stone" || k === "glass") (window.__lateShadow = window.__lateShadow || []).push(m);
     });
-    wallMat.metallic = 0.2; wallMat.roughness = 0.5;
-    // upper part of the mall gets a real facade texture
-    const upper = BABYLON.MeshBuilder.CreateBox("mallUpper", { width: W.mall.w + 0.4, height: W.mall.h * 0.45, depth: W.mall.d + 0.4 }, scene);
-    upper.position.set(W.mall.x, W.mall.h * 0.78 + 0.15, W.mall.z);
-    const upM = pbr("mallUpperM", new BABYLON.Color3(1, 1, 1), 0.7); usePh(upM, "concrete_tile_facade", 12, 2); upper.material = upM; upper.receiveShadows = true;
-    const fu = function (w) { return new BABYLON.Vector4(0, 0, w / 28, 1); };
-    const top = new BABYLON.Vector4(0, 0, 0.02, 0.02);
-    const mall = BABYLON.MeshBuilder.CreateBox("mall", { width: M.w, height: M.h, depth: M.d, faceUV: [fu(M.w), fu(M.w), fu(M.d), fu(M.d), top, top] }, scene);
-    mall.position.set(M.x, M.h / 2 + 0.15, M.z); mall.material = wallMat; mall.receiveShadows = true;
-    const signTex = new BABYLON.DynamicTexture("mallSign", { width: 512, height: 128 }, scene, true);
-    signTex.drawText("WOLF MALL", null, 92, "bold 84px sans-serif", "#ffffff", "#b02a2a", true);
-    const signMat = new BABYLON.StandardMaterial("signMat", scene);
-    signMat.diffuseTexture = signTex; signMat.emissiveColor = new BABYLON.Color3(0.6, 0.6, 0.6);
-    const sign = BABYLON.MeshBuilder.CreatePlane("mallSignP", { width: 36, height: 9 }, scene);
-    sign.position.set(M.x, M.h + 5, M.z - M.d / 2 - 0.5); sign.material = signMat;
-    const canopy = BABYLON.MeshBuilder.CreateBox("mallCanopy", { width: 40, height: 0.6, depth: 10 }, scene);
-    canopy.position.set(M.x, 6, M.z - M.d / 2 - 5); canopy.material = concreteMat;
+    // signs
+    const sign = function (text, w, h, bg, fg, x, y, z, ry) {
+      const t = new BABYLON.DynamicTexture("mlSignT" + text, { width: 1024, height: Math.round(1024 * h / w) }, scene, true), c = t.getContext(), H = Math.round(1024 * h / w);
+      c.fillStyle = bg; c.fillRect(0, 0, 1024, H); c.fillStyle = fg; c.font = "bold " + Math.round(H * 0.62) + "px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, 512, H * 0.54); t.update();
+      const m = new BABYLON.StandardMaterial("mlSignM" + text, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new C3(0.7, 0.7, 0.7);
+      const p = BABYLON.MeshBuilder.CreatePlane("mlSign", { width: w, height: h, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); p.position.set(x, y, z); p.rotation.y = ry || 0; p.material = m; chunkAt(p).meshes.push(p); return p;
+    };
+    sign("WOLF MALL", 30, 5, "#0d1117", "#e8c47a", M.x, G + 21, z1 + 0.6, Math.PI);
+    sign("WOLF MALL", 30, 5, "#0d1117", "#e8c47a", M.x, Gr - 3.5, z0 - 0.7, 0);
+    sign("P  MALL & CASINO PARKING", 10, 1.4, "#1546a0", "#ffffff", Ln.x0 + 1, G + 3.2, zl, Math.PI / 2);
+    sign("P  ROOF PARKING", 8, 1.4, "#1546a0", "#ffffff", xA, G + 4.2, Wd.zTop + 1, Math.PI);
   })();
+  // parked cars in the garage and on the roof, loaded when you come close
+  function mallTick() {
+    const M = W.mall, P = M.park; if (!P) return;
+    const far = Math.abs(pl.x - M.x) > 260 || Math.abs(pl.z - M.z) > 220;
+    if (mallFx.cars && mallFx.on === far) { mallFx.on = !far; mallFx.nodes.forEach(function (n) { n.setEnabled(!far); }); }
+    if (mallFx.cars || far) return;
+    mallFx.cars = true;
+    const pick = ESTATE_CARS.concat(["ghost", "m5cs", "rrsport"]);
+    const put = function (b, i, y) {
+      const key = pick[i % pick.length];
+      W.addCollider({ x: b[0], z: b[2], hw: 1, hd: 2.3, kind: "pillar", bot: y - 1, top: y + 1.6 });
+      setTimeout(function () { libSpawn(key).then(function (o) { o.node.position.set(b[0], y + 0.05, b[2]); o.node.rotation.y = b[3]; mallFx.nodes.push(o.node); o.node.setEnabled(mallFx.on); }).catch(function () {}); }, 400 * i);
+    };
+    P.bays.forEach(function (b, i) { if (i % 5 === 3 && i < 80) put(b, i, P.y0); });
+    P.roofBays.forEach(function (b, i) { if (i % 9 === 6) put(b, i + 3, P.roof); });
+  }
 
   // ---------- Petrol pumps (WOLF FUEL): canopy with lights, pump islands, price totem, 24/7 store ----------
   (function () {
@@ -3407,11 +3503,11 @@
   }
   function inMall() { return mallBuilt && Math.abs(pl.x - MALLIN.x) < MALLIN.w / 2 + 1 && Math.abs(pl.z - MALLIN.z) < MALLIN.d / 2 + 1 && Math.abs(pl.y - MALLIN.y) < 4; }
   function nearMallDoor() {
-    const M = W.mall, dx = pl.x - M.x, dz = pl.z - (M.z - M.d / 2 - 2);
+    const M = W.mall, dx = pl.x - M.x, dz = pl.z - (M.z + M.d / 2 + 2);
     return Math.abs(dx) < 10 && Math.abs(dz) < 6 && pl.y < W.groundH(pl.x, pl.z) + 3;
   }
   function mallEnter() { buildMallInside(); pl.x = MALLIN.x; pl.z = MALLIN.z - MALLIN.d / 2 + 2.5; pl.y = MALLIN.y; pl.vy = 0; pl.heading = footYaw = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); toast("Welcome to Wolf Mall 🛍"); }
-  function mallLeave() { const M = W.mall; pl.x = M.x; pl.z = M.z - M.d / 2 - 4; pl.y = W.groundH(pl.x, pl.z); pl.vy = 0; pl.heading = footYaw = Math.PI; person.position.set(pl.x, pl.y, pl.z); }
+  function mallLeave() { const M = W.mall; pl.x = M.x; pl.z = M.z + M.d / 2 + 4; pl.y = W.groundH(pl.x, pl.z, M.G + 1); pl.vy = 0; pl.heading = footYaw = 0; person.position.set(pl.x, pl.y, pl.z); }
   function mallClamp() {
     const hw = MALLIN.w / 2 - 0.6, hd = MALLIN.d / 2 - 0.6;
     pl.x = Math.max(MALLIN.x - hw, Math.min(MALLIN.x + hw, pl.x)); pl.z = Math.max(MALLIN.z - hd, Math.min(MALLIN.z + hd, pl.z));
@@ -4253,6 +4349,9 @@
         add(p[0], floorY + 0.05, p[1], -E.r * Math.PI / 2 + (sg > 0 ? Math.PI : 0));
       });
     });
+    // mall garage and roof: three chargers each at the back of the first bays
+    const MP = W.mall && W.mall.park;
+    if (MP) [1, 2, 3].forEach(function (k) { const b = MP.bays[k * 2], r = MP.roofBays[k * 4]; if (b) add(b[0], MP.y0, W.mall.z + W.mall.d / 2 - 1.0, Math.PI); if (r) add(r[0], MP.roof, W.mall.z + W.mall.d / 2 - 1.6, Math.PI); });
     // car parks: three stalls on the near edge; the first big car park is a charging hub under a solar canopy
     let hub = null;
     W.lots.forEach(function (l, i) {
@@ -4312,18 +4411,43 @@
     }
   })();
   // stop an electric car next to a charger: battery tops up, nitro refills
-  let evT = 0, evLast = 0;
+  // fuel and battery: petrol cars fill up at WOLF FUEL pumps, electric cars charge at EV chargers
+  let evLast = 0, fuelMsgT = 0, lowWarned = false;
+  function fuelKey() { const d = curCarDef(); return d ? d.id : "car"; }
+  function isEV() { const d = curCarDef(); return !!(d && d.ev); }
+  function fuelNow() { if (tempCar) return 100; save.fuel = save.fuel || {}; const v = save.fuel[fuelKey()]; return v === undefined ? 100 : v; }
+  function setFuel(v) { save.fuel = save.fuel || {}; save.fuel[fuelKey()] = Math.max(0, Math.min(100, v)); }
+  function useFuel(m) {
+    if (tempCar) return;
+    const f = fuelNow(), nf = f - m * 100 / 14000;
+    setFuel(nf);
+    if (nf < 15 && !lowWarned) { lowWarned = true; toast(isEV() ? "🔋 Battery low - find an EV charger ⚡" : "⛽ Low fuel - find a WOLF FUEL pump"); }
+    if (nf <= 0 && f > 0) toast(isEV() ? "🔋 Battery empty! Crawl to a charger" : "⛽ Out of fuel! Crawl to a petrol pump");
+  }
+  function nearPump() {
+    for (let i = 0; i < (W.gas || []).length; i++) { const g = W.gas[i]; if (Math.abs(g.x - st.x) < 11 && Math.abs(g.z - st.z) < 11) return g; }
+    return null;
+  }
+  function nearCharger() {
+    for (let i = 0; i < evSpots.length; i++) { const s = evSpots[i]; if (Math.abs(s.x - st.x) < 5 && Math.abs(s.z - st.z) < 5 && Math.abs(s.y - st.y) < 3) return s; }
+    return null;
+  }
   function evTick(dt) {
-    if (mode !== "car" || !evSpots.length || Math.abs(st.vF || 0) > 1.5) { evT = 0; return; }
-    let near = false;
-    for (let i = 0; i < evSpots.length; i++) { const s = evSpots[i]; if (Math.abs(s.x - st.x) < 5 && Math.abs(s.z - st.z) < 5 && Math.abs(s.y - st.y) < 3) { near = true; break; } }
-    if (!near) { evT = 0; return; }
-    evT += dt;
-    if (evT > 1.2 && clock - evLast > 8) {
-      evLast = clock; st.n2o = 100;
-      const ev = !!curCarDef().ev;
-      toast(ev ? "⚡ Supercharging… battery 100% · NITRO full" : "⚡ EV charger: NITRO full (bring an electric car for a full charge)");
-    }
+    const fb = document.getElementById("fuelbar"), fi = document.getElementById("fuelic");
+    if (fb) { const f = fuelNow(); fb.style.width = f + "%"; fb.style.background = isEV() ? (f < 15 ? "#e33" : "#2ee06f") : (f < 15 ? "#e33" : "#f0a020"); if (fi) fi.textContent = isEV() ? "🔋" : "⛽"; }
+    if (mode !== "car" || tempCar || Math.abs(st.vF || 0) > 1.5) return;
+    const ev = isEV(), pump = nearPump(), chg = pump ? null : nearCharger();
+    if (!pump && !chg) return;
+    const msg = function (t) { if (clock - fuelMsgT > 6) { fuelMsgT = clock; toast(t); } };
+    if ((pump && ev) || (chg && !ev)) { msg(ev ? "⚡ Electric car - charge it at an EV charger" : "⛽ Petrol car - fill up at a WOLF FUEL pump"); return; }
+    const f = fuelNow();
+    if (f >= 99.9) { if (chg && ev && clock - evLast > 8) { evLast = clock; st.n2o = 100; msg("⚡ Battery full · NITRO full"); } else msg(ev ? "🔋 Battery full" : "⛽ Tank full"); return; }
+    const price = ev ? 0.5 : 1, add = Math.min(100 - f, dt * (ev ? 18 : 25));
+    if (save.gold < add * price) { msg("Not enough gold to " + (ev ? "charge" : "fill up")); return; }
+    save.gold -= add * price; setFuel(f + add); lowWarned = false;
+    if (ev) st.n2o = Math.min(100, (st.n2o || 0) + add);
+    msg(ev ? "⚡ Charging… (0.5 gold per %)" : "⛽ Filling up… (1 gold per %)");
+    if (f + add >= 99.9) { save.gold = Math.floor(save.gold); writeSave(); fuelMsgT = 0; msg(ev ? "🔋 Battery 100% · NITRO full" : "⛽ Tank full - drive safe!"); }
   }
   // ---------- Luxury car showroom (glass, steel, interior) ----------
   await stage("Showroom...");
@@ -5243,7 +5367,9 @@
       st.shiftT = Math.max(0, (st.shiftT || 0) - dt);
       if (input.gas && !dead) {
         const tq = 0.78 + 0.42 * Math.sin(st.rpm * Math.PI * 0.85);
-        vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1);
+        const fOk = fuelNow() > 0 ? 1 : (vAbs < 4 ? 0.3 : 0);
+        vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1) * fOk;
+        useFuel(Math.max(2, vAbs) * dt);
       }
       // nitro: a strong push and a higher top speed while the tank lasts
       st.n2o = st.n2o === undefined ? 100 : st.n2o;
@@ -7563,7 +7689,7 @@
     const gr = document.getElementById("gear"); if (gr) gr.textContent = st.vF < -0.5 ? "R" : (kmh < 2 ? "N" : "D" + (st.gear || 1));
     checkLevel();
     infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · " + (infoEl.dataset.car || "code car")) + (loadingNow ? " · buildings load..." : "");
-    document.getElementById("gold").textContent = save.gold.toLocaleString();
+    document.getElementById("gold").textContent = Math.floor(save.gold).toLocaleString();
     document.getElementById("dia").textContent = save.dia;
     hpbar.style.width = st.hp + "%";
     hpbar.style.background = st.hp > 60 ? "#3c3" : (st.hp > 25 ? "#ec3" : "#e33");
@@ -8241,6 +8367,7 @@
     { id: "octa", name: "Wolf Octa", file: "cars/octavia.glb", len: 4.7, price: 14000, cur: "gold", speed: 1.12, accel: 1.14, grip: 1.1, paint: null, desc: "Smart family sedan" },
     { id: "superiorx", name: "Wolf Superior Estate", file: "cars/superbc.glb", len: 4.9, price: 17000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.1, paint: null, desc: "Big comfy estate" },
     { id: "carryv", name: "Wolf Carry Van", file: "cars/carry.glb", len: 3.46, price: 4000, cur: "gold", speed: 0.82, accel: 0.9, grip: 0.98, paint: null, desc: "Little delivery van" },
+    { id: "a6", name: "Wolf A-Six Limousine", file: "cars/a6.glb", len: 4.96, price: 21000, cur: "gold", speed: 1.18, accel: 1.15, grip: 1.15, paint: null, desc: "Executive saloon" },
     { id: "r34n", name: "Wolf Skyrun R34", file: "cars/r34n.glb", len: 4.6, price: 26000, cur: "gold", speed: 1.3, accel: 1.32, grip: 1.22, paint: null, desc: "Legendary JDM coupe" },
     { id: "r34r", name: "Wolf Skyrun R34 Race", file: "cars/r34r.glb", len: 4.6, price: 31000, cur: "gold", speed: 1.38, accel: 1.4, grip: 1.3, paint: null, desc: "Stripped-out race build" },
     { id: "ctsv", name: "Wolf Cadet V", file: "cars/ctsv.glb", len: 4.8, price: 15000, cur: "gold", speed: 1.18, accel: 1.2, grip: 1.1, paint: null, desc: "Muscle executive sedan" },
@@ -9149,7 +9276,7 @@
   function R(id, cat, name, type, start, cps, time, reward) { return { id: id, cat: cat, name: name, type: type, start: start, cps: cps, time: time, reward: reward }; }
   const MISSIONS = [
     // story chapter
-    { id: "m1", cat: "story", name: "Parking Test", type: "park", time: 60, reward: 300, start: SR, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
+    { id: "m1", cat: "story", name: "Parking Test", type: "park", time: 60, reward: 300, start: SR, target: { x: W.mall.x + W.mall.w / 2 + 25, z: W.mall.z } },
     R("m2", "story", "Sprint Race", "race", { x: -167, z: -140, heading: 0 }, [[-170, 170], [-170, 450], [170, 450], [170, 170], [170, -170], [-170, -170], [-170, -150]], 80, 600),
     R("m3", "story", "Airport Dash", "time", { x: 181.5, z: -60, heading: 0 }, [[170, 170], [450, 170], [545, 150], [860, 150], [1460, 150], [1610, 300]], 90, 800),
     { id: "m4", cat: "story", name: "Drift King", type: "drift", time: 60, reward: 800, goal: 2500, start: { x: 1700, z: 0, heading: 0 } },
@@ -9159,7 +9286,7 @@
     R("m8", "story", "Villa Run", "time", { x: 453, z: 400, heading: 0 }, [[300, 545], [300, 610], [330, 680], [560, 690]], 45, 1000),
     R("m9", "story", "Military Rush", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[170, -40], [170, 170], [450, 170], [545, 150], [860, 150], [900, 420], [1000, 590], [1160, 625]], 120, 1600),
     // parking
-    { id: "p1", cat: "park", name: "Mall Parking", type: "park", time: 50, reward: 250, start: SR, target: { x: W.mall.x - 40, z: W.mall.z - W.mall.d / 2 - 40 } },
+    { id: "p1", cat: "park", name: "Mall Parking", type: "park", time: 50, reward: 250, start: SR, target: { x: W.mall.x + W.mall.w / 2 + 25, z: W.mall.z } },
     { id: "p2", cat: "park", name: "Bank Parking", type: "park", time: 50, reward: 250, start: { x: 158.5, z: 60, heading: Math.PI }, target: { x: W.lots[0].x, z: W.lots[0].z } },
     { id: "p3", cat: "park", name: "Airport Apron", type: "park", time: 70, reward: 350, start: { x: 1300, z: 145, heading: Math.PI / 2 }, target: { x: 1660, z: 120 } },
     { id: "p4", cat: "park", name: "Port Yard", type: "park", time: 70, reward: 350, start: { x: 700, z: -716, heading: Math.PI / 2 }, target: { x: 1150, z: -760 } },
@@ -9516,6 +9643,7 @@
     updateTrain(dt);
     updateBoats(dt);
     evTick(dt);
+    mallTick();
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     if (!window.WC_REC) autoQuality(dt);

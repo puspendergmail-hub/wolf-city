@@ -26,6 +26,9 @@
   #speed small { font-size: 12px; font-weight: 400; }
   #hp { width: 120px; height: 7px; background: rgba(0,0,0,.5); border-radius: 4px; overflow: hidden; margin: 4px auto 0; border: 1px solid rgba(255,255,255,.4); }
   #hpbar { height: 100%; width: 100%; background: #3c3; }
+  #fuel { position: relative; width: 120px; height: 7px; background: rgba(0,0,0,.5); border-radius: 4px; margin: 4px auto 0; border: 1px solid rgba(255,255,255,.4); }
+  #fuelbar { height: 100%; width: 100%; background: #f0a020; border-radius: 3px; }
+  #fuelic { position: absolute; left: -18px; top: -5px; font-size: 12px; }
   .pad { position: fixed; bottom: 16px; display: flex; gap: 12px; align-items: flex-end; }
   #left { left: 16px; }
   #right { right: 16px; }
@@ -213,7 +216,7 @@
 </div>
 <div class="ui" id="toast"></div>
 <div class="ui" id="buy"><b id="buyname"></b><span id="buytext"></span><br><button id="buybtn">BUY</button></div>
-<div class="ui" id="dash"><div id="gauge"><div id="speed">0</div><small>km/h</small><b id="gear">N</b></div><div id="hp"><div id="hpbar"></div></div></div>
+<div class="ui" id="dash"><div id="gauge"><div id="speed">0</div><small>km/h</small><b id="gear">N</b></div><div id="hp"><div id="hpbar"></div></div><div id="fuel"><div id="fuelbar"></div><span id="fuelic">⛽</span></div></div>
 <div class="ui" id="combo"></div>
 
 <div class="pad" id="left">
@@ -340,9 +343,9 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=142"></script>
-<script src="src/world.js?v=142"></script>
-<script src="src/lang.js?v=142"></script>
-<script src="src/main.js?v=142"></script>
+<script src="src/motegi.js?v=143"></script>
+<script src="src/world.js?v=143"></script>
+<script src="src/lang.js?v=143"></script>
+<script src="src/main.js?v=143"></script>
 </body>
 </html>

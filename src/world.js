@@ -794,8 +794,9 @@
   W.targets = [];
   for (let i = 0; i < 5; i++) W.targets.push({ x: W.gunshop.x - 24 + i * 12, z: W.gunshop.z - 40 });
   // shopping mall (made with code) with a big parking lot in front
-  W.mall = { x: 310, z: -240, w: 110, d: 60, h: 22 };
-  W.addCollider({ x: W.mall.x, z: W.mall.z, hw: W.mall.w / 2, hd: W.mall.d / 2, kind: "building" });
+  W.mall = { x: 315, z: -251, w: 190, d: 78, h: 14, front: 1 };     // front (entrance) faces +z, towards the road
+  W.mall.G = W.terrainH(W.mall.x, W.mall.z);
+  W.mall.col = W.addCollider({ x: W.mall.x, z: W.mall.z, hw: W.mall.w / 2, hd: W.mall.d / 2, kind: "building", bot: W.mall.G - 0.4, top: W.mall.G + W.mall.h - 0.3 });
   // --- middle row ---
   const bank = placeC("bank", 250, -150, 2);
   lot(250, -110, 70, 40);                                   // lots[0] = bank parking (mission)
@@ -1015,12 +1016,12 @@
 
   // ---------- Jobs: delivery depots, taxi stand, places for drop-offs, cab destinations ----------
   W.markers.push({ id: "depot1", x: 790, z: -700 + 14, y: 0.45, kind: "delivery", name: "Delivery Depot (Port)" });
-  W.markers.push({ id: "depot2", x: W.mall.x - 50, z: W.mall.z - W.mall.d / 2 - 30, y: 0.2, kind: "delivery", name: "Delivery Depot (Mall)" });
+  W.markers.push({ id: "depot2", x: W.mall.x + W.mall.w / 2 + 25, z: W.mall.z + W.mall.d / 2 + 6, y: 0.2, kind: "delivery", name: "Delivery Depot (Mall)" });
   W.markers.push({ id: "taxi", x: 170 + W.BLVD.half + 3, z: -100, y: 0.2, kind: "taxi", name: "Taxi Stand" });
   W.dropSpots = [];
   W.markers.forEach(function (m) { if (m.kind === "house") W.dropSpots.push({ x: m.x, z: m.z, name: m.name }); });
   [[1610, 300, "Airport Terminal"], [1090, 465, "Railway Station"], [1150, 60, "East Town"], [700, 172, "Petrol Pump"], [1160, 640, "Military Gate"], [150, 1150, "Hilltop Square"],
-   [880, -700, "Port"], [W.showroom.x + W.showroom.w / 2 + 12, W.showroom.z, "Wolf Motors"], [W.mall.x, W.mall.z - W.mall.d / 2 - 15, "Wolf Mall"]].forEach(function (d) {
+   [880, -700, "Port"], [W.showroom.x + W.showroom.w / 2 + 12, W.showroom.z, "Wolf Motors"], [W.mall.x, W.mall.z + W.mall.d / 2 + 8, "Wolf Mall"]].forEach(function (d) {
     W.dropSpots.push({ x: d[0], z: d[1], name: d[2] });
   });
   // taxi passengers wait on city street corners
@@ -1694,6 +1695,59 @@
     W.copPosts.push({ x: c[0] + 11, z: c[1] + 11, h: Math.PI * 1.25 });
   });
 
+  // ---------- Wolf Mall parking: underground garage (ramp down near the casino) and a roof car park (ramps up on the west side) ----------
+  (function () {
+    const M = W.mall, G = M.G, x0 = M.x - M.w / 2, x1 = M.x + M.w / 2, z0 = M.z - M.d / 2, z1 = M.z + M.d / 2;   // 220..410, -290..-212
+    const y0 = G - 5.2, Gr = G + M.h, Gm = G + 7;
+    const P = M.park = { G: G, y0: y0, roof: Gr, mid: Gm, R: { x0: x0 - 6, x1: x1 + 6, z0: z0 - 19, z1: z1 }, lane: { x0: x0 + 2, x1: x0 + 80, z0: z0 - 11, z1: z0 - 3, ramp1: x0 + 50 },
+      west: { xa: x0 - 14, xb: x0 - 6, xc: x0 + 2 - 4, zTop: z1 + 2, zBot: z0, land0: z0 - 12 }, bays: [], roofBays: [] };
+    const R = P.R, Ln = P.lane;
+    // clear the ground: trees and lots in the way
+    const inR = function (x, z, m) { return x > R.x0 - 18 - m && x < R.x1 + m && z > R.z0 - m && z < R.z1 + 8 + m; };
+    W.trees = W.trees.filter(function (t) { return !inR(t.x, t.z, 2); });
+    W.lots = W.lots.filter(function (l) { return !inR(l.x, l.z, 0); });
+    // dig the pit (only cells well inside, so the ground stays level at the edges)
+    for (let j = 0; j < W.NP; j++) for (let i = 0; i < W.NP; i++) {
+      const x = -W.HALF + i * W.CELL, z = -W.HALF + j * W.CELL;
+      if (x > R.x0 + W.CELL && x < R.x1 - W.CELL && z > R.z0 + W.CELL && z < R.z1 - W.CELL) W.H[j * W.NP + i] = y0 - 1.5;
+    }
+    W.basements.push({ x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1, y0: y0, top: G, mall: true });
+    W.slopes = W.slopes || []; W.floorsets = W.floorsets || [];
+    const slope = function (xa, za, xb, zb, h0, h1, hw) {
+      const len = Math.hypot(xb - xa, zb - za);
+      W.slopes.push({ x: xa, z: za, dx: (xb - xa) / len, dz: (zb - za) / len, len: len, hw: hw, h0: h0, h1: h1, bx0: Math.min(xa, xb) - hw, bx1: Math.max(xa, xb) + hw, bz0: Math.min(za, zb) - hw, bz1: Math.max(za, zb) + hw });
+    };
+    const zl = (Ln.z0 + Ln.z1) / 2;
+    slope(Ln.x0, zl, Ln.ramp1, zl, G, y0, 4);                                     // down into the garage, heading east
+    // roof ramps on the west side: up along x = xa..xb heading -z, U-turn landing, up again heading +z
+    const Wd = P.west, xA = (Wd.xa + Wd.xb) / 2, xB = Wd.xb + 4;
+    slope(xA, Wd.zTop, xA, Wd.zBot, G, Gm, 4);
+    slope(xB, Wd.zBot, xB, z1 - 2, Gm, Gr, 4);
+    W.floorsets.push({ x0: Wd.xa, x1: Wd.xb + 8, z0: Wd.land0, z1: Wd.zBot + 2, lv: [{ y: Gm, x0: Wd.xa, x1: Wd.xb + 8, z0: Wd.land0, z1: Wd.zBot + 2 }] });
+    W.floorsets.push({ x0: Wd.xb, x1: x1, z0: z0, z1: z1, lv: [{ y: Gr, x0: x0, x1: x1, z0: z0, z1: z1 }, { y: Gr, x0: Wd.xb, x1: x0, z0: z1 - 12, z1: z1 }] });
+    // walls and rails (colliders with a height band)
+    const box = function (xa, za, xb, zb, bot, top) { W.addCollider({ x: (xa + xb) / 2, z: (za + zb) / 2, hw: Math.max(0.2, Math.abs(xb - xa) / 2), hd: Math.max(0.2, Math.abs(zb - za) / 2), kind: "building", bot: bot, top: top }); };
+    const bL = y0 - 1, bT = G - 0.5;
+    box(x0, z1, x1, z1, bL, bT); box(x0, z0, x0, z1, bL, bT); box(x1, z0, x1, z1, bL, bT);           // garage walls under the mall
+    box(x0, z0, Ln.ramp1 + 2, z0, bL, bT); box(Ln.ramp1 + 30, z0, x1, z0, bL, bT);                 // south wall, opening behind the ramp
+    box(Ln.x0, Ln.z0, Ln.ramp1 + 30, Ln.z0, bL, G + 1.1); box(Ln.x0 + 4, Ln.z1, Ln.ramp1, Ln.z1, bL, G + 1.1); box(Ln.ramp1 + 30, Ln.z0, Ln.ramp1 + 30, Ln.z1, bL, G + 1.1);
+    for (let x = x0 + 14; x < x1 - 6; x += 18) for (let z = z0 + 12; z < z1 - 6; z += 16) W.addCollider({ x: x, z: z, r: 0.5, kind: "pillar", bot: bL, top: bT });
+    // ramp rails: a band that follows each ramp
+    const hA = function (z) { return G + (Gm - G) * (Wd.zTop - z) / (Wd.zTop - Wd.zBot); }, hB = function (z) { return Gm + (Gr - Gm) * (z - Wd.zBot) / (z1 - 2 - Wd.zBot); };
+    for (let z = Wd.zBot; z < Wd.zTop; z += 4) {
+      const a = hA(z + 2), b = hB(z + 2);
+      box(Wd.xa, z, Wd.xa, z + 4, a - 0.6, a + 1.2);
+      if (z > Wd.zBot + 6) box(Wd.xb, z, Wd.xb, z + 4, Math.min(a, b) - 0.6, Math.max(a, b) + 1.2);
+      if (z < z1 - 14) box(Wd.xb + 8, z, Wd.xb + 8, z + 4, b - 0.6, b + 1.2);
+    }
+    box(Wd.xa, Wd.land0, Wd.xb + 8, Wd.land0, Gm - 0.6, Gm + 1.2); box(Wd.xa, Wd.land0, Wd.xa, Wd.zBot, Gm - 0.6, Gm + 1.2); box(Wd.xb + 8, Wd.land0, Wd.xb + 8, Wd.zBot, Gm - 0.6, Gm + 1.2);
+    box(x0, z0, x1, z0, Gr - 0.5, Gr + 1.3); box(x1, z0, x1, z1, Gr - 0.5, Gr + 1.3); box(x0, z1, x1, z1, Gr - 0.5, Gr + 1.3); box(x0, z0, x0, z1 - 12, Gr - 0.5, Gr + 1.3);
+    // parking bays: garage rows and roof rows (x, y, z, heading)
+    for (let x = x0 + 8; x < x1 - 8; x += 3.2) {
+      [z1 - 4, z0 + 4 + 30].forEach(function (z, r) { if (r === 1 && x > Ln.ramp1 - 4 && x < Ln.ramp1 + 34) return; P.bays.push([x, y0, z, r ? Math.PI : 0]); });
+      [z1 - 5, z0 + 5, M.z + 8, M.z - 8].forEach(function (z, r) { P.roofBays.push([x, Gr, z, r % 2 ? Math.PI : 0]); });
+    }
+  })();
   // ---------- Wolf Casino (east of the boulevard, south block): big casino hall you walk into, hotel tower, drop-off loop ----------
   (function () {
     const C = W.CASINO = { x0: 195, x1: 442, z0: -442, z1: -305, bx0: 268, bx1: 432, bz0: -428, bz1: -318, H: 15 };
