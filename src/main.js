@@ -5567,7 +5567,7 @@
     });
 
     const burnout = !st.air && input.gas && st.hp > 0 && vF > -0.5 && vF < 7 && st.gear === 1;
-    driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
+    driftSmoke.emitRate = CAM_MODES[camMode].fp ? 0 : (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
     st.vF = vF; st.vR = vR;
     if (!st.air && (Math.abs(vR) > 3.5 || (input.brake && vF > 12) || (input.hand && vF > 6) || burnout)) addSkid();
     else skidLast = null;
@@ -5877,7 +5877,7 @@
     carBody.computeWorldMatrix(true);
     const wm = carBody.getWorldMatrix(), inv = BABYLON.Matrix.Invert(wm);
     const sl = seatLocal(carDims, "driver"), eL = eyeLocal("driver", wm), eW = BABYLON.Vector3.TransformCoordinates(eL, wm);
-    const mine = new Set(carModel.meshes);
+    const carMs = carBody.getChildMeshes(false).filter(function (m) { return m.getTotalVertices && m.getTotalVertices() > 0 && m.isEnabled(); }), mine = new Set(carMs);
     // find the wheel: the closest thing straight ahead and below the driver's eye
     const hits = [];
     for (let p = -12; p >= -48; p -= 3) for (let yw = -9; yw <= 9; yw += 4.5) {
@@ -5900,7 +5900,7 @@
     if (!c) c = new BABYLON.Vector3(sl.x, eL.y - 0.36, eL.z + 0.52);
     const axis = eL.subtract(c); axis.y *= 0.6; axis.normalize();      // the wheel faces the driver, tilted back
     // take the model's own wheel out (triangles in a flat disc around the column) so ours is the one you see
-    if (cut) carModel.meshes.forEach(function (m) {
+    if (cut) carMs.forEach(function (m) {
       if (!m.getIndices || !m.getTotalVertices || m.getTotalVertices() < 3) return;
       const idx = m.getIndices(), pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind); if (!idx || !pos) return;
       m.computeWorldMatrix(true);
