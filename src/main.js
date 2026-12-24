@@ -4498,7 +4498,7 @@
       for (let z = -4; z <= 4; z += 4) bx("light", 0, H - 0.38, z, T.w + 3, 0.05, 0.3);
       [-1, 1].forEach(function (sd) { bx("steel", sd * (hw + 1.2), H / 2, 0, 0.5, H, 0.5); });
       bx("steel", 0, H / 2 + 1.5, 0, 0.5, H - 3, 0.5);
-      Object.keys(L).forEach(function (k) { const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); if (!m) return; m.parent = root; m.material = mats[k]; m.receiveShadows = true; chunkAt(m).meshes.push(m); });
+      Object.keys(L).forEach(function (k) { root.computeWorldMatrix(true); L[k].forEach(function (b) { b.computeWorldMatrix(true); }); const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); if (!m) return; m.material = mats[k]; m.receiveShadows = true; chunkAt(m).meshes.push(m); });
       // sign on both faces of the canopy
       const st2 = new BABYLON.DynamicTexture("tlSignT" + ti, { width: 1024, height: 128 }, scene, true), g = st2.getContext();
       g.fillStyle = "#0b4d2c"; g.fillRect(0, 0, 1024, 128); g.fillStyle = "#fff"; g.font = "bold 70px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TOLL PLAZA - " + T.name, 512, 66); st2.update();
