@@ -44,7 +44,7 @@
   let on = false, obs = null;
   function tr(t) {
     if (!t) return t;
-    const k = t.trim(); if (!k) return t;
+    const k = t.trim(); if (!k || k.length > 160 || /^[\d\s.,:%+\-/₹$]*$/.test(k)) return t;   // numbers (speed, gold, timers) need no work
     if (HI[k]) return t.replace(k, HI[k]);
     for (let i = 0; i < PRE.length; i++) if (k.indexOf(PRE[i][0]) === 0) return t.replace(PRE[i][0], PRE[i][1]);
     return t;
@@ -58,6 +58,7 @@
     if (on) return; on = true;
     walk(document.body);
     obs = new MutationObserver(function (list) {
+      if (list.length > 400) list = list.slice(0, 400);
       for (let i = 0; i < list.length; i++) {
         const m = list[i];
         if (m.type === "characterData") walk(m.target);
@@ -74,12 +75,19 @@
     ask: function (done) {
       const d = document.createElement("div");
       d.id = "langPick";
-      d.style.cssText = "position:fixed;inset:0;z-index:99;background:rgba(8,12,18,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:sans-serif;color:#fff";
+      d.style.cssText = "position:fixed;inset:0;z-index:2147483000;touch-action:manipulation;background:rgba(8,12,18,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:sans-serif;color:#fff";
       d.innerHTML = "<div style='font:800 22px sans-serif'>Choose your language · अपनी भाषा चुनें</div>" +
         "<div style='display:flex;gap:16px'><button data-l='en' style='font:800 20px sans-serif;padding:14px 30px;border-radius:14px;border:0;background:#f0b429'>English</button>" +
         "<button data-l='hi' style='font:800 20px sans-serif;padding:14px 30px;border-radius:14px;border:0;background:#2f6fd6;color:#fff'>हिंदी</button></div>";
       document.body.appendChild(d);
-      d.querySelectorAll("button").forEach(function (b) { b.onclick = function () { const l = b.dataset.l; d.remove(); window.WC_LANG.set(l); if (done) done(l); }; });
+      let picked = false;
+      const pick = function (l) { if (picked) return; picked = true; try { d.remove(); } catch (e) { /* */ } window.WC_LANG.set(l); if (done) done(l); };
+      d.querySelectorAll("button").forEach(function (b) {
+        const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } pick(b.dataset.l); };
+        b.addEventListener("click", go); b.addEventListener("touchend", go, { passive: false }); b.addEventListener("pointerup", go);
+      });
+      d.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+      setTimeout(function () { if (!picked && document.body.contains(d)) pick("en"); }, 25000);   // never stay stuck here
     }
   };
   if (window.WC_LANG.get() === "hi") { if (document.body) start(); else document.addEventListener("DOMContentLoaded", start); }
