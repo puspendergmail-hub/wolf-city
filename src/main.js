@@ -9699,6 +9699,10 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
+  window.__ck = function () { const ck = carModel && carModel.cockpit; const r = { has: carModel ? (carModel.cockpit === undefined ? "undef" : !!ck) : "nomodel", cam: [camera.position.x, camera.position.y, camera.position.z].map(function (v) { return +v.toFixed(2); }), car: [st.x, st.y, st.z].map(function (v) { return +v.toFixed(2); }), body: [carBody.rotation.x, carBody.rotation.z, carBody.position.y].map(function (v) { return +v.toFixed(3); }), head: [head.x, head.y, head.z].map(function (v) { return +v.toFixed(3); }), mode: mode, cm: camMode, seat: pl.seat };
+    if (ck) { r.c = [ck.root.position.x, ck.root.position.y, ck.root.position.z].map(function (v) { return +v.toFixed(2); }); r.en = ck.hands[0].parts[0].isEnabled(); r.fore = [ck.hands[0].fore.position.x, ck.hands[0].fore.position.y, ck.hands[0].fore.position.z, ck.hands[0].fore.scaling.y].map(function (v) { return +v.toFixed(2); }); }
+    try { if (!ck && carModel && carModel.cockpit === null) { carModel.cockpit = undefined; buildCockpit(); } } catch (e) { r.err = e.message; }
+    console.log("CK " + JSON.stringify(r)); return r; };
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
