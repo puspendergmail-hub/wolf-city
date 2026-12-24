@@ -4454,9 +4454,11 @@
   (function () {
     const C3 = BABYLON.Color3;
     const mats = { yellow: pbr("tlYel", new C3(0.95, 0.72, 0.05).toLinearSpace(), 0.45), dark: pbr("tlDark", new C3(0.12, 0.12, 0.13), 0.5, 0.3), white: pbr("tlWhite", new C3(0.92, 0.92, 0.9), 0.4),
-      glass: pbr("tlGlass", new C3(0.2, 0.32, 0.4), 0.05, 0.6), steel: pbr("tlSteel", new C3(0.65, 0.67, 0.7), 0.3, 0.9), red: pbr("tlRed", new C3(0.75, 0.06, 0.06), 0.4),
+      glass: pbr("tlGlass", new C3(0.4, 0.55, 0.6), 0.03, 0.3), uniform: pbr("tlUni", new C3(0.1, 0.14, 0.28).toLinearSpace(), 0.8), skinT: pbr("tlSkin", new C3(0.55, 0.38, 0.27).toLinearSpace(), 0.6),
+      wood: pbr("tlWood", new C3(0.45, 0.3, 0.18).toLinearSpace(), 0.5), screen: new BABYLON.StandardMaterial("tlScreen", scene), steel: pbr("tlSteel", new C3(0.65, 0.67, 0.7), 0.3, 0.9), red: pbr("tlRed", new C3(0.75, 0.06, 0.06), 0.4),
       light: new BABYLON.StandardMaterial("tlLight", scene) };
-    mats.light.emissiveColor = new C3(1, 0.97, 0.88); mats.light.disableLighting = true; mats.glass.emissiveColor = new C3(0.25, 0.22, 0.15);
+    mats.light.emissiveColor = new C3(1, 0.97, 0.88); mats.light.disableLighting = true; mats.glass.alpha = 0.3; mats.glass.backFaceCulling = false;
+    mats.screen.emissiveColor = new C3(0.2, 0.45, 0.8); mats.screen.disableLighting = true;
     const armT = new BABYLON.DynamicTexture("tlArmT", { width: 256, height: 16 }, scene, true), ac = armT.getContext();
     for (let k = 0; k < 8; k++) { ac.fillStyle = k % 2 ? "#ffffff" : "#d01010"; ac.fillRect(k * 32, 0, 32, 16); } armT.update();
     const armM = new BABYLON.StandardMaterial("tlArmM", scene); armM.diffuseTexture = armT; armM.specularColor = new C3(0.2, 0.2, 0.2);
@@ -4475,8 +4477,23 @@
       const L = {}, bx = function (m, x, y, z, w, h, d) { const b = BABYLON.MeshBuilder.CreateBox("tl", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); b.parent = root; (L[m] = L[m] || []).push(b); return b; };
       const hw = T.w / 2, H = 6.2;
       bx("yellow", 0, 0.12, 0, 2.6, 0.24, 11); bx("dark", 0, 0.13, 0, 2.7, 0.2, 10.6);            // island with a yellow kerb
-      bx("white", 0, 1.55, 0, 2.2, 2.6, 3.6); bx("glass", 0, 1.9, 0, 2.26, 1.1, 3.0); bx("dark", 0, 2.95, 0, 2.8, 0.25, 4.4);   // the booth (a small house)
-      bx("glass", 1.14, 1.4, 1.2, 0.02, 1.8, 0.8);                                               // door
+      // the booth: a small guard room with windows all round, a desk, a screen and a guard on a chair
+      const yb = 0.26, bw = 2.2, bd = 3.6, bh = 2.6;
+      bx("white", 0, yb + 0.5, 0, bw, 1.0, bd);                                                  // lower walls
+      [-1, 1].forEach(function (f) { bx("white", 0, yb + 2.35, f * (bd / 2 - 0.05), bw, 0.5, 0.1); bx("white", f * (bw / 2 - 0.05), yb + 2.35, 0, 0.1, 0.5, bd); });
+      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (q) { bx("white", q[0] * (bw / 2 - 0.08), yb + 1.55, q[1] * (bd / 2 - 0.08), 0.16, 1.1, 0.16); });
+      bx("glass", 0, yb + 1.55, -bd / 2 + 0.02, bw - 0.3, 1.1, 0.03); bx("glass", 0, yb + 1.55, bd / 2 - 0.02, bw - 0.3, 1.1, 0.03);
+      bx("glass", -bw / 2 + 0.02, yb + 1.55, 0, 0.03, 1.1, bd - 0.3); bx("glass", bw / 2 - 0.02, yb + 1.55, 0, 0.03, 1.1, bd - 0.3);
+      bx("dark", 0, yb + 2.7, 0, 2.8, 0.2, 4.4); bx("light", 0, yb + 2.58, 0, 0.6, 0.03, 1.2);     // roof and ceiling light
+      bx("wood", 0.55, yb + 0.95, 0, 0.6, 0.06, 2.4); bx("dark", 0.75, yb + 1.25, 0.4, 0.06, 0.4, 0.6); bx("screen", 0.71, yb + 1.25, 0.4, 0.01, 0.34, 0.54);   // desk, monitor
+      bx("dark", -0.35, yb + 0.5, -0.2, 0.5, 0.08, 0.5); bx("dark", -0.6, yb + 0.85, -0.2, 0.08, 0.7, 0.5); bx("steel", -0.35, yb + 0.25, -0.2, 0.06, 0.5, 0.06);   // chair
+      // the guard: dark-blue uniform, cap, sitting facing the road window
+      bx("uniform", -0.32, yb + 0.85, -0.2, 0.32, 0.6, 0.42); bx("uniform", -0.05, yb + 0.6, -0.33, 0.45, 0.16, 0.14); bx("uniform", -0.05, yb + 0.6, -0.07, 0.45, 0.16, 0.14);
+      bx("uniform", 0.17, yb + 0.33, -0.33, 0.12, 0.5, 0.12); bx("uniform", 0.17, yb + 0.33, -0.07, 0.12, 0.5, 0.12);
+      bx("uniform", -0.15, yb + 0.95, -0.47, 0.4, 0.1, 0.1); bx("uniform", -0.15, yb + 0.95, 0.07, 0.4, 0.1, 0.1);
+      bx("skinT", 0.08, yb + 0.95, -0.45, 0.1, 0.08, 0.08); bx("skinT", 0.08, yb + 0.95, 0.05, 0.1, 0.08, 0.08);
+      bx("skinT", -0.3, yb + 1.33, -0.2, 0.22, 0.26, 0.2); bx("uniform", -0.3, yb + 1.49, -0.2, 0.26, 0.08, 0.24); bx("dark", -0.15, yb + 1.46, -0.2, 0.12, 0.03, 0.2);   // head, cap and peak
+      bx("yellow", -0.15, yb + 1.0, -0.2, 0.02, 0.06, 0.3);                                        // reflective stripe
       bx("white", 0, H, 0, T.w + 4.5, 0.7, 11); bx("light", 0, H - 0.38, 0, T.w + 3, 0.05, 0.3);  // canopy and its light
       for (let z = -4; z <= 4; z += 4) bx("light", 0, H - 0.38, z, T.w + 3, 0.05, 0.3);
       [-1, 1].forEach(function (sd) { bx("steel", sd * (hw + 1.2), H / 2, 0, 0.5, H, 0.5); });
@@ -5884,8 +5901,10 @@
       const pr = p * Math.PI / 180, yr = yw * Math.PI / 180;
       const dL = new BABYLON.Vector3(Math.sin(yr) * Math.cos(pr), Math.sin(pr), Math.cos(yr) * Math.cos(pr));
       const dW = BABYLON.Vector3.TransformNormal(dL, wm).normalize();
-      const h = scene.pickWithRay(new BABYLON.Ray(eW, dW, 1.1), function (m) { return mine.has(m) && m.isVisible && !(m.material && m.material.alpha < 0.6); });
-      if (h && h.hit && h.distance > 0.25) hits.push({ d: h.distance, p: BABYLON.Vector3.TransformCoordinates(h.pickedPoint, inv) });
+      // the eye can sit inside the head-rest: take the first surface more than 30 cm away
+      const all = scene.multiPickWithRay(new BABYLON.Ray(eW, dW, 1.1), function (m) { return mine.has(m) && m.isVisible && !(m.material && m.material.alpha < 0.6); }) || [];
+      let h = null; all.forEach(function (q) { if (q.hit && q.distance > 0.3 && (!h || q.distance < h.distance)) h = q; });
+      if (h) hits.push({ d: h.distance, p: BABYLON.Vector3.TransformCoordinates(h.pickedPoint, inv) });
     }
     let c = null;
     window.__ckDbg = { n: carMs.length, hits: hits.length, eye: [eW.x, eW.y, eW.z].map(function (v) { return +v.toFixed(2); }) };
@@ -5994,7 +6013,7 @@
     dt = Math.min(dt, 0.05);
     const v = st.vF || 0, a = (v - head.pv) / Math.max(dt, 0.001); head.pv = v;
     const lat = v * Math.abs(v) / 2.8 * Math.tan(st.steer || 0);
-    const tx = Math.max(-0.07, Math.min(0.07, lat * 0.0016)), tz = Math.max(-0.06, Math.min(0.06, -a * 0.006));
+    const tx = Math.max(-0.07, Math.min(0.07, lat * 0.0016)), tz = Math.max(-0.005, Math.min(0.06, -a * 0.006));
     const bump = (susp.hy || 0) * 1.4;
     // spring-damper so the head sways and settles
     head.vx += ((tx - head.x) * 70 - head.vx * 11) * dt; head.x += head.vx * dt;
