@@ -75,11 +75,12 @@
     ask: function (done) {
       const d = document.createElement("div");
       d.id = "langPick";
-      d.style.cssText = "position:fixed;inset:0;z-index:2147483000;touch-action:manipulation;background:rgba(8,12,18,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:sans-serif;color:#fff";
+      const host = document.getElementById("wrap") || document.body;
+      d.style.cssText = "position:" + (host === document.body ? "fixed" : "absolute") + ";left:0;top:0;width:100%;height:100%;z-index:2147483000;touch-action:manipulation;background:rgba(8,12,18,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:sans-serif;color:#fff";
       d.innerHTML = "<div style='font:800 22px sans-serif'>Choose your language · अपनी भाषा चुनें</div>" +
         "<div style='display:flex;gap:16px'><button data-l='en' style='font:800 20px sans-serif;padding:14px 30px;border-radius:14px;border:0;background:#f0b429'>English</button>" +
         "<button data-l='hi' style='font:800 20px sans-serif;padding:14px 30px;border-radius:14px;border:0;background:#2f6fd6;color:#fff'>हिंदी</button></div>";
-      document.body.appendChild(d);
+      host.appendChild(d);
       let picked = false;
       const pick = function (l) { if (picked) return; picked = true; try { d.remove(); } catch (e) { /* */ } window.WC_LANG.set(l); if (done) done(l); };
       d.querySelectorAll("button").forEach(function (b) {
@@ -87,7 +88,7 @@
         b.addEventListener("click", go); b.addEventListener("touchend", go, { passive: false }); b.addEventListener("pointerup", go);
       });
       d.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-      setTimeout(function () { if (!picked && document.body.contains(d)) pick("en"); }, 25000);   // never stay stuck here
+      setTimeout(function () { if (!picked && d.isConnected) pick("en"); }, 25000);   // never stay stuck here
     }
   };
   if (window.WC_LANG.get() === "hi") { if (document.body) start(); else document.addEventListener("DOMContentLoaded", start); }
