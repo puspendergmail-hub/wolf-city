@@ -350,13 +350,14 @@
       cars: ["laf", "tourbo", "fenomo", "siano", "boltrack", "pone", "tuatar", "avr", "vant", "snake", "diab", "vulkan",
         "f1classic", "f1long", "f1racer", "tridentgt3", "p911t", "nineeleven", "gt300", "hellc", "sl63", "zed", "shelby", "rmk4",
         "rsport", "supralbw", "r34n", "r34r", "ctsv", "gt", "zebra", "royales", "royalew", "a6", "plaid", "m3t",
-        "pole1", "formularc", "formula26", "rc10", "rc14", "rangergt"] },
+        "pole1", "formularc", "formula26", "rc10", "rc14", "rangergt",
+        "veneno", "divo", "avc", "mc720", "r35", "r33", "s15", "mustgtr", "rsetron", "bgt3", "batur", "bacalar", "contgt", "fl5", "gryaris"] },
     { id: "autohaus", name: "WOLF AUTOHAUS", x: -240, z: 620, F: [0, -1], Wd: 84, Dp: 44, Pk: 36, floors: 2, FH: 6, theme: "autohaus",
-      cars: ["m5x", "m8x", "m4f", "m4w", "mcoupe", "gtrlegend", "i4m", "m5old", "m3e46", "dtmr"] },
+      cars: ["m8w", "m4adro", "m2w", "m5x", "m8x", "m4f", "m4w", "mcoupe", "gtrlegend", "i4m", "m5old", "m3e46", "dtmr"] },
     { id: "bharat", name: "WOLF BHARAT MOTORS", x: 440, z: 620, F: [0, -1], Wd: 84, Dp: 44, Pk: 36, floors: 2, FH: 6, theme: "bharat",
-      cars: ["scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "balen", "ciazo", "hatch", "mini", "carryv", "sedan", "octa", "jettyx", "civi", "civitr"] },
+      cars: ["r15", "h2r", "zx6r", "v4r", "sfv4", "rsv4", "r1m", "cbr650", "nrod", "iron883", "h2", "scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "balen", "ciazo", "hatch", "mini", "carryv", "sedan", "octa", "jettyx", "civi", "civitr"] },
     { id: "suv", name: "WOLF SUV CENTRE", x: 1270, z: 66, F: [0, 1], Wd: 80, Dp: 40, Pk: 36, floors: 2, FH: 6, theme: "suv",
-      cars: ["gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "carni", "cyberx", "ghostr", "mayba"] },
+      cars: ["gladi20", "gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "carni", "cyberx", "ghostr", "mayba"] },
     { id: "trucks", name: "WOLF TRUCKS & BUSES", x: 640, z: -25, F: [-1, 0], Wd: 140, Dp: 96, Pk: 34, floors: 1, FH: 9, theme: "trucks",
       cars: ["vhbus", "wbus", "coachx", "tanker", "wfire", "wambu", "carryv", "wcab", "cybt", "gladi", "raptr"] }
   ];

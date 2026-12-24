@@ -5570,6 +5570,7 @@
     Object.keys(L).forEach(function (k) { if (!L[k].length) return; const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); m.material = M[k]; m.parent = root; m.receiveShadows = true; m.isPickable = false; });
     return root;
   }
+  function isBike() { const c = curCarDef(); return !!(c && c.bike); }
   function curCarDef() { if (tempCar) return tempCar; return (typeof CARS !== "undefined" && CARS.find(function (x) { return x.id === save.car; })) || { file: "car.glb", len: 4.8 }; }
   function unloadCarModel() {
     if (!carModel) return;
@@ -5804,13 +5805,24 @@
       // 6-speed gearbox: strong pull in low gears, a short torque cut on each upshift (with an exhaust pop)
       const vAbs = Math.max(0, vF), GT = GEAR_TOP;
       if (!st.gear) st.gear = 1;
-      if (st.gear < 6 && vAbs > GT[st.gear - 1] * MAX_SPEED * 0.97 && input.gas) { st.gear++; st.shiftT = 0.16; exhaustPop(); }
+      if (st.gear < 6 && vAbs > GT[st.gear - 1] * MAX_SPEED * 0.97 && input.gas) { st.gear++; st.shiftT = 0.16; if (isBike()) backfire(0.35); else exhaustPop(); }
       else if (st.gear > 1 && vAbs < GT[st.gear - 2] * MAX_SPEED * 0.78) st.gear--;
       const glo = st.gear > 1 ? GT[st.gear - 2] * MAX_SPEED * 0.6 : 0, ghi = GT[st.gear - 1] * MAX_SPEED;
       st.rpm = Math.max(0.12, Math.min(1, (vAbs - glo) / Math.max(1, ghi - glo)));
       st.shiftT = Math.max(0, (st.shiftT || 0) - dt);
       if (input.gas && !dead && !engineOn && clock - (st.startHint || 0) > 3) { st.startHint = clock; toast("🔑 Press ENGINE START first"); }
-      if (input.gas && !dead && engineOn) {
+      // standing rev: hold GAS and BRAKE together when stopped: the engine screams, flames and bangs from the exhaust
+      const revIn = input.gas && input.brake && Math.abs(vF) < 1.5 && engineOn && !dead;
+      st.revIn = revIn; st.revRpm = st.revRpm || 0;
+      if (revIn) { st.revRpm = Math.min(1, st.revRpm + dt * 1.8); if (st.revRpm > 0.96 && clock - (st.popT || 0) > 0.12) { st.popT = clock; backfire(0.55); } }
+      else {
+        if (st.revRpm > 0.55 && !input.gas) st.crackle = 0.5 + st.revRpm * 0.5;
+        st.revRpm = Math.max(0, st.revRpm - dt * 2.4);
+        if (st.lastGas && !input.gas && vAbs > 14 && st.rpm > 0.6) st.crackle = isBike() ? 0.8 : 0.45;   // lift off the throttle at high revs: crackle and pop
+      }
+      st.lastGas = input.gas;
+      if (st.crackle > 0) { st.crackle -= dt; if (clock - (st.popT || 0) > 0.07 + Math.random() * 0.12) { st.popT = clock; backfire(0.3 + Math.random() * 0.4); } }
+      if (input.gas && !dead && engineOn && !revIn) {
         const tq = 0.78 + 0.42 * Math.sin(st.rpm * Math.PI * 0.85);
         const fOk = fuelNow() > 0 ? 1 : (vAbs < 4 ? 0.3 : 0);
         vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1) * fOk;
@@ -5916,6 +5928,15 @@
     susp.lastG = g; susp.hv += ((Math.sin(clock * 17.3) * Math.sin(clock * 5.1) * rough - susp.hy) * 160 - susp.hv * 10) * dts; susp.hy += susp.hv * dts;
     carBody.rotation.z = susp.r; carBody.rotation.x = susp.p;
     if (!(landSquash > 0.0005)) carBody.position.y = modBaseY() + susp.hy;
+    if (isBike() && !tempCar) {
+      // motorbike: leans into the corner (more with speed), pops a wheelie on a hard launch, front wheel steers less
+      const leanT = Math.max(-0.72, Math.min(0.72, Math.atan(lat / 9.8) * 1.1)) * Math.min(1, spd / 4);
+      susp.lean = (susp.lean || 0) + (leanT - (susp.lean || 0)) * Math.min(1, dts * 5);
+      const wTarget = (input.gas && engineOn && !st.revIn && !st.air && vF > 1 && vF < 16 && st.gear <= 2 && !input.brake) ? 0.32 + (st.boost ? 0.12 : 0) : 0;
+      susp.wh = (susp.wh || 0) + (wTarget - (susp.wh || 0)) * Math.min(1, dts * (wTarget > (susp.wh || 0) ? 2.2 : 4));
+      carBody.rotation.z = susp.lean; carBody.rotation.x = susp.p * 0.5 - susp.wh;
+      carBody.position.y = modBaseY() + susp.hy + Math.sin(susp.wh) * (carDims.L || 2) * 0.42 + Math.abs(Math.sin(susp.lean)) * -0.05;
+    }
     // landing: the body drops onto the springs and bounces back
     if (landSquash > 0.0005) {
       landSquash *= Math.exp(-dt * 5);
@@ -5934,7 +5955,7 @@
     cockpitTick(!!CAM_MODES[camMode].fp);
     modelWheels.forEach(function (w) {
       w.spin.rotation.x += vF * dt / w.r;
-      if (w.front) w.pivot.rotation.y = st.steer;
+      if (w.front) w.pivot.rotation.y = st.steer * (isBike() ? 0.45 : 1);
     });
 
     const burnout = !st.air && input.gas && st.hp > 0 && vF > -0.5 && vF < 7 && st.gear === 1;
@@ -5982,13 +6003,30 @@
     });
     skidMesh.thinInstanceBufferUpdated("matrix");
   }
+  // exhaust backfire: a flash of flame and a loud bang (standing revs, lifting off at high revs)
+  const fireFx = new BABYLON.ParticleSystem("exFire", 160, scene);
+  fireFx.particleTexture = new BABYLON.Texture("data:image/svg+xml;base64," + btoa("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><radialGradient id='g'><stop offset='0' stop-color='#fff'/><stop offset='0.35' stop-color='#ffd060'/><stop offset='0.7' stop-color='#ff5a10' stop-opacity='0.7'/><stop offset='1' stop-color='#ff2000' stop-opacity='0'/></radialGradient><circle cx='16' cy='16' r='16' fill='url(#g)'/></svg>"), scene);
+  fireFx.emitter = new BABYLON.Vector3(0, -100, 0); fireFx.minSize = 0.12; fireFx.maxSize = 0.42; fireFx.minLifeTime = 0.04; fireFx.maxLifeTime = 0.12;
+  fireFx.emitRate = 0; fireFx.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; fireFx.minEmitPower = 3; fireFx.maxEmitPower = 7; fireFx.updateSpeed = 0.02;
+  fireFx.color1 = new BABYLON.Color4(1, 0.85, 0.4, 1); fireFx.color2 = new BABYLON.Color4(1, 0.4, 0.08, 1); fireFx.colorDead = new BABYLON.Color4(0.3, 0.05, 0, 0); fireFx.start();
+  function backfire(k) {
+    try {
+      const fx = Math.sin(st.heading), fz = Math.cos(st.heading), bike = isBike(), back = (carDims.L || 4.6) * (bike ? 0.47 : 0.5), side = bike ? 0.14 : 0.45;
+      const rx = fz, rz = -fx, y = st.y + (bike ? 0.55 : 0.38);
+      fireFx.emitter = new BABYLON.Vector3(st.x - fx * back + rx * side, y, st.z - fz * back + rz * side);
+      fireFx.direction1 = new BABYLON.Vector3(-fx - 0.12, 0.02 + (bike ? 0.15 : 0), -fz - 0.12); fireFx.direction2 = new BABYLON.Vector3(-fx + 0.12, 0.12 + (bike ? 0.25 : 0), -fz + 0.12);
+      fireFx.manualEmitCount = Math.round(10 + 22 * k);
+      if (!bike) { const e2 = fireFx.emitter.clone(); e2.x -= rx * side * 2; e2.z -= rz * side * 2; setTimeout(function () { fireFx.emitter = e2; fireFx.manualEmitCount = Math.round(8 + 18 * k); }, 16); }
+    } catch (e) { /* */ }
+    exhaustPop(0.35 + k * 0.65);
+  }
   // exhaust pop on upshifts (short noise burst)
-  function exhaustPop() {
+  function exhaustPop(vol) {
     if (!audio) return;
     try {
       const ctx = audio.ctx, src = ctx.createBufferSource(); src.buffer = audio.nb;
-      const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 500;
-      const g = ctx.createGain(); g.gain.setValueAtTime(0.25, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+      const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = vol ? 900 + vol * 900 : 500;
+      const g = ctx.createGain(); g.gain.setValueAtTime(vol ? 0.3 + vol * 0.9 : 0.25, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (vol ? 0.09 + vol * 0.08 : 0.12));
       src.connect(f); f.connect(g); g.connect(audio.master || ctx.destination); src.start(); src.stop(ctx.currentTime + 0.13);
     } catch (e) { /* sound not ready */ }
   }
@@ -7468,6 +7506,7 @@
     const big = D.L > 8, tall = D.H > 2.1;
     const side = (seat === "pass" ? 1 : -1) * (D.rhd ? -1 : 1);   // right-hand-drive models sit the driver on the right
     if (tempCar && tempCar.kind === "plane") return new BABYLON.Vector3(0, D.H * 0.36, D.L * 0.22);   // fighter cockpit: in the middle, near the nose
+    if (!tempCar && isBike() && mode !== "ride") return new BABYLON.Vector3(0, D.H * 0.66, -D.L * 0.1);   // motorbike: astride, in the middle
     if (big && D.H > 2.6) {   // city bus: driver at the front, passenger in the first row
       const hw = D.W / 2 - 0.12, hl = D.L / 2 - 0.35;
       return seat === "pass" ? new BABYLON.Vector3(side * (hw - 0.28), BUS_FLOOR + 0.55, hl - 2.3) : new BABYLON.Vector3(side * (hw - 0.55), BUS_FLOOR + 0.6, hl - 1.1);
@@ -7512,6 +7551,21 @@
     const B = (boy.on && boy.bones) ? boy.bones : hero.bones, h = req.h, driver = req.driver;
     const F = new BABYLON.Vector3(Math.sin(h), 0, Math.cos(h)), U = new BABYLON.Vector3(0, 1, 0), R = new BABYLON.Vector3(Math.cos(h), 0, -Math.sin(h));
     const mix = function (a, ka, b, kb, c, kc) { return a.scale(ka).add(b.scale(kb)).add(c ? c.scale(kc) : BABYLON.Vector3.Zero()); };
+    if (req.bike) {
+      // rider: leaning into the corner, chest forward over the tank, knees gripping, feet back on the pegs, hands on the bars
+      const ln = req.lean || 0, cl = Math.cos(ln), sl = Math.sin(ln);
+      const U2 = U.scale(cl).add(R.scale(-sl)).normalize(), R2 = R.scale(cl).add(U.scale(sl)).normalize();
+      aimBone(B.Spine, B.Spine2 || B.Neck, mix(U2, 0.62, F, 0.78));
+      if (B.Neck && B.Head) aimBone(B.Neck, B.Head, mix(U2, 0.9, F, 0.35));
+      ["Left", "Right"].forEach(function (sd, i) {
+        const out = i ? 1 : -1;
+        aimBone(B[sd + "UpLeg"], B[sd + "Leg"], mix(F, 0.7, U2, -0.6, R2, out * 0.22));
+        aimBone(B[sd + "Leg"], B[sd + "Foot"], mix(U2, -0.7, F, -0.62, R2, out * 0.05));
+        aimBone(B[sd + "Arm"], B[sd + "ForeArm"], mix(F, 0.75, U2, -0.5, R2, out * 0.3));
+        aimBone(B[sd + "ForeArm"], B[sd + "Hand"], mix(F, 0.92, U2, -0.25, R2, -out * 0.08));
+      });
+      return;
+    }
     aimBone(B.Spine, B.Spine2 || B.Neck, mix(U, 1, F, -0.12));
     ["Left", "Right"].forEach(function (sd, i) {
       const out = i ? 1 : -1;
@@ -7529,11 +7583,11 @@
   // put the hero on a seat of a vehicle node (wm = its world matrix, h = heading)
   function placeOnSeat(f, D, seat, h) {
     let p = toWorld(f, seatLocal(D, seat));
-    const inPlane = tempCar && tempCar.kind === "plane" && mode === "car";
-    if (inPlane) { carBody.computeWorldMatrix(true); p = BABYLON.Vector3.TransformCoordinates(seatLocal(D, seat), carBody.getWorldMatrix()); }   // follows the jet's pitch and roll
+    const inPlane = tempCar && tempCar.kind === "plane" && mode === "car", onBike = !tempCar && mode === "car" && isBike();
+    if (inPlane || onBike) { carBody.computeWorldMatrix(true); p = BABYLON.Vector3.TransformCoordinates(seatLocal(D, seat), carBody.getWorldMatrix()); }   // follows the jet's pitch and roll / the bike's lean
     person.position.set(p.x, p.y - (hero.hipH || 0.95), p.z);
-    if (inPlane) person.rotation.set(st.pitch, h, st.roll); else person.rotation.set(0, h, 0);
-    if (hero.ready) sitPose(h, seat === "driver");
+    if (inPlane) person.rotation.set(st.pitch, h, st.roll); else if (onBike) person.rotation.set(carBody.rotation.x, h, carBody.rotation.z); else person.rotation.set(0, h, 0);
+    if (hero.ready) { sitPose(h, seat === "driver"); if (onBike && hero.sitReq) { hero.sitReq.bike = true; hero.sitReq.lean = carBody.rotation.z; hero.sitReq.pitch = carBody.rotation.x; } }
     if (limbs.gun) limbs.gun.setEnabled(false);
     snapHips(p);
   }
@@ -8398,13 +8452,15 @@
     if (!audio) return;
     const sp = Math.abs(st.vF || 0);
     const gear = (st.gear || 1) - 1;
-    const rpm = (st.rpm !== undefined ? st.rpm : 0.25 + (sp % 12) / 12 * 0.75) * 0.85 + (input.gas ? 0.15 : 0) - (st.shiftT > 0 ? 0.25 : 0);
-    const f = 42 + rpm * 110 + gear * 5;
+    let rpm = (st.rpm !== undefined ? st.rpm : 0.25 + (sp % 12) / 12 * 0.75) * 0.85 + (input.gas ? 0.15 : 0) - (st.shiftT > 0 ? 0.25 : 0);
+    if (st.revRpm > 0) rpm = Math.max(rpm, 0.2 + st.revRpm * 0.95 + (st.revRpm > 0.96 ? Math.sin(clock * 60) * 0.04 : 0));
+    const bk = mode === "car" && isBike();
+    const f = (bk ? 70 : 42) + rpm * (bk ? 210 : 110) + gear * 5;
     const t = audio.ctx.currentTime;
     audio.o1.frequency.setTargetAtTime(f, t, 0.05);
     audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
     audio.lp.frequency.setTargetAtTime(400 + rpm * 1400, t, 0.05);
-    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? 0.11 : 0.06), t, 0.1);
+    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? (st.revIn ? 0.16 : 0.11) : 0.06), t, 0.1);
     audio.sg.gain.setTargetAtTime(!st.air && Math.abs(st.vR || 0) > 4 ? 0.12 : 0, t, 0.05);
   }
   function footstep(sp) {
@@ -8595,11 +8651,11 @@
       const M = new BABYLON.PBRMaterial("lobbyLogoM", scene); M.albedoTexture = T; M.roughness = 0.35; M.metallic = 0.3; M.emissiveTexture = T; M.emissiveColor = new C3(0.35, 0.35, 0.35);
       const stone = pbr("lobbyStone", new C3(0.12, 0.12, 0.13), 0.4, 0.2);
       const glow = new BABYLON.StandardMaterial("lobbyGlow", scene); glow.emissiveColor = new C3(1, 0.85, 0.55); glow.disableLighting = true;
-      const X = LOBBY.x - 7.5, Z = LOBBY.z - 4.2;
-      const back = BABYLON.MeshBuilder.CreateBox("lobbyWallB", { width: 0.6, height: 8, depth: 8.6 }, scene); back.position.set(X - 0.35, 4, Z); back.material = stone;
-      const face = BABYLON.MeshBuilder.CreatePlane("lobbyWallF", { width: 7.6, height: 7.6 }, scene); face.position.set(X - 0.04, 4.1, Z); face.rotation.y = -Math.PI / 2; face.material = M;
-      const strip = BABYLON.MeshBuilder.CreateBox("lobbyWallL", { width: 0.12, height: 0.08, depth: 8.6 }, scene); strip.position.set(X - 0.02, 0.25, Z); strip.material = glow;
-      const strip2 = strip.clone("lobbyWallL2"); strip2.position.y = 7.95;
+      const X = LOBBY.x - 13, Z = LOBBY.z - 7.5;
+      const back = BABYLON.MeshBuilder.CreateBox("lobbyWallB", { width: 0.6, height: 7.4, depth: 7.4 }, scene); back.position.set(X - 0.35, 3.7, Z); back.rotation.y = -0.35; back.material = stone;
+      const face = BABYLON.MeshBuilder.CreatePlane("lobbyWallF", { width: 6.6, height: 6.6 }, scene); face.position.set(X + 0.0, 3.75, Z); face.rotation.y = -Math.PI / 2 - 0.35; face.material = M;
+      const strip = BABYLON.MeshBuilder.CreateBox("lobbyWallL", { width: 0.12, height: 0.08, depth: 7.4 }, scene); strip.position.set(X + 0.02, 0.25, Z); strip.rotation.y = -0.35; strip.material = glow;
+      const strip2 = strip.clone("lobbyWallL2"); strip2.position.y = 7.35;
       [back, face, strip, strip2].forEach(function (m) { m.isPickable = false; m.setEnabled(inMenu); lobbyWall.push(m); });
       const lamp = new BABYLON.PointLight("lobbyWallLamp", new BABYLON.Vector3(X + 1.5, 0.6, Z), scene); lamp.diffuse = new C3(1, 0.8, 0.5); lamp.intensity = 18; lamp.range = 10; lamp.setEnabled(inMenu); lobbyWall.push(lamp);
     } catch (e) { /* */ }
@@ -8841,10 +8897,11 @@
     try { applyExtraMods(); } catch (e) { console.warn("mods", e); }
   }
   // ---------- Car shop (garage style): category filters, card list, the car turning in the showroom, stats, buy / drive / tuning ----------
-  const SUV_IDS = ["ranger", "rangergt", "black", "scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "cyberx", "carni", "pdraptor"];
+  const SUV_IDS = ["gladi20", "ranger", "rangergt", "black", "scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "cyberx", "carni", "pdraptor"];
   const BIG_IDS = ["vhbus", "wbus", "coachx", "tanker", "wfire", "wambu", "carryv", "wcab", "wpatrol", "pdcharger"];
-  const SEDAN_IN_HYPER = ["a6", "royales", "royalew", "gt", "ctsv", "zebra", "m3t", "plaid", "pole1", "rangergt"];
+  const SEDAN_IN_HYPER = ["fl5", "gryaris", "contgt", "bacalar", "batur", "a6", "royales", "royalew", "gt", "ctsv", "zebra", "m3t", "plaid", "pole1", "rangergt"];
   function vtype(c) {
+    if (c.bike) return "bike";
     if (BIG_IDS.indexOf(c.id) >= 0) return "big";
     if (SUV_IDS.indexOf(c.id) >= 0) return "suv";
     const H = W.dealers.find(function (d) { return d.id === "hyper"; });
@@ -8863,9 +8920,10 @@
     super: "<svg viewBox='0 0 64 32'><path d='M4 22 L10 16 L24 12 L40 12 L52 17 L60 19 L60 24 L4 24 Z' fill='currentColor'/><circle cx='16' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='49' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/></svg>",
     car: "<svg viewBox='0 0 64 32'><path d='M4 23 L6 17 L16 15 L22 8 L42 8 L50 15 L60 17 L60 24 L4 24 Z' fill='currentColor'/><circle cx='16' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='48' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/></svg>",
     suv: "<svg viewBox='0 0 64 32'><path d='M4 24 L4 15 L12 13 L16 5 L50 5 L56 13 L60 14 L60 24 Z' fill='currentColor'/><circle cx='16' cy='24' r='6' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='48' cy='24' r='6' fill='#111' stroke='currentColor' stroke-width='2'/></svg>",
+    bike: "<svg viewBox='0 0 64 32'><circle cx='14' cy='22' r='8' fill='none' stroke='currentColor' stroke-width='3'/><circle cx='50' cy='22' r='8' fill='none' stroke='currentColor' stroke-width='3'/><path d='M14 22 L26 12 L40 12 L50 22 M30 12 L36 6 L46 8 M24 12 L20 6 L28 6' fill='none' stroke='currentColor' stroke-width='3'/></svg>",
     big: "<svg viewBox='0 0 64 32'><path d='M2 24 L2 4 L46 4 L46 24 Z M48 10 L56 10 L62 17 L62 24 L48 24 Z' fill='currentColor'/><circle cx='12' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='36' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='54' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/></svg>"
   };
-  const TYPE_NAME = { super: "SUPERCAR", car: "CAR", suv: "SUV / 4x4", big: "TRUCK & BUS" };
+  const TYPE_NAME = { super: "SUPERCAR", car: "CAR", suv: "SUV / 4x4", big: "TRUCK & BUS", bike: "MOTORBIKE" };
   const gs = { open: false, sel: null, node: null, nodeC: null, cat: "all", rot: 2.1, drag: null, tok: 0, thumbs: {}, el: null };
   save.fav = save.fav || {};
   function gsList() {
@@ -8881,7 +8939,7 @@
     const el = gs.el = document.createElement("div"); el.id = "gshop";
     el.innerHTML = "<div class='gtop'><span class='gback' id='gsBack'>◁</span><div><small>CARS</small><b id='gsTitle'>ALL</b></div><span class='gsp'></span><span class='cur'><i class='coin'></i><b id='gsGold'></b></span><span class='cur'><i>💎</i><b id='gsDia'></b></span></div>" +
       "<div class='grail'><span data-sec='cars' class='on'>🚗</span><span data-sec='clothes'>👕</span><span data-sec='guns'>🔫</span><span data-sec='estate'>🏠</span><span data-sec='crates'>🎁</span></div>" +
-      "<div class='gfilt'>" + [["all", "ALL"], ["own", "✔"], ["fav", "★"], ["super", TYPE_ICON.super], ["car", TYPE_ICON.car], ["suv", TYPE_ICON.suv], ["big", TYPE_ICON.big]].map(function (f) { return "<span data-cat='" + f[0] + "'>" + f[1] + "</span>"; }).join("") + "</div>" +
+      "<div class='gfilt'>" + [["all", "ALL"], ["own", "✔"], ["fav", "★"], ["super", TYPE_ICON.super], ["car", TYPE_ICON.car], ["suv", TYPE_ICON.suv], ["bike", TYPE_ICON.bike], ["big", TYPE_ICON.big]].map(function (f) { return "<span data-cat='" + f[0] + "'>" + f[1] + "</span>"; }).join("") + "</div>" +
       "<div class='glist' id='gsList'></div>" +
       "<div class='ginfo' id='gsInfo'></div><div class='gload' id='gsLoad'>Loading…</div>" +
       "<div class='gpaint' id='gsPaint'></div>" +
@@ -8934,7 +8992,7 @@
     gs.sel = c; gsRender();
     const r = rarity(c), own = save.cars.indexOf(c.id) >= 0, t = vtype(c);
     const sp = Math.round(170 * (c.speed || 1)), ac = Math.round(60 * (c.accel || 1)), hd = Math.round(80 * (c.grip || 1));
-    const br = Math.round(70 + 40 * (c.grip || 1)), du = Math.round((c.len || 4.6) * 260), ca = t === "big" ? 2000 : t === "suv" ? 700 : t === "super" ? 150 : 350;
+    const br = Math.round(70 + 40 * (c.grip || 1)), du = Math.round((c.len || 4.6) * 260), ca = t === "big" ? 2000 : t === "suv" ? 700 : t === "super" ? 150 : t === "bike" ? 40 : 350;
     gs.el.querySelector("#gsInfo").innerHTML = "<b>" + TYPE_NAME[t] + "</b><small style='color:" + r.col + "'>" + r.n + "</small>" +
       "<div class='gst'><span>Speed</span><em>" + sp + "</em>" + bar(sp, 300) + "<span>Braking</span><em>" + br + "</em>" + bar(br, 200) +
       "<span>Acceleration</span><em>" + ac + "</em>" + bar(ac, 120) + "<span>Durability</span><em>" + du + "</em>" + bar(du, 3500) +
@@ -8967,6 +9025,29 @@
         try { BABYLON.Tools.CreateScreenshotUsingRenderTarget(engine, camera, { width: 240, height: 135 }, function (data) { gs.thumbs[c.id] = data; if (gs.open) gsRender(); }); } catch (e) { /* */ }
       }, 900);
     }).catch(function () { if (tok === gs.tok) gs.el.querySelector("#gsLoad").textContent = "Could not load"; });
+  }
+  // motorbike dash: a colour TFT meter with a sweeping rev bar, big digital speed and the gear
+  let bikeMeter = null, bmLast = "";
+  function bikeMeterTick() {
+    const on = mode === "car" && !tempCar && isBike() && !inMenu;
+    if (!bikeMeter) {
+      if (!on) return;
+      bikeMeter = document.createElement("div"); bikeMeter.id = "bikeMeter";
+      bikeMeter.style.cssText = "position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:230px;height:86px;border-radius:14px 14px 22px 22px;background:linear-gradient(180deg,#0c0f14,#05070a);border:2px solid #3a4250;box-shadow:0 0 14px rgba(0,0,0,.7),inset 0 0 12px rgba(60,140,255,.15);z-index:5;color:#fff;font-family:'Arial Black',Arial,sans-serif;pointer-events:none;overflow:hidden";
+      bikeMeter.innerHTML = "<div id='bmRev' style='position:absolute;left:10px;right:10px;top:8px;height:14px;display:flex;gap:2px'></div><div id='bmSpd' style='position:absolute;left:12px;top:24px;font-size:44px;line-height:48px;letter-spacing:-1px'>0</div><div style='position:absolute;left:14px;bottom:6px;font:700 10px Arial;color:#8fb7ff'>km/h</div><div style='position:absolute;right:12px;top:26px;width:46px;height:46px;border-radius:8px;background:#141a22;border:2px solid #ffc21a;text-align:center;font-size:32px;line-height:44px;color:#ffc21a' id='bmGear'>N</div><div id='bmRpm' style='position:absolute;right:66px;bottom:8px;font:700 11px Arial;color:#9aa'>0 rpm</div>";
+      let h = ""; for (let i = 0; i < 18; i++) h += "<i style='flex:1;border-radius:2px;background:#1b2028;transform:skewX(-18deg)'></i>"; 
+      (document.getElementById("wrap") || document.body).appendChild(bikeMeter); bikeMeter.querySelector("#bmRev").innerHTML = h;
+    }
+    bikeMeter.style.display = on ? "block" : "none";
+    const dash = document.getElementById("dash"); if (dash) dash.style.visibility = on ? "hidden" : "";
+    if (!on) return;
+    const kmh = Math.round(Math.abs(st.vF || 0) * 3.6), rpm = Math.max(st.revRpm || 0, (st.rpm || 0.12) * (input.gas ? 1 : 0.8)), seg = Math.round(rpm * 18);
+    const gear = (st.vF || 0) < -0.5 ? "R" : kmh < 2 && !input.gas ? "N" : String(st.gear || 1), key = kmh + "|" + seg + "|" + gear;
+    if (key === bmLast) return; bmLast = key;
+    bikeMeter.querySelector("#bmSpd").textContent = kmh; bikeMeter.querySelector("#bmGear").textContent = gear;
+    bikeMeter.querySelector("#bmRpm").textContent = Math.round(1200 + rpm * 13800) + " rpm";
+    const bars = bikeMeter.querySelector("#bmRev").children;
+    for (let i = 0; i < bars.length; i++) bars[i].style.background = i < seg ? (i > 14 ? "#ff2a2a" : i > 10 ? "#ffc21a" : "#2fd06a") : "#1b2028";
   }
   function gsTick(dt) {
     if (!gs.open || !gs.node) return;
@@ -9213,6 +9294,36 @@
     { id: "def130", name: "Wolf Defend 130", file: "cars/def130.glb", len: 5.36, price: 32000, cur: "gold", speed: 1.05, accel: 1.02, grip: 1.12, paint: null, desc: "Adventure off-roader" },
     { id: "rrs18", name: "Wolf Range Sport", file: "cars/rrs18.glb", len: 4.88, price: 34000, cur: "gold", speed: 1.15, accel: 1.15, grip: 1.12, paint: null, desc: "Luxury performance SUV" },
     { id: "lc300", name: "Wolf Cruiser 300", file: "cars/lc300.glb", len: 4.98, price: 33000, cur: "gold", speed: 1.06, accel: 1.02, grip: 1.12, paint: null, desc: "Big desert SUV" },
+    { id: "h2r", name: "Wolf Hyper H-2R", file: "bikes/h2r.glb", len: 2.07, price: 140000, cur: "gold", speed: 1.85, accel: 1.95, grip: 1.3, paint: null, bike: true, desc: "Supercharged track hyperbike" },
+    { id: "h2", name: "Wolf Hyper H-2", file: "bikes/h2.glb", len: 2.07, price: 95000, cur: "gold", speed: 1.7, accel: 1.85, grip: 1.3, paint: null, bike: true, desc: "Supercharged hyperbike" },
+    { id: "zx6r", name: "Wolf Green Six-R", file: "bikes/zx6r.glb", len: 2.03, price: 38000, cur: "gold", speed: 1.45, accel: 1.6, grip: 1.35, paint: null, bike: true, desc: "Middleweight supersport" },
+    { id: "v4r", name: "Wolf Rosso V4-R", file: "bikes/v4r.glb", len: 2.05, price: 90000, cur: "gold", speed: 1.68, accel: 1.8, grip: 1.38, paint: null, bike: true, desc: "Italian superbike" },
+    { id: "sfv4", name: "Wolf Street Brawler V4", file: "bikes/sfv4.glb", len: 2.1, price: 62000, cur: "gold", speed: 1.55, accel: 1.75, grip: 1.35, paint: null, bike: true, desc: "Naked superbike" },
+    { id: "rsv4", name: "Wolf Racer RS-4", file: "bikes/rsv4.glb", len: 2.05, price: 72000, cur: "gold", speed: 1.6, accel: 1.72, grip: 1.38, paint: null, bike: true, desc: "V4 superbike" },
+    { id: "r1m", name: "Wolf R-One M", file: "bikes/r1m.glb", len: 2.06, price: 82000, cur: "gold", speed: 1.62, accel: 1.75, grip: 1.4, paint: null, bike: true, desc: "Track superbike" },
+    { id: "r15", name: "Wolf R-Fifteen", file: "bikes/r15.glb", len: 1.99, price: 9000, cur: "gold", speed: 1.1, accel: 1.25, grip: 1.3, paint: null, bike: true, desc: "Sporty 155 cc" },
+    { id: "cbr650", name: "Wolf CB-650R", file: "bikes/cbr650.glb", len: 2.12, price: 24000, cur: "gold", speed: 1.32, accel: 1.45, grip: 1.3, paint: null, bike: true, desc: "Four-cylinder sport" },
+    { id: "nrod", name: "Wolf Night Cruiser", file: "bikes/nrod.glb", len: 2.4, price: 32000, cur: "gold", speed: 1.25, accel: 1.35, grip: 1.1, paint: null, bike: true, desc: "Muscle cruiser" },
+    { id: "iron883", name: "Wolf Iron Cruiser 883", file: "bikes/iron883.glb", len: 2.18, price: 26000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: null, bike: true, desc: "Classic cruiser" },
+    { id: "veneno", name: "Wolf Venom LP", file: "cars/veneno.glb", len: 5.02, price: 190000, cur: "gold", speed: 1.72, accel: 1.72, grip: 1.5, paint: null, desc: "Limited hypercar" },
+    { id: "divo", name: "Wolf Divine W16", file: "cars/divo.glb", len: 4.64, price: 230000, cur: "gold", speed: 1.78, accel: 1.75, grip: 1.55, paint: null, desc: "W16 hypercar" },
+    { id: "r35", name: "Wolf Skyrun R35 GT", file: "cars/r35.glb", len: 4.71, price: 78000, cur: "gold", speed: 1.55, accel: 1.62, grip: 1.42, paint: null, desc: "Tuned GT" },
+    { id: "m8w", name: "Wolf M-Eight Widebody", file: "cars/m8w.glb", len: 4.87, price: 72000, cur: "gold", speed: 1.5, accel: 1.55, grip: 1.35, paint: null, desc: "Widebody grand tourer" },
+    { id: "s15", name: "Wolf Drift S-15", file: "cars/s15.glb", len: 4.52, price: 30000, cur: "gold", speed: 1.32, accel: 1.38, grip: 1.25, paint: null, desc: "Drift legend" },
+    { id: "fl5", name: "Wolf Civi Type-W FL", file: "cars/fl5.glb", len: 4.59, price: 36000, cur: "gold", speed: 1.36, accel: 1.4, grip: 1.32, paint: null, desc: "Hot hatch" },
+    { id: "m4adro", name: "Wolf M-Four Aero", file: "cars/m4adro.glb", len: 4.79, price: 62000, cur: "gold", speed: 1.48, accel: 1.52, grip: 1.35, paint: null, desc: "Carbon aero coupe" },
+    { id: "m2w", name: "Wolf M-Two Widebody", file: "cars/m2w.glb", len: 4.46, price: 52000, cur: "gold", speed: 1.44, accel: 1.5, grip: 1.33, paint: null, desc: "Compact widebody" },
+    { id: "avc", name: "Wolf Aventa Custom", file: "cars/avc.glb", len: 4.78, price: 135000, cur: "gold", speed: 1.7, accel: 1.7, grip: 1.45, paint: null, desc: "Custom V12" },
+    { id: "mustgtr", name: "Wolf Stallion GT-R", file: "cars/mustgtr.glb", len: 4.79, price: 56000, cur: "gold", speed: 1.48, accel: 1.5, grip: 1.3, paint: null, desc: "Track muscle" },
+    { id: "rsetron", name: "Wolf Volt RS Wide (EV)", file: "cars/rsetron.glb", len: 4.99, price: 92000, cur: "gold", speed: 1.55, accel: 1.75, grip: 1.38, paint: null, ev: true, desc: "Electric widebody GT" },
+    { id: "gryaris", name: "Wolf Rally GR Wide", file: "cars/gryaris.glb", len: 3.99, price: 33000, cur: "gold", speed: 1.36, accel: 1.45, grip: 1.4, paint: null, desc: "Rally hatch" },
+    { id: "r33", name: "Wolf Skyrun R33", file: "cars/r33.glb", len: 4.68, price: 46000, cur: "gold", speed: 1.45, accel: 1.48, grip: 1.33, paint: null, desc: "Tuned legend" },
+    { id: "mc720", name: "Wolf Seven-Twenty LB", file: "cars/mc720.glb", len: 4.54, price: 115000, cur: "gold", speed: 1.68, accel: 1.7, grip: 1.45, paint: null, desc: "Widebody supercar" },
+    { id: "bacalar", name: "Wolf Baca Roadster", file: "cars/bacalar.glb", len: 4.8, price: 145000, cur: "gold", speed: 1.6, accel: 1.58, grip: 1.35, paint: null, desc: "Luxury roadster" },
+    { id: "batur", name: "Wolf Batu GT", file: "cars/batur.glb", len: 4.91, price: 155000, cur: "gold", speed: 1.62, accel: 1.6, grip: 1.36, paint: null, desc: "Luxury coupe" },
+    { id: "contgt", name: "Wolf Continent GT", file: "cars/contgt.glb", len: 4.85, price: 98000, cur: "gold", speed: 1.55, accel: 1.52, grip: 1.32, paint: null, desc: "Grand tourer" },
+    { id: "gladi20", name: "Wolf Gladius Rubicon", file: "cars/gladi20.glb", len: 5.54, price: 42000, cur: "gold", speed: 1.12, accel: 1.15, grip: 1.1, paint: null, desc: "Off-road pickup" },
+    { id: "bgt3", name: "Wolf Continent GT3", file: "cars/bgt3.glb", len: 4.86, price: 125000, cur: "gold", speed: 1.66, accel: 1.62, grip: 1.5, paint: null, desc: "GT3 race car" },
     { id: "tanker", name: "Wolf Fuel Tanker", file: "veh/tanker.glb", len: 16.5, price: 26000, cur: "gold", speed: 0.72, accel: 0.62, grip: 0.95, paint: null, desc: "Heavy fuel tanker truck" },
     { id: "vhbus", name: "Wolf City Bus XL", file: "veh/vhbus.glb", len: 12.0, price: 18000, cur: "gold", speed: 0.75, accel: 0.7, grip: 0.95, paint: null, desc: "Low-floor city bus" },
     { id: "fortun21", name: "Wolf Fortun 21", file: "cars/fortuner21.glb", len: 4.7, price: 26000, cur: "gold", speed: 1.15, accel: 1.18, grip: 1.1, paint: null, desc: "New full-size SUV" },
@@ -10506,6 +10617,7 @@
     mallTick();
     dealerTick(dt);
     gsTick(dt);
+    bikeMeterTick();
     boomTick(dt);
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
