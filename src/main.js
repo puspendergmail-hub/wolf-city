@@ -197,10 +197,64 @@
     ps.start();
     return ps;
   }
+  // ---------- Snow: falling flakes, white ground, snowy roads and frosty trees (Settings: Snow, and Auto in winter) ----------
+  let snowScanT = 5, snowOn = false, snowAmt = 0, snowSys = null, snowApplied = false, snowTex = null, snowSave = null;
+  function makeSnow() {
+    const t = new BABYLON.DynamicTexture("snowT", { width: 32, height: 32 }, scene, true), c = t.getContext();
+    const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(250,252,255,0.8)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.fillRect(0, 0, 32, 32); t.update(); t.hasAlpha = true;
+    const ps = new BABYLON.ParticleSystem("snow", 3000, scene);
+    ps.particleTexture = t; ps.emitter = new BABYLON.Vector3(0, 20, 0);
+    ps.minEmitBox = new BABYLON.Vector3(-40, 0, -40); ps.maxEmitBox = new BABYLON.Vector3(40, 10, 40);
+    ps.direction1 = new BABYLON.Vector3(-1.2, -2.2, -0.8); ps.direction2 = new BABYLON.Vector3(1.2, -3.2, 0.8);
+    ps.minSize = 0.08; ps.maxSize = 0.2; ps.minLifeTime = 6; ps.maxLifeTime = 9; ps.minEmitPower = 0.8; ps.maxEmitPower = 1.3;
+    ps.gravity = new BABYLON.Vector3(0, -0.4, 0); ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
+    ps.color1 = new BABYLON.Color4(1, 1, 1, 0.95); ps.color2 = new BABYLON.Color4(0.92, 0.95, 1, 0.8); ps.colorDead = new BABYLON.Color4(1, 1, 1, 0);
+    ps.addVelocityGradient(0, 1); ps.noiseTexture = null; ps.emitRate = 0; ps.start();
+    return ps;
+  }
+  function snowGround(on) {
+    if (on === snowApplied) return; snowApplied = on;
+    if (!snowTex) {
+      snowTex = noiseTex("snowGround", 512, [232, 237, 244], 14, function (ctx, s2) {
+        for (let k = 0; k < 260; k++) { ctx.fillStyle = "rgba(170,185,205," + (0.05 + Math.random() * 0.12) + ")"; ctx.beginPath(); ctx.arc(Math.random() * s2, Math.random() * s2, 6 + Math.random() * 30, 0, 7); ctx.fill(); }
+        for (let k = 0; k < 900; k++) { ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.fillRect(Math.random() * s2, Math.random() * s2, 1, 1); }
+      });
+      const rep = W.SIZE / 14; snowTex.uScale = rep; snowTex.vScale = rep;
+    }
+    if (!snowSave) snowSave = { mats: [] };
+    if (terrainMat && terrainMat.diffuseTexture1 !== undefined) {
+      if (on) { snowSave.t1 = terrainMat.diffuseTexture1; snowSave.t3 = terrainMat.diffuseTexture3; snowSave.dc = terrainMat.diffuseColor.clone(); terrainMat.diffuseTexture1 = snowTex; terrainMat.diffuseTexture3 = snowTex; terrainMat.diffuseColor = new BABYLON.Color3(0.62, 0.63, 0.66); }
+      else if (snowSave.t1) { terrainMat.diffuseTexture1 = snowSave.t1; terrainMat.diffuseTexture3 = snowSave.t3; terrainMat.diffuseColor = snowSave.dc; }
+    }
+    // roads, pavements, lawns and leaves take a layer of snow (a pale glow laid over their colour)
+    if (on) snowRescan();
+    else { snowSave.mats.forEach(function (q) { q.m.emissiveColor = q.e; q.m._snow = false; }); snowSave.mats = []; }
+  }
+  function snowRescan() {
+      scene.materials.forEach(function (m) {
+        if (m._snow) return; m._snow = true;
+        const n = m.name.toLowerCase();
+        let k = 0;
+        if (/road|asph|street|lane|highway|hwy|pave|sidewalk|kerb|curb|plaza|lot|drive/.test(n)) k = 0.42;
+        else if (/lawn|grass|hedge|leaf|leaves|tree|palm|bush|foliage|pine|crown/.test(n)) k = 0.38;
+        else if (/roof|deck/.test(n)) k = 0.3;
+        if (!k || !m.emissiveColor) return;
+        snowSave.mats.push({ m: m, e: m.emissiveColor.clone() });
+        m.emissiveColor = new BABYLON.Color3(Math.min(1, m.emissiveColor.r + k * 0.92), Math.min(1, m.emissiveColor.g + k * 0.95), Math.min(1, m.emissiveColor.b + k));
+      });
+  }
   function updateWeather(dt) {
-    const set = save.wx || "Auto";
+    const set = save.wx || "Auto", mo = new Date().getMonth(), winter = mo === 11 || mo <= 1;
     if (set === "Auto") { wxClock -= dt; if (wxClock <= 0) { rainOn = !rainOn; wxClock = rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 300; } }
     else rainOn = set === "Rain";
+    snowOn = set === "Snow" || (set === "Auto" && winter);
+    if (snowOn) rainOn = false;
+    snowAmt += ((snowOn ? 1 : 0) - snowAmt) * Math.min(1, dt * 0.5);
+    if (snowAmt > 0.02 && !snowSys) snowSys = makeSnow();
+    if (snowSys) { snowSys.emitRate = Math.round(1400 * snowAmt); snowSys.emitter.set(camera.position.x, camera.position.y + 14, camera.position.z); }
+    snowGround(snowAmt > 0.5);
+    if (snowApplied) { snowScanT -= dt; if (snowScanT <= 0) { snowScanT = 5; snowRescan(); } }
     rainAmt += ((rainOn ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.25);
     if (rainAmt > 0.02 && !rainSys) rainSys = makeRain();
     if (rainSys) {
@@ -208,8 +262,11 @@
       rainSys.emitter.set(camera.position.x, camera.position.y + 22, camera.position.z);
     }
     wxT -= dt; if (wxT > 0) return; wxT = 0.5;
-    // darker, greyer light while it rains (laid over the day / night light)
-    if (rainAmt > 0.02) {
+    // darker, greyer light while it rains (laid over the day / night light); soft white haze while it snows
+    if (snowAmt > 0.02) {
+      sun.intensity = sunBase * (1 - 0.3 * snowAmt);
+      scene.fogDensity = (scene._wxBaseFog || (scene._wxBaseFog = scene.fogDensity)) * (1 + 1.2 * snowAmt);
+    } else if (rainAmt > 0.02) {
       sun.intensity = sunBase * (1 - 0.65 * rainAmt);
       scene.fogDensity = (scene._wxBaseFog || (scene._wxBaseFog = scene.fogDensity)) * (1 + 1.8 * rainAmt);
     } else if (scene._wxBaseFog) { scene.fogDensity = scene._wxBaseFog; scene._wxBaseFog = 0; sun.intensity = sunBase; }
@@ -5458,7 +5515,8 @@
       const glo = st.gear > 1 ? GT[st.gear - 2] * MAX_SPEED * 0.6 : 0, ghi = GT[st.gear - 1] * MAX_SPEED;
       st.rpm = Math.max(0.12, Math.min(1, (vAbs - glo) / Math.max(1, ghi - glo)));
       st.shiftT = Math.max(0, (st.shiftT || 0) - dt);
-      if (input.gas && !dead) {
+      if (input.gas && !dead && !engineOn && clock - (st.startHint || 0) > 3) { st.startHint = clock; toast("🔑 Press ENGINE START first"); }
+      if (input.gas && !dead && engineOn) {
         const tq = 0.78 + 0.42 * Math.sin(st.rpm * Math.PI * 0.85);
         const fOk = fuelNow() > 0 ? 1 : (vAbs < 4 ? 0.3 : 0);
         vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1) * fOk;
@@ -5483,7 +5541,7 @@
       st.heading += yaw * dt;
       st.heading += (st.yawV || 0) * dt; st.yawV = (st.yawV || 0) * Math.exp(-dt * 2.5);      // spin from crashes
       // tyres: full grip until they slide, then less grip (a slide carries on, like a real drift)
-      const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP;
+      const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP * (snowApplied ? 0.72 : 1);
       vR *= Math.exp(-grip * dt);
       const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
       st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
@@ -7074,8 +7132,27 @@
     if (!hotelWhere() && !inInt()) { const c = nearBuildingDoor(); if (c) { intFrom = { x: pl.x, z: pl.z }; intGo(Math.max(c.hw, c.hd) < 11 ? "shop" : "apt"); return; } }
     const np = nearPlane(); if (np) cabinBoard(np);
   });
+  // engine start button: every time you get in behind the wheel, press START to fire the engine up
+  var engineOn = true, startBtn = null;
+  function showStart(on) {
+    if (!startBtn) {
+      startBtn = document.createElement("div"); startBtn.id = "startBtn";
+      startBtn.style.cssText = "position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:92px;height:92px;border-radius:50%;z-index:6;display:none;align-items:center;justify-content:center;text-align:center;" +
+        "background:radial-gradient(circle at 50% 40%,#e23b3b,#8e0f0f 70%);border:4px solid #c9ccd2;box-shadow:0 0 0 3px #222,0 0 18px rgba(255,60,60,.7);color:#fff;font:900 13px/1.1 sans-serif;letter-spacing:.5px;user-select:none;touch-action:manipulation";
+      startBtn.innerHTML = "ENGINE<br>START<br><small style='font-size:9px;opacity:.8'>STOP</small>";
+      const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (engineOn) return; engineOn = true; showStart(false); camShake = Math.max(camShake, 0.25); toast("🔑 Engine started"); try { exhaustPop(); } catch (er) { /* */ } };
+      startBtn.addEventListener("touchend", go, { passive: false }); startBtn.addEventListener("click", go);
+      (document.getElementById("wrap") || document.body).appendChild(startBtn);
+    }
+    startBtn.style.display = on ? "flex" : "none";
+  }
   function setMode(m) {
+    const was = mode;
     mode = m;
+    try {
+      if (m === "car" && was !== "car" && pl.seat !== "pass" && !tempCar && !navigator.webdriver) { engineOn = false; showStart(true); }
+      else if (m !== "car" || pl.seat === "pass") { showStart(false); engineOn = true; }
+    } catch (e) { /* not ready */ }
     try { if (!(m === "ride" && ride && ride.metro)) showSkip(null); } catch (e) { /* not ready */ }
     try { radioMode(m === "car" || m === "ride"); } catch (e) { /* radio not ready yet */ }
     try { if (m !== "car") planeHud(null); } catch (e) { /* not ready */ }
@@ -8033,7 +8110,7 @@
     audio.o1.frequency.setTargetAtTime(f, t, 0.05);
     audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
     audio.lp.frequency.setTargetAtTime(400 + rpm * 1400, t, 0.05);
-    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink ? 0 : (input.gas ? 0.11 : 0.06), t, 0.1);
+    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? 0.11 : 0.06), t, 0.1);
     audio.sg.gain.setTargetAtTime(!st.air && Math.abs(st.vR || 0) > 4 ? 0.12 : 0, t, 0.05);
   }
   function footstep(sp) {
@@ -8235,7 +8312,7 @@
     document.getElementById("setC").onclick = function () { const L = ["Buttons", "Wheel", "Tilt"]; save.steer = L[(L.indexOf(save.steer) + 1) % 3]; writeSave(); applySteerMode(); this.textContent = save.steer; if (save.steer === "Tilt") toast("📱 Turn the phone like a steering wheel"); };
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 3]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
-    document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 3]; writeSave(); this.textContent = save.wx; wxT = 0; };
+    document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain", "Snow"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 4]; writeSave(); this.textContent = save.wx; wxT = 0; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; if (radio.out) radio.out.gain.value = soundOn && radio.on >= 0 ? 0.22 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
     document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
   });
@@ -9809,6 +9886,7 @@
       writeSave(); setTimeout(function () { try { applyCar(); updateHud(); toast("🧪 Test mode: all cars, jets and boats unlocked"); } catch (e) { } }, 1500);
     } catch (e) { }
   }
+  window.__showStart = function (on) { showStart(on); };
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}

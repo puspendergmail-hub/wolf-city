@@ -1,1 +1,1 @@
-[{"name":"s1","car":[181.5,-300,0],"wait":20000}]
+[{"name": "lobby", "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Snow';D.showMenu();", "wait": 170000}, {"name": "snow_city", "js": "var D=window.WC_DEBUG;D.hideMenu();D.respawn({x:181.5,z:-300,heading:0});window.__showStart(true);", "wait": 15000}, {"name": "snow_road", "cam": [120, 25, -120, 40, 0, -40], "wait": 5000}, {"name": "snow_estate", "cam": [-700, 42, -868, -620, 22, -840], "wait": 6000}, {"name": "snow_fp", "js": "window.__showStart(false);window.WC_DEBUG.setCam(3);", "wait": 4000}]
