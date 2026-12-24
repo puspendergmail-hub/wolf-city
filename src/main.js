@@ -5892,8 +5892,8 @@
       const dmin = Math.min.apply(null, hits.map(function (q) { return q.d; }));
       const near = hits.filter(function (q) { return q.d < dmin + 0.12; });
       c = new BABYLON.Vector3(0, 0, 0); near.forEach(function (q) { c.addInPlace(q.p); }); c.scaleInPlace(1 / near.length);
-      c.x = sl.x;                                                        // the wheel sits in line with the seat
-      const ok = c.y > sl.y + 0.1 && c.y < eL.y - 0.12 && c.z > sl.z + 0.25 && c.z < sl.z + 0.95;
+      const dv = c.subtract(eL), ok = dv.y < -0.12 && dv.y > -0.65 && dv.z > 0.25 && dv.z < 0.95 && Math.abs(dv.x) < 0.3;
+      window.__ckDbg = { hits: hits.length, dmin: +dmin.toFixed(2), c: [c.x, c.y, c.z].map(function (v) { return +v.toFixed(2); }), eL: [eL.x, eL.y, eL.z].map(function (v) { return +v.toFixed(2); }), sl: [sl.x, sl.y, sl.z].map(function (v) { return +v.toFixed(2); }), ok: ok };
       if (!ok) c = null;
     }
     const cut = !!c;
@@ -9771,7 +9771,7 @@
       toast("For smooth play, quality set to: " + quality);
     } else autoDone = 2;
   }
-  window.__ck = function () { const ck = carModel && carModel.cockpit; const r = { has: carModel ? (carModel.cockpit === undefined ? "undef" : !!ck) : "nomodel", cam: [camera.position.x, camera.position.y, camera.position.z].map(function (v) { return +v.toFixed(2); }), car: [st.x, st.y, st.z].map(function (v) { return +v.toFixed(2); }), body: [carBody.rotation.x, carBody.rotation.z, carBody.position.y].map(function (v) { return +v.toFixed(3); }), head: [head.x, head.y, head.z].map(function (v) { return +v.toFixed(3); }), mode: mode, cm: camMode, seat: pl.seat };
+  window.__ck = function () { const ck = carModel && carModel.cockpit; const r = { dbg: window.__ckDbg, eye: [camera.position.x - st.x, camera.position.y - st.y, camera.position.z - st.z].map(function (v) { return +v.toFixed(2); }), cbp: carBody.getAbsolutePosition().y.toFixed(2), has: carModel ? (carModel.cockpit === undefined ? "undef" : !!ck) : "nomodel", cam: [camera.position.x, camera.position.y, camera.position.z].map(function (v) { return +v.toFixed(2); }), car: [st.x, st.y, st.z].map(function (v) { return +v.toFixed(2); }), body: [carBody.rotation.x, carBody.rotation.z, carBody.position.y].map(function (v) { return +v.toFixed(3); }), head: [head.x, head.y, head.z].map(function (v) { return +v.toFixed(3); }), mode: mode, cm: camMode, seat: pl.seat };
     if (ck) { r.c = [ck.root.position.x, ck.root.position.y, ck.root.position.z].map(function (v) { return +v.toFixed(2); }); r.en = ck.hands[0].parts[0].isEnabled(); r.fore = [ck.hands[0].fore.position.x, ck.hands[0].fore.position.y, ck.hands[0].fore.position.z, ck.hands[0].fore.scaling.y].map(function (v) { return +v.toFixed(2); }); }
     try { if (!ck && carModel && carModel.cockpit === null) { carModel.cockpit = undefined; buildCockpit(); } } catch (e) { r.err = e.message; }
     console.log("CK " + JSON.stringify(r)); return r; };
