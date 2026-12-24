@@ -6841,7 +6841,7 @@
     function ts(x, z) { return [(x + W.HALF) / MPP * k, (W.HALF - z) / MPP * k]; }
     drawMarkerIcons(ctx, ts, 10);
     ctx.font = "bold 22px system-ui"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#000"; ctx.lineWidth = 4;
-    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80], ["MANSION", W.MANSION.x, W.MANSION.z + 45], ["WOLF CASINO", 330, -373], ["WOLF MARINA", 460, -1190]].concat((W.ESTATES || []).map(function (E) { return [E.name.toUpperCase(), E.x, E.z + 50]; })).forEach(function (t) {
+    [["MAIN CITY", 0, -500], ["DESERT", -1150, -800], ["LAKE", 700, 760], ["RIVER", -1000, 100], ["AIRPORT", 1730, 620], ["STATION", 1100, 560], ["MOUNTAINS", 150, 1320], ["SEA", 0, -1350], ["RESIDENTIAL", -300, 360], ["APARTMENTS", -390, 140], ["GOVERNMENT", 0, 165], ["POLICE HQ", 98, 60], ["COURTHOUSE", 92, -150], ["COMMERCIAL", -310, -300], ["OFFICES", 310, 320], ["SHOWROOM", -70, -350], ["INDUSTRIAL", 1100, -250], ["DOCKYARD", 980, -900], ["BEACH", 0, -1120], ["ARMY BASE", (W.ARMY.x0 + W.ARMY.x1) / 2, (W.ARMY.z0 + W.ARMY.z1) / 2], ["CENTRAL BANK", W.bankHQ.x, W.bankHQ.z + 40], ["AIR FORCE BASE", -1600, -1800], ["FARMS", -1450, -1150], ["STATE PRISON", W.PRISON.x, W.PRISON.z - 80], [save.home ? "HOME" : "MANSION", W.MANSION.x, W.MANSION.z + 45], ["WOLF CASINO", 330, -373], ["WOLF MARINA", 460, -1190]].concat((W.ESTATES || []).map(function (E) { return [E.name.toUpperCase(), E.x, E.z + 50]; })).forEach(function (t) {
       const p = ts(t[1], t[2]); ctx.strokeText(t[0], p[0] - 30, p[1]); ctx.fillText(t[0], p[0] - 30, p[1]);
     });
     const p = ts(st.x, st.z);
@@ -8509,10 +8509,26 @@
     const lvl = 1 + Math.floor((save.xp || 0) / 500);
     document.getElementById("lvl").textContent = lvl;
     document.getElementById("seasonLv").textContent = "Lv. " + lvl;
-    const done = MISSIONS.filter(function (m) { return m.cat === "story" && save.story[m.id]; }).length;
-    document.getElementById("evprog").textContent = done + "/" + MISSIONS.filter(function (m) { return m.cat === "story"; }).length;
+    const done = MISSIONS.filter(function (m) { return save.story[m.id]; }).length;
+    document.getElementById("evprog").textContent = done + "/" + MISSIONS.length;
   }
+  // profile picture: the player's own photo, or the Wolf Studio logo
+  const WOLF_LOGO = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#141a24'/><circle cx='50' cy='50' r='44' fill='#1b2330' stroke='#c9a24a' stroke-width='4'/><path d='M22 18 L40 40 L60 40 L78 18 L74 52 L64 70 L56 84 L50 88 L44 84 L36 70 L26 52 Z' fill='#d9dee6'/><path d='M40 40 L50 58 L60 40 L56 66 L50 74 L44 66 Z' fill='#8d97a6'/><path d='M36 46 L45 50 L38 52 Z M64 46 L55 50 L62 52 Z' fill='#141a24'/><path d='M46 80 L50 88 L54 80 Z' fill='#222'/></svg>");
+  let avImg = null, avSrc = "";
   function drawAvatar() {
+    const c = document.getElementById("avc"); if (!c || !c.getContext) return;
+    const src = save.photo || WOLF_LOGO;
+    try {
+      if (typeof Image !== "undefined") {
+        if (avSrc !== src) { avSrc = src; avImg = new Image(); avImg.onload = drawAvatar; avImg.src = src; }
+        if (avImg && avImg.complete && avImg.naturalWidth) { const g = c.getContext("2d"); g.clearRect(0, 0, 96, 96); g.drawImage(avImg, 0, 0, 96, 96); }
+      }
+      const pn = document.getElementById("pname"); if (pn) pn.textContent = save.pname || "Player";
+      const pi = document.getElementById("pid"); if (pi) pi.textContent = "ID " + save.pid;
+    } catch (e) { /* */ }
+    return;
+  }
+  function drawAvatarOld() {
     const c = document.getElementById("avc"); if (!c || !c.getContext) return;
     const x = c.getContext("2d"), L = save.look;
     x.fillStyle = "#2b3340"; x.fillRect(0, 0, 96, 96);
@@ -8522,6 +8538,72 @@
     if (L.girl) { x.fillRect(24, 30, 9, 36); x.fillRect(63, 30, 9, 36); }
     x.fillStyle = "#111"; x.fillRect(36, 44, 9, 4); x.fillRect(52, 44, 9, 4);
   }
+  if (!save.pid) { save.pid = String(10000000 + Math.floor(Math.random() * 89999999)); writeSave(); }
+  function openProfile() {
+    info("👤 Profile", "<div class='row'><span>Player ID</span><b>" + save.pid + "</b></div>" +
+      "<div class='row'><span>Name</span><input id='prName' maxlength='16' value='" + String(save.pname || "Player").replace(/[<>'\"&]/g, "") + "' style='width:150px;padding:6px;border-radius:6px;border:1px solid #555;background:#111;color:#fff;font-size:15px'></div>" +
+      "<div class='row'><span>Photo</span><button id='prPhoto'>📷 CHOOSE</button><button class='gray' id='prLogo'>WOLF LOGO</button></div>" +
+      "<div class='row'><span></span><button id='prSave'>SAVE</button></div>");
+    document.getElementById("prSave").onclick = function () { const v = (document.getElementById("prName").value || "").trim().slice(0, 16); save.pname = v || "Player"; writeSave(); drawAvatar(); document.getElementById("menuinfo").style.display = "none"; toast("Profile saved"); };
+    document.getElementById("prLogo").onclick = function () { save.photo = null; writeSave(); drawAvatar(); toast("Wolf Studio logo set"); };
+    document.getElementById("prPhoto").onclick = function () {
+      const f = document.createElement("input"); f.type = "file"; f.accept = "image/*";
+      f.onchange = function () {
+        const file = f.files && f.files[0]; if (!file) return;
+        const r = new FileReader(); r.onload = function () {
+          const im = new Image(); im.onload = function () {
+            const cv = document.createElement("canvas"); cv.width = cv.height = 160; const g = cv.getContext("2d");
+            const sz = Math.min(im.width, im.height); g.drawImage(im, (im.width - sz) / 2, (im.height - sz) / 2, sz, sz, 0, 0, 160, 160);
+            try { save.photo = cv.toDataURL("image/jpeg", 0.82); writeSave(); drawAvatar(); toast("Photo saved"); } catch (e) { toast("Could not use this photo"); }
+          }; im.src = r.result;
+        }; r.readAsDataURL(file);
+      };
+      f.click();
+    };
+  }
+  // PLAY: offline main map, you start at home (the mansion) in your car
+  function goHome() {
+    document.getElementById("playmode").style.display = "none";
+    goFull(); hideMenu();
+    const g = W.MANSION.garage;
+    if (mode !== "car") setMode("car");
+    pl.seat = "driver";
+    respawn({ x: g.x, z: g.z + 2, heading: Math.PI });
+    applyCar();
+    engineOn = false; showStart(true);
+    lastStream = -10;
+    toast("🏠 Welcome home — " + (save.home || "Wolf Hill Mansion"));
+  }
+  // lobby backdrop: dark stone wall with the WOLF CITY crown logo (only seen in the menu)
+  let lobbyWall = null;
+  function makeLobbyWall() {
+    lobbyWall = [];
+    try {
+      const C3 = BABYLON.Color3, T = new BABYLON.DynamicTexture("lobbyLogoT", { width: 1024, height: 1024 }, scene, true), c = T.getContext();
+      const g0 = c.createLinearGradient(0, 0, 0, 1024); g0.addColorStop(0, "#2a2d33"); g0.addColorStop(1, "#15171b"); c.fillStyle = g0; c.fillRect(0, 0, 1024, 1024);
+      for (let i = 0; i < 9000; i++) { const v = 30 + Math.random() * 40 | 0; c.fillStyle = "rgba(" + v + "," + v + "," + (v + 4) + ",0.35)"; c.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2); }
+      c.strokeStyle = "rgba(0,0,0,0.5)"; c.lineWidth = 3; for (let y = 256; y < 1024; y += 256) { c.beginPath(); c.moveTo(0, y); c.lineTo(1024, y); c.stroke(); } c.beginPath(); c.moveTo(512, 0); c.lineTo(512, 1024); c.stroke();
+      // gold crown
+      const gold = c.createLinearGradient(0, 150, 0, 360); gold.addColorStop(0, "#fff0b0"); gold.addColorStop(0.5, "#e2b23c"); gold.addColorStop(1, "#8a6110");
+      c.fillStyle = gold; c.beginPath(); c.moveTo(352, 360); c.lineTo(330, 190); c.lineTo(420, 270); c.lineTo(512, 160); c.lineTo(604, 270); c.lineTo(694, 190); c.lineTo(672, 360); c.closePath(); c.fill();
+      c.fillRect(350, 372, 324, 26); [330, 512, 694].forEach(function (x, i) { c.beginPath(); c.arc(x, i === 1 ? 150 : 182, 16, 0, 7); c.fill(); });
+      // brushed silver letters
+      const sil = c.createLinearGradient(0, 430, 0, 900); sil.addColorStop(0, "#ffffff"); sil.addColorStop(0.45, "#c3c9d1"); sil.addColorStop(0.55, "#8e959e"); sil.addColorStop(1, "#e6e9ed");
+      c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 230px 'Arial Black', Arial, sans-serif";
+      c.shadowColor = "rgba(0,0,0,0.8)"; c.shadowBlur = 18; c.shadowOffsetY = 8; c.fillStyle = sil; c.fillText("WOLF", 512, 540); c.fillText("CITY", 512, 780);
+      T.update();
+      const M = new BABYLON.PBRMaterial("lobbyLogoM", scene); M.albedoTexture = T; M.roughness = 0.35; M.metallic = 0.3; M.emissiveTexture = T; M.emissiveColor = new C3(0.35, 0.35, 0.35);
+      const stone = pbr("lobbyStone", new C3(0.12, 0.12, 0.13), 0.4, 0.2);
+      const glow = new BABYLON.StandardMaterial("lobbyGlow", scene); glow.emissiveColor = new C3(1, 0.85, 0.55); glow.disableLighting = true;
+      const X = LOBBY.x - 7.5, Z = LOBBY.z - 4.2;
+      const back = BABYLON.MeshBuilder.CreateBox("lobbyWallB", { width: 0.6, height: 8, depth: 8.6 }, scene); back.position.set(X - 0.35, 4, Z); back.material = stone;
+      const face = BABYLON.MeshBuilder.CreatePlane("lobbyWallF", { width: 7.6, height: 7.6 }, scene); face.position.set(X - 0.04, 4.1, Z); face.rotation.y = -Math.PI / 2; face.material = M;
+      const strip = BABYLON.MeshBuilder.CreateBox("lobbyWallL", { width: 0.12, height: 0.08, depth: 8.6 }, scene); strip.position.set(X - 0.02, 0.25, Z); strip.material = glow;
+      const strip2 = strip.clone("lobbyWallL2"); strip2.position.y = 7.95;
+      [back, face, strip, strip2].forEach(function (m) { m.isPickable = false; m.setEnabled(inMenu); lobbyWall.push(m); });
+      const lamp = new BABYLON.PointLight("lobbyWallLamp", new BABYLON.Vector3(X + 1.5, 0.6, Z), scene); lamp.diffuse = new C3(1, 0.8, 0.5); lamp.intensity = 18; lamp.range = 10; lamp.setEnabled(inMenu); lobbyWall.push(lamp);
+    } catch (e) { /* */ }
+  }
   // lobby pose: car at an angle, character standing beside it
   const LOBBY = { x: W.showroom.x - 8, z: W.showroom.z + 4 };
   function showMenu() {
@@ -8529,6 +8611,10 @@
     if (mission) mission = null;
     inMenu = true;
     startEl.style.display = "block";
+    try { document.body.classList.add("inmenu"); } catch (e) { /* */ }
+    if (!lobbyWall) makeLobbyWall();
+    lobbyWall.forEach(function (m) { m.setEnabled(true); });
+    markers.forEach(function (o) { if (Math.hypot(o.data.x - LOBBY.x, o.data.z - LOBBY.z) < 20) o.node.setEnabled(false); });
     document.getElementById("chapters").style.display = "none";
     document.getElementById("result").style.display = "none";
     ["mission", "count"].forEach(function (id) { document.getElementById(id).style.display = "none"; });
@@ -8546,6 +8632,9 @@
   function hideMenu() {
     inMenu = false;
     startEl.style.display = "none";
+    try { document.body.classList.remove("inmenu"); } catch (e) { /* */ }
+    if (lobbyWall) lobbyWall.forEach(function (m) { m.setEnabled(false); });
+    markers.forEach(function (o) { if (Math.hypot(o.data.x - LOBBY.x, o.data.z - LOBBY.z) < 20) o.node.setEnabled(true); });
     document.getElementById("chapters").style.display = "none";
     person.setEnabled(mode === "foot");
     if (limbs.armL) { limbs.armL.rotation.z = 0; limbs.armR.rotation.z = 0; }
@@ -8568,7 +8657,9 @@
     park: { title: "Parking", f: "grayscale(.4) brightness(1.1)" }, drift: { title: "Drift", f: "hue-rotate(30deg) saturate(2) contrast(1.2)" },
     speed: { title: "Top Speed", f: "hue-rotate(100deg) saturate(1.6)" }, free: { title: "Free Ride", f: "saturate(1.3) brightness(1.1)" }
   };
-  document.getElementById("playbtn").addEventListener("click", function () { goFull(); openChapters(curCat === "free" ? "story" : curCat); });
+  document.getElementById("playbtn").addEventListener("click", function () { document.getElementById("playmode").style.display = "block"; });
+  document.getElementById("pm_off").addEventListener("click", goHome);
+  document.getElementById("m_profile").addEventListener("click", function (e) { if (e && e.target && e.target.id === "m_settings") return; openProfile(); });
   document.getElementById("shopbtn").addEventListener("click", function () {
     info("🛒 Shop", "<div class='row'><span><b>🚗 Cars</b></span><button id='s1'>OPEN</button></div><div class='row'><span><b>🔫 Guns</b></span><button id='s2'>OPEN</button></div>" +
       "<div class='row'><span><b>👕 Clothes</b></span><button id='s3'>OPEN</button></div><div class='row'><span><b>🎁 Crates</b></span><button id='s4'>OPEN</button></div><div class='row'><span><b>🏠 Real Estate</b></span><button id='s5'>OPEN</button></div>");
@@ -8577,7 +8668,7 @@
   });
   document.getElementById("pausebtn").addEventListener("click", function () { showMenu(); });
   document.getElementById("m_shop").addEventListener("click", openShop);
-  document.getElementById("m_eventStory").addEventListener("click", function () { goFull(); openChapters("story"); });
+  document.getElementById("m_eventStory").addEventListener("click", function () { goFull(); openChapters("all"); });
   document.getElementById("m_carpromo").addEventListener("click", function () { openCarShop(); });
   document.getElementById("m_plus").addEventListener("click", function () { openCrates(); });
   document.getElementById("m_dailyI").addEventListener("click", function () { openDaily(); });
@@ -8587,7 +8678,7 @@
     document.getElementById("menuinfo").style.display = "block";
   }
   function openEstate() {
-    let h = "";
+    let h = "<div class='row'><span><b>🏠 " + (save.home || "Wolf Hill Mansion") + "</b><br><small>Your house · start point</small></span><span>✅ Home</span></div>";
     W.markers.filter(function (m) { return m.kind === "house"; }).forEach(function (m) {
       h += "<div class='row'><span><b>" + m.name + "</b><br><small>🪙 " + m.price.toLocaleString() + "</small></span><span>" + (save.owned[m.id] ? "✅ Owned" : "Green circle on the map") + "</span></div>";
     });
@@ -9022,8 +9113,15 @@
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
   if (save.car === "rangerrs") save.car = "rangergt";
-  save.cars = save.cars || ["ranger"];
-  save.car = save.car || "ranger";
+  // every player starts with a home (the one-floor Wolf Hill Mansion) and a black Thar in its garage
+  save.cars = save.cars || ["thar3"];
+  save.car = save.car || "thar3";
+  if (!save.homeV) {
+    save.homeV = 1; save.home = "Wolf Hill Mansion";
+    if (save.cars.indexOf("thar3") < 0) save.cars.push("thar3");
+    save.mods = save.mods || {}; save.mods.thar3 = Object.assign(save.mods.thar3 || { rim: null, tint: 0, low: 0 }, { paint: "#0b0b0d" });
+    save.car = "thar3"; save.mod = save.mods.thar3; writeSave();
+  }
   function applyCar(fromLoad) {
     const c = tempCar || CARS.find(function (x) { return x.id === save.car; }) || CARS[0];
     MAX_SPEED = 58 * c.speed; ACCEL = 10 * c.accel; GRIP = c.grip;
@@ -9930,14 +10028,14 @@
     R("r9", "race", "Grand Tour", "race", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[170, -40], [170, 450], [300, 545], [300, 690], [545, 150], [860, 150], [545, -300], [-545, -400], [-170, -170]], 220, 3000)
   ];
   const CATS = [
-    { id: "free", name: "Free Ride", type: "free" }, { id: "story", name: "Story", type: "race" }, { id: "crime", name: "Crime", type: "time" },
+    { id: "all", name: "New City", type: "race" }, { id: "free", name: "Free Ride", type: "free" }, { id: "story", name: "Story", type: "race" }, { id: "crime", name: "Crime", type: "time" },
     { id: "park", name: "Parking", type: "park" }, { id: "skill", name: "Skill Tests", type: "drift" }, { id: "race", name: "Races", type: "time" }
   ];
   save.story = save.story || {};
   let mission = null, curCat = "story", page = 0;
   const cpMarker = makeMarker(0, -500, 0, "job");
   const missionEl = document.getElementById("mission"), countEl = document.getElementById("count");
-  function catList(c) { return MISSIONS.filter(function (m) { return m.cat === c; }); }
+  function catList(c) { return c === "all" ? MISSIONS.slice() : MISSIONS.filter(function (m) { return m.cat === c; }); }
   function openChapters(cat) {
     curCat = cat || curCat; page = 0;
     document.getElementById("chapters").style.display = "block";
@@ -9966,7 +10064,8 @@
     for (let i = 0; i < pages; i++) { const e = document.createElement("i"); if (i === page) e.className = "on"; dots.appendChild(e); }
     list.slice(page * 9, page * 9 + 9).forEach(function (m, i) {
       const idx = page * 9 + i;
-      const locked = curCat !== "free" && idx > 0 && !save.story[list[idx - 1].id];
+      let locked = curCat !== "free" && idx > 0 && !save.story[list[idx - 1].id];
+      if (curCat === "all") { const own = catList(m.cat), oi = own.indexOf(m); locked = oi > 0 && !save.story[own[oi - 1].id]; }
       const stars = save.story[m.id] || 0;
       const c = document.createElement("div"); c.className = "mcard";
       c.innerHTML = "<div style='position:absolute;inset:0;" + thumbStyle(m.type) + ";background-size:cover;background-position:center'></div>" +
@@ -9975,7 +10074,7 @@
         (m.type === "free" ? "" : "<span class='num'>" + (idx + 1) + "</span>") + (locked ? "<div class='lock'>🔒</div>" : "");
       c.onclick = function () {
         if (locked) return;
-        if (m.type === "free") { hideMenu(); respawn(SR); return; }
+        if (m.type === "free") { goHome(); return; }
         startMission(m);
       };
       grid.appendChild(c);

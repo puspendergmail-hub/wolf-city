@@ -121,6 +121,51 @@
   #start #shopbtn { position: absolute; left: 3%; bottom: 4%; width: 18%; min-width: 150px; height: 54px; border: 0; border-radius: 4px; font-size: 19px; font-weight: 700; color: #222; background: linear-gradient(#fbe98a, #e9c931); }
   #start #playbtn { position: absolute; right: 3%; bottom: 4%; width: 24%; min-width: 200px; height: 54px; border: 0; border-radius: 4px; font-size: 20px; font-weight: 700; color: #1a2a0a; background: linear-gradient(#b8f56a, #62c22a); }
   #start .offline { position: absolute; right: 3%; bottom: 15%; width: 24%; min-width: 200px; font-size: 13px; opacity: .85; }
+
+  /* ---------- lobby (new look) ---------- */
+  #start { background: radial-gradient(ellipse at 50% 120%, rgba(0,0,0,0) 40%, rgba(0,0,0,.35) 100%), linear-gradient(180deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 20%, rgba(0,0,0,0) 70%, rgba(0,0,0,.55) 100%); }
+  #start .tl { cursor: pointer; }
+  #start .avatar { width: 56px; height: 56px; border: 3px solid #c9ced6; box-shadow: 0 0 0 2px #1a1f27, 0 2px 8px rgba(0,0,0,.6); }
+  #start .pname { font-size: 18px; font-weight: 800; text-shadow: 0 2px 4px #000; }
+  #start .pgang { color: #9fb3c8; font-size: 11px; letter-spacing: .5px; }
+  #start .ticons { font-size: 22px; color: #e8ecf1; text-shadow: 0 2px 4px #000; }
+  #start .promos { top: 18%; width: 24%; min-width: 210px; gap: 10px; }
+  .promo { height: 50px; border-radius: 10px; background: linear-gradient(180deg, #2f6fd8, #173c86); border: 2px solid #6aa8ff; box-shadow: 0 3px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.35); }
+  .promo.free { background: linear-gradient(180deg, #7b3fd6, #3d1a7c); border-color: #b18cff; }
+  .promo i { left: 8px; right: auto; top: 8px; font-size: 26px; }
+  .promo b { left: 46px; bottom: auto; top: 13px; font-size: 17px; font-weight: 900; letter-spacing: .5px; text-shadow: 0 2px 3px rgba(0,0,0,.6); }
+  .promo .bang { position: absolute; right: -6px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #e3262b; color: #fff; font: 900 13px/20px sans-serif; text-align: center; font-style: normal; border: 2px solid #fff; }
+  .promo.wide { height: 58px; background: linear-gradient(100deg, #b3141c, #4a070b 75%); border: 2px solid #ff5b5f; }
+  .promo.wide b { left: 12px; top: 22px; font-size: 18px; }
+  .promo.wide small { left: 12px; top: 4px; background: #ffcf2e; color: #6b0000; font-weight: 900; font-size: 10px; }
+  .promo .carico { left: auto; right: 10px; top: 8px; font-size: 34px; }
+  #start .tr { gap: 10px; }
+  #start .cur { display: flex; align-items: center; gap: 8px; background: linear-gradient(180deg, rgba(20,24,30,.92), rgba(8,10,14,.92)); border: 1px solid rgba(255,255,255,.18); border-radius: 10px; padding: 5px 10px; font-size: 17px; font-weight: 800; }
+  #start .cur i { font-style: normal; } #start .cur .coin { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3a0, #f0b90b 55%, #a87100); box-shadow: 0 0 0 2px #8a5a00 inset; }
+  #start .cur em { font-style: normal; font-weight: 900; color: #fff; margin-left: 4px; }
+  #start .plus { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(180deg, #ffd84a, #e79a00); border: 2px solid #fff3b0; font-size: 28px; box-shadow: 0 3px 10px rgba(0,0,0,.5); }
+  #start .ricons { top: 13%; gap: 22px; font-size: 32px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+  #start .event { bottom: 24%; width: 23%; min-width: 220px; height: 78px; border-radius: 12px; background: linear-gradient(90deg, rgba(14,18,26,.96) 45%, rgba(14,18,26,.4)); border: 2px solid rgba(160,190,230,.5); overflow: hidden; padding: 10px 14px; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+  #start .event .evpic { position: absolute; right: 0; top: 0; bottom: 0; width: 48%; background: linear-gradient(90deg, rgba(14,18,26,1), rgba(14,18,26,0) 50%), linear-gradient(180deg, #2b4a78, #f0a060 80%, #3a3f46 80%); z-index: 0; }
+  #start .event small { color: #ffb648; font-size: 12px; font-weight: 800; opacity: 1; position: relative; }
+  #start .event b { font-size: 24px; font-weight: 900; position: relative; }
+  #start .event span { font-size: 16px; font-weight: 800; z-index: 1; } #start .event span i { font-style: normal; }
+  #start .season { display: flex; align-items: center; gap: 10px; width: 28%; min-width: 230px; height: 62px; border-radius: 10px; background: linear-gradient(180deg, rgba(22,30,44,.95), rgba(10,14,22,.95)); border: 2px solid rgba(120,150,190,.6); transform: translateX(-50%) skewX(-8deg); padding: 6px 16px; }
+  #start .season > * { transform: skewX(8deg); }
+  #start .season small { font-size: 12px; color: #b9c6d6; opacity: 1; } #start .season b { font-size: 18px; font-weight: 900; }
+  #start .season span { position: static; margin-left: auto; font-size: 16px; font-weight: 800; }
+  #start .wolfemb { width: 50px; height: 50px; flex: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='47' fill='%231b2330' stroke='%23aab4c3' stroke-width='4'/%3E%3Cpath d='M22 18 L40 40 L60 40 L78 18 L74 52 L64 70 L56 84 L50 88 L44 84 L36 70 L26 52 Z' fill='%23d9dee6'/%3E%3Cpath d='M40 40 L50 58 L60 40 L56 66 L50 74 L44 66 Z' fill='%238d97a6'/%3E%3Cpath d='M36 46 L45 50 L38 52 Z M64 46 L55 50 L62 52 Z' fill='%231b2330'/%3E%3Cpath d='M46 80 L50 88 L54 80 Z' fill='%23222'/%3E%3C/svg%3E") center/contain no-repeat; }
+  #start #shopbtn, #start #playbtn { height: 64px; border-radius: 6px; transform: skewX(-14deg); font: italic 900 30px/64px "Arial Black", Arial, sans-serif; letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0; }
+  #start #shopbtn { width: 25%; min-width: 190px; color: #fff; background: linear-gradient(180deg, #2a2a2a, #0b0b0b); border: 3px solid #ffc21a; box-shadow: 0 0 14px rgba(255,190,30,.55), 0 4px 10px rgba(0,0,0,.6); text-shadow: 0 2px 3px #000; }
+  #start #shopbtn i { font-style: normal; font-size: 30px; }
+  #start #playbtn { width: 26%; min-width: 210px; color: #111; background: linear-gradient(180deg, #ffe46a, #f2b200 60%, #d99400); border: 3px solid #fff1a6; box-shadow: 0 0 18px rgba(255,200,40,.7), 0 4px 10px rgba(0,0,0,.6); }
+  #start #playbtn i { font-style: normal; font-size: 30px; } #start #playbtn em { font-style: normal; color: #b87800; font-size: 34px; }
+  #start .offline { bottom: 14%; text-align: right; }
+  #playmode { min-width: 300px; }
+  .pmcard { position: relative; margin: 10px 0; padding: 14px 16px; border-radius: 12px; background: linear-gradient(100deg, #1f5fd0, #0e2550); border: 2px solid #7fb0ff; cursor: pointer; }
+  .pmcard b { display: block; font-size: 17px; } .pmcard small { opacity: .85; } .pmcard span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 900; background: #ffc21a; color: #111; padding: 6px 12px; border-radius: 8px; }
+  .pmcard.off { background: #22262d; border-color: #444; opacity: .6; } .pmcard.off span { background: #555; color: #ddd; }
+  body.inmenu #dash, body.inmenu #left, body.inmenu #right, body.inmenu #footpad, body.inmenu #actbtn, body.inmenu #actbtn2, body.inmenu #mini, body.inmenu #topbtns, body.inmenu #gold, body.inmenu #dia, body.inmenu #money, body.inmenu #pausebtn, body.inmenu #info, body.inmenu #startBtn, body.inmenu #liftUI, body.inmenu #saleBtn, body.inmenu #zone, body.inmenu #fuel, body.inmenu #wheelCtl, body.inmenu #nitro, body.inmenu #hand, body.inmenu #brake, body.inmenu #rev, body.inmenu #gas, body.inmenu #phonebtn, body.inmenu #radiobtn, body.inmenu #radiotag, body.inmenu #buy, body.inmenu #planeHud, body.inmenu #heliUp, body.inmenu #heliDn, body.inmenu #wpn, body.inmenu #jump, body.inmenu #fire, body.inmenu #cross { display: none !important; }
   #chapters { display: none; position: fixed; inset: 0; z-index: 6; color: #fff; background: rgba(8,10,14,.86); backdrop-filter: blur(6px); }
   .chtop { position: absolute; left: 3%; right: 3%; top: 3%; display: flex; align-items: center; gap: 16px; font-size: 16px; }
   .chtop .back { font-size: 30px; color: #ccc; }
@@ -254,27 +299,31 @@
 <div id="fade"></div>
 <div id="bigmap"><canvas id="bigc" width="1000" height="1000"></canvas><div class="close" id="mapclose">✕</div></div>
 <div id="start">
-  <div class="tl">
+  <div class="tl" id="m_profile">
     <div class="avatar"><canvas id="avc" width="96" height="96"></canvas><span id="lvl">1</span></div>
-    <div><div class="pname" id="pname">Player</div><div class="pgang">wolf_gang</div></div>
-    <div class="ticons"><span id="m_settings" title="Settings">⚙️</span></div>
+    <div><div class="pname" id="pname">Player</div><div class="pgang" id="pid">ID</div></div>
+    <div class="ticons"><span id="m_settings" title="Settings">⚙</span></div>
   </div>
   <div class="promos">
-    <div class="promo" id="m_crates"><i>🎁</i><b>OFFERS</b></div>
-    <div class="promo free" id="m_daily"><i>📦</i><b>FREE</b></div>
-    <div class="promo wide" id="m_carpromo"><i>🏎️</i><b>RANGER GT</b><small>New</small></div>
+    <div class="promo" id="m_crates"><i>🎁</i><b>OFFERS</b><em class="bang">!</em></div>
+    <div class="promo free" id="m_daily"><i>🎁</i><b>FREE</b></div>
+    <div class="promo wide" id="m_carpromo"><small>NEW</small><b>RANGER GT</b><i class="carico">🚘</i></div>
   </div>
   <div class="tr">
-    <span class="cur">🪙 <b id="mgold">0</b></span><span class="cur">💎 <b id="mdia">0</b></span><span class="plus" id="m_plus">+</span>
+    <span class="cur"><i class="coin"></i><b id="mgold">0</b><em>+</em></span><span class="cur"><i>💎</i><b id="mdia">0</b><em>+</em></span><span class="plus" id="m_plus">+</span>
   </div>
   <div class="ricons">
     <span id="m_dailyI" title="Daily">📅</span><span id="m_shop" title="Arsenal">🎯</span><span id="m_estate" title="Real Estate">🏠</span><span id="m_wardrobe" title="Wardrobe">👕</span><span id="m_garage" title="Garage">🔧</span>
   </div>
-  <div class="event" id="m_eventStory"><small>CHAPTER 1</small><b>NEW CITY</b><span id="evprog">0/9</span></div>
-  <div class="season"><small>SEASON</small><b>WOLF CITY</b><span id="seasonLv">Lv. 1</span></div>
-  <button id="shopbtn">Shop</button>
+  <div class="event" id="m_eventStory"><div class="evpic"></div><small>CHAPTER 1</small><b>NEW CITY</b><span>📍 <i id="evprog">0/9</i></span></div>
+  <div class="season"><div class="wolfemb"></div><div><small>SEASON</small><b>WOLF CITY</b></div><span id="seasonLv">Lv. 1</span></div>
+  <button id="shopbtn"><i>🛒</i>SHOP</button>
   <div class="offline">Offline</div>
-  <button id="playbtn">Play</button>
+  <button id="playbtn"><i>▶</i>PLAY<em>»</em></button>
+</div>
+<div class="panel" id="playmode"><button class="close" data-close="playmode">✕</button><h3>▶ PLAY</h3>
+  <div class="pmcard on" id="pm_off"><b>OFFLINE · WOLF CITY</b><small>Main map · start at your home with your car</small><span>PLAY ▶</span></div>
+  <div class="pmcard off"><b>ONLINE</b><small>Play with friends</small><span>SOON</span></div>
 </div>
 <div id="chapters">
   <div class="chtop"><span class="back" id="chback">◁</span><b id="chtitle">CHAPTER: 1/3</b><span class="sp"></span><span class="cur">🪙 <b id="cgold">0</b></span><span class="cur">💎 <b id="cdia">0</b></span></div>
@@ -343,9 +392,9 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=160"></script>
-<script src="src/world.js?v=160"></script>
-<script src="src/lang.js?v=160"></script>
-<script src="src/main.js?v=160"></script>
+<script src="src/motegi.js?v=161"></script>
+<script src="src/world.js?v=161"></script>
+<script src="src/lang.js?v=161"></script>
+<script src="src/main.js?v=161"></script>
 </body>
 </html>
