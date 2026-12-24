@@ -347,9 +347,12 @@
   // local frame: u across the front, v from the back wall (-) to the front wall (+); F points from the building to the road.
   W.dealers = [
     { id: "hyper", name: "WOLF HYPERCARS", x: 1183, z: 240, F: [0, -1], Wd: 76, Dp: 44, Pk: 40, floors: 4, FH: 6, theme: "hyper",
-      cars: ["laf", "tourbo", "fenomo", "siano", "boltrack", "pone", "tuatar", "avr", "vant", "snake", "diab", "vulkan", "f1classic", "f1long", "f1racer", "tridentgt3", "p911t", "nineeleven", "gt300", "hellc"] },
+      cars: ["laf", "tourbo", "fenomo", "siano", "boltrack", "pone", "tuatar", "avr", "vant", "snake", "diab", "vulkan",
+        "f1classic", "f1long", "f1racer", "tridentgt3", "p911t", "nineeleven", "gt300", "hellc", "sl63", "zed", "shelby", "rmk4",
+        "rsport", "supralbw", "r34n", "r34r", "ctsv", "gt", "zebra", "royales", "royalew", "a6", "plaid", "m3t",
+        "pole1", "formularc", "formula26", "rc10", "rc14", "rangergt"] },
     { id: "autohaus", name: "WOLF AUTOHAUS", x: -240, z: 620, F: [0, -1], Wd: 84, Dp: 44, Pk: 36, floors: 2, FH: 6, theme: "autohaus",
-      cars: ["m5x", "m8x", "m4f", "m4w", "mcoupe", "gtrlegend", "i4m", "m5old", "m3e46", "dtmr", "a6", "sl63", "ctsv", "m3t", "plaid", "pole1"] },
+      cars: ["m5x", "m8x", "m4f", "m4w", "mcoupe", "gtrlegend", "i4m", "m5old", "m3e46", "dtmr"] },
     { id: "bharat", name: "WOLF BHARAT MOTORS", x: 440, z: 620, F: [0, -1], Wd: 84, Dp: 44, Pk: 36, floors: 2, FH: 6, theme: "bharat",
       cars: ["scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "balen", "ciazo", "hatch", "mini", "carryv", "sedan", "octa", "jettyx", "civi", "civitr"] },
     { id: "suv", name: "WOLF SUV CENTRE", x: 1270, z: 66, F: [0, 1], Wd: 80, Dp: 40, Pk: 36, floors: 2, FH: 6, theme: "suv",
@@ -675,23 +678,32 @@
     const cp = catmull([[e[0], e[1]], [e[0] - 30, e[1] - 30], [-1268, -135], [tgt[0], tgt[1]]], 3);
     W.raceEntry = { pts: cp, w: 10, gate: [e[0] - 12, e[1] - 12], ang: Math.atan2(cp[3][0] - cp[0][0], cp[3][1] - cp[0][1]) };
   }
-  // ---------- Wolf Sea Link: a long sea bridge from the north beach, out around the prison island bay and back to the coast road ----------
+  // ---------- Skyways: wide elevated highways (6 lanes) over the sea for fast driving ----------
+  // Wolf Sea Link: from the north beach, out around the prison island bay and back to the coast road
+  // Wolf Sea Expressway: from the east end of the coast road, out over the sea past the port, down to the airport road
+  function skyway(name, A, hA, mids, B, hB, w, TOP) {
+    const pts = catmull([[A[0], A[1]]].concat(mids, [[B[0], B[1]]]), 4);
+    const dist = [0];
+    for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = dist[dist.length - 1], h0 = hA + 0.03, h1 = hB + 0.03;
+    const h = dist.map(function (d, i) {
+      const up = sstep(0, 280, d), down = sstep(L, L - 280, d);
+      const v = h0 * (1 - up) + h1 * (1 - down) * up + TOP * Math.min(up, down);
+      return Math.max(v, gridH(pts[i][0], pts[i][1]) + (d < 8 || d > L - 8 ? 0.03 : 0.4));
+    });
+    const rd = { pts: pts, w: w, kind: "rural", elevated: true, h: h, fixedH: true, seaLink: true, name: name };
+    W.roads.push(rd); W.elevList.push(rd); (W.skyways = W.skyways || []).push(rd);
+    return rd;
+  }
   (function () {
     const coast = W.roads.find(function (r) { return r.kind === "rural" && r.h && !r.elevated && r.pts.some(function (p) { return Math.hypot(p[0] + 420, p[1] + 1004) < 6; }); });
     if (!coast) return;
     const near = function (x, z) { let b = 0, bd = 1e9; coast.pts.forEach(function (p, i) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; b = i; } }); return b; };
-    const i0 = near(-430, -1002), i1 = near(304, -999), A = coast.pts[i0], B = coast.pts[i1];
-    const pts = catmull([[A[0], A[1]], [-490, -1090], [-560, -1250], [-560, -1430], [-470, -1590], [-290, -1660], [-140, -1560], [-60, -1420], [80, -1365], [230, -1330], [320, -1220], [335, -1110], [B[0], B[1]]], 4);
-    const dist = [0];
-    for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    const L = dist[dist.length - 1], h0 = coast.h[i0] + 0.03, h1 = coast.h[i1] + 0.03, TOP = 24;
-    const h = dist.map(function (d, i) {
-      const up = sstep(0, 280, d), down = sstep(L, L - 260, d);
-      const v = h0 * (1 - up) + h1 * (1 - down) * up + TOP * Math.min(up, down);
-      return Math.max(v, gridH(pts[i][0], pts[i][1]) + (d < 8 || d > L - 8 ? 0.03 : 0.4));
-    });
-    const rd = { pts: pts, w: 18, kind: "rural", elevated: true, h: h, fixedH: true, seaLink: true, name: "Wolf Sea Link" };
-    W.roads.push(rd); W.elevList.push(rd); W.seaLink = rd;
+    const i0 = near(-430, -1002), i1 = near(304, -999), i2 = near(501, -934);
+    W.seaLink = skyway("Wolf Sea Link", coast.pts[i0], coast.h[i0], [[-490, -1090], [-560, -1250], [-560, -1430], [-470, -1590], [-290, -1660], [-140, -1560], [-60, -1420], [80, -1365], [230, -1330], [320, -1220], [335, -1110]], coast.pts[i1], coast.h[i1], 26, 24);
+    const air = W.roads.find(function (r) { return r.kind === "rural" && r.h && r.pts.length && Math.hypot(r.pts[r.pts.length - 1][0] - 1470, r.pts[r.pts.length - 1][1] + 520) < 3; });
+    if (air) { const e = air.pts[air.pts.length - 1];
+      W.seaExpress = skyway("Wolf Sea Expressway", coast.pts[i2], coast.h[i2], [[545, -1040], [600, -1180], [700, -1300], [900, -1335], [1150, -1335], [1330, -1265], [1430, -1120], [1460, -900], [1467, -700]], e, air.h[air.h.length - 1], 26, 24); }
   })();
   W.elevList.forEach(function (E) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
@@ -2149,10 +2161,10 @@
   })();
   // ---------- Dealerships: walls, floors, car lift, display pods, sales desk, SALE bays ----------
   (function () {
-    if (W.seaLink) {   // no trees through the sea link ramps
-      const P = W.seaLink.pts, hit = function (x, z) { for (let i = 0; i < P.length; i += 3) if (Math.abs(x - P[i][0]) < 16 && Math.abs(z - P[i][1]) < 16 && Math.hypot(x - P[i][0], z - P[i][1]) < 16) return true; return false; };
+    (W.skyways || []).forEach(function (SK) {   // no trees through the skyway ramps
+      const P = SK.pts, hit = function (x, z) { for (let i = 0; i < P.length; i += 3) if (Math.abs(x - P[i][0]) < 16 && Math.abs(z - P[i][1]) < 16 && Math.hypot(x - P[i][0], z - P[i][1]) < 16) return true; return false; };
       W.trees = W.trees.filter(function (t) { if (!hit(t.x, t.z)) return true; const nb = W.nearColliders(t.x, t.z, []); nb.forEach(function (c) { if (c.kind === "tree" && c.x === t.x && c.z === t.z) c.off = true; }); return false; });
-    }
+    });
     W.floorsets = W.floorsets || [];
     W.dealers.forEach(function (d) {
       const G = d.G, t = 0.5, hw = d.Wd / 2, hd = d.Dp / 2, top = G + d.floors * d.FH;
@@ -2184,9 +2196,9 @@
         let u, v, k, rot = 0;
         if (d.id === "trucks") { const col = i % 6, row = (i / 6) | 0; u = -hw + 14 + col * ((d.Wd - 28) / 5); v = row ? -hd + 22 : 6; k = 0; rot = d.hd; if (row > 1) return; }
         else {
-          const per = 8; k = (i / per) | 0; if (k >= d.floors) return;
+          const per = Math.min(12, Math.ceil(d.cars.length / d.floors)); k = (i / per) | 0; if (k >= d.floors) return;
           const j = i % per, cols = [-hw + 9, -hw + 23, hw - 23, hw - 9];
-          u = cols[j % 4]; v = j < 4 ? hd - 11 : -hd + 10;
+          u = cols[j % 4]; v = j < 4 ? hd - 11 : j < 8 ? -hd + 10 : 0;
           if (k === 0 && j < 4 && Math.abs(u) < 20) v = hd - 13;
         }
         const p = d.L(u, v), y = G + k * d.FH;
@@ -2194,6 +2206,7 @@
         if (d.id === "trucks") { const r = d.rect(u - 1.6, u + 1.6, v - 6.5, v + 6.5); W.addCollider({ x: p[0], z: p[1], hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2, kind: "pillar", top: y + 3.5 }); }
         else W.addCollider({ x: p[0], z: p[1], r: 3.3, kind: "pillar", bot: y - 1, top: y + 2 });
       });
+      d.bb = d.rect(-hw, hw, -hd, hd);
       // sales desk just inside the door, the SALE bays in the parking (new cars wait there under a cover)
       const sp = d.L(-d.door / 2 - 3, hd - 5);
       W.markers.push({ id: "dealer_" + d.id, x: sp[0], z: sp[1], y: G + 0.05, kind: "carshop", name: d.name, dealer: d.id });

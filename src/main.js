@@ -199,19 +199,25 @@
   }
   // ---------- Snow: falling flakes, white ground, snowy roads and frosty trees (Settings: Snow, and Auto in winter) ----------
   let snowScanT = 5, snowOn = false, snowAmt = 0, snowSys = null, snowApplied = false, snowTex = null, snowSave = null;
+  // real-looking snow: lots of tiny flakes close to you, finer ones further out, drifting softly in the wind
   function makeSnow() {
-    const t = new BABYLON.DynamicTexture("snowT", { width: 32, height: 32 }, scene, true), c = t.getContext();
-    const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(250,252,255,0.8)"); g.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = g; c.fillRect(0, 0, 32, 32); t.update(); t.hasAlpha = true;
-    const ps = new BABYLON.ParticleSystem("snow", 3000, scene);
-    ps.particleTexture = t; ps.emitter = new BABYLON.Vector3(0, 20, 0);
-    ps.minEmitBox = new BABYLON.Vector3(-30, 0, -30); ps.maxEmitBox = new BABYLON.Vector3(30, 10, 30);
-    ps.direction1 = new BABYLON.Vector3(-1.2, -2.2, -0.8); ps.direction2 = new BABYLON.Vector3(1.2, -3.2, 0.8);
-    ps.minSize = 0.16; ps.maxSize = 0.38; ps.minLifeTime = 6; ps.maxLifeTime = 9; ps.minEmitPower = 0.8; ps.maxEmitPower = 1.3;
-    ps.gravity = new BABYLON.Vector3(0, -0.4, 0); ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
-    ps.color1 = new BABYLON.Color4(1, 1, 1, 0.95); ps.color2 = new BABYLON.Color4(0.92, 0.95, 1, 0.8); ps.colorDead = new BABYLON.Color4(1, 1, 1, 0);
-    ps.emitRate = 0; ps.start();
-    return ps;
+    const t = new BABYLON.DynamicTexture("snowT", { width: 16, height: 16 }, scene, true), c = t.getContext();
+    const g = c.createRadialGradient(8, 8, 0, 8, 8, 8); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.35, "rgba(255,255,255,0.9)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.fillRect(0, 0, 16, 16); t.update(); t.hasAlpha = true;
+    const lowQ = quality === "low", mk = function (name, cap, box, top, s0, s1, a) {
+      const ps = new BABYLON.ParticleSystem(name, cap, scene);
+      ps.particleTexture = t; ps.emitter = new BABYLON.Vector3(0, 20, 0);
+      ps.minEmitBox = new BABYLON.Vector3(-box, 0, -box); ps.maxEmitBox = new BABYLON.Vector3(box, top, box);
+      ps.direction1 = new BABYLON.Vector3(-0.35, -1, -0.25); ps.direction2 = new BABYLON.Vector3(0.6, -1.25, 0.35);
+      ps.minSize = s0; ps.maxSize = s1; ps.minLifeTime = 7; ps.maxLifeTime = 11; ps.minEmitPower = 0.9; ps.maxEmitPower = 1.4;
+      ps.gravity = new BABYLON.Vector3(0.12, -0.15, 0.05); ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
+      ps.minAngularSpeed = -1; ps.maxAngularSpeed = 1;
+      ps.color1 = new BABYLON.Color4(1, 1, 1, a); ps.color2 = new BABYLON.Color4(0.94, 0.96, 1, a * 0.75); ps.colorDead = new BABYLON.Color4(1, 1, 1, 0);
+      ps.updateSpeed = 0.016; ps.emitRate = 0; ps.start(); return ps;
+    };
+    const near = mk("snowNear", lowQ ? 1800 : 3500, 14, 9, 0.025, 0.06, 0.95), far = mk("snowFar", lowQ ? 1200 : 2500, 45, 14, 0.06, 0.12, 0.7);
+    return { near: near, far: far, set emitRate(v) { near.emitRate = Math.round(v * 0.62); far.emitRate = Math.round(v * 0.38); }, get emitRate() { return near.emitRate + far.emitRate; },
+      emitter: { set: function (x, y, z) { near.emitter.set(x, y - 16, z); far.emitter.set(x, y - 12, z); } } };
   }
   function snowGround(on) {
     if (on === snowApplied) return; snowApplied = on;
@@ -253,7 +259,7 @@
     if (snowOn) rainOn = false;
     snowAmt += ((snowOn ? 1 : 0) - snowAmt) * Math.min(1, dt * 0.5);
     if (snowAmt > 0.02 && !snowSys) snowSys = makeSnow();
-    if (snowSys) { snowSys.emitRate = Math.round(1400 * snowAmt); snowSys.emitter.set(camera.position.x, camera.position.y + 14, camera.position.z); }
+    if (snowSys) { snowSys.emitRate = Math.round((quality === "low" ? 600 : 1100) * snowAmt); snowSys.emitter.set(camera.position.x, camera.position.y + 14, camera.position.z); }
     snowGround(snowAmt > 0.5);
     if (snowApplied) {
       // the greener grass photo can finish loading after the snow fell: keep it for later and put the snow back
@@ -2545,7 +2551,6 @@
     });
   })();
   // display cars load when you come close (fewer on slower phones); turntables turn slowly; the lift carries your car between floors
-  const DLR_MAX = { low: 4, medium: 6, high: 12, ultra: 16 };
   let liftUI = null, liftNow = null, saleBtn = null, saleNow = null;
   function dealerPos() { return mode === "car" ? { x: st.x, y: st.y, z: st.z } : { x: pl.x, y: pl.y, z: pl.z }; }
   function carDefById(id) { return CARS.find(function (x) { return x.id === id; }); }
@@ -2601,11 +2606,11 @@
   }
   function deliverCar(d, c) {
     const fx = dealerFx.find(function (q) { return q.d === d; });
-    if (fx.sale) { try { if (fx.sale.node) fx.sale.node.dispose(); if (fx.sale.cover) fx.sale.cover.dispose(); } catch (e) { /* */ } }
+    if (fx.sale) { try { if (fx.sale.node) dispFree(fx.sale.c, fx.sale.node); if (fx.sale.cover) fx.sale.cover.dispose(); } catch (e) { /* */ } }
     const s = d.sale[0], S = fx.sale = { d: d, c: c, s: s, state: "loading", node: null, cover: null, t: 0 };
     const cover = makeCover(c.len || 4.6, (c.len || 4.6) * 0.42, 1.45, d.theme === "hyper" ? new BABYLON.Color3(0.6, 0.04, 0.04) : new BABYLON.Color3(0.75, 0.76, 0.8));
     cover.position.set(s.x, d.G + 0.05, s.z); cover.rotation.y = s.h; S.cover = cover; S.state = "covered";
-    libSpawn(libKeyFor(c), null, true).then(function (o) { if (fx.sale !== S) { o.node.dispose(); return; } S.node = o.node; o.node.position.set(s.x, d.G + 0.05, s.z); o.node.rotation.y = s.h; o.node.setEnabled(S.state !== "covered"); }).catch(function () {});
+    dispSpawn(c).then(function (o) { if (fx.sale !== S) { dispFree(c, o.node); return; } S.node = o.node; o.node.position.set(s.x, d.G + 0.05, s.z); o.node.rotation.y = s.h; o.node.setEnabled(S.state !== "covered"); }).catch(function () {});
     saleNow = S;
   }
   function saleAction() {
@@ -2613,11 +2618,37 @@
     if (S.state === "covered") { S.state = "unveil"; S.t = 0; if (S.node) S.node.setEnabled(true); camShake = Math.max(camShake, 0.15); toast("✨ " + S.c.name); return; }
     if (S.state === "open") {
       S.state = "done"; showSaleBtn(null);
-      if (S.node) S.node.dispose(); S.node = null;
+      if (S.node) dispFree(S.c, S.node); S.node = null;
       if (mode === "car") { save.car = S.c.id; save.mod = modsFor(S.c); writeSave(); respawn({ x: S.s.x, z: S.s.z, heading: S.s.h }); applyCar(); }
       else { save.car = S.c.id; save.mod = modsFor(S.c); writeSave(); respawn({ x: S.s.x, z: S.s.z, heading: S.s.h }); applyCar(); setTimeout(function () { try { startEnter("driver"); } catch (e) { /* */ } }, 350); }
       const fx = dealerFx.find(function (q) { return q.sale === S; }); if (fx) fx.sale = null; saleNow = null;
     }
+  }
+  const dispRef = {};
+  function dispSpawn(c) { const k = libKeyFor(c); dispRef[k] = (dispRef[k] || 0) + 1; return libSpawn(k, null, true); }
+  function dispFree(c, node) {
+    const k = libKeyFor(c); try { if (node && !node.isDisposed()) node.dispose(); } catch (e) { /* */ }
+    dispRef[k] = Math.max(0, (dispRef[k] || 1) - 1);
+    if (!dispRef[k] && libCont[k]) { const pr = libCont[k]; delete libCont[k]; pr.then(function (ct) { setTimeout(function () { if (!libCont[k]) try { ct.dispose(); } catch (e) { /* */ } }, 50); }).catch(function () {}); }
+  }
+  function loadFloor(X, k) {
+    const d = X.d, list = X.fl[k], cap = quality === "low" ? 6 : quality === "medium" ? 9 : 12;
+    let n = 0;
+    d.pods.forEach(function (p, j) {
+      if (p.k !== k || n >= cap) return; const c = carDefById(p.car); if (!c) return; n++;
+      const slot = { c: c, node: null, gone: false }; list.push(slot);
+      setTimeout(function () {
+        if (slot.gone) return;
+        dispSpawn(c).then(function (o) {
+          if (slot.gone) { dispFree(c, o.node); return; }
+          slot.node = o.node; o.node.position.set(p.x, p.y + (d.id === "trucks" ? 0.15 : 0.3), p.z); o.node.rotation.y = p.rot + (d.id === "trucks" ? 0 : j * 0.7); o.node._pod = d.id !== "trucks"; X.cars.push(o.node);
+        }).catch(function () {});
+      }, 300 + 400 * n);
+    });
+  }
+  function freeFloor(X, k) {
+    (X.fl[k] || []).forEach(function (slot) { slot.gone = true; if (slot.node) { const i = X.cars.indexOf(slot.node); if (i >= 0) X.cars.splice(i, 1); dispFree(slot.c, slot.node); slot.node = null; } else if (slot.c) { /* still loading: freed when it arrives */ } });
+    X.fl[k] = null;
   }
   function dealerTick(dt) {
     if (!dealerFx.length) return;
@@ -2625,15 +2656,16 @@
     for (let i = 0; i < dealerFx.length; i++) {
       const X = dealerFx[i], d = X.d, A = d.all;
       const dx = Math.max(A.x0 - P.x, 0, P.x - A.x1), dz = Math.max(A.z0 - P.z, 0, P.z - A.z1), far = dx + dz > 160;
-      if (!far && !X.cars) {
-        X.cars = []; const max = DLR_MAX[quality] || 10;
-        d.pods.forEach(function (p, j) {
-          if (j >= max) return; const c = carDefById(p.car); if (!c) return;
-          setTimeout(function () { libSpawn(libKeyFor(c), null, true).then(function (o) { o.node.position.set(p.x, p.y + (d.id === "trucks" ? 0.15 : 0.3), p.z); o.node.rotation.y = p.rot + (d.id === "trucks" ? 0 : j * 0.7); o.node._pod = d.id !== "trucks"; X.cars.push(o.node); o.node.setEnabled(X.on); }).catch(function () {}); }, 500 + 450 * j);
-        });
+      // display cars are loaded floor by floor: the ground floor when you are near, an upper floor when you are on it; floors you left are freed after a while
+      X.cars = X.cars || []; X.fl = X.fl || {}; X.flT = X.flT || {};
+      const dist = dx + dz, inB = P.x > d.bb.x0 && P.x < d.bb.x1 && P.z > d.bb.z0 && P.z < d.bb.z1, fk = inB ? Math.max(0, Math.min(d.floors - 1, Math.round((P.y - d.G) / d.FH))) : 0;
+      for (let k = 0; k < d.floors; k++) {
+        const want = (k === 0 && dist < 160) || (k === fk && inB) || (k === 1 && dist < 120 && (quality === "high" || quality === "ultra"));
+        if (want) { X.flT[k] = 0; if (!X.fl[k]) { X.fl[k] = []; loadFloor(X, k); } }
+        else if (X.fl[k]) { X.flT[k] = (X.flT[k] || 0) + dt; if (X.flT[k] > (k === 0 ? 4 : 10) && (k > 0 || dist > 320)) { freeFloor(X, k); } }
       }
-      if (X.cars && X.on === far) { X.on = !far; X.cars.forEach(function (n) { n.setEnabled(!far); }); }
-      if (X.on) X.cars.forEach(function (n) { if (n._pod) n.rotation.y += dt * 0.25; });
+      X.on = !far;
+      X.cars.forEach(function (n) { if (n._pod && !n.isDisposed()) n.rotation.y += dt * 0.25; });
       // the lift
       const L = d.lift; if (!L) continue;
       if (L.moving) {
