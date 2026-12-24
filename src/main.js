@@ -5137,6 +5137,7 @@
     modelWheels.length = 0;
     carModel.meshes.forEach(function (m) { const i = shadowCasters.indexOf(m); if (i >= 0) shadowCasters.splice(i, 1); if (shadowGen) shadowGen.removeShadowCaster(m, false); });
     if (carModel.interior) carModel.interior.dispose(false, true);
+    if (carModel.cockpit) { carModel.cockpit.hands.forEach(function (H) { H.fore.dispose(); H.upper.dispose(); }); carModel.cockpit.root.dispose(false, false); }
     carMeshes.length = 0; parts.length = 0; looseParts.length = 0; originals.clear();
     Object.keys(carMats).forEach(function (k) { delete carMats[k]; });
     carModel = null;
@@ -5329,6 +5330,7 @@
   const near = [];
   let lastSafe = { x: st.x, z: st.z, heading: st.heading };
   let camShake = 0, landSquash = 0;
+  const susp = { r: 0, vr: 0, p: 0, vp: 0, hy: 0, hv: 0 };
 
   const heliUpB = document.getElementById("heliUp"), heliDnB = document.getElementById("heliDn");
   let heliWired = false;
@@ -5461,10 +5463,16 @@
     blob.rotation.set(st.pitch, st.heading, st.roll);
     blob.visibility = st.air ? 0.4 : 1;
 
-    const lat = vF * vF / WB * Math.tan(st.steer);
-    carBody.rotation.z += (-lat * 0.002 - carBody.rotation.z) * Math.min(1, dt * 5);
-    const acc = input.gas ? -0.012 : ((input.brake || input.rev) && vF > 1 ? 0.025 : 0);
-    carBody.rotation.x += (acc - carBody.rotation.x) * Math.min(1, dt * 4);
+    // suspension: the body rolls out in turns, squats when you accelerate, dives when you brake, rocks back and settles, and feels the road
+    const lat = vF * vF / WB * Math.tan(st.steer), dts = Math.min(dt, 0.05);
+    const aLong = (vF - (susp.pv === undefined ? vF : susp.pv)) / Math.max(dts, 0.001); susp.pv = vF;
+    const tRoll = Math.max(-0.075, Math.min(0.075, -lat * 0.0032)), tPitch = Math.max(-0.05, Math.min(0.06, -aLong * 0.0042));
+    susp.vr += ((tRoll - susp.r) * 55 - susp.vr * 7.5) * dts; susp.r += susp.vr * dts;
+    susp.vp += ((tPitch - susp.p) * 65 - susp.vp * 8) * dts; susp.p += susp.vp * dts;
+    const spd = Math.abs(vF), rough = st.air ? 0 : Math.min(1, spd / 25) * (0.004 + (Math.abs(g - (susp.lastG === undefined ? g : susp.lastG)) > 0.03 ? 0.02 : 0));
+    susp.lastG = g; susp.hv += ((Math.sin(clock * 17.3) * Math.sin(clock * 5.1) * rough - susp.hy) * 160 - susp.hv * 10) * dts; susp.hy += susp.hv * dts;
+    carBody.rotation.z = susp.r; carBody.rotation.x = susp.p;
+    if (!(landSquash > 0.0005)) carBody.position.y = modBaseY() + susp.hy;
     // landing: the body drops onto the springs and bounces back
     if (landSquash > 0.0005) {
       landSquash *= Math.exp(-dt * 5);
@@ -5480,6 +5488,7 @@
       }
     }
     if (carModel && carModel.steerWheels) carModel.steerWheels.forEach(function (s1) { s1.m.rotationQuaternion = s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, -st.steer * 3.8)); });
+    cockpitTick(!!CAM_MODES[camMode].fp);
     modelWheels.forEach(function (w) {
       w.spin.rotation.x += vF * dt / w.r;
       if (w.front) w.pivot.rotation.y = st.steer;
@@ -5787,6 +5796,107 @@
     eyeCache[key] = e;
     return e;
   }
+  // ---------- Cockpit: a leather steering wheel that turns with the steering, the driver's hands on it, arms to the shoulders ----------
+  let cockpitMats = null;
+  function buildCockpit() {
+    if (!carModel || carModel.cockpit !== undefined || tempCar) return carModel && carModel.cockpit;
+    carModel.cockpit = null;
+    if (carDims.L > 8 || carDims.H > 2.6) return null;                  // trucks and buses keep their own wheel
+    carBody.computeWorldMatrix(true);
+    const wm = carBody.getWorldMatrix(), inv = BABYLON.Matrix.Invert(wm);
+    const sl = seatLocal(carDims, "driver"), eL = eyeLocal("driver", wm), eW = BABYLON.Vector3.TransformCoordinates(eL, wm);
+    const mine = new Set(carModel.meshes);
+    // find the wheel: the closest thing straight ahead and below the driver's eye
+    const hits = [];
+    for (let p = -12; p >= -48; p -= 3) for (let yw = -9; yw <= 9; yw += 4.5) {
+      const pr = p * Math.PI / 180, yr = yw * Math.PI / 180;
+      const dL = new BABYLON.Vector3(Math.sin(yr) * Math.cos(pr), Math.sin(pr), Math.cos(yr) * Math.cos(pr));
+      const dW = BABYLON.Vector3.TransformNormal(dL, wm).normalize();
+      const h = scene.pickWithRay(new BABYLON.Ray(eW, dW, 1.1), function (m) { return mine.has(m) && m.isVisible && !(m.material && m.material.alpha < 0.6); });
+      if (h && h.hit && h.distance > 0.25) hits.push({ d: h.distance, p: BABYLON.Vector3.TransformCoordinates(h.pickedPoint, inv) });
+    }
+    let c = null;
+    if (hits.length) {
+      const dmin = Math.min.apply(null, hits.map(function (q) { return q.d; }));
+      const near = hits.filter(function (q) { return q.d < dmin + 0.12; });
+      c = new BABYLON.Vector3(0, 0, 0); near.forEach(function (q) { c.addInPlace(q.p); }); c.scaleInPlace(1 / near.length);
+      c.x = sl.x;                                                        // the wheel sits in line with the seat
+      const ok = c.y > sl.y + 0.1 && c.y < eL.y - 0.12 && c.z > sl.z + 0.25 && c.z < sl.z + 0.95;
+      if (!ok) c = null;
+    }
+    const cut = !!c;
+    if (!c) c = new BABYLON.Vector3(sl.x, eL.y - 0.36, eL.z + 0.52);
+    const axis = eL.subtract(c); axis.y *= 0.6; axis.normalize();      // the wheel faces the driver, tilted back
+    // take the model's own wheel out (triangles in a flat disc around the column) so ours is the one you see
+    if (cut) carModel.meshes.forEach(function (m) {
+      if (!m.getIndices || !m.getTotalVertices || m.getTotalVertices() < 3) return;
+      const idx = m.getIndices(), pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind); if (!idx || !pos) return;
+      m.computeWorldMatrix(true);
+      const toCar = m.getWorldMatrix().multiply(inv), keep = [], v = BABYLON.Vector3.Zero(), t = new BABYLON.Vector3();
+      let removed = 0;
+      for (let i = 0; i < idx.length; i += 3) {
+        v.set(0, 0, 0);
+        for (let k = 0; k < 3; k++) { const j = idx[i + k] * 3; BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(pos[j], pos[j + 1], pos[j + 2], toCar, t); v.addInPlace(t); }
+        v.scaleInPlace(1 / 3).subtractInPlace(c);
+        const ax = BABYLON.Vector3.Dot(v, axis), rad = v.subtract(axis.scale(ax)).length();
+        if (Math.abs(ax) < 0.07 && rad < 0.215) { removed++; continue; }
+        keep.push(idx[i], idx[i + 1], idx[i + 2]);
+      }
+      if (removed) m.setIndices(keep);
+    });
+    if (!cockpitMats) {
+      const C3 = BABYLON.Color3;
+      cockpitMats = { leather: pbr("ckLeather", new C3(0.05, 0.045, 0.045), 0.55), metal: pbr("ckMetal", new C3(0.6, 0.62, 0.65), 0.25, 0.9),
+        hub: pbr("ckHub", new C3(0.08, 0.08, 0.09), 0.4, 0.3), skin: pbr("ckSkin", new C3(0.62, 0.43, 0.32), 0.6), sleeve: pbr("ckSleeve", new C3(0.12, 0.14, 0.2), 0.85), watch: pbr("ckWatch", new C3(0.75, 0.7, 0.6), 0.2, 1) };
+    }
+    const M = cockpitMats;
+    const root = new BABYLON.TransformNode("ckRoot", scene); root.parent = carBody; root.position.copyFrom(c);
+    root.rotationQuaternion = BABYLON.Quaternion.FromLookDirectionLH(axis.scale(-1), BABYLON.Vector3.Up());
+    const spin = new BABYLON.TransformNode("ckSpin", scene); spin.parent = root;
+    const add = function (mesh, mat, par) { mesh.material = M[mat]; mesh.parent = par || spin; mesh.isPickable = false; return mesh; };
+    const rim = add(BABYLON.MeshBuilder.CreateTorus("ckRim", { diameter: 0.37, thickness: 0.032, tessellation: 40 }, scene), "leather"); rim.rotation.x = Math.PI / 2;
+    add(BABYLON.MeshBuilder.CreateCylinder("ckHubM", { diameter: 0.13, height: 0.06, tessellation: 24 }, scene), "hub").rotation.x = Math.PI / 2;
+    [[0, -1], [-1, 0.15], [1, 0.15]].forEach(function (d) { const s = add(BABYLON.MeshBuilder.CreateBox("ckSpoke", { width: 0.14, height: 0.028, depth: 0.018 }, scene), "metal"); s.position.set(d[0] * 0.11, d[1] * 0.1, 0.01); s.rotation.z = Math.atan2(d[1], d[0]); });
+    add(BABYLON.MeshBuilder.CreateCylinder("ckCol", { diameter: 0.06, height: 0.22, tessellation: 12 }, scene), "hub", root).rotation.x = Math.PI / 2;
+    root.getChildMeshes(false)[root.getChildMeshes(false).length - 1].position.z = 0.12;
+    // hands gripping the rim at a quarter to three; they turn with the wheel
+    const hands = [];
+    [-1, 1].forEach(function (sd) {
+      const h = new BABYLON.TransformNode("ckHand", scene); h.parent = spin; h.position.set(sd * 0.185, 0.02, 0);
+      const palm = add(BABYLON.MeshBuilder.CreateSphere("ckPalm", { diameter: 1, segments: 10 }, scene), "skin", h); palm.scaling.set(0.07, 0.1, 0.06); palm.position.set(sd * 0.005, 0, -0.02);
+      const fing = add(BABYLON.MeshBuilder.CreateSphere("ckFing", { diameter: 1, segments: 8 }, scene), "skin", h); fing.scaling.set(0.06, 0.085, 0.045); fing.position.set(-sd * 0.012, 0, 0.022);
+      const thumb = add(BABYLON.MeshBuilder.CreateCapsule("ckThumb", { radius: 0.012, height: 0.06 }, scene), "skin", h); thumb.position.set(-sd * 0.03, 0.035, -0.012); thumb.rotation.z = sd * 0.9;
+      const watch = sd < 0 ? add(BABYLON.MeshBuilder.CreateCylinder("ckWatchM", { diameter: 0.07, height: 0.035, tessellation: 16 }, scene), "watch", h) : null;
+      if (watch) { watch.position.set(sd * 0.02, -0.03, -0.075); watch.rotation.x = Math.PI / 2; }
+      const fore = add(BABYLON.MeshBuilder.CreateCylinder("ckFore", { diameterTop: 0.065, diameterBottom: 0.085, height: 1, tessellation: 12 }, scene), "skin", carBody);
+      const upper = add(BABYLON.MeshBuilder.CreateCylinder("ckUpper", { diameter: 0.11, height: 1, tessellation: 12 }, scene), "sleeve", carBody);
+      hands.push({ h: h, fore: fore, upper: upper, sd: sd, parts: [palm, fing, thumb, fore, upper].concat(watch ? [watch] : []) });
+    });
+    carModel.cockpit = { root: root, spin: spin, hands: hands, eL: eL, sl: sl };
+    return carModel.cockpit;
+  }
+  const _ckA = new BABYLON.Vector3(), _ckB = new BABYLON.Vector3(), _ckInv = new BABYLON.Matrix();
+  function placeLimb(mesh, a, b) {          // a cylinder of height 1 stretched between two points in carBody space
+    const d = b.subtract(a), len = d.length(); if (len < 1e-4) return;
+    mesh.position.copyFrom(a.add(b).scale(0.5)); mesh.scaling.set(1, len, 1);
+    const up = BABYLON.Vector3.Up(), ax = BABYLON.Vector3.Cross(up, d.normalize()), an = Math.acos(Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(up, d.normalize()))));
+    mesh.rotationQuaternion = ax.length() < 1e-5 ? BABYLON.Quaternion.Identity() : BABYLON.Quaternion.RotationAxis(ax.normalize(), an);
+  }
+  function cockpitTick(fp) {
+    const ck = carModel && carModel.cockpit; if (!ck) return;
+    ck.spin.rotation.z = -(st.steer || 0) * 3.8 * (carDims.rhd ? 1 : 1);
+    const show = fp && mode === "car" && pl.seat !== "pass";
+    ck.hands.forEach(function (H) {
+      H.parts.forEach(function (p) { if (p.isEnabled() !== show) p.setEnabled(show); });
+      if (!show) return;
+      H.h.computeWorldMatrix(true); carBody.computeWorldMatrix(true);
+      carBody.getWorldMatrix().invertToRef(_ckInv);
+      const wrist = BABYLON.Vector3.TransformCoordinates(BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(H.sd * 0.01, -0.02, -0.07), H.h.getWorldMatrix()), _ckInv);
+      const sh = new BABYLON.Vector3(ck.sl.x + H.sd * 0.2, ck.eL.y - 0.28, ck.eL.z - 0.12);
+      const elbow = new BABYLON.Vector3(ck.sl.x + H.sd * 0.27, (sh.y + wrist.y) / 2 - 0.12, (sh.z + wrist.z) / 2 - 0.02);
+      placeLimb(H.fore, elbow, wrist); placeLimb(H.upper, sh, elbow);
+    });
+  }
   // from the inside, tinted car glass is made lighter so the road can be seen
   let glassOn = false, glassModel = null;
   function carGlassView(on) {
@@ -5802,6 +5912,20 @@
       if (on && mt.transparencyMode !== undefined && mt.transparencyMode === 0) { mt._wcT = 0; mt.transparencyMode = 2; }
       else if (!on && mt._wcT === 0) mt.transparencyMode = 0;
     });
+  }
+  const head = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, pv: 0 };
+  function headMotion(dt) {
+    dt = Math.min(dt, 0.05);
+    const v = st.vF || 0, a = (v - head.pv) / Math.max(dt, 0.001); head.pv = v;
+    const lat = v * Math.abs(v) / 2.8 * Math.tan(st.steer || 0);
+    const tx = Math.max(-0.07, Math.min(0.07, lat * 0.0016)), tz = Math.max(-0.06, Math.min(0.06, -a * 0.006));
+    const bump = (susp.hy || 0) * 1.4;
+    // spring-damper so the head sways and settles
+    head.vx += ((tx - head.x) * 70 - head.vx * 11) * dt; head.x += head.vx * dt;
+    head.vz += ((tz - head.z) * 60 - head.vz * 10) * dt; head.z += head.vz * dt;
+    head.vy += ((bump - head.y) * 90 - head.vy * 12) * dt; head.y += head.vy * dt;
+    head.roll += (-tx * 0.35 - head.roll) * Math.min(1, dt * 6);
+    return head;
   }
   function updateCamera(dt) {
     if (mode !== "car") carGlassView(false);
@@ -5876,9 +6000,12 @@
         camera.setTarget(BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(Math.sin(camYaw) * 30, carDims.H * 0.6 - camPitch * 12, carDims.L * 0.2 + Math.cos(camYaw) * 30), wm));
         camera.minZ = 0.1; camera.fov = 1.0; return;
       }
-      const ahead = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(sl.x + Math.sin(camYaw) * 10, sl.y + 0.55 - camPitch * 4, sl.z + Math.cos(camYaw) * 10), wm);
-      camera.position.copyFrom(eye); camPos.copyFrom(eye);
-      camera.setTarget(ahead);
+      if (pl.seat !== "pass") buildCockpit();
+      // the head moves like a real driver's: pushed back when accelerating, forward when braking, sideways in turns, bumps from the road
+      const hm = headMotion(dt), el2 = el.add(new BABYLON.Vector3(hm.x, hm.y, hm.z)), eye2 = BABYLON.Vector3.TransformCoordinates(el2, wm);
+      const ahead = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(el2.x + Math.sin(camYaw) * 10, sl.y + 0.55 - camPitch * 4 + hm.y, sl.z + Math.cos(camYaw) * 10), wm);
+      camera.position.copyFrom(eye2); camPos.copyFrom(eye2);
+      camera.setTarget(ahead); camera.rotation.z += hm.roll;
       camera.minZ = 0.05; camera.fov = 0.95;
       if (dragId === null && clock - lastDrag > 1.5) { camYaw *= Math.exp(-dt * 2); camPitch *= Math.exp(-dt * 2); }
       return;
