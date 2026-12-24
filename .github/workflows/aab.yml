@@ -32,6 +32,10 @@ jobs:
           cp node_modules/babylonjs-loaders/babylonjs.loaders.min.js www/lib/
           cp node_modules/babylonjs-materials/babylonjs.materials.min.js www/lib/
           sed -i 's#https://cdn.babylonjs.com/v9.40.0/babylon.js#lib/babylon.js#; s#https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js#lib/babylonjs.loaders.min.js#; s#https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js#lib/babylonjs.materials.min.js#' www/index.html
+          # the newest cars stay online (loaded from the website) so the bundle stays small enough
+          R=""; while read f; do [ -n "$f" ] && rm -f "www/models/$f" && R="$R\"$f\":1,"; done < ../tools/remote_models.txt
+          sed -i "s#<script src=\"src/motegi.js#<script>window.WC_REMOTE={${R%,}};</script>\n<script src=\"src/motegi.js#" www/index.html
+          grep -c "WC_REMOTE" www/index.html
           npx cap init "Wolf City" com.wolfstudio.wolfcity --web-dir www
           npx cap add android
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml

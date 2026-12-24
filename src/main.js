@@ -5272,7 +5272,7 @@
     file = file || params.get("car") || def.file; len = len || def.len || 4.8;
     loadingCarFile = file;
     setMsg("Loading car...");
-    return BABYLON.SceneLoader.ImportMeshAsync("", "models/", file, scene, function (ev) {
+    return BABYLON.SceneLoader.ImportMeshAsync("", (window.WC_REMOTE && window.WC_REMOTE[file]) ? "https://puspendergmail-hub.github.io/wolf-city/models/" : "models/", file, scene, function (ev) {
       setMsg(ev.lengthComputable ? "Car " + Math.round(ev.loaded / ev.total * 100) + "%" : "Car " + (ev.loaded / 1048576).toFixed(1) + " MB");
     }).then(function (res) {
       if (loadingCarFile !== file) { res.meshes.forEach(function (m) { m.dispose(); }); return; }   // a newer car was chosen meanwhile
