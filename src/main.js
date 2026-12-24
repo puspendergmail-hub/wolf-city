@@ -210,7 +210,7 @@
     ps.minSize = 0.16; ps.maxSize = 0.38; ps.minLifeTime = 6; ps.maxLifeTime = 9; ps.minEmitPower = 0.8; ps.maxEmitPower = 1.3;
     ps.gravity = new BABYLON.Vector3(0, -0.4, 0); ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
     ps.color1 = new BABYLON.Color4(1, 1, 1, 0.95); ps.color2 = new BABYLON.Color4(0.92, 0.95, 1, 0.8); ps.colorDead = new BABYLON.Color4(1, 1, 1, 0);
-    ps.addVelocityGradient(0, 1); ps.noiseTexture = null; ps.emitRate = 0; ps.start();
+    ps.emitRate = 0; ps.start();
     return ps;
   }
   function snowGround(on) {
@@ -2494,7 +2494,7 @@
       }
       // turntables with a lit ring
       d.pods.forEach(function (p) {
-        if (d.id === "trucks") { const r2 = BABYLON.MeshBuilder.CreateBox("dlPad", { width: (d.F[0] ? 4.4 : 15), height: 0.12, depth: (d.F[0] ? 15 : 4.4) }, scene); r2.position.set(p.x, p.y + 0.08, p.z); add("pod", r2); return; }
+        if (d.id === "trucks") { const r2 = BABYLON.MeshBuilder.CreateBox("dlPad", { width: (d.F[0] ? 15 : 4.4), height: 0.12, depth: (d.F[0] ? 4.4 : 15) }, scene); r2.position.set(p.x, p.y + 0.08, p.z); add("pod", r2); return; }
         const c = BABYLON.MeshBuilder.CreateCylinder("dlPodC", { diameter: 7.2, height: 0.28, tessellation: 40 }, scene); c.position.set(p.x, p.y + 0.15, p.z); add("pod", c);
         const t = BABYLON.MeshBuilder.CreateTorus("dlPodR", { diameter: 7.25, thickness: 0.1, tessellation: 40 }, scene); t.position.set(p.x, p.y + 0.3, p.z); add("ring", t);
       });
@@ -2544,7 +2544,7 @@
     });
   })();
   // display cars load when you come close (fewer on slower phones); turntables turn slowly; the lift carries your car between floors
-  const DLR_MAX = { low: 6, medium: 10, high: 20, ultra: 20 };
+  const DLR_MAX = { low: 4, medium: 6, high: 12, ultra: 16 };
   let liftUI = null, liftNow = null, saleBtn = null, saleNow = null;
   function dealerPos() { return mode === "car" ? { x: st.x, y: st.y, z: st.z } : { x: pl.x, y: pl.y, z: pl.z }; }
   function carDefById(id) { return CARS.find(function (x) { return x.id === id; }); }
@@ -2604,7 +2604,7 @@
     const s = d.sale[0], S = fx.sale = { d: d, c: c, s: s, state: "loading", node: null, cover: null, t: 0 };
     const cover = makeCover(c.len || 4.6, (c.len || 4.6) * 0.42, 1.45, d.theme === "hyper" ? new BABYLON.Color3(0.6, 0.04, 0.04) : new BABYLON.Color3(0.75, 0.76, 0.8));
     cover.position.set(s.x, d.G + 0.05, s.z); cover.rotation.y = s.h; S.cover = cover; S.state = "covered";
-    libSpawn(libKeyFor(c)).then(function (o) { if (fx.sale !== S) { o.node.dispose(); return; } S.node = o.node; o.node.position.set(s.x, d.G + 0.05, s.z); o.node.rotation.y = s.h; o.node.setEnabled(S.state !== "covered"); }).catch(function () {});
+    libSpawn(libKeyFor(c), null, true).then(function (o) { if (fx.sale !== S) { o.node.dispose(); return; } S.node = o.node; o.node.position.set(s.x, d.G + 0.05, s.z); o.node.rotation.y = s.h; o.node.setEnabled(S.state !== "covered"); }).catch(function () {});
     saleNow = S;
   }
   function saleAction() {
@@ -2628,7 +2628,7 @@
         X.cars = []; const max = DLR_MAX[quality] || 10;
         d.pods.forEach(function (p, j) {
           if (j >= max) return; const c = carDefById(p.car); if (!c) return;
-          setTimeout(function () { libSpawn(libKeyFor(c)).then(function (o) { o.node.position.set(p.x, p.y + (d.id === "trucks" ? 0.15 : 0.3), p.z); o.node.rotation.y = p.rot + j * 0.7; o.node._pod = d.id !== "trucks"; X.cars.push(o.node); o.node.setEnabled(X.on); }).catch(function () {}); }, 500 + 450 * j);
+          setTimeout(function () { libSpawn(libKeyFor(c), null, true).then(function (o) { o.node.position.set(p.x, p.y + (d.id === "trucks" ? 0.15 : 0.3), p.z); o.node.rotation.y = p.rot + (d.id === "trucks" ? 0 : j * 0.7); o.node._pod = d.id !== "trucks"; X.cars.push(o.node); o.node.setEnabled(X.on); }).catch(function () {}); }, 500 + 450 * j);
         });
       }
       if (X.cars && X.on === far) { X.on = !far; X.cars.forEach(function (n) { n.setEnabled(!far); }); }
@@ -9389,21 +9389,21 @@
       }).catch(function (e) { console.warn("model failed", job.dir + job.file, e && e.message); job.bad(e); }).then(function () { libActive--; libPump(); });
     }
   }
-  function libLoad(key) {
+  function libLoad(key, prio) {
     const L = LIB[key];
     if (!libCont[key]) {
       const i = L.f.lastIndexOf("/");
       libCont[key] = carReadyP.then(function () {
         const base = (window.WC_REMOTE && window.WC_REMOTE[L.f]) ? "https://puspendergmail-hub.github.io/wolf-city/models/" : "models/";
-        return new Promise(function (ok, bad) { libQueue.push({ dir: base + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }); libPump(); });
+        return new Promise(function (ok, bad) { const job = { dir: base + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }; if (prio) libQueue.unshift(job); else libQueue.push(job); libPump(); });
       });
     }
     return libCont[key];
   }
   // make a copy: returns { node, wheels: [{n, r}], rotors: [{n, axis}] } ; node faces +z, base at y=0, real size
-  function libSpawn(key, parent) {
+  function libSpawn(key, parent, prio) {
     const L = LIB[key];
-    return libLoad(key).then(function (c) {
+    return libLoad(key, prio).then(function (c) {
       const inst = c.instantiateModelsToScene(function (n) { return n; }, false);
       const root = inst.rootNodes[0];
       const hold = new BABYLON.TransformNode("lib_" + key, scene);

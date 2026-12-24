@@ -675,6 +675,24 @@
     const cp = catmull([[e[0], e[1]], [e[0] - 30, e[1] - 30], [-1268, -135], [tgt[0], tgt[1]]], 3);
     W.raceEntry = { pts: cp, w: 10, gate: [e[0] - 12, e[1] - 12], ang: Math.atan2(cp[3][0] - cp[0][0], cp[3][1] - cp[0][1]) };
   }
+  // ---------- Wolf Sea Link: a long sea bridge from the north beach, out around the prison island bay and back to the coast road ----------
+  (function () {
+    const coast = W.roads.find(function (r) { return r.kind === "rural" && r.h && !r.elevated && r.pts.some(function (p) { return Math.hypot(p[0] + 420, p[1] + 1004) < 6; }); });
+    if (!coast) return;
+    const near = function (x, z) { let b = 0, bd = 1e9; coast.pts.forEach(function (p, i) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < bd) { bd = d; b = i; } }); return b; };
+    const i0 = near(-430, -1002), i1 = near(304, -999), A = coast.pts[i0], B = coast.pts[i1];
+    const pts = catmull([[A[0], A[1]], [-490, -1090], [-560, -1250], [-560, -1430], [-470, -1590], [-290, -1660], [-140, -1560], [-60, -1420], [80, -1365], [230, -1330], [320, -1220], [335, -1110], [B[0], B[1]]], 4);
+    const dist = [0];
+    for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = dist[dist.length - 1], h0 = coast.h[i0] + 0.03, h1 = coast.h[i1] + 0.03, TOP = 24;
+    const h = dist.map(function (d, i) {
+      const up = sstep(0, 280, d), down = sstep(L, L - 260, d);
+      const v = h0 * (1 - up) + h1 * (1 - down) * up + TOP * Math.min(up, down);
+      return Math.max(v, gridH(pts[i][0], pts[i][1]) + (d < 8 || d > L - 8 ? 0.03 : 0.4));
+    });
+    const rd = { pts: pts, w: 18, kind: "rural", elevated: true, h: h, fixedH: true, seaLink: true, name: "Wolf Sea Link" };
+    W.roads.push(rd); W.elevList.push(rd); W.seaLink = rd;
+  })();
   W.elevList.forEach(function (E) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     E.pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
@@ -2131,6 +2149,10 @@
   })();
   // ---------- Dealerships: walls, floors, car lift, display pods, sales desk, SALE bays ----------
   (function () {
+    if (W.seaLink) {   // no trees through the sea link ramps
+      const P = W.seaLink.pts, hit = function (x, z) { for (let i = 0; i < P.length; i += 3) if (Math.abs(x - P[i][0]) < 16 && Math.abs(z - P[i][1]) < 16 && Math.hypot(x - P[i][0], z - P[i][1]) < 16) return true; return false; };
+      W.trees = W.trees.filter(function (t) { if (!hit(t.x, t.z)) return true; const nb = W.nearColliders(t.x, t.z, []); nb.forEach(function (c) { if (c.kind === "tree" && c.x === t.x && c.z === t.z) c.off = true; }); return false; });
+    }
     W.floorsets = W.floorsets || [];
     W.dealers.forEach(function (d) {
       const G = d.G, t = 0.5, hw = d.Wd / 2, hd = d.Dp / 2, top = G + d.floors * d.FH;
@@ -2160,7 +2182,7 @@
       // display spots: turntables on every floor (trucks stand in rows)
       d.cars.forEach(function (id, i) {
         let u, v, k, rot = 0;
-        if (d.id === "trucks") { const col = i % 6, row = (i / 6) | 0; u = -hw + 14 + col * ((d.Wd - 28) / 5); v = row ? -hd + 22 : 6; k = 0; rot = Math.PI / 2; if (row > 1) return; }
+        if (d.id === "trucks") { const col = i % 6, row = (i / 6) | 0; u = -hw + 14 + col * ((d.Wd - 28) / 5); v = row ? -hd + 22 : 6; k = 0; rot = d.hd; if (row > 1) return; }
         else {
           const per = 8; k = (i / per) | 0; if (k >= d.floors) return;
           const j = i % per, cols = [-hw + 9, -hw + 23, hw - 23, hw - 9];
@@ -2169,7 +2191,7 @@
         }
         const p = d.L(u, v), y = G + k * d.FH;
         d.pods.push({ x: p[0], z: p[1], y: y, car: id, k: k, rot: rot });
-        if (d.id === "trucks") W.addCollider({ x: p[0], z: p[1], hw: 6.5, hd: 1.6, kind: "pillar", top: y + 3.5 });
+        if (d.id === "trucks") { const r = d.rect(u - 1.6, u + 1.6, v - 6.5, v + 6.5); W.addCollider({ x: p[0], z: p[1], hw: (r.x1 - r.x0) / 2, hd: (r.z1 - r.z0) / 2, kind: "pillar", top: y + 3.5 }); }
         else W.addCollider({ x: p[0], z: p[1], r: 3.3, kind: "pillar", bot: y - 1, top: y + 2 });
       });
       // sales desk just inside the door, the SALE bays in the parking (new cars wait there under a cover)
@@ -2190,6 +2212,8 @@
       if (gone.length) W.nearColliders(d.L(0, hd + d.Pk)[0], d.L(0, hd + d.Pk)[1], near).concat(W.nearColliders(B.x0, B.z0, []), W.nearColliders(B.x1, B.z1, [])).forEach(function (c) {
         if (c.kind === "pillar" && c.r && c.r <= 0.6 && gone.some(function (q) { return Math.hypot(c.x - q.x, c.z - q.z) < 0.8 || Math.hypot(c.x - q.x2, c.z - q.z2) < 0.8; })) c.off = true;
       });
+      // a row of trees along both sides of the lot (like a boulevard)
+      for (let v = -hd + 4; v <= hd + d.Pk; v += 11) [-1, 1].forEach(function (sd) { const q = d.L(sd * (d.parkW / 2 + 3), v); W.trees.push({ x: q[0], z: q[1], s: 1.05, type: 0 }); W.addCollider({ x: q[0], z: q[1], r: 0.7, kind: "tree" }); });
       W.dropSpots.push({ x: d.L(0, hd + d.Pk / 2)[0], z: d.L(0, hd + d.Pk / 2)[1], name: d.name.replace("WOLF ", "Wolf ").replace(/\B[A-Z]+/g, function (m) { return m.toLowerCase(); }) });
     });
   })();
