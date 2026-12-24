@@ -1530,7 +1530,7 @@
     function palMat(k, style) {
       const p = PAL[style] && PAL[style][k]; if (!p) return M[k];
       const id = k + "_" + style; if (palCache[id]) return palCache[id];
-      const m = M[k].clone("esPal_" + id); m.albedoColor = C3(p[0], p[1], p[2]).toLinearSpace(); if (p[3] !== undefined) { m.metallic = p[3]; m.roughness = 0.3; }
+      const m = M[k].clone("esPal_" + id); m.albedoTexture = M[k].albedoTexture; if (M[k].bumpTexture) m.bumpTexture = M[k].bumpTexture; m.albedoColor = C3(p[0], p[1], p[2]).toLinearSpace(); if (p[3] !== undefined) { m.metallic = p[3]; m.roughness = 0.3; }
       return (palCache[id] = m);
     }
     // clear glass: almost colourless, sharp reflections, you see the rooms inside
@@ -5847,7 +5847,7 @@
     if (!cockpitMats) {
       const C3 = BABYLON.Color3;
       cockpitMats = { leather: pbr("ckLeather", new C3(0.05, 0.045, 0.045), 0.55), metal: pbr("ckMetal", new C3(0.6, 0.62, 0.65), 0.25, 0.9),
-        hub: pbr("ckHub", new C3(0.08, 0.08, 0.09), 0.4, 0.3), skin: pbr("ckSkin", new C3(0.62, 0.43, 0.32), 0.6), sleeve: pbr("ckSleeve", new C3(0.12, 0.14, 0.2), 0.85), watch: pbr("ckWatch", new C3(0.75, 0.7, 0.6), 0.2, 1) };
+        hub: pbr("ckHub", new C3(0.08, 0.08, 0.09), 0.4, 0.3), skin: pbr("ckSkin", new C3(0.6, 0.42, 0.31).toLinearSpace(), 0.55), sleeve: pbr("ckSleeve", new C3(0.1, 0.12, 0.17).toLinearSpace(), 0.85), watch: pbr("ckWatch", new C3(0.75, 0.7, 0.6), 0.2, 1) };
     }
     const M = cockpitMats;
     const root = new BABYLON.TransformNode("ckRoot", scene); root.parent = carBody; root.position.copyFrom(c);
@@ -5863,14 +5863,17 @@
     const hands = [];
     [-1, 1].forEach(function (sd) {
       const h = new BABYLON.TransformNode("ckHand", scene); h.parent = spin; h.position.set(sd * 0.185, 0.02, 0);
-      const palm = add(BABYLON.MeshBuilder.CreateSphere("ckPalm", { diameter: 1, segments: 10 }, scene), "skin", h); palm.scaling.set(0.07, 0.1, 0.06); palm.position.set(sd * 0.005, 0, -0.02);
-      const fing = add(BABYLON.MeshBuilder.CreateSphere("ckFing", { diameter: 1, segments: 8 }, scene), "skin", h); fing.scaling.set(0.06, 0.085, 0.045); fing.position.set(-sd * 0.012, 0, 0.022);
-      const thumb = add(BABYLON.MeshBuilder.CreateCapsule("ckThumb", { radius: 0.012, height: 0.06 }, scene), "skin", h); thumb.position.set(-sd * 0.03, 0.035, -0.012); thumb.rotation.z = sd * 0.9;
+      // back of the hand on the driver's side, four fingers curled round the rim, thumb along the top
+      const palm = add(BABYLON.MeshBuilder.CreateSphere("ckPalm", { diameter: 1, segments: 12 }, scene), "skin", h); palm.scaling.set(0.062, 0.09, 0.034); palm.position.set(sd * 0.012, -0.005, -0.03);
+      const fingers = [];
+      for (let k = 0; k < 4; k++) { const fg = add(BABYLON.MeshBuilder.CreateCapsule("ckFing", { radius: 0.0095, height: 0.055, tessellation: 8 }, scene), "skin", h); fg.rotation.z = Math.PI / 2; fg.rotation.y = sd * 0.35; fg.position.set(-sd * 0.004, -0.032 + k * 0.021, -0.006); fingers.push(fg); }
+      const fing = fingers[0];
+      const thumb = add(BABYLON.MeshBuilder.CreateCapsule("ckThumb", { radius: 0.011, height: 0.055, tessellation: 8 }, scene), "skin", h); thumb.position.set(-sd * 0.012, 0.045, -0.022); thumb.rotation.z = sd * 0.5;
       const watch = sd < 0 ? add(BABYLON.MeshBuilder.CreateCylinder("ckWatchM", { diameter: 0.07, height: 0.035, tessellation: 16 }, scene), "watch", h) : null;
       if (watch) { watch.position.set(sd * 0.02, -0.03, -0.075); watch.rotation.x = Math.PI / 2; }
       const fore = add(BABYLON.MeshBuilder.CreateCylinder("ckFore", { diameterTop: 0.065, diameterBottom: 0.085, height: 1, tessellation: 12 }, scene), "skin", carBody);
       const upper = add(BABYLON.MeshBuilder.CreateCylinder("ckUpper", { diameter: 0.11, height: 1, tessellation: 12 }, scene), "sleeve", carBody);
-      hands.push({ h: h, fore: fore, upper: upper, sd: sd, parts: [palm, fing, thumb, fore, upper].concat(watch ? [watch] : []) });
+      hands.push({ h: h, fore: fore, upper: upper, sd: sd, parts: [palm, thumb, fore, upper].concat(fingers, watch ? [watch] : []) });
     });
     carModel.cockpit = { root: root, spin: spin, hands: hands, eL: eL, sl: sl };
     return carModel.cockpit;
