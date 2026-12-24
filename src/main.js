@@ -236,7 +236,8 @@
         if (m._snow) return; m._snow = true;
         const n = m.name.toLowerCase();
         let k = 0;
-        if (/road|asph|street|lane|highway|hwy|pave|sidewalk|kerb|curb|plaza|lot|drive/.test(n)) k = 0.42;
+        if (/road|asph|street|lane|highway|hwy|fdeck|drive/.test(n)) k = 0.1;
+        else if (/pave|sidewalk|kerb|curb|plaza|lot/.test(n)) k = 0.32;
         else if (/lawn|grass|hedge|leaf|leaves|tree|palm|bush|foliage|pine|crown/.test(n)) k = 0.38;
         else if (/roof|deck/.test(n)) k = 0.3;
         if (!k || !m.emissiveColor) return;
