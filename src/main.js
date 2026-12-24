@@ -1530,7 +1530,7 @@
     function palMat(k, style) {
       const p = PAL[style] && PAL[style][k]; if (!p) return M[k];
       const id = k + "_" + style; if (palCache[id]) return palCache[id];
-      const m = M[k].clone("esPal_" + id); m.albedoColor = C3(p[0], p[1], p[2]); if (p[3] !== undefined) { m.metallic = p[3]; m.roughness = 0.3; }
+      const m = M[k].clone("esPal_" + id); m.albedoColor = C3(p[0], p[1], p[2]).toLinearSpace(); if (p[3] !== undefined) { m.metallic = p[3]; m.roughness = 0.3; }
       return (palCache[id] = m);
     }
     // clear glass: almost colourless, sharp reflections, you see the rooms inside
@@ -2264,7 +2264,7 @@
     bx("stone", M.x, G + H1 / 2, M.z, ww, H1, dd);
     [[z1 + 0.3, 0], [z0 - 0.3, 0]].forEach(function (f) { for (let x = x0 + 4; x < x1 - 4; x += 12) bx("shop", x + 4, G + 3.0, f[0], 8.6, 4.6, 0.2); });
     [[x0 - 0.3], [x1 + 0.3]].forEach(function (f) { for (let z = z0 + 4; z < z1 - 4; z += 12) bx("shop", f[0], G + 3.0, z + 4, 0.2, 4.6, 8.6); });
-    bx("glass", M.x, G + H1 + (M.h - H1) / 2, M.z, ww - 1, M.h - H1, dd - 1);
+    bx("glass", M.x, G + H1 + (M.h - H1 - 0.6) / 2, M.z, ww - 1, M.h - H1 - 0.6, dd - 1);
     for (let x = x0 + 1; x <= x1 - 1; x += 3) { bx("fin", x, G + H1 + (M.h - H1) / 2, z1 - 0.2, 0.18, M.h - H1, 0.9); bx("fin", x, G + H1 + (M.h - H1) / 2, z0 + 0.2, 0.18, M.h - H1, 0.9); }
     for (let z = z0 + 1; z <= z1 - 1; z += 3) { bx("fin", x0 + 0.2, G + H1 + (M.h - H1) / 2, z, 0.9, M.h - H1, 0.18); bx("fin", x1 - 0.2, G + H1 + (M.h - H1) / 2, z, 0.9, M.h - H1, 0.18); }
     bx("stone", M.x, G + H1, M.z, ww + 1.2, 0.6, dd + 1.2);
