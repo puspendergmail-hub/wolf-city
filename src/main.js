@@ -4449,6 +4449,78 @@
     msg(ev ? "⚡ Charging… (0.5 gold per %)" : "⛽ Filling up… (1 gold per %)");
     if (f + add >= 99.9) { save.gold = Math.floor(save.gold); writeSave(); fuelMsgT = 0; msg(ev ? "🔋 Battery 100% · NITRO full" : "⛽ Tank full - drive safe!"); }
   }
+  // ---------- Toll plazas and car-park barriers: striped booms that lift by themselves when a vehicle comes ----------
+  const booms = [];
+  (function () {
+    const C3 = BABYLON.Color3;
+    const mats = { yellow: pbr("tlYel", new C3(0.95, 0.72, 0.05).toLinearSpace(), 0.45), dark: pbr("tlDark", new C3(0.12, 0.12, 0.13), 0.5, 0.3), white: pbr("tlWhite", new C3(0.92, 0.92, 0.9), 0.4),
+      glass: pbr("tlGlass", new C3(0.2, 0.32, 0.4), 0.05, 0.6), steel: pbr("tlSteel", new C3(0.65, 0.67, 0.7), 0.3, 0.9), red: pbr("tlRed", new C3(0.75, 0.06, 0.06), 0.4),
+      light: new BABYLON.StandardMaterial("tlLight", scene) };
+    mats.light.emissiveColor = new C3(1, 0.97, 0.88); mats.light.disableLighting = true; mats.glass.emissiveColor = new C3(0.25, 0.22, 0.15);
+    const armT = new BABYLON.DynamicTexture("tlArmT", { width: 256, height: 16 }, scene, true), ac = armT.getContext();
+    for (let k = 0; k < 8; k++) { ac.fillStyle = k % 2 ? "#ffffff" : "#d01010"; ac.fillRect(k * 32, 0, 32, 16); } armT.update();
+    const armM = new BABYLON.StandardMaterial("tlArmM", scene); armM.diffuseTexture = armT; armM.specularColor = new C3(0.2, 0.2, 0.2);
+    // one boom: a post with a motor box and a striped arm hinged at the post; dir = which way the arm reaches along local x
+    function boom(par, px, pz, y0, len, dir, detect) {
+      const post = BABYLON.MeshBuilder.CreateBox("tlPost", { width: 0.45, height: 1.1, depth: 0.45 }, scene); post.parent = par; post.position.set(px, y0 + 0.55, pz); post.material = mats.yellow;
+      const piv = new BABYLON.TransformNode("tlPiv", scene); piv.parent = par; piv.position.set(px, y0 + 1.0, pz);
+      const arm = BABYLON.MeshBuilder.CreateBox("tlArm", { width: len, height: 0.12, depth: 0.1, faceUV: [new BABYLON.Vector4(0, 0, len / 3, 1), new BABYLON.Vector4(0, 0, len / 3, 1), new BABYLON.Vector4(0, 0, 0.05, 1), new BABYLON.Vector4(0, 0, 0.05, 1), new BABYLON.Vector4(0, 0, len / 3, 1), new BABYLON.Vector4(0, 0, len / 3, 1)] }, scene);
+      arm.parent = piv; arm.position.x = dir * len / 2; arm.material = armM;
+      const tip = BABYLON.MeshBuilder.CreateBox("tlTip", { width: 0.12, height: 0.12, depth: 0.12 }, scene); tip.parent = piv; tip.position.x = dir * (len - 0.1); tip.material = mats.red;
+      const b = { piv: piv, dir: dir, a: 0, detect: detect }; booms.push(b); return b;
+    }
+    // ----- toll plazas -----
+    (W.tolls || []).forEach(function (T, ti) {
+      const root = new BABYLON.TransformNode("toll" + ti, scene); root.position.set(T.x, T.y, T.z); root.rotation.y = T.h;
+      const L = {}, bx = function (m, x, y, z, w, h, d) { const b = BABYLON.MeshBuilder.CreateBox("tl", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); b.parent = root; (L[m] = L[m] || []).push(b); return b; };
+      const hw = T.w / 2, H = 6.2;
+      bx("yellow", 0, 0.12, 0, 2.6, 0.24, 11); bx("dark", 0, 0.13, 0, 2.7, 0.2, 10.6);            // island with a yellow kerb
+      bx("white", 0, 1.55, 0, 2.2, 2.6, 3.6); bx("glass", 0, 1.9, 0, 2.26, 1.1, 3.0); bx("dark", 0, 2.95, 0, 2.8, 0.25, 4.4);   // the booth (a small house)
+      bx("glass", 1.14, 1.4, 1.2, 0.02, 1.8, 0.8);                                               // door
+      bx("white", 0, H, 0, T.w + 4.5, 0.7, 11); bx("light", 0, H - 0.38, 0, T.w + 3, 0.05, 0.3);  // canopy and its light
+      for (let z = -4; z <= 4; z += 4) bx("light", 0, H - 0.38, z, T.w + 3, 0.05, 0.3);
+      [-1, 1].forEach(function (sd) { bx("steel", sd * (hw + 1.2), H / 2, 0, 0.5, H, 0.5); });
+      bx("steel", 0, H / 2 + 1.5, 0, 0.5, H - 3, 0.5);
+      Object.keys(L).forEach(function (k) { const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); if (!m) return; m.parent = root; m.material = mats[k]; m.receiveShadows = true; chunkAt(m).meshes.push(m); });
+      // sign on both faces of the canopy
+      const st2 = new BABYLON.DynamicTexture("tlSignT" + ti, { width: 1024, height: 128 }, scene, true), g = st2.getContext();
+      g.fillStyle = "#0b4d2c"; g.fillRect(0, 0, 1024, 128); g.fillStyle = "#fff"; g.font = "bold 70px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TOLL PLAZA - " + T.name, 512, 66); st2.update();
+      const sm = new BABYLON.StandardMaterial("tlSignM" + ti, scene); sm.diffuseTexture = st2; sm.emissiveTexture = st2; sm.emissiveColor = new C3(0.6, 0.6, 0.6);
+      [-1, 1].forEach(function (f) { const sg = BABYLON.MeshBuilder.CreatePlane("tlSign", { width: Math.min(T.w + 2, 16), height: 2 }, scene); sg.parent = root; sg.position.set(0, H + 1.4, f * 5.52); sg.rotation.y = f > 0 ? Math.PI : 0; sg.material = sm; });
+      // a boom on each side of the booth, one for each direction
+      [-1, 1].forEach(function (sd) { boom(root, sd * 1.45, sd * 3.2, 0, hw - 1.7, sd, { x: T.x, z: T.z, h: T.h, side: sd, r: 22, toll: T }); });
+    });
+    // ----- car-park barriers at the mall garage ramp and the roof ramp -----
+    const MP = W.mall && W.mall.park;
+    if (MP) {
+      const zl = (MP.lane.z0 + MP.lane.z1) / 2, xA = (MP.west.xa + MP.west.xb) / 2;
+      [[MP.lane.x0 - 1, zl, Math.PI / 2], [xA, MP.west.zTop - 1, Math.PI]].forEach(function (q, qi) {
+        const root = new BABYLON.TransformNode("pkGate" + qi, scene); root.position.set(q[0], MP.G, q[1]); root.rotation.y = q[2];
+        boom(root, 4.3, 0, 0, 7.8, -1, { x: q[0], z: q[1], h: q[2], side: 0, r: 13 });
+      });
+    }
+  })();
+  let tollMsgT = 0;
+  function boomTick(dt) {
+    for (let i = 0; i < booms.length; i++) {
+      const b = booms[i], d = b.detect;
+      if (Math.abs(st.x - d.x) > 300 || Math.abs(st.z - d.z) > 300) continue;
+      let want = false;
+      const test = function (x, z) {
+        const dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > d.r * d.r) return false;
+        if (!d.side) return true;
+        const lat = dx * Math.cos(d.h) - dz * Math.sin(d.h);     // + is to the right of the road direction
+        return lat * d.side > 0.5;
+      };
+      if ((mode === "car" || mode === "ride") && test(st.x, st.z)) want = true;
+      if (!want) for (let k = 0; k < traffic.length && !want; k++) { const t = traffic[k]; if (t && t.x !== undefined && test(t.x, t.z)) want = true; }
+      if (!want && mode === "foot" && test(pl.x, pl.z) && !d.side) want = false;
+      const target = want ? 1.35 : 0;
+      b.a += (target - b.a) * Math.min(1, dt * (want ? 3 : 1.5));
+      b.piv.rotation.z = b.dir * b.a;
+      if (want && d.toll && mode === "car" && clock - tollMsgT > 20 && Math.hypot(st.x - d.x, st.z - d.z) < 9) { tollMsgT = clock; toast("🛣 " + d.toll.name + " TOLL PLAZA - auto pass (FASTag coming soon)"); }
+    }
+  }
   // ---------- Luxury car showroom (glass, steel, interior) ----------
   await stage("Showroom...");
   (function () {
@@ -6006,7 +6078,7 @@
       if (pl.seat !== "pass") buildCockpit();
       // the head moves like a real driver's: pushed back when accelerating, forward when braking, sideways in turns, bumps from the road
       const hm = headMotion(dt), el2 = el.add(new BABYLON.Vector3(hm.x, hm.y, hm.z)), eye2 = BABYLON.Vector3.TransformCoordinates(el2, wm);
-      const ahead = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(el2.x + Math.sin(camYaw) * 10, sl.y + 0.55 - camPitch * 4 + hm.y, sl.z + Math.cos(camYaw) * 10), wm);
+      const ahead = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(el2.x + Math.sin(camYaw) * 10, sl.y - 0.15 - camPitch * 4 + hm.y, sl.z + Math.cos(camYaw) * 10), wm);
       camera.position.copyFrom(eye2); camPos.copyFrom(eye2);
       camera.setTarget(ahead); camera.rotation.z += hm.roll;
       camera.minZ = 0.05; camera.fov = 0.95;
@@ -9778,6 +9850,7 @@
     updateBoats(dt);
     evTick(dt);
     mallTick();
+    boomTick(dt);
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     if (!window.WC_REC) autoQuality(dt);

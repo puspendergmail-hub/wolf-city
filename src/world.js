@@ -1695,6 +1695,24 @@
     W.copPosts.push({ x: c[0] + 11, z: c[1] + 11, h: Math.PI * 1.25 });
   });
 
+  // ---------- Toll plazas on the airport expressway, the army highway and the dockyard expressway (both directions, booms open by themselves) ----------
+  (function () {
+    W.tolls = [];
+    const near = function (tx, tz) {
+      let b = null, bd = 1e9;
+      W.roads.forEach(function (r, ri) { if (!r.pts || r.kind === "rail" || r.elevated || r.w < 10) return; r.pts.forEach(function (p, pi) { const d = Math.hypot(p[0] - tx, p[1] - tz); if (d < bd) { bd = d; b = { r: r, pi: pi }; } }); });
+      return b;
+    };
+    [[1300, 140, "AIRPORT"], [1300, 160, "AIRPORT"], [1030, 580, "ARMY BASE"], [850, -610, "DOCKYARD"]].forEach(function (t) {
+      const b = near(t[0], t[1]); if (!b) return;
+      const pts = b.r.pts, p = pts[b.pi], a = pts[Math.max(0, b.pi - 2)], c = pts[Math.min(pts.length - 1, b.pi + 2)];
+      const h = Math.atan2(c[0] - a[0], c[1] - a[1]), T = { x: p[0], z: p[1], h: h, w: b.r.w, y: W.groundH(p[0], p[1]), name: t[2] };
+      W.tolls.push(T);
+      const fx = Math.sin(h), fz = Math.cos(h);
+      for (let k = -2; k <= 2; k++) W.addCollider({ x: p[0] + fx * k * 1.5, z: p[1] + fz * k * 1.5, r: 1.1, kind: "pillar" });       // booth island in the middle
+      [-1, 1].forEach(function (sd) { const ox = fz * sd * (b.r.w / 2 + 1.2), oz = -fx * sd * (b.r.w / 2 + 1.2); W.addCollider({ x: p[0] + ox, z: p[1] + oz, r: 0.6, kind: "pillar" }); });   // canopy columns
+    });
+  })();
   // ---------- Wolf Mall parking: underground garage (ramp down near the casino) and a roof car park (ramps up on the west side) ----------
   (function () {
     const M = W.mall, G = M.G, x0 = M.x - M.w / 2, x1 = M.x + M.w / 2, z0 = M.z - M.d / 2, z1 = M.z + M.d / 2;   // 220..410, -290..-212
