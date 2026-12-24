@@ -1,1 +1,1 @@
-[{"name": "booth", "js": "var D=window.WC_DEBUG;D.save.dn='Day';D.save.wx='Clear';D.respawn({x:1860,z:-600,heading:0});", "cam": [1303, 6.2, 143.5, 1299.1, 5.4, 137], "wait": 170000}, {"name": "booth2", "cam": [1290, 9, 125, 1299, 4, 137], "wait": 5000}, {"name": "toll_army", "cam": [1000, 14, 610, 1031, 4, 579], "wait": 6000}, {"name": "toll_dock", "cam": [875, 12, -570, 896, 2, -591], "wait": 6000}]
+[{"name":"s1","car":[181.5,-300,0],"wait":20000}]
