@@ -166,6 +166,43 @@
   .pmcard b { display: block; font-size: 17px; } .pmcard small { opacity: .85; } .pmcard span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 900; background: #ffc21a; color: #111; padding: 6px 12px; border-radius: 8px; }
   .pmcard.off { background: #22262d; border-color: #444; opacity: .6; } .pmcard.off span { background: #555; color: #ddd; }
   body.inmenu #dash, body.inmenu #left, body.inmenu #right, body.inmenu #footpad, body.inmenu #actbtn, body.inmenu #actbtn2, body.inmenu #mini, body.inmenu #topbtns, body.inmenu #gold, body.inmenu #dia, body.inmenu #money, body.inmenu #pausebtn, body.inmenu #info, body.inmenu #startBtn, body.inmenu #liftUI, body.inmenu #saleBtn, body.inmenu #zone, body.inmenu #fuel, body.inmenu #wheelCtl, body.inmenu #nitro, body.inmenu #hand, body.inmenu #brake, body.inmenu #rev, body.inmenu #gas, body.inmenu #phonebtn, body.inmenu #radiobtn, body.inmenu #radiotag, body.inmenu #buy, body.inmenu #planeHud, body.inmenu #heliUp, body.inmenu #heliDn, body.inmenu #wpn, body.inmenu #jump, body.inmenu #fire, body.inmenu #cross { display: none !important; }
+
+  /* ---------- car shop (garage style) ---------- */
+  #gshop { display: none; position: fixed; inset: 0; z-index: 5; color: #fff; font-family: system-ui, sans-serif; background: linear-gradient(90deg, rgba(6,8,12,.92) 0, rgba(6,8,12,.75) 25%, rgba(0,0,0,0) 42%), linear-gradient(0deg, rgba(0,0,0,.45), rgba(0,0,0,0) 22%); user-select: none; }
+  #gshop .gtop { position: absolute; left: 0; right: 2%; top: 0; height: 46px; display: flex; align-items: center; gap: 12px; padding-left: 10px; }
+  #gshop .gtop small { display: block; font-size: 10px; color: #aab3c0; } #gshop .gtop b { font-size: 17px; font-weight: 900; letter-spacing: .5px; }
+  #gshop .gback { font-size: 26px; color: #ddd; cursor: pointer; padding: 0 6px; } #gshop .gsp { flex: 1; }
+  #gshop .cur { display: flex; align-items: center; gap: 6px; background: rgba(10,12,16,.85); border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 4px 10px; font-weight: 800; }
+  #gshop .cur i { font-style: normal; } #gshop .cur .coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff3a0, #f0b90b 55%, #a87100); }
+  #gshop .grail { position: absolute; left: 0; top: 46px; bottom: 0; width: 46px; display: flex; flex-direction: column; gap: 4px; padding-top: 6px; background: rgba(0,0,0,.55); }
+  #gshop .grail span { height: 44px; display: flex; align-items: center; justify-content: center; font-size: 22px; opacity: .6; cursor: pointer; }
+  #gshop .grail span.on { opacity: 1; box-shadow: inset 3px 0 0 #ffc21a; }
+  #gshop .gfilt { position: absolute; left: 46px; top: 46px; bottom: 0; width: 52px; display: flex; flex-direction: column; gap: 4px; padding-top: 6px; background: rgba(20,22,28,.7); }
+  #gshop .gfilt span { height: 40px; display: flex; align-items: center; justify-content: center; color: #aeb6c2; font-weight: 900; font-size: 13px; cursor: pointer; }
+  #gshop .gfilt span svg { width: 38px; height: 20px; } #gshop .gfilt span.on { color: #ffc21a; box-shadow: inset 3px 0 0 #ffc21a; background: rgba(255,194,26,.08); }
+  #gshop .glist { position: absolute; left: 104px; top: 50px; bottom: 8px; width: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 4px; scrollbar-width: thin; }
+  #gshop .gcard { position: relative; flex: none; height: 84px; border-radius: 6px; border: 2px solid rgba(255,255,255,.12); overflow: hidden; cursor: pointer; }
+  #gshop .gcard.sel { border-color: #ffd84a; box-shadow: 0 0 10px rgba(255,216,74,.7); }
+  #gshop .gcard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .95; }
+  #gshop .gcard .gsil { position: absolute; left: 12%; right: 12%; top: 18%; bottom: 22%; color: rgba(255,255,255,.75); } #gshop .gcard .gsil svg { width: 100%; height: 100%; }
+  #gshop .gcard .glv { position: absolute; left: 5px; top: 3px; font-size: 10px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+  #gshop .gcard .gpr { position: absolute; right: 4px; bottom: 3px; font-size: 11px; font-weight: 900; background: rgba(0,0,0,.55); border-radius: 4px; padding: 0 4px; }
+  #gshop .gcard .gok { position: absolute; right: 5px; bottom: 3px; width: 18px; height: 18px; border-radius: 50%; background: #2fbf4a; font-size: 11px; text-align: center; line-height: 18px; font-weight: 900; }
+  #gshop .gcard .gfv { position: absolute; right: 5px; top: 2px; color: #ffd84a; font-size: 14px; }
+  #gshop .gcard.use::after { content: "IN USE"; position: absolute; left: 4px; bottom: 3px; font-size: 9px; font-weight: 900; background: #2fbf4a; padding: 0 4px; border-radius: 3px; }
+  #gshop .gempty { color: #aaa; font-size: 13px; padding: 10px; }
+  #gshop .ginfo { position: absolute; left: 264px; top: 54px; width: 270px; background: rgba(8,10,14,.75); border-radius: 8px; padding: 8px 10px; }
+  #gshop .ginfo b { font-size: 16px; font-weight: 900; } #gshop .ginfo small { display: block; font-size: 11px; font-weight: 800; margin-bottom: 4px; }
+  #gshop .gst { display: grid; grid-template-columns: auto 30px 40px auto 34px 40px; gap: 3px 6px; align-items: center; font-size: 11px; color: #c8d0da; }
+  #gshop .gst em { font-style: normal; color: #fff; font-weight: 800; text-align: right; } #gshop .gst i { display: block; height: 4px; background: rgba(255,255,255,.15); border-radius: 2px; } #gshop .gst u { display: block; height: 100%; background: #ffc21a; border-radius: 2px; }
+  #gshop .gload { display: none; position: absolute; left: 58%; top: 48%; transform: translate(-50%,-50%); font-weight: 800; background: rgba(0,0,0,.5); padding: 6px 12px; border-radius: 8px; }
+  #gshop .gpaint { position: absolute; right: 2.5%; top: 26%; display: flex; flex-direction: column; gap: 8px; }
+  #gshop .gpaint span { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); cursor: pointer; } #gshop .gpaint span.on { border-color: #ffd84a; box-shadow: 0 0 8px #ffd84a; }
+  #gshop .gbtns { position: absolute; right: 2.5%; bottom: 3%; display: flex; gap: 8px; align-items: center; z-index: 2; }
+  #gshop .gic { width: 42px; height: 42px; border-radius: 8px; background: rgba(10,12,16,.85); border: 1px solid #555; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #ffd84a; cursor: pointer; }
+  #gshop .gb { height: 42px; min-width: 130px; border: 0; border-radius: 6px; font: 900 16px sans-serif; padding: 0 14px; cursor: pointer; }
+  #gshop .gb.yel { background: linear-gradient(#ffe46a, #f0b000); color: #111; } #gshop .gb.green { background: linear-gradient(#5fe07a, #22a043); color: #fff; } #gshop .gb.gray { background: #3a3f47; color: #ddd; }
+  #gshop .gdrag { position: absolute; left: 260px; right: 9%; top: 30%; bottom: 14%; z-index: 1; }
   #chapters { display: none; position: fixed; inset: 0; z-index: 6; color: #fff; background: rgba(8,10,14,.86); backdrop-filter: blur(6px); }
   .chtop { position: absolute; left: 3%; right: 3%; top: 3%; display: flex; align-items: center; gap: 16px; font-size: 16px; }
   .chtop .back { font-size: 30px; color: #ccc; }
@@ -392,9 +429,9 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=161"></script>
-<script src="src/world.js?v=161"></script>
-<script src="src/lang.js?v=161"></script>
-<script src="src/main.js?v=161"></script>
+<script src="src/motegi.js?v=162"></script>
+<script src="src/world.js?v=162"></script>
+<script src="src/lang.js?v=162"></script>
+<script src="src/main.js?v=162"></script>
 </body>
 </html>

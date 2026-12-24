@@ -8660,7 +8660,9 @@
   document.getElementById("playbtn").addEventListener("click", function () { document.getElementById("playmode").style.display = "block"; });
   document.getElementById("pm_off").addEventListener("click", goHome);
   document.getElementById("m_profile").addEventListener("click", function (e) { if (e && e.target && e.target.id === "m_settings") return; openProfile(); });
-  document.getElementById("shopbtn").addEventListener("click", function () {
+  document.getElementById("shopbtn").addEventListener("click", function () { openGarageShop(); });
+  document.getElementById("m_carpromo").addEventListener("click", function () { gs.cat = "all"; openGarageShop(); const rg = CARS.find(function (c) { return c.id === "rangergt"; }); if (rg) gsSelect(rg); });
+  if (false) document.getElementById("shopbtn").addEventListener("click", function () {
     info("🛒 Shop", "<div class='row'><span><b>🚗 Cars</b></span><button id='s1'>OPEN</button></div><div class='row'><span><b>🔫 Guns</b></span><button id='s2'>OPEN</button></div>" +
       "<div class='row'><span><b>👕 Clothes</b></span><button id='s3'>OPEN</button></div><div class='row'><span><b>🎁 Crates</b></span><button id='s4'>OPEN</button></div><div class='row'><span><b>🏠 Real Estate</b></span><button id='s5'>OPEN</button></div>");
     document.getElementById("s1").onclick = openCarShop; document.getElementById("s2").onclick = openShop;
@@ -8669,7 +8671,7 @@
   document.getElementById("pausebtn").addEventListener("click", function () { showMenu(); });
   document.getElementById("m_shop").addEventListener("click", openShop);
   document.getElementById("m_eventStory").addEventListener("click", function () { goFull(); openChapters("all"); });
-  document.getElementById("m_carpromo").addEventListener("click", function () { openCarShop(); });
+
   document.getElementById("m_plus").addEventListener("click", function () { openCrates(); });
   document.getElementById("m_dailyI").addEventListener("click", function () { openDaily(); });
   function info(title, html) {
@@ -8837,6 +8839,139 @@
     // window tint on any model
     if (M.tint) Object.keys(carMats).forEach(function (n) { if (!/glass|window|windscreen|kaca/i.test(n) || /light|lamp|head|tail/i.test(n)) return; const mt = carMats[n]; mt.alpha = Math.max(mt.alpha || 0.3, 0.35 + M.tint * 0.6); if (mt.albedoColor) mt.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.06); });
     try { applyExtraMods(); } catch (e) { console.warn("mods", e); }
+  }
+  // ---------- Car shop (garage style): category filters, card list, the car turning in the showroom, stats, buy / drive / tuning ----------
+  const SUV_IDS = ["ranger", "rangergt", "black", "scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "cyberx", "carni", "pdraptor"];
+  const BIG_IDS = ["vhbus", "wbus", "coachx", "tanker", "wfire", "wambu", "carryv", "wcab", "wpatrol", "pdcharger"];
+  const SEDAN_IN_HYPER = ["a6", "royales", "royalew", "gt", "ctsv", "zebra", "m3t", "plaid", "pole1", "rangergt"];
+  function vtype(c) {
+    if (BIG_IDS.indexOf(c.id) >= 0) return "big";
+    if (SUV_IDS.indexOf(c.id) >= 0) return "suv";
+    const H = W.dealers.find(function (d) { return d.id === "hyper"; });
+    if (H && H.cars.indexOf(c.id) >= 0 && SEDAN_IN_HYPER.indexOf(c.id) < 0) return "super";
+    return "car";
+  }
+  function rarity(c) {
+    if (c.cur === "dia") return { n: "MYTHIC", col: "#b3121a", bg: "linear-gradient(160deg,#c3232b,#5a0b0f)" };
+    const p = c.price || 0;
+    if (p >= 70000) return { n: "LEGENDARY", col: "#ffb52e", bg: "linear-gradient(160deg,#d99a2b,#6b4310)" };
+    if (p >= 30000) return { n: "EPIC", col: "#b07cff", bg: "linear-gradient(160deg,#7b4ad6,#33195f)" };
+    if (p >= 10000) return { n: "RARE", col: "#5aa8ff", bg: "linear-gradient(160deg,#2f6fd8,#102a5c)" };
+    return { n: "COMMON", col: "#7fe07a", bg: "linear-gradient(160deg,#2f9a4a,#0f3d1d)" };
+  }
+  const TYPE_ICON = {
+    super: "<svg viewBox='0 0 64 32'><path d='M4 22 L10 16 L24 12 L40 12 L52 17 L60 19 L60 24 L4 24 Z' fill='currentColor'/><circle cx='16' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='49' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/></svg>",
+    car: "<svg viewBox='0 0 64 32'><path d='M4 23 L6 17 L16 15 L22 8 L42 8 L50 15 L60 17 L60 24 L4 24 Z' fill='currentColor'/><circle cx='16' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='48' cy='24' r='5' fill='#111' stroke='currentColor' stroke-width='2'/></svg>",
+    suv: "<svg viewBox='0 0 64 32'><path d='M4 24 L4 15 L12 13 L16 5 L50 5 L56 13 L60 14 L60 24 Z' fill='currentColor'/><circle cx='16' cy='24' r='6' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='48' cy='24' r='6' fill='#111' stroke='currentColor' stroke-width='2'/></svg>",
+    big: "<svg viewBox='0 0 64 32'><path d='M2 24 L2 4 L46 4 L46 24 Z M48 10 L56 10 L62 17 L62 24 L48 24 Z' fill='currentColor'/><circle cx='12' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='36' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='54' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/></svg>"
+  };
+  const TYPE_NAME = { super: "SUPERCAR", car: "CAR", suv: "SUV / 4x4", big: "TRUCK & BUS" };
+  const gs = { open: false, sel: null, node: null, nodeC: null, cat: "all", rot: 2.1, drag: null, tok: 0, thumbs: {}, el: null };
+  save.fav = save.fav || {};
+  function gsList() {
+    return CARS.filter(function (c) {
+      if (c.id === "black" || c.id === "ranger") { if (save.cars.indexOf(c.id) < 0) return false; }
+      if (gs.cat === "all") return true;
+      if (gs.cat === "own") return save.cars.indexOf(c.id) >= 0;
+      if (gs.cat === "fav") return !!save.fav[c.id];
+      return vtype(c) === gs.cat;
+    });
+  }
+  function gsBuild() {
+    const el = gs.el = document.createElement("div"); el.id = "gshop";
+    el.innerHTML = "<div class='gtop'><span class='gback' id='gsBack'>◁</span><div><small>CARS</small><b id='gsTitle'>ALL</b></div><span class='gsp'></span><span class='cur'><i class='coin'></i><b id='gsGold'></b></span><span class='cur'><i>💎</i><b id='gsDia'></b></span></div>" +
+      "<div class='grail'><span data-sec='cars' class='on'>🚗</span><span data-sec='clothes'>👕</span><span data-sec='guns'>🔫</span><span data-sec='estate'>🏠</span><span data-sec='crates'>🎁</span></div>" +
+      "<div class='gfilt'>" + [["all", "ALL"], ["own", "✔"], ["fav", "★"], ["super", TYPE_ICON.super], ["car", TYPE_ICON.car], ["suv", TYPE_ICON.suv], ["big", TYPE_ICON.big]].map(function (f) { return "<span data-cat='" + f[0] + "'>" + f[1] + "</span>"; }).join("") + "</div>" +
+      "<div class='glist' id='gsList'></div>" +
+      "<div class='ginfo' id='gsInfo'></div><div class='gload' id='gsLoad'>Loading…</div>" +
+      "<div class='gpaint' id='gsPaint'></div>" +
+      "<div class='gbtns' id='gsBtns'></div><div class='gdrag' id='gsDrag'></div>";
+    (document.body).appendChild(el);
+    el.querySelector("#gsBack").onclick = closeGarageShop;
+    el.querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { gs.cat = b.dataset.cat; gsRender(); }; });
+    el.querySelectorAll("[data-sec]").forEach(function (b) { b.onclick = function () { const s2 = b.dataset.sec; if (s2 === "cars") return; closeGarageShop(); if (s2 === "clothes") openWardrobe(); else if (s2 === "guns") openShop(); else if (s2 === "estate") openEstate(); else openCrates(); }; });
+    const dg = el.querySelector("#gsDrag");
+    const down = function (x) { gs.drag = x; }, move = function (x) { if (gs.drag === null) return; gs.rot -= (x - gs.drag) * 0.012; gs.drag = x; }, up = function () { gs.drag = null; };
+    dg.addEventListener("touchstart", function (e) { down(e.touches[0].clientX); }, { passive: true }); dg.addEventListener("touchmove", function (e) { move(e.touches[0].clientX); }, { passive: true }); dg.addEventListener("touchend", up);
+    dg.addEventListener("mousedown", function (e) { down(e.clientX); }); window.addEventListener("mousemove", function (e) { move(e.clientX); }); window.addEventListener("mouseup", up);
+  }
+  function openGarageShop() {
+    if (!gs.el) gsBuild();
+    gs.open = true; gs.el.style.display = "block"; startEl.style.display = "none";
+    try { carBody.setEnabled(false); } catch (e) { /* */ }
+    const list = gsList(); gsRender();
+    gsSelect(gs.sel && list.indexOf(gs.sel) >= 0 ? gs.sel : (CARS.find(function (c) { return c.id === save.car; }) || list[0]));
+  }
+  function closeGarageShop() {
+    gs.open = false; gs.tok++;
+    if (gs.el) gs.el.style.display = "none";
+    if (gs.node) { dispFree(gs.nodeC, gs.node); gs.node = null; }
+    try { carBody.setEnabled(true); } catch (e) { /* */ }
+    if (inMenu) startEl.style.display = "block";
+    updateMoneyUI();
+  }
+  function gsRender() {
+    const el = gs.el; if (!el) return;
+    el.querySelectorAll("[data-cat]").forEach(function (b) { b.classList.toggle("on", b.dataset.cat === gs.cat); });
+    el.querySelector("#gsTitle").textContent = gs.cat === "all" ? "ALL" : gs.cat === "own" ? "MY CARS" : gs.cat === "fav" ? "FAVORITES" : TYPE_NAME[gs.cat];
+    el.querySelector("#gsGold").textContent = Math.floor(save.gold).toLocaleString(); el.querySelector("#gsDia").textContent = save.dia;
+    const L = el.querySelector("#gsList"); L.innerHTML = "";
+    const list = gsList();
+    if (!list.length) L.innerHTML = "<div class='gempty'>" + (gs.cat === "fav" ? "No favorite cars" : "No cars") + "</div>";
+    list.forEach(function (c) {
+      const r = rarity(c), own = save.cars.indexOf(c.id) >= 0, d = document.createElement("div");
+      d.className = "gcard" + (gs.sel === c ? " sel" : "") + (save.car === c.id ? " use" : "");
+      d.style.background = r.bg;
+      d.innerHTML = (gs.thumbs[c.id] ? "<img src='" + gs.thumbs[c.id] + "'>" : "<div class='gsil'>" + TYPE_ICON[vtype(c)] + "</div>") +
+        "<span class='glv'>LV " + Math.max(1, Math.round((c.speed || 1) * 4 - 3)) + "</span>" + (own ? "<span class='gok'>✔</span>" : "<span class='gpr'>" + (c.cur === "dia" ? "💎 " + c.price : "🪙 " + (c.price || 0).toLocaleString()) + "</span>") + (save.fav[c.id] ? "<span class='gfv'>★</span>" : "");
+      d.onclick = function () { gsSelect(c); };
+      L.appendChild(d);
+    });
+  }
+  function bar(v, max) { return "<i><u style='width:" + Math.round(Math.max(4, Math.min(100, v / max * 100))) + "%'></u></i>"; }
+  function gsSelect(c) {
+    if (!c) return;
+    gs.sel = c; gsRender();
+    const r = rarity(c), own = save.cars.indexOf(c.id) >= 0, t = vtype(c);
+    const sp = Math.round(170 * (c.speed || 1)), ac = Math.round(60 * (c.accel || 1)), hd = Math.round(80 * (c.grip || 1));
+    const br = Math.round(70 + 40 * (c.grip || 1)), du = Math.round((c.len || 4.6) * 260), ca = t === "big" ? 2000 : t === "suv" ? 700 : t === "super" ? 150 : 350;
+    gs.el.querySelector("#gsInfo").innerHTML = "<b>" + TYPE_NAME[t] + "</b><small style='color:" + r.col + "'>" + r.n + "</small>" +
+      "<div class='gst'><span>Speed</span><em>" + sp + "</em>" + bar(sp, 300) + "<span>Braking</span><em>" + br + "</em>" + bar(br, 200) +
+      "<span>Acceleration</span><em>" + ac + "</em>" + bar(ac, 120) + "<span>Durability</span><em>" + du + "</em>" + bar(du, 3500) +
+      "<span>Handling</span><em>" + hd + "</em>" + bar(hd, 150) + "<span>Capacity</span><em>" + ca + "</em>" + bar(ca, 2000) + "</div>";
+    const B = gs.el.querySelector("#gsBtns");
+    B.innerHTML = "<span class='gic' id='gsFav'>" + (save.fav[c.id] ? "★" : "☆") + "</span>" +
+      (own ? (save.car === c.id ? "<button class='gb gray'>✔ IN USE</button>" : "<button class='gb green' id='gsUse'>🚗 DRIVE</button>") + "<button class='gb yel' id='gsTune'>🔧 TUNING</button>"
+        : "<button class='gb yel' id='gsBuy'>" + (c.cur === "dia" ? "💎 " + c.price : "🪙 " + (c.price || 0).toLocaleString()) + "</button>");
+    B.querySelector("#gsFav").onclick = function () { save.fav[c.id] = !save.fav[c.id]; if (!save.fav[c.id]) delete save.fav[c.id]; writeSave(); gsSelect(c); };
+    const use = B.querySelector("#gsUse"); if (use) use.onclick = function () { save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); toast("🚗 Ready to drive"); gsSelect(c); };
+    const tune = B.querySelector("#gsTune"); if (tune) tune.onclick = function () { if (save.car !== c.id) { save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); } closeGarageShop(); openModify(); };
+    const buy = B.querySelector("#gsBuy"); if (buy) buy.onclick = function () {
+      if (c.cur === "dia") { if (save.dia < c.price) { toast("Not enough diamonds"); return; } save.dia -= c.price; }
+      else { if (save.gold < (c.price || 0)) { toast("Not enough gold"); return; } save.gold -= c.price || 0; }
+      save.cars.push(c.id); save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); toast("🎉 It's yours!"); gsSelect(c);
+    };
+    // paint swatches for owned cars (used when you drive it)
+    const P = gs.el.querySelector("#gsPaint"); P.innerHTML = "";
+    if (own) PAINTS.slice(0, 6).forEach(function (col) { const s2 = document.createElement("span"); s2.style.background = col; const m = modsFor(c); if (m.paint === col) s2.className = "on"; s2.onclick = function () { m.paint = col; writeSave(); if (save.car === c.id) applyCar(); gsSelect(c); }; P.appendChild(s2); });
+    // show the car turning in the showroom
+    if (gs.nodeC === c && gs.node) return;
+    const tok = ++gs.tok; gs.el.querySelector("#gsLoad").style.display = "block";
+    if (gs.node) { dispFree(gs.nodeC, gs.node); gs.node = null; gs.nodeC = null; }
+    dispSpawn(c).then(function (o) {
+      if (tok !== gs.tok || !gs.open) { dispFree(c, o.node); return; }
+      gs.node = o.node; gs.nodeC = c; o.node.position.set(LOBBY.x, W.groundH(LOBBY.x, LOBBY.z) + 0.02, LOBBY.z); o.node.rotation.y = gs.rot;
+      gs.el.querySelector("#gsLoad").style.display = "none";
+      if (!gs.thumbs[c.id]) setTimeout(function () {
+        if (gs.nodeC !== c || !gs.open) return;
+        try { BABYLON.Tools.CreateScreenshotUsingRenderTarget(engine, camera, { width: 240, height: 135 }, function (data) { gs.thumbs[c.id] = data; if (gs.open) gsRender(); }); } catch (e) { /* */ }
+      }, 900);
+    }).catch(function () { if (tok === gs.tok) gs.el.querySelector("#gsLoad").textContent = "Could not load"; });
+  }
+  function gsTick(dt) {
+    if (!gs.open || !gs.node) return;
+    if (gs.drag === null) gs.rot += dt * 0.3;
+    gs.node.rotation.y = gs.rot;
   }
   function openModify() {
     const M = save.mod;
@@ -10297,7 +10432,7 @@
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
-    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, flyTest: function (key) { const b = borrowSpots.filter(function (q) { return q.key === key; })[0]; if (!b) return 'none'; save.air = save.air || {}; save.air[key] = true; if (mode === 'car') exitCar(); pl.x = b.x + 4; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
+    return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, openGarageShop: openGarageShop, gsSelect: function (id) { gsSelect(CARS.find(function (c) { return c.id === id; })); }, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, flyTest: function (key) { const b = borrowSpots.filter(function (q) { return q.key === key; })[0]; if (!b) return 'none'; save.air = save.air || {}; save.air[key] = true; if (mode === 'car') exitCar(); pl.x = b.x + 4; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
   let autoP = null;
   function autopilot() {
@@ -10370,6 +10505,7 @@
     evTick(dt);
     mallTick();
     dealerTick(dt);
+    gsTick(dt);
     boomTick(dt);
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
