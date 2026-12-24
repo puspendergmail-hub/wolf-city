@@ -205,9 +205,9 @@
     c.fillStyle = g; c.fillRect(0, 0, 32, 32); t.update(); t.hasAlpha = true;
     const ps = new BABYLON.ParticleSystem("snow", 3000, scene);
     ps.particleTexture = t; ps.emitter = new BABYLON.Vector3(0, 20, 0);
-    ps.minEmitBox = new BABYLON.Vector3(-40, 0, -40); ps.maxEmitBox = new BABYLON.Vector3(40, 10, 40);
+    ps.minEmitBox = new BABYLON.Vector3(-30, 0, -30); ps.maxEmitBox = new BABYLON.Vector3(30, 10, 30);
     ps.direction1 = new BABYLON.Vector3(-1.2, -2.2, -0.8); ps.direction2 = new BABYLON.Vector3(1.2, -3.2, 0.8);
-    ps.minSize = 0.08; ps.maxSize = 0.2; ps.minLifeTime = 6; ps.maxLifeTime = 9; ps.minEmitPower = 0.8; ps.maxEmitPower = 1.3;
+    ps.minSize = 0.16; ps.maxSize = 0.38; ps.minLifeTime = 6; ps.maxLifeTime = 9; ps.minEmitPower = 0.8; ps.maxEmitPower = 1.3;
     ps.gravity = new BABYLON.Vector3(0, -0.4, 0); ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
     ps.color1 = new BABYLON.Color4(1, 1, 1, 0.95); ps.color2 = new BABYLON.Color4(0.92, 0.95, 1, 0.8); ps.colorDead = new BABYLON.Color4(1, 1, 1, 0);
     ps.addVelocityGradient(0, 1); ps.noiseTexture = null; ps.emitRate = 0; ps.start();
@@ -254,7 +254,11 @@
     if (snowAmt > 0.02 && !snowSys) snowSys = makeSnow();
     if (snowSys) { snowSys.emitRate = Math.round(1400 * snowAmt); snowSys.emitter.set(camera.position.x, camera.position.y + 14, camera.position.z); }
     snowGround(snowAmt > 0.5);
-    if (snowApplied) { snowScanT -= dt; if (snowScanT <= 0) { snowScanT = 5; snowRescan(); } }
+    if (snowApplied) {
+      // the greener grass photo can finish loading after the snow fell: keep it for later and put the snow back
+      if (terrainMat && snowTex && terrainMat.diffuseTexture1 && terrainMat.diffuseTexture1 !== snowTex) { snowSave.t1 = terrainMat.diffuseTexture1; terrainMat.diffuseTexture1 = snowTex; }
+      snowScanT -= dt; if (snowScanT <= 0) { snowScanT = 5; snowRescan(); }
+    }
     rainAmt += ((rainOn ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.25);
     if (rainAmt > 0.02 && !rainSys) rainSys = makeRain();
     if (rainSys) {
@@ -2406,6 +2410,263 @@
     P.roofBays.forEach(function (b, i) { if (i % 9 === 6) put(b, i + 3, P.roof); });
   }
 
+  // ---------- Car dealerships: glass buildings with 1-4 floors, a car lift in the middle, turntables, big parking with SALE bays ----------
+  const dealerFx = [];
+  (function () {
+    const C3 = BABYLON.Color3;
+    const TH = {
+      hyper: { acc: new C3(0.85, 0.08, 0.06), frame: new C3(0.05, 0.05, 0.06), bg: "#0b0b0d", fg: "#ffffff", sub: "#ff3b2a", tag: "SUPERCARS · HYPERCARS · RACE" },
+      autohaus: { acc: new C3(0.1, 0.42, 0.95), frame: new C3(0.82, 0.84, 0.87), bg: "#ffffff", fg: "#0b2a55", sub: "#1c6fe0", tag: "M-PERFORMANCE · SEDANS · COUPES · EV" },
+      bharat: { acc: new C3(0.98, 0.48, 0.06), frame: new C3(0.9, 0.9, 0.88), bg: "#13213a", fg: "#ffb347", sub: "#ffffff", tag: "SUV · HATCH · SEDAN · 4x4" },
+      suv: { acc: new C3(0.3, 0.62, 0.18), frame: new C3(0.13, 0.14, 0.13), bg: "#101410", fg: "#a6ec78", sub: "#ffffff", tag: "LUXURY SUV · OFF-ROAD · PICKUP" },
+      trucks: { acc: new C3(0.98, 0.72, 0.04), frame: new C3(0.32, 0.34, 0.37), bg: "#161616", fg: "#ffc21a", sub: "#ffffff", tag: "BUSES · TRUCKS · SERVICE VEHICLES" }
+    };
+    const glass = new BABYLON.PBRMaterial("dlGlass", scene); glass.albedoColor = new C3(0.45, 0.58, 0.66); glass.metallic = 0.2; glass.roughness = 0.03; glass.alpha = 0.26; glass.backFaceCulling = false;
+    const floorM = pbr("dlFloor", new C3(0.92, 0.92, 0.9), 0.1); usePh(floorM, "concrete_pavement_02", 14, 10); floorM.roughness = 0.07;
+    const slabM = pbr("dlSlab", new C3(0.94, 0.94, 0.93), 0.45);
+    const upM = pbr("dlUpFloor", new C3(0.2, 0.2, 0.22), 0.12, 0.1);
+    const podM = pbr("dlPod", new C3(0.05, 0.05, 0.06), 0.22, 0.4);
+    const steel = pbr("dlSteel", new C3(0.62, 0.64, 0.67), 0.28, 0.9);
+    const lightM = new BABYLON.StandardMaterial("dlLight", scene); lightM.emissiveColor = new C3(1, 0.97, 0.9); lightM.disableLighting = true;
+    const potM = pbr("dlPot", new C3(0.12, 0.12, 0.13), 0.5), bushM = pbr("dlBush", new C3(0.13, 0.3, 0.1), 0.85);
+    const conc = pbr("dlKerb", new C3(0.7, 0.7, 0.68), 0.85);
+    const hazT = new BABYLON.DynamicTexture("dlHazT", { width: 256, height: 32 }, scene, true); (function () { const c = hazT.getContext(); c.fillStyle = "#111"; c.fillRect(0, 0, 256, 32); c.fillStyle = "#ffc400"; for (let x = -32; x < 288; x += 32) { c.beginPath(); c.moveTo(x, 32); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, 32); c.fill(); } hazT.update(); })();
+    const hazM = new BABYLON.StandardMaterial("dlHaz", scene); hazM.diffuseTexture = hazT; hazM.emissiveColor = new C3(0.35, 0.35, 0.35);
+    const liftM = pbr("dlLiftDeck", new C3(0.35, 0.36, 0.38), 0.35, 0.85);
+    const signMat = function (id, lines, w, h, th) {
+      const H = Math.round(1024 * h / w), t = new BABYLON.DynamicTexture("dlSignT" + id, { width: 1024, height: H }, scene, true), c = t.getContext();
+      c.fillStyle = th.bg; c.fillRect(0, 0, 1024, H); c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillStyle = th.sub; c.fillRect(0, H - Math.max(6, H * 0.06), 1024, Math.max(6, H * 0.06));
+      lines.forEach(function (L, i) { c.fillStyle = i ? th.sub : th.fg; let fs = Math.round(H * (lines.length > 1 ? (i ? 0.18 : 0.42) : 0.6)); c.font = "900 " + fs + "px Arial"; while (c.measureText(L).width > 980 && fs > 8) { fs -= 2; c.font = "900 " + fs + "px Arial"; } c.fillText(L, 512, lines.length > 1 ? (i ? H * 0.76 : H * 0.4) : H * 0.52); });
+      t.update(); const m = new BABYLON.StandardMaterial("dlSignM" + id, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new C3(0.8, 0.8, 0.8); m.backFaceCulling = false; return m;
+    };
+    W.dealers.forEach(function (d) {
+      const th = TH[d.theme], G = d.G, hw = d.Wd / 2, hd = d.Dp / 2, FH = d.FH, NF = d.floors, top = G + NF * FH;
+      const frame = pbr("dlFrame_" + d.id, th.frame, 0.32, 0.6), acc = pbr("dlAcc_" + d.id, th.acc, 0.3, 0.4); acc.emissiveColor = th.acc.scale(0.35);
+      const ring = new BABYLON.StandardMaterial("dlRing_" + d.id, scene); ring.emissiveColor = th.acc.scale(1.1); ring.disableLighting = true;
+      const L = {}, M = { glass: glass, slab: slabM, up: upM, pod: podM, steel: steel, light: lightM, pot: potM, bush: bushM, frame: frame, acc: acc, ring: ring, kerb: conc };
+      const add = function (k, m) { (L[k] = L[k] || []).push(m); return m; };
+      // box from a local rect (u0..u1 across, v0..v1 deep) and heights y0..y1
+      const bx = function (k, u0, u1, v0, v1, y0, y1) { const r = d.rect(u0, u1, v0, v1); const b = BABYLON.MeshBuilder.CreateBox("dl", { width: Math.max(0.02, r.x1 - r.x0), height: Math.max(0.02, y1 - y0), depth: Math.max(0.02, r.z1 - r.z0) }, scene); b.position.set((r.x0 + r.x1) / 2, (y0 + y1) / 2, (r.z0 + r.z1) / 2); return add(k, b); };
+      const lw = 6, lv0 = -7, lv1 = 7, hasLift = !!d.lift;
+      // ground floor (polished stone) and upper floors (dark gloss), slabs leave the lift shaft open
+      const fr = d.rect(-hw, hw, -hd, hd), fl = BABYLON.MeshBuilder.CreateGround("dlFloorG", { width: fr.x1 - fr.x0, height: fr.z1 - fr.z0 }, scene);
+      fl.position.set((fr.x0 + fr.x1) / 2, G + 0.03, (fr.z0 + fr.z1) / 2); fl.material = floorM; fl.receiveShadows = true; chunkAt(fl).meshes.push(fl);
+      for (let k = 1; k < NF; k++) {
+        const y = G + k * FH;
+        [[-hw, hw, lv1, hd], [-hw, hw, -hd, lv0], [-hw, -lw, lv0, lv1], [lw, hw, lv0, lv1]].forEach(function (q) { bx("slab", q[0], q[1], q[2], q[3], y - 0.45, y - 0.02); bx("up", q[0], q[1], q[2], q[3], y - 0.02, y + 0.01); });
+        bx("frame", -hw - 0.3, hw + 0.3, hd - 0.3, hd + 0.3, y - 0.6, y + 0.05); bx("frame", -hw - 0.3, hw + 0.3, -hd - 0.3, -hd + 0.3, y - 0.6, y + 0.05);
+        bx("frame", -hw - 0.3, -hw + 0.3, -hd, hd, y - 0.6, y + 0.05); bx("frame", hw - 0.3, hw + 0.3, -hd, hd, y - 0.6, y + 0.05);
+        // glass balustrade around the shaft (open at the front, where the lift gate is)
+        bx("glass", -lw - 0.3, -lw - 0.1, lv0, lv1, y, y + 1.1); bx("glass", lw + 0.1, lw + 0.3, lv0, lv1, y, y + 1.1); bx("glass", -lw, lw, lv0 - 0.3, lv0 - 0.1, y, y + 1.1);
+      }
+      // roof with overhang and a lit fascia; ceiling light strips under every slab
+      bx("slab", -hw - 1.5, hw + 1.5, -hd - 1.5, hd + 2.5, top, top + 0.8); bx("frame", -hw - 1.6, hw + 1.6, hd + 2.3, hd + 2.7, top - 0.6, top + 1.8);
+      bx("acc", -hw - 1.6, hw + 1.6, hd + 2.72, hd + 2.78, top - 0.4, top - 0.25);
+      for (let k = 1; k <= NF; k++) { const y = G + k * FH - (k === NF ? 0.05 : 0.5); for (let u = -hw + 6; u <= hw - 6; u += 10) for (let v = -hd + 5; v <= hd - 5; v += 7) { if (hasLift && Math.abs(u) < lw + 1 && v > lv0 - 1 && v < lv1 + 1) continue; bx("light", u - 2.5, u + 2.5, v - 0.35, v + 0.35, y - 0.06, y - 0.02); } }
+      // glass curtain walls with mullions; the front has a tall portal around the drive-in door
+      const dh = d.id === "trucks" ? 7 : 5;
+      bx("glass", -hw, hw, -hd - 0.1, -hd + 0.1, G, top); bx("glass", -hw - 0.1, -hw + 0.1, -hd, hd, G, top); bx("glass", hw - 0.1, hw + 0.1, -hd, hd, G, top);
+      bx("glass", -hw, -d.door / 2, hd - 0.1, hd + 0.1, G, top); bx("glass", d.door / 2, hw, hd - 0.1, hd + 0.1, G, top); bx("glass", -d.door / 2, d.door / 2, hd - 0.1, hd + 0.1, G + dh + 1.2, top);
+      for (let u = -hw; u <= hw + 0.01; u += 6) { if (Math.abs(u) < d.door / 2 + 1) continue; bx("frame", u - 0.15, u + 0.15, hd - 0.15, hd + 0.25, G, top); bx("frame", u - 0.15, u + 0.15, -hd - 0.25, -hd + 0.15, G, top); }
+      for (let v = -hd; v <= hd + 0.01; v += 6) { bx("frame", -hw - 0.25, -hw + 0.15, v - 0.15, v + 0.15, G, top); bx("frame", hw - 0.15, hw + 0.25, v - 0.15, v + 0.15, G, top); }
+      bx("frame", -hw - 0.2, hw + 0.2, -hd - 0.2, hd + 0.2, G, G + 0.35);
+      bx("acc", -d.door / 2 - 2.2, -d.door / 2 - 0.6, hd - 0.2, hd + 1.4, G, G + dh + 2.2); bx("acc", d.door / 2 + 0.6, d.door / 2 + 2.2, hd - 0.2, hd + 1.4, G, G + dh + 2.2);
+      bx("acc", -d.door / 2 - 2.2, d.door / 2 + 2.2, hd - 0.2, hd + 1.4, G + dh + 0.2, G + dh + 2.2);
+      bx("light", -d.door / 2 - 2.21, d.door / 2 + 2.21, hd + 1.41, hd + 1.45, G + dh + 0.5, G + dh + 0.7);
+      // canopy over the entrance
+      bx("frame", -d.door / 2 - 4, d.door / 2 + 4, hd, hd + 7, G + dh + 2.2, G + dh + 2.6);
+      // the car lift: glass shaft with steel posts, LIFT signs, a platform that moves and gates on every floor
+      if (hasLift) {
+        [[-lw, lv0], [lw, lv0], [-lw, lv1], [lw, lv1]].forEach(function (q) { bx("steel", q[0] - 0.3, q[0] + 0.3, q[1] - 0.3, q[1] + 0.3, G, top); });
+        bx("glass", -lw - 0.25, -lw + 0.05, lv0, lv1, G, G + FH - 0.5); bx("glass", lw - 0.05, lw + 0.25, lv0, lv1, G, G + FH - 0.5); bx("glass", -lw, lw, lv0 - 0.25, lv0 + 0.05, G, top);
+        bx("steel", -lw, lw, lv0 - 0.4, lv1 + 0.4, top - 0.4, top + 0.05);
+        const r = d.lift.r, deck = BABYLON.MeshBuilder.CreateBox("dlLift_" + d.id, { width: r.x1 - r.x0 - 0.3, height: 0.3, depth: r.z1 - r.z0 - 0.3 }, scene);
+        deck.position.set((r.x0 + r.x1) / 2, G - 0.12, (r.z0 + r.z1) / 2); deck.material = liftM; deck.receiveShadows = true;
+        const edge = []; [[-lw + 0.4, lw - 0.4, lv1 - 0.6, lv1 - 0.2], [-lw + 0.4, lw - 0.4, lv0 + 0.2, lv0 + 0.6]].forEach(function (q) { const e = d.rect(q[0], q[1], q[2], q[3]); const m = BABYLON.MeshBuilder.CreateBox("dlLiftE", { width: e.x1 - e.x0, height: 0.04, depth: e.z1 - e.z0 }, scene); m.position.set((e.x0 + e.x1) / 2, G + 0.05, (e.z0 + e.z1) / 2); m.material = hazM; m.parent = deck; m.position.subtractInPlace(deck.position); edge.push(m); });
+        d.lift.deck = deck; d.lift.gm = [];
+        d.lift.ys.forEach(function (y, k) {
+          const g = d.rect(-lw, lw, lv1 + 0.05, lv1 + 0.25), m = BABYLON.MeshBuilder.CreateBox("dlGate", { width: g.x1 - g.x0, height: 0.22, depth: g.z1 - g.z0 }, scene);
+          m.position.set((g.x0 + g.x1) / 2, y + 1.0, (g.z0 + g.z1) / 2); m.material = hazM; d.lift.gm.push(m); m.setEnabled(k !== 0);
+          const s = BABYLON.MeshBuilder.CreatePlane("dlLiftSign", { width: 6, height: 1.1, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+          const p = d.L(0, lv1 + 0.2); s.position.set(p[0], y + FH - 1.4, p[1]); s.rotation.y = Math.atan2(-d.F[0], -d.F[1]); s.material = signMat("lift" + d.id + k, ["⬍ CAR LIFT  ·  " + (k ? "FLOOR " + k : "GROUND")], 6, 1.1, th);
+        });
+      }
+      // turntables with a lit ring
+      d.pods.forEach(function (p) {
+        if (d.id === "trucks") { const r2 = BABYLON.MeshBuilder.CreateBox("dlPad", { width: (d.F[0] ? 4.4 : 15), height: 0.12, depth: (d.F[0] ? 15 : 4.4) }, scene); r2.position.set(p.x, p.y + 0.08, p.z); add("pod", r2); return; }
+        const c = BABYLON.MeshBuilder.CreateCylinder("dlPodC", { diameter: 7.2, height: 0.28, tessellation: 40 }, scene); c.position.set(p.x, p.y + 0.15, p.z); add("pod", c);
+        const t = BABYLON.MeshBuilder.CreateTorus("dlPodR", { diameter: 7.25, thickness: 0.1, tessellation: 40 }, scene); t.position.set(p.x, p.y + 0.3, p.z); add("ring", t);
+      });
+      // plants inside the corners, sales counter by the door
+      [[-hw + 2, hd - 2], [hw - 2, hd - 2], [-hw + 2, -hd + 2], [hw - 2, -hd + 2]].forEach(function (q) { for (let k = 0; k < NF; k++) { const p = d.L(q[0], q[1]), y = G + k * FH; const pot = BABYLON.MeshBuilder.CreateCylinder("dlPotM", { diameter: 1.3, height: 1, tessellation: 12 }, scene); pot.position.set(p[0], y + 0.5, p[1]); add("pot", pot); const b = BABYLON.MeshBuilder.CreateIcoSphere("dlBushM", { radius: 1.1, subdivisions: 2 }, scene); b.position.set(p[0], y + 1.7, p[1]); add("bush", b); } });
+      bx("frame", -d.door / 2 - 6, -d.door / 2 - 1.5, hd - 8.2, hd - 7.4, G, G + 1.1); bx("acc", -d.door / 2 - 6.1, -d.door / 2 - 1.4, hd - 8.3, hd - 7.3, G + 1.1, G + 1.2);
+      // parking: asphalt with white bays, yellow SALE bays on the left, kerb along the building, planters and lamps
+      const pr = d.rect(-d.parkW / 2, d.parkW / 2, hd + 0.5, hd + d.Pk + 5), pw = pr.x1 - pr.x0, pdp = pr.z1 - pr.z0;
+      const TW = 1024, THt = Math.max(64, Math.round(1024 * pdp / pw)), tx = new BABYLON.DynamicTexture("dlParkT_" + d.id, { width: TW, height: THt }, scene, true), cx = tx.getContext();
+      const C = function (u, v) { const p = d.L(u, v); return [(p[0] - pr.x0) / pw * TW, (pr.z1 - p[1]) / pdp * THt]; };
+      const ppm = TW / pw;
+      cx.fillStyle = "#3a3b3d"; cx.fillRect(0, 0, TW, THt);
+      for (let i = 0; i < 2500; i++) { const g = 40 + Math.random() * 30 | 0; cx.fillStyle = "rgba(" + g + "," + g + "," + (g + 2) + ",0.5)"; cx.fillRect(Math.random() * TW, Math.random() * THt, 2, 2); }
+      const line = function (u0, v0, u1, v1, col, wd) { const a = C(u0, v0), b = C(u1, v1); cx.strokeStyle = col; cx.lineWidth = Math.max(1.5, wd * ppm); cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke(); };
+      // bay rows (5.4 m deep, 2.8 m wide), keep a 16 m lane to the door clear, the left 12 m is for SALE bays
+      const rows = [[hd + 4, hd + 9.4]]; if (d.Pk >= 30) rows.push([hd + 16, hd + 21.4], [hd + 21.4, hd + 26.8]);
+      rows.forEach(function (rw) { for (let u = -d.parkW / 2 + 13; u <= d.parkW / 2 - 2; u += (d.id === "trucks" ? 4.2 : 2.8)) { if (Math.abs(u) < 8) continue; line(u, rw[0], u, rw[1], "#e8e8e8", 0.12); } line(-d.parkW / 2 + 13, rw[0], -8, rw[0], "#e8e8e8", 0.12); line(8, rw[0], d.parkW / 2 - 2, rw[0], "#e8e8e8", 0.12); });
+      line(-7.5, hd + 1, -7.5, hd + d.Pk + 4, "#f2c200", 0.15); line(7.5, hd + 1, 7.5, hd + d.Pk + 4, "#f2c200", 0.15);
+      for (let v = hd + 3; v < hd + d.Pk + 3; v += 6) { const a = C(-1.2, v), b = C(1.2, v + 2.5); cx.fillStyle = "#e8e8e8"; cx.beginPath(); cx.moveTo((a[0] + b[0]) / 2, b[1]); cx.lineTo(a[0], a[1]); cx.lineTo(b[0], a[1]); cx.fill(); }
+      d.sale.forEach(function (s, i) {
+        const u0 = -d.parkW / 2 + 1.5, u1 = -d.parkW / 2 + 11, v0 = hd + 5.2 + i * 7, v1 = v0 + 5.6;
+        const a = C(u0, v0), b = C(u1, v1); cx.strokeStyle = "#ffd21a"; cx.lineWidth = 0.22 * ppm; cx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+        cx.fillStyle = "rgba(255,210,26,0.13)"; cx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+        const m = C((u0 + u1) / 2, (v0 + v1) / 2); cx.fillStyle = "#ffd21a"; cx.font = "900 " + Math.round(2.2 * ppm) + "px Arial"; cx.textAlign = "center"; cx.textBaseline = "middle"; cx.fillText("SALE", m[0], m[1]);
+      });
+      tx.update(); tx.anisotropicFilteringLevel = 8;
+      const pm = pbr("dlPark_" + d.id, new C3(1, 1, 1), 0.88); pm.albedoTexture = tx; pm.environmentIntensity = 0.3;
+      const park = BABYLON.MeshBuilder.CreateGround("dlParkM", { width: pw, height: pdp }, scene); park.position.set((pr.x0 + pr.x1) / 2, G + 0.05, (pr.z0 + pr.z1) / 2); park.material = pm; park.receiveShadows = true; chunkAt(park).meshes.push(park);
+      bx("kerb", -hw - 4, hw + 4, hd + 0.2, hd + 1.6, G, G + 0.16); bx("kerb", -hw - 4, -hw - 2, -hd - 2, hd + 1.6, G, G + 0.16); bx("kerb", hw + 2, hw + 4, -hd - 2, hd + 1.6, G, G + 0.16);
+      [-d.parkW / 2 + 1, -10, 10, d.parkW / 2 - 1].forEach(function (u) { const p = d.L(u, hd + d.Pk + 3); const pot = BABYLON.MeshBuilder.CreateBox("dlPl", { width: 2.2, height: 0.8, depth: 2.2 }, scene); pot.position.set(p[0], G + 0.4, p[1]); add("kerb", pot); const b = BABYLON.MeshBuilder.CreateIcoSphere("dlPlB", { radius: 1.2, subdivisions: 2 }, scene); b.position.set(p[0], G + 1.5, p[1]); add("bush", b); W.addCollider({ x: p[0], z: p[1], r: 1.2, kind: "pillar" }); });
+      [[-d.parkW / 2 + 12, hd + 13], [d.parkW / 2 - 12, hd + 13], [-d.parkW / 2 + 12, hd + d.Pk - 2], [d.parkW / 2 - 12, hd + d.Pk - 2]].forEach(function (q) { const p = d.L(q[0], q[1]); bx("frame", q[0] - 0.15, q[0] + 0.15, q[1] - 0.15, q[1] + 0.15, G, G + 8); bx("light", q[0] - 0.8, q[0] + 0.8, q[1] - 0.3, q[1] + 0.3, G + 7.9, G + 8.05); W.addCollider({ x: p[0], z: p[1], r: 0.3, kind: "pillar" }); });
+      // merge everything per material
+      Object.keys(L).forEach(function (k) {
+        const m = BABYLON.Mesh.MergeMeshes(L[k], true, true); if (!m) return;
+        m.material = M[k]; m.receiveShadows = k !== "light" && k !== "ring"; m.freezeWorldMatrix(); chunkAt(m).meshes.push(m);
+        if (k === "frame" || k === "slab" || k === "acc") (window.__lateShadow = window.__lateShadow || []).push(m);
+      });
+      // big name over the entrance, a pylon by the road
+      const ry = Math.atan2(-d.F[0], -d.F[1]);
+      const sw = Math.min(d.Wd - 6, d.name.length * 2.3), s1 = BABYLON.MeshBuilder.CreatePlane("dlSign", { width: sw, height: 3.4, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      const sp = d.L(0, hd + 2.8); s1.position.set(sp[0], top + 0.6, sp[1]); s1.rotation.y = ry; s1.material = signMat("n" + d.id, [d.name], sw, 3.4, th); chunkAt(s1).meshes.push(s1);
+      const py = d.L(d.parkW / 2 - 4, hd + d.Pk + 2.5), pole = BABYLON.MeshBuilder.CreateBox("dlPylon", { width: 1.2, height: 13, depth: 1.2 }, scene); pole.position.set(py[0], G + 6.5, py[1]); pole.material = frame; chunkAt(pole).meshes.push(pole);
+      W.addCollider({ x: py[0], z: py[1], r: 0.9, kind: "pillar" });
+      const s2 = BABYLON.MeshBuilder.CreatePlane("dlPylonS", { width: 7, height: 4.6, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      s2.position.set(py[0], G + 10, py[1]); s2.rotation.y = ry + Math.PI / 2; s2.material = signMat("p" + d.id, [d.name.replace("WOLF ", ""), th.tag], 7, 4.6, th); chunkAt(s2).meshes.push(s2);
+      dealerFx.push({ d: d, cars: null, on: false, sale: null });
+    });
+  })();
+  // display cars load when you come close (fewer on slower phones); turntables turn slowly; the lift carries your car between floors
+  const DLR_MAX = { low: 6, medium: 10, high: 20, ultra: 20 };
+  let liftUI = null, liftNow = null, saleBtn = null, saleNow = null;
+  function dealerPos() { return mode === "car" ? { x: st.x, y: st.y, z: st.z } : { x: pl.x, y: pl.y, z: pl.z }; }
+  function carDefById(id) { return CARS.find(function (x) { return x.id === id; }); }
+  function libKeyFor(c) { const k = "car_" + c.id; if (!LIB[k]) LIB[k] = { f: c.file, len: c.len || 4.6, maxLen: true }; return k; }
+  function showLiftUI(X) {
+    if (!liftUI) {
+      liftUI = document.createElement("div"); liftUI.id = "liftUI";
+      liftUI.style.cssText = "position:absolute;right:14px;top:34%;z-index:6;display:none;flex-direction:column;gap:6px;background:rgba(10,12,16,.82);border:2px solid #ffc400;border-radius:14px;padding:8px;color:#fff;font:800 12px sans-serif;text-align:center;touch-action:manipulation";
+      (document.getElementById("wrap") || document.body).appendChild(liftUI);
+    }
+    if (!X) { liftUI.style.display = "none"; liftUI._k = null; return; }
+    const key = X.d.id + ":" + X.mode + ":" + X.lift.k + ":" + X.floor;
+    liftUI.style.display = "flex";
+    if (liftUI._k === key) return; liftUI._k = key;
+    let h = "<div>⬍ CAR LIFT</div>";
+    if (X.mode === "in") X.lift.ys.forEach(function (y, k) { const i = X.lift.ys.length - 1 - k; h += "<button data-fl='" + i + "' style='min-width:64px;padding:9px 6px;border-radius:10px;border:0;font:900 14px sans-serif;" + (i === X.lift.k ? "background:#ffc400;color:#111" : "background:#2a2f38;color:#fff") + "'>" + (i ? "FLOOR " + i : "GROUND") + "</button>"; });
+    else h += "<button data-fl='" + X.floor + "' style='min-width:64px;padding:10px 8px;border-radius:10px;border:0;background:#ffc400;color:#111;font:900 13px sans-serif'>CALL LIFT</button>";
+    liftUI.innerHTML = h;
+    liftUI.querySelectorAll("[data-fl]").forEach(function (b) {
+      const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } const L = X.lift, k = +b.dataset.fl; if (L.moving || k === L.k) return; L.target = k; L.moving = true; L.gates.forEach(function (g) { g.off = false; }); L.gm.forEach(function (m) { m.setEnabled(true); }); liftUI._k = null; };
+      b.addEventListener("touchend", go, { passive: false }); b.addEventListener("click", go);
+    });
+  }
+  function showSaleBtn(S) {
+    if (!saleBtn) {
+      saleBtn = document.createElement("div"); saleBtn.id = "saleBtn";
+      saleBtn.style.cssText = "position:absolute;left:50%;bottom:210px;transform:translateX(-50%);z-index:6;display:none;padding:13px 26px;border-radius:26px;background:linear-gradient(#ffd84a,#e8a400);color:#111;font:900 16px sans-serif;box-shadow:0 0 18px rgba(255,200,40,.7);user-select:none;touch-action:manipulation";
+      const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } saleAction(); };
+      saleBtn.addEventListener("touchend", go, { passive: false }); saleBtn.addEventListener("click", go);
+      (document.getElementById("wrap") || document.body).appendChild(saleBtn);
+    }
+    if (!S) { saleBtn.style.display = "none"; return; }
+    saleBtn.textContent = S.state === "covered" ? "✨ UNVEIL YOUR NEW CAR" : "🚗 GET IN";
+    saleBtn.style.display = S.state === "covered" || S.state === "open" ? "block" : "none";
+  }
+  // a new car waits on a SALE bay under a silky cover
+  function makeCover(len, wid, hgt, col) {
+    const L2 = len + 1.0, W2 = wid + 1.0, g = BABYLON.MeshBuilder.CreateGround("dlCover", { width: W2, height: L2, subdivisions: 28, updatable: true }, scene);
+    const pos = g.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i], z = pos[i + 2], ax = Math.abs(x) / (wid / 2), az = Math.abs(z) / (len / 2);
+      const inside = Math.max(ax, az);
+      const roof = Math.abs(z) < len * 0.22 ? 1 : (z > 0 ? 0.72 - 0.25 * Math.min(1, (z - len * 0.22) / (len * 0.28)) : 0.82 - 0.2 * Math.min(1, (-z - len * 0.22) / (len * 0.28)));
+      const shoulder = 1 - Math.pow(Math.min(1, ax), 6) * 0.35;
+      let y = hgt * roof * shoulder;
+      if (inside > 1) y = Math.max(0.03, y * (1 - Math.min(1, (inside - 1) * 4.5)));
+      y += Math.sin(x * 5.1 + z * 2.3) * 0.025 + Math.sin(z * 7.7) * 0.015;
+      pos[i + 1] = y;
+    }
+    g.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos); g.createNormals(false);
+    const m = pbr("dlCoverM", col, 0.38, 0.05); m.backFaceCulling = false; m.sheen && (m.sheen.isEnabled = true, m.sheen.intensity = 0.6);
+    g.material = m; return g;
+  }
+  function deliverCar(d, c) {
+    const fx = dealerFx.find(function (q) { return q.d === d; });
+    if (fx.sale) { try { if (fx.sale.node) fx.sale.node.dispose(); if (fx.sale.cover) fx.sale.cover.dispose(); } catch (e) { /* */ } }
+    const s = d.sale[0], S = fx.sale = { d: d, c: c, s: s, state: "loading", node: null, cover: null, t: 0 };
+    const cover = makeCover(c.len || 4.6, (c.len || 4.6) * 0.42, 1.45, d.theme === "hyper" ? new BABYLON.Color3(0.6, 0.04, 0.04) : new BABYLON.Color3(0.75, 0.76, 0.8));
+    cover.position.set(s.x, d.G + 0.05, s.z); cover.rotation.y = s.h; S.cover = cover; S.state = "covered";
+    libSpawn(libKeyFor(c)).then(function (o) { if (fx.sale !== S) { o.node.dispose(); return; } S.node = o.node; o.node.position.set(s.x, d.G + 0.05, s.z); o.node.rotation.y = s.h; o.node.setEnabled(S.state !== "covered"); }).catch(function () {});
+    saleNow = S;
+  }
+  function saleAction() {
+    const S = saleNow; if (!S) return;
+    if (S.state === "covered") { S.state = "unveil"; S.t = 0; if (S.node) S.node.setEnabled(true); camShake = Math.max(camShake, 0.15); toast("✨ " + S.c.name); return; }
+    if (S.state === "open") {
+      S.state = "done"; showSaleBtn(null);
+      if (S.node) S.node.dispose(); S.node = null;
+      if (mode === "car") { save.car = S.c.id; save.mod = modsFor(S.c); writeSave(); respawn({ x: S.s.x, z: S.s.z, heading: S.s.h }); applyCar(); }
+      else { save.car = S.c.id; save.mod = modsFor(S.c); writeSave(); respawn({ x: S.s.x, z: S.s.z, heading: S.s.h }); applyCar(); setTimeout(function () { try { startEnter("driver"); } catch (e) { /* */ } }, 350); }
+      const fx = dealerFx.find(function (q) { return q.sale === S; }); if (fx) fx.sale = null; saleNow = null;
+    }
+  }
+  function dealerTick(dt) {
+    if (!dealerFx.length) return;
+    const P = dealerPos(); let lift = null;
+    for (let i = 0; i < dealerFx.length; i++) {
+      const X = dealerFx[i], d = X.d, A = d.all;
+      const dx = Math.max(A.x0 - P.x, 0, P.x - A.x1), dz = Math.max(A.z0 - P.z, 0, P.z - A.z1), far = dx + dz > 160;
+      if (!far && !X.cars) {
+        X.cars = []; const max = DLR_MAX[quality] || 10;
+        d.pods.forEach(function (p, j) {
+          if (j >= max) return; const c = carDefById(p.car); if (!c) return;
+          setTimeout(function () { libSpawn(libKeyFor(c)).then(function (o) { o.node.position.set(p.x, p.y + (d.id === "trucks" ? 0.15 : 0.3), p.z); o.node.rotation.y = p.rot + j * 0.7; o.node._pod = d.id !== "trucks"; X.cars.push(o.node); o.node.setEnabled(X.on); }).catch(function () {}); }, 500 + 450 * j);
+        });
+      }
+      if (X.cars && X.on === far) { X.on = !far; X.cars.forEach(function (n) { n.setEnabled(!far); }); }
+      if (X.on) X.cars.forEach(function (n) { if (n._pod) n.rotation.y += dt * 0.25; });
+      // the lift
+      const L = d.lift; if (!L) continue;
+      if (L.moving) {
+        const ty = L.ys[L.target], dy = ty - L.y, sp = 1.8 * dt;
+        const r = L.r, onIt = P.x > r.x0 && P.x < r.x1 && P.z > r.z0 && P.z < r.z1 && Math.abs(P.y - L.y) < 1.2;
+        L.y += Math.abs(dy) < sp ? dy : Math.sign(dy) * sp; L.lv.y = L.y;
+        if (onIt) { if (mode === "car") { st.vx = st.vz = 0; st.vy = 0; st.y = L.y; } else if (mode === "foot") pl.y = L.y; }
+        if (Math.abs(ty - L.y) < 0.001) { L.y = ty; L.lv.y = ty; L.k = L.target; L.moving = false; L.gates[L.k].off = true; L.gm[L.k].setEnabled(false); }
+      }
+      if (L.deck) L.deck.position.y = L.y - 0.12;
+      if (!far && !L.moving) {
+        const r = L.r, inShaft = P.x > r.x0 && P.x < r.x1 && P.z > r.z0 && P.z < r.z1 && Math.abs(P.y - L.y) < 1.2;
+        if (inShaft) lift = { d: d, lift: L, mode: "in", floor: L.k };
+        else {
+          const fr = d.rect(-9, 9, 7, 20);
+          if (P.x > fr.x0 && P.x < fr.x1 && P.z > fr.z0 && P.z < fr.z1) for (let k = 0; k < L.ys.length; k++) if (Math.abs(P.y - L.ys[k]) < 1.2 && k !== L.k) lift = { d: d, lift: L, mode: "call", floor: k };
+        }
+      }
+    }
+    if (inMenu) lift = null;
+    showLiftUI(lift);
+    // the SALE bay: unveil, then get in
+    const S = saleNow;
+    if (S) {
+      if (S.state === "unveil" && S.cover) {
+        S.t += dt; const k = Math.min(1, S.t / 2.2);
+        S.cover.position.y = S.d.G + 0.05 + k * k * 3.2; S.cover.scaling.set(1 + k * 0.25, 1 - k * 0.6, 1 + k * 0.1);
+        S.cover.position.x = S.s.x + Math.sin(S.s.h) * -k * 2.5; S.cover.position.z = S.s.z + Math.cos(S.s.h) * -k * 2.5; S.cover.material.alpha = 1 - k;
+        if (k >= 1) { S.cover.dispose(); S.cover = null; S.state = "open"; toast("🚗 Your " + S.c.name + " is ready — GET IN"); }
+      }
+      const near = Math.hypot(P.x - S.s.x, P.z - S.s.z) < 9 && !inMenu;
+      showSaleBtn(near ? S : null);
+    }
+  }
   // ---------- Petrol pumps (WOLF FUEL): canopy with lights, pump islands, price totem, 24/7 store ----------
   (function () {
     const parts = {};
@@ -6625,7 +6886,7 @@
     } else if (m.kind === "clothes") {
       openWardrobe();
     } else if (m.kind === "carshop") {
-      openCarShop();
+      openCarShop(m.dealer);
     } else if (m.kind === "garage") {
       openGarage();
     } else if (m.kind === "repair") {
@@ -8737,19 +8998,26 @@
     applyMods();
   }
   function stars(v) { return "<div class='bar'><i style='width:" + Math.round(Math.min(1, (v - 0.8) / 0.6) * 100) + "%'></i></div>"; }
-  function openCarShop() {
+  function openCarShop(dealerId) {
     let h = "";
-    CARS.forEach(function (c) {
+    const D = typeof dealerId === "string" ? W.dealers.find(function (q) { return q.id === dealerId; }) : null;
+    if (D) h += "<div style='padding:4px 2px 8px;opacity:.85;font-size:12px'>Buy a car here: it waits for you outside on the yellow SALE bay, under a cover.</div>";
+    (D ? D.cars.map(carDefById).filter(Boolean) : CARS).forEach(function (c) {
       const own = save.cars.indexOf(c.id) >= 0;
       h += "<div class='row'><span style='flex:1'><b>" + c.name + "</b> <small>" + c.desc + "</small><br><small>Speed</small>" + stars(c.speed) + "<small>Acceleration</small>" + stars(c.accel) +
         "</span>" + (own ? "<span>✅</span>" : "<button data-car='" + c.id + "'>" + (c.cur === "dia" ? "💎 " + c.price : money(c.price)) + "</button>") + "</div>";
     });
-    info("🚗 Wolf Motors", h);
+    info(D ? "🚗 " + D.name : "🚗 Wolf Motors", h);
     document.getElementById("minfoB").querySelectorAll("[data-car]").forEach(function (b) {
       b.onclick = function () {
         const c = CARS.find(function (x) { return x.id === b.dataset.car; });
         if (c.cur === "dia") { if (save.dia < c.price) { toast("Not enough diamonds"); return; } save.dia -= c.price; }
         else { if (save.gold < c.price) { toast("Not enough gold"); return; } save.gold -= c.price; }
+        if (D) {
+          save.cars.push(c.id); writeSave(); document.getElementById("menuinfo").style.display = "none";
+          deliverCar(D, c); toast("🎉 " + c.name + " is yours! It is waiting outside on the SALE bay");
+          return;
+        }
         save.cars.push(c.id); save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar();
         toast("🎉 " + c.name + " is yours!"); openCarShop();
       };
@@ -9126,7 +9394,8 @@
     if (!libCont[key]) {
       const i = L.f.lastIndexOf("/");
       libCont[key] = carReadyP.then(function () {
-        return new Promise(function (ok, bad) { libQueue.push({ dir: "models/" + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }); libPump(); });
+        const base = (window.WC_REMOTE && window.WC_REMOTE[L.f]) ? "https://puspendergmail-hub.github.io/wolf-city/models/" : "models/";
+        return new Promise(function (ok, bad) { libQueue.push({ dir: base + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }); libPump(); });
       });
     }
     return libCont[key];
@@ -9141,9 +9410,10 @@
       const mid = new BABYLON.TransformNode("libf_" + key, scene);
       mid.parent = hold; root.parent = mid;
       if (L.flip) mid.rotation.y = Math.PI;
-      const bb = root.getHierarchyBoundingVectors(true);
-      const sz = bb.max.subtract(bb.min);
-      const k = L.h ? L.h / Math.max(0.001, sz.y) : L.len ? L.len / Math.max(0.001, sz.z) : (L.scale || 1);
+      let bb = root.getHierarchyBoundingVectors(true);
+      let sz = bb.max.subtract(bb.min);
+      if (L.maxLen && sz.x > sz.z * 1.05) { mid.rotation.y += Math.PI / 2; mid.computeWorldMatrix(true); root.computeWorldMatrix(true); bb = root.getHierarchyBoundingVectors(true); sz = bb.max.subtract(bb.min); }
+      const k = L.h ? L.h / Math.max(0.001, sz.y) : L.len ? L.len / Math.max(0.001, L.maxLen ? Math.max(sz.x, sz.z) : sz.z) : (L.scale || 1);
       hold.scaling.setAll(k);
       root.position.y = -bb.min.y;
       const out = { node: hold, wheels: [], rotors: [], k: k, dir: L.flip ? -1 : 1 };
@@ -9887,6 +10157,11 @@
     } catch (e) { }
   }
   window.__showStart = function (on) { showStart(on); };
+  window.__wx = function () { return { set: save.wx, snowOn: snowOn, snowAmt: snowAmt, applied: snowApplied, sys: !!snowSys, rate: snowSys && snowSys.emitRate, terr: !!(terrainMat && terrainMat.diffuseTexture1 !== undefined), err: window.__wxErr }; };
+  window.__dealer = function (id, k) { const d = W.dealers.find(function (q) { return q.id === id; }); if (!d) return "none"; const p = d.L(0, d.Dp / 2 + (k === "in" ? -10 : 24)); if (mode === "car") respawn({ x: p[0], z: p[1], heading: d.hd + Math.PI }); else { pl.x = p[0]; pl.z = p[1]; pl.y = d.G; } lastStream = -10; return p; };
+  window.__dealerBuy = function (id, car) { const d = W.dealers.find(function (q) { return q.id === id; }); const c = carDefById(car || d.cars[0]); deliverCar(d, c); return d.sale[0]; };
+  window.__saleAct = function () { saleAction(); return saleNow && saleNow.state; };
+  window.__lift = function (id, k) { const d = W.dealers.find(function (q) { return q.id === id; }); const L = d.lift; if (k !== undefined && !L.moving) { L.target = k; L.moving = true; L.gates.forEach(function (g) { g.off = false; }); } return { y: L.y, k: L.k, moving: !!L.moving, st: [st.x, st.y, st.z], mode: mode }; };
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
@@ -9962,12 +10237,13 @@
     updateBoats(dt);
     evTick(dt);
     mallTick();
+    dealerTick(dt);
     boomTick(dt);
     updateSignals(dt);
     if ((frame++ & 1) === 0) drawMini();
     if (!window.WC_REC) autoQuality(dt);
     try { updateDayNight(dt); } catch (e) { /* keep the day */ }
-    try { updateWeather(dt); } catch (e) { /* keep it dry */ }
+    try { updateWeather(dt); } catch (e) { if (!window.__wxErr) { window.__wxErr = (e && e.message) || "err"; console.warn("weather error", window.__wxErr); } }
     // Babylon waits for every pending file before it starts the animation clock; the city streams
     // models all the time, so start the clock ourselves (otherwise the characters stand frozen)
     if (!scene._animationTimeLast) scene._animationTimeLast = (BABYLON.PrecisionDate ? BABYLON.PrecisionDate.Now : performance.now());

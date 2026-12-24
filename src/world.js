@@ -342,6 +342,41 @@
       }
     });
   })();
+  // ---------- Car dealerships (Wolf Hypercars, Autohaus, Bharat Motors, SUV Centre, Trucks & Buses) ----------
+  // each stands back from a main road: big customer parking in front, glass building with 1-4 floors, a car lift in the middle.
+  // local frame: u across the front, v from the back wall (-) to the front wall (+); F points from the building to the road.
+  W.dealers = [
+    { id: "hyper", name: "WOLF HYPERCARS", x: 1183, z: 240, F: [0, -1], Wd: 76, Dp: 44, Pk: 40, floors: 4, FH: 6, theme: "hyper",
+      cars: ["laf", "tourbo", "fenomo", "siano", "boltrack", "pone", "tuatar", "avr", "vant", "snake", "diab", "vulkan", "f1classic", "f1long", "f1racer", "tridentgt3", "p911t", "nineeleven", "gt300", "hellc"] },
+    { id: "autohaus", name: "WOLF AUTOHAUS", x: -240, z: 620, F: [0, -1], Wd: 84, Dp: 44, Pk: 36, floors: 2, FH: 6, theme: "autohaus",
+      cars: ["m5x", "m8x", "m4f", "m4w", "mcoupe", "gtrlegend", "i4m", "m5old", "m3e46", "dtmr", "a6", "sl63", "ctsv", "m3t", "plaid", "pole1"] },
+    { id: "bharat", name: "WOLF BHARAT MOTORS", x: 440, z: 620, F: [0, -1], Wd: 84, Dp: 44, Pk: 36, floors: 2, FH: 6, theme: "bharat",
+      cars: ["scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "balen", "ciazo", "hatch", "mini", "carryv", "sedan", "octa", "jettyx", "civi", "civitr"] },
+    { id: "suv", name: "WOLF SUV CENTRE", x: 1270, z: 66, F: [0, 1], Wd: 80, Dp: 40, Pk: 36, floors: 2, FH: 6, theme: "suv",
+      cars: ["gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "carni", "cyberx", "ghostr", "mayba"] },
+    { id: "trucks", name: "WOLF TRUCKS & BUSES", x: 640, z: -25, F: [-1, 0], Wd: 140, Dp: 96, Pk: 34, floors: 1, FH: 9, theme: "trucks",
+      cars: ["vhbus", "wbus", "coachx", "tanker", "wfire", "wambu", "carryv", "wcab", "cybt", "gladi", "raptr"] }
+  ];
+  W.dealers.forEach(function (d) {
+    const F = d.F, R = [-F[1], F[0]];
+    d.R = R; d.L = function (u, v) { return [d.x + R[0] * u + F[0] * v, d.z + R[1] * u + F[1] * v]; };
+    d.rect = function (u0, u1, v0, v1) { const a = d.L(u0, v0), b = d.L(u1, v1); return { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]) }; };
+    d.hd = Math.atan2(F[0], F[1]);                       // heading that faces the road
+    d.parkW = d.Wd + 34;                                 // parking is wider than the building (double the old lot)
+    d.all = d.rect(-d.parkW / 2, d.parkW / 2, -d.Dp / 2 - 4, d.Dp / 2 + 3 + d.Pk);
+    let sum = 0, c = 0;
+    for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+      const x = -W.HALF + i * W.CELL, z = -W.HALF + j * W.CELL;
+      if (rectDist(x, z, d.all) === 0) { sum += H[j * NP + i]; c++; }
+    }
+    d.G = Math.max(W.WATER + 2, c ? sum / c : 4);
+    for (let j = 0; j < NP; j++) for (let i = 0; i < NP; i++) {
+      const x = -W.HALF + i * W.CELL, z = -W.HALF + j * W.CELL, dd = rectDist(x, z, d.all);
+      if (dd > 30) continue;
+      const f = 1 - sstep(0, 30, dd), k = j * NP + i;
+      H[k] = H[k] * (1 - f) + d.G * f;
+    }
+  });
   function gridH0(x, z) {
     const gx = Math.max(0, Math.min(W.N, Math.round((x + W.HALF) / W.CELL)));
     const gz = Math.max(0, Math.min(W.N, Math.round((z + W.HALF) / W.CELL)));
@@ -2093,6 +2128,70 @@
     for (let k = 0; k < 8; k++) { const cx = -28 + 3.75 + k * 7.5; P.cells.push({ x: X + cx, z: Z - 31 + 2.2, x0: X + cx - 3.3, x1: X + cx + 3.3, z0: Z - 30.4, z1: Z - 27.3 }); }
     wall(45, 35, 12, 7);                       // admin building
     P.release = { x: X, z: Z + 72 };           // outside the gate (the ferry pier)
+  })();
+  // ---------- Dealerships: walls, floors, car lift, display pods, sales desk, SALE bays ----------
+  (function () {
+    W.floorsets = W.floorsets || [];
+    W.dealers.forEach(function (d) {
+      const G = d.G, t = 0.5, hw = d.Wd / 2, hd = d.Dp / 2, top = G + d.floors * d.FH;
+      const box = function (u0, u1, v0, v1, o) { const r = d.rect(u0, u1, v0, v1); const c = { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, hw: Math.max(0.2, (r.x1 - r.x0) / 2), hd: Math.max(0.2, (r.z1 - r.z0) / 2), kind: "building" }; if (o) Object.assign(c, o); return W.addCollider(c); };
+      // outer walls (glass), a wide door in the front on the ground floor
+      d.door = d.id === "trucks" ? 26 : 14;
+      box(-hw, hw, -hd - t, -hd + t); box(-hw - t, -hw + t, -hd, hd); box(hw - t, hw + t, -hd, hd);
+      box(-hw, -d.door / 2, hd - t, hd + t); box(d.door / 2, hw, hd - t, hd + t);
+      if (d.floors > 1) box(-d.door / 2, d.door / 2, hd - t, hd + t, { bot: G + 4 });
+      // the car lift in the middle (12 x 14), glass on the sides and the back, gates at the front on every floor
+      d.pods = [];
+      if (d.floors > 1) {
+        const lw = 6, lv0 = -7, lv1 = 7;
+        const L = d.lift = { r: d.rect(-lw, lw, lv0, lv1), y: G, k: 0, target: 0, ys: [], gates: [] };
+        for (let k = 0; k < d.floors; k++) L.ys.push(G + k * d.FH);
+        box(-lw - 0.3, -lw + 0.1, lv0, lv1); box(lw - 0.1, lw + 0.3, lv0, lv1); box(-lw, lw, lv0 - 0.3, lv0 + 0.1);
+        L.ys.forEach(function (y, k) { L.gates.push(box(-lw, lw, lv1 - 0.1, lv1 + 0.3, { bot: y - 1, top: y + 3, off: k === 0 })); });
+        L.lv = { y: G, x0: L.r.x0, x1: L.r.x1, z0: L.r.z0, z1: L.r.z1 };
+        const lv = [L.lv];
+        for (let k = d.floors - 1; k >= 1; k--) {
+          const y = G + k * d.FH;
+          [d.rect(-hw, hw, lv1, hd), d.rect(-hw, hw, -hd, lv0), d.rect(-hw, -lw, lv0, lv1), d.rect(lw, hw, lv0, lv1)].forEach(function (r) { lv.push({ y: y, x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 }); });
+        }
+        const R = d.rect(-hw, hw, -hd, hd);
+        W.floorsets.unshift({ x0: R.x0, x1: R.x1, z0: R.z0, z1: R.z1, lv: lv });
+      }
+      // display spots: turntables on every floor (trucks stand in rows)
+      d.cars.forEach(function (id, i) {
+        let u, v, k, rot = 0;
+        if (d.id === "trucks") { const col = i % 6, row = (i / 6) | 0; u = -hw + 14 + col * ((d.Wd - 28) / 5); v = row ? -hd + 22 : 6; k = 0; rot = Math.PI / 2; if (row > 1) return; }
+        else {
+          const per = 8; k = (i / per) | 0; if (k >= d.floors) return;
+          const j = i % per, cols = [-hw + 9, -hw + 23, hw - 23, hw - 9];
+          u = cols[j % 4]; v = j < 4 ? hd - 11 : -hd + 10;
+          if (k === 0 && j < 4 && Math.abs(u) < 20) v = hd - 13;
+        }
+        const p = d.L(u, v), y = G + k * d.FH;
+        d.pods.push({ x: p[0], z: p[1], y: y, car: id, k: k, rot: rot });
+        if (d.id === "trucks") W.addCollider({ x: p[0], z: p[1], hw: 6.5, hd: 1.6, kind: "pillar", top: y + 3.5 });
+        else W.addCollider({ x: p[0], z: p[1], r: 3.3, kind: "pillar", bot: y - 1, top: y + 2 });
+      });
+      // sales desk just inside the door, the SALE bays in the parking (new cars wait there under a cover)
+      const sp = d.L(-d.door / 2 - 3, hd - 5);
+      W.markers.push({ id: "dealer_" + d.id, x: sp[0], z: sp[1], y: G + 0.05, kind: "carshop", name: d.name, dealer: d.id });
+      d.sale = [];
+      for (let i = 0; i < 3; i++) { const q = d.L(-d.parkW / 2 + 6, hd + 8 + i * 7); d.sale.push({ x: q[0], z: q[1], h: Math.atan2(d.R[0], d.R[1]) }); }
+      // keep trees, lamps and other small things out of the lot
+      const A = d.all, pad = 3;
+      const inA = function (x, z) { return x > A.x0 - pad && x < A.x1 + pad && z > A.z0 - pad && z < A.z1 + pad; };
+      W.trees = W.trees.filter(function (q) { return !inA(q.x, q.z); });
+      W.lamps = W.lamps.filter(function (q) { return !inA(q.x, q.z); });
+      const near = [];
+      for (let x = A.x0; x <= A.x1 + 50; x += 50) for (let z = A.z0; z <= A.z1 + 50; z += 50) W.nearColliders(Math.min(x, A.x1), Math.min(z, A.z1), near).forEach(function (c) { if ((c.kind === "tree" || (c.r && c.r < 1.2 && c.kind !== "pillar")) && inA(c.x, c.z)) c.off = true; });
+      // open the roadside guardrail in front of the lot so cars can drive in
+      const B = d.rect(-d.parkW / 2, d.parkW / 2, hd, hd + d.Pk + 9), gone = [];
+      W.rails = (W.rails || []).filter(function (q) { const mx = (q.x + q.x2) / 2, mz = (q.z + q.z2) / 2, hit = mx > B.x0 && mx < B.x1 && mz > B.z0 && mz < B.z1; if (hit) gone.push(q); return !hit; });
+      if (gone.length) W.nearColliders(d.L(0, hd + d.Pk)[0], d.L(0, hd + d.Pk)[1], near).concat(W.nearColliders(B.x0, B.z0, []), W.nearColliders(B.x1, B.z1, [])).forEach(function (c) {
+        if (c.kind === "pillar" && c.r && c.r <= 0.6 && gone.some(function (q) { return Math.hypot(c.x - q.x, c.z - q.z) < 0.8 || Math.hypot(c.x - q.x2, c.z - q.z2) < 0.8; })) c.off = true;
+      });
+      W.dropSpots.push({ x: d.L(0, hd + d.Pk / 2)[0], z: d.L(0, hd + d.Pk / 2)[1], name: d.name.replace("WOLF ", "Wolf ").replace(/\B[A-Z]+/g, function (m) { return m.toLowerCase(); }) });
+    });
   })();
   W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;
