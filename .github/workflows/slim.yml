@@ -28,7 +28,7 @@ jobs:
           for f in $(cd work && find . -name "*.glb" | sed 's#^./##'); do
             tris=$(python3 tools/glbtool.py info work/$f 2>/dev/null | grep -oE "tris=[0-9]+" | head -1 | cut -d= -f2); tris=${tris:-0}
             r=$(python3 -c "t=$tris; print(1.0 if t<=0 else min(1.0, round(${{ github.event.inputs.tris }}/t,3)))")
-            gltfpack -i work/$f -o gp.glb -si $r -noq -km -kn >/dev/null 2>&1 || cp work/$f gp.glb
+            if [ "${{ github.event.inputs.tris }}" = "0" ]; then cp work/$f gp.glb; else gltfpack -i work/$f -o gp.glb -si $r -noq -km -kn >/dev/null 2>&1 || cp work/$f gp.glb; fi
             python3 tools/glbtool.py shrink gp.glb out.glb 1024 >/dev/null 2>&1 || cp gp.glb out.glb
             if [ $(stat -c%s out.glb) -lt $(stat -c%s work/$f) ]; then cp out.glb models/$f; fi; echo "$f tris=$tris r=$r $(stat -c%s work/$f) -> $(stat -c%s models/$f)"
           done
