@@ -9797,6 +9797,16 @@
     try { const fr = camera.getForwardRay(3), hh = scene.pickWithRay(fr, function (m) { return m.isEnabled() && m.isVisible; }); r.front = hh && hh.hit ? hh.pickedMesh.name + "@" + hh.distance.toFixed(2) : "none"; } catch (e) { r.front = "err " + e.message; }
     r.parts = 0; scene.particleSystems.forEach(function (ps) { if (ps.getActiveCount && ps.getActiveCount() > 0 && ps.emitter && ps.emitter.position) { const d = BABYLON.Vector3.Distance(ps.emitter.position || ps.emitter, camera.position); if (d < 6) r.parts += ps.getActiveCount(); } });
     console.log("CK " + JSON.stringify(r)); return r; };
+  // test link: ?test=1 gives every car, jet and boat plus plenty of gold; &drive=ID puts you in that car
+  if (params.get("test") === "1") {
+    try {
+      save.gold = Math.max(save.gold || 0, 2000000); save.dia = Math.max(save.dia || 0, 5000);
+      CARS.forEach(function (c) { if (save.cars.indexOf(c.id) < 0) save.cars.push(c.id); });
+      save.air = save.air || {}; Object.keys(AIR_SALE).forEach(function (k) { save.air[k] = true; });
+      const want = params.get("drive"); if (want && CARS.find(function (c) { return c.id === want; })) { save.car = want; const c = CARS.find(function (x) { return x.id === want; }); save.mod = modsFor(c); }
+      writeSave(); setTimeout(function () { try { applyCar(); updateHud(); toast("🧪 Test mode: all cars, jets and boats unlocked"); } catch (e) { } }, 1500);
+    } catch (e) { }
+  }
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
