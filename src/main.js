@@ -5934,7 +5934,7 @@
       susp.lean = (susp.lean || 0) + (leanT - (susp.lean || 0)) * Math.min(1, dts * 5);
       const wTarget = (input.gas && engineOn && !st.revIn && !st.air && vF > 1 && vF < 16 && st.gear <= 2 && !input.brake) ? 0.32 + (st.boost ? 0.12 : 0) : 0;
       susp.wh = (susp.wh || 0) + (wTarget - (susp.wh || 0)) * Math.min(1, dts * (wTarget > (susp.wh || 0) ? 2.2 : 4));
-      carBody.rotation.z = susp.lean; carBody.rotation.x = susp.p * 0.5 - susp.wh;
+      carBody.rotation.z = -susp.lean; carBody.rotation.x = susp.p * 0.5 - susp.wh;
       carBody.position.y = modBaseY() + susp.hy + Math.sin(susp.wh) * (carDims.L || 2) * 0.42 + Math.abs(Math.sin(susp.lean)) * -0.05;
     }
     // landing: the body drops onto the springs and bounces back
@@ -5992,9 +5992,9 @@
     if (skidLast && Math.hypot(st.x - skidLast.x, st.z - skidLast.z) < 0.45) return;
     skidLast = { x: st.x, z: st.z };
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), rx = fz, rz = -fx;
-    const hw = (carDims.W || 1.9) * 0.4, back = -(carDims.L || 4.6) * 0.32;
+    const bk = isBike(), hw = bk ? 0 : (carDims.W || 1.9) * 0.4, back = -(carDims.L || 4.6) * (bk ? 0.4 : 0.32);
     BABYLON.Quaternion.RotationYawPitchRollToRef(st.heading, 0, 0, skidQ);
-    [-1, 1].forEach(function (sd) {
+    (bk ? [1] : [-1, 1]).forEach(function (sd) {
       const x = st.x + rx * hw * sd + fx * back, z = st.z + rz * hw * sd + fz * back;
       skidP.set(x, W.groundH(x, z, st.y) + 0.035, z);
       BABYLON.Matrix.ComposeToRef(skidS, skidQ, skidP, skidMat);
