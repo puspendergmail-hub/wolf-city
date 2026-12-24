@@ -73,6 +73,7 @@
     tr: tr,
     // first start: a small window to pick the language
     ask: function (done) {
+      if (document.getElementById("langPick")) return;
       const d = document.createElement("div");
       d.id = "langPick";
       const host = document.getElementById("wrap") || document.body;
@@ -92,4 +93,6 @@
     }
   };
   if (window.WC_LANG.get() === "hi") { if (document.body) start(); else document.addEventListener("DOMContentLoaded", start); }
+  // ask for the language right away, while the game is still downloading (the screen answers touches at once)
+  else if (!window.WC_LANG.get() && !navigator.webdriver) { if (document.getElementById("wrap")) window.WC_LANG.ask(); else document.addEventListener("DOMContentLoaded", function () { window.WC_LANG.ask(); }); }
 })();

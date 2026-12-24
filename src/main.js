@@ -39,13 +39,15 @@
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
-  const DPR = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 2 : 3, Math.max(1, window.devicePixelRatio || 1));
   function levelFor(res) { return 1 / (DPR * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
-  if (!QUALITY[quality]) quality = "ultra";
-  // one time: every phone starts on Ultra (it steps down to High by itself only if the phone is really too slow)
-  try { if (!localStorage.getItem("wc_qultra")) { quality = "ultra"; localStorage.setItem("wc_qultra", "1"); } } catch (e) { /* no storage */ }
+  // safe start: pick the quality from the phone's memory (Ultra only by choice in Settings); phones that were forced to Ultra before are reset once
+  const mem = navigator.deviceMemory || 4, mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "");
+  const safeQ = !mobile ? "high" : mem <= 3 ? "low" : mem <= 6 ? "medium" : "high";
+  try { if (!localStorage.getItem("wc_qsafe")) { localStorage.setItem("wc_qsafe", "1"); if (!params.get("q")) { quality = null; localStorage.removeItem("wc_quality"); } } } catch (e) { /* no storage */ }
+  if (!QUALITY[quality]) quality = safeQ;
 
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
@@ -9838,7 +9840,7 @@
   // fixed time steps for filming (the normal loop pauses while window.WC_REC is set)
   window.WC_DEBUG.step = function (n, fdt) { for (let k = 0; k < (n || 1); k++) tick(fdt || 1 / 30); };
   // first start: choose the language (not on the automatic screenshot runs)
-  if (window.WC_LANG && !WC_LANG.get() && !navigator.webdriver) WC_LANG.ask();
+  if (window.WC_LANG && !WC_LANG.get() && !navigator.webdriver && !document.getElementById("langPick")) WC_LANG.ask();
   setTimeout(function () { if (usingModel) applyMods(); }, 0);   // car may have loaded before the mod code was ready
   engine.runRenderLoop(function () {
     if (window.WC_REC) return;
