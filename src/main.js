@@ -5888,6 +5888,7 @@
       if (h && h.hit && h.distance > 0.25) hits.push({ d: h.distance, p: BABYLON.Vector3.TransformCoordinates(h.pickedPoint, inv) });
     }
     let c = null;
+    window.__ckDbg = { n: carMs.length, hits: hits.length, eye: [eW.x, eW.y, eW.z].map(function (v) { return +v.toFixed(2); }) };
     if (hits.length) {
       const dmin = Math.min.apply(null, hits.map(function (q) { return q.d; }));
       const near = hits.filter(function (q) { return q.d < dmin + 0.12; });
@@ -9774,6 +9775,8 @@
   window.__ck = function () { const ck = carModel && carModel.cockpit; const r = { dbg: window.__ckDbg, eye: [camera.position.x - st.x, camera.position.y - st.y, camera.position.z - st.z].map(function (v) { return +v.toFixed(2); }), cbp: carBody.getAbsolutePosition().y.toFixed(2), has: carModel ? (carModel.cockpit === undefined ? "undef" : !!ck) : "nomodel", cam: [camera.position.x, camera.position.y, camera.position.z].map(function (v) { return +v.toFixed(2); }), car: [st.x, st.y, st.z].map(function (v) { return +v.toFixed(2); }), body: [carBody.rotation.x, carBody.rotation.z, carBody.position.y].map(function (v) { return +v.toFixed(3); }), head: [head.x, head.y, head.z].map(function (v) { return +v.toFixed(3); }), mode: mode, cm: camMode, seat: pl.seat };
     if (ck) { r.c = [ck.root.position.x, ck.root.position.y, ck.root.position.z].map(function (v) { return +v.toFixed(2); }); r.en = ck.hands[0].parts[0].isEnabled(); r.fore = [ck.hands[0].fore.position.x, ck.hands[0].fore.position.y, ck.hands[0].fore.position.z, ck.hands[0].fore.scaling.y].map(function (v) { return +v.toFixed(2); }); }
     try { if (!ck && carModel && carModel.cockpit === null) { carModel.cockpit = undefined; buildCockpit(); } } catch (e) { r.err = e.message; }
+    try { const fr = camera.getForwardRay(3), hh = scene.pickWithRay(fr, function (m) { return m.isEnabled() && m.isVisible; }); r.front = hh && hh.hit ? hh.pickedMesh.name + "@" + hh.distance.toFixed(2) : "none"; } catch (e) { r.front = "err " + e.message; }
+    r.parts = 0; scene.particleSystems.forEach(function (ps) { if (ps.getActiveCount && ps.getActiveCount() > 0 && ps.emitter && ps.emitter.position) { const d = BABYLON.Vector3.Distance(ps.emitter.position || ps.emitter, camera.position); if (d < 6) r.parts += ps.getActiveCount(); } });
     console.log("CK " + JSON.stringify(r)); return r; };
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
   window.WC_DEBUG = { hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
