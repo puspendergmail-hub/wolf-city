@@ -336,6 +336,25 @@ body.bikeUI #right #nitro{background:radial-gradient(circle at 50% 28%,rgba(255,
 body.bikeUI #right #nitro i{background:#ff4a3a!important;box-shadow:0 0 8px #ff4a3a}
 body:not(.bikeUI) #right #wheelieBtn{display:none!important}
 #right #gas span{font-size:13px}
+
+/* ---- on-foot layout: big joystick and RUN on the left, punch / gun / jump on the right, phone and camera up the right side ---- */
+#runBtn{display:none;position:fixed;left:36px;bottom:212px;width:72px;height:72px;flex-direction:column;gap:1px;font-size:11px;font-weight:900;color:#fff;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.35),transparent 50%),linear-gradient(180deg,#2c3038,#121418);border:3px solid #c9ced3;box-shadow:0 6px 12px rgba(0,0,0,.55)}
+#runBtn.on{border-color:#3cff6a;box-shadow:0 0 14px rgba(60,255,106,.7)}
+body.footUI #runBtn{display:flex}
+#joy{width:166px!important;height:166px!important;left:28px!important;bottom:26px!important;background:radial-gradient(circle,rgba(20,22,28,.35) 0 58%,rgba(20,22,28,.55) 60%)!important;border:3px solid rgba(201,206,211,.85)!important;box-shadow:0 6px 14px rgba(0,0,0,.5)}
+#joy::before{content:"‹   ›";position:absolute;left:0;right:0;top:50%;transform:translateY(-55%);text-align:center;color:rgba(255,255,255,.85);font:900 34px Arial;letter-spacing:30px;pointer-events:none}
+#knob{width:62px!important;height:62px!important;background:radial-gradient(circle at 40% 30%,#ffffff,#b9bec4 55%,#7d838a)!important;box-shadow:0 4px 10px rgba(0,0,0,.6)}
+#footpad{width:290px;height:300px;display:none;right:14px!important;bottom:14px!important}
+body.footUI #footpad{display:block!important}
+#footpad .btn{position:absolute;margin:0;flex-direction:column;gap:1px;color:#fff;font-size:11px;font-weight:900;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.35),transparent 50%),linear-gradient(180deg,#2c3038,#121418)!important;border:3px solid #c9ced3!important;box-shadow:0 6px 12px rgba(0,0,0,.55)}
+#footpad .btn.on{border-color:#ffd24a!important}
+#footpad #fire{right:104px;bottom:96px;width:100px;height:100px;border:4px solid #e6eaee!important;box-shadow:0 0 0 3px rgba(0,0,0,.4),0 8px 16px rgba(0,0,0,.6)}
+#footpad #wpn{right:10px;bottom:112px;width:76px;height:76px}
+#footpad #jump{right:10px;bottom:16px;width:76px;height:76px}
+body.footUI #phonebtn{left:auto!important;right:12px!important;top:60px!important;width:60px!important;height:66px!important;border-radius:14px!important;border:3px solid #40d8ff!important;background:linear-gradient(180deg,#1e4f9a,#0c2752)!important;box-shadow:0 0 12px rgba(64,216,255,.6)}
+body.footUI #cbtn{position:fixed;right:16px;top:138px;width:54px;height:54px}
 </style>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });</script>
 </head>
@@ -484,9 +503,9 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=184"></script>
-<script src="src/world.js?v=184"></script>
-<script src="src/lang.js?v=184"></script>
-<script src="src/main.js?v=184"></script>
+<script src="src/motegi.js?v=186"></script>
+<script src="src/world.js?v=186"></script>
+<script src="src/lang.js?v=186"></script>
+<script src="src/main.js?v=186"></script>
 </body>
 </html>

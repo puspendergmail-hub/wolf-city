@@ -7522,16 +7522,26 @@
     let dx = e.clientX - stick.cx, dy = e.clientY - stick.cy;
     const wrap = document.getElementById("wrap");
     if (wrap && wrap.style.transform && wrap.style.transform !== "none") { const t = dx; dx = dy; dy = -t; }
-    const l = Math.hypot(dx, dy), max = 50;
+    const l = Math.hypot(dx, dy), max = 56, ko = knobOff();
     if (l > max) { dx = dx / l * max; dy = dy / l * max; }
     stick.x = dx / max; stick.y = -dy / max;
-    knob.style.left = (40 + dx) + "px"; knob.style.top = (40 - (-dy)) + "px";
+    knob.style.left = (ko + dx) + "px"; knob.style.top = (ko + dy) + "px";
   }
   window.addEventListener("pointermove", function (e) { if (e.pointerId === stick.id) moveStick(e); });
-  function stickUp(e) { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.left = "40px"; knob.style.top = "40px"; } }
+  function knobOff() { return Math.max(0, ((joy.clientWidth || 130) - (knob.offsetWidth || 50)) / 2); }
+  function stickUp(e) { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.left = knobOff() + "px"; knob.style.top = knobOff() + "px"; } }
+  setTimeout(function () { knob.style.left = knobOff() + "px"; knob.style.top = knobOff() + "px"; }, 500);
+  // RUN button (tap to switch running on or off) beside the joystick
+  (function () {
+    const b = document.createElement("div"); b.id = "runBtn"; b.className = "btn"; b.innerHTML = "<span style='font-size:24px;line-height:1'>🏃</span><b>RUN</b>";
+    document.body.appendChild(b);
+    b.addEventListener("pointerdown", function (e) { e.preventDefault(); input.run = !input.run; b.classList.toggle("on", input.run); });
+  })();
   window.addEventListener("pointerup", stickUp); window.addEventListener("pointercancel", stickUp);
 
   let firing = false;
+  (function () { const f = document.getElementById("fire"), w = document.getElementById("wpn"), j = document.getElementById("jump");
+    if (f) f.innerHTML = "<span style='font-size:40px;line-height:1'>👊</span>"; if (w) w.innerHTML = "<span style='font-size:26px;line-height:1'>🔫</span><b>GUN</b>"; if (j) j.innerHTML = "<span style='font-size:24px;line-height:1'>🤸</span><b>JUMP</b>"; })();
   hold2("fire", function (v) { firing = v; });
   document.getElementById("jump").addEventListener("pointerdown", function (e) { e.preventDefault(); if (!pl.air && mode === "foot") { pl.vy = 5.2; pl.air = true; } });
   document.getElementById("wpn").addEventListener("pointerdown", function (e) { e.preventDefault(); openWheel(); });
@@ -7900,8 +7910,8 @@
     const downNow = pl.down > 0;
     const mx = downNow ? 0 : stick.x, mz = downNow ? 0 : stick.y;
     const amt = Math.min(1, Math.hypot(mx, mz));
-    const run = amt > 0.85;
-    const speed = amt < 0.1 ? 0 : (run ? 6.5 : 2.8) * amt;
+    const run = amt > 0.85 || (input.run && amt > 0.1);
+    const speed = amt < 0.1 ? 0 : (run ? 6.5 * Math.max(amt, 0.85) : 2.8 * amt);
     let vx = 0, vz = 0;
     if (speed > 0) {
       const a = yaw + Math.atan2(mx, mz);
@@ -9209,7 +9219,7 @@
   }
   // smart digital meter (cars and bikes): dark until ENGINE START, then a start-up sweep of the rev needle, then live speed, gear and RPM.
   // The same picture is shown on the HUD and on a screen behind the steering wheel in the cockpit view.
-  let bikeUiOn = false;
+  let bikeUiOn = false, footUiOn = false;
   let bikeMeter = null, bmLast = "", mWasOn = false, mBoot = 0, ckScreen = null, ckTex = null, ckT = 0;
   function meterValues() {
     const kmh = Math.round(Math.abs(st.vF || 0) * 3.6);
@@ -9249,6 +9259,8 @@
   }
   function bikeMeterTick() {
     const on = mode === "car" && !tempCar && !inMenu;
+    const ft = mode === "foot" && !inMenu;
+    if (ft !== footUiOn) { footUiOn = ft; document.body.classList.toggle("footUI", ft); }
     const bk = on && isBike();
     if (bk !== bikeUiOn) {
       bikeUiOn = bk;
