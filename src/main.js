@@ -267,6 +267,7 @@
     t.update(); t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.uScale = 1; t.vScale = 1;
     wetTex = t; return t;
   }
+  window.__wet = function (w) { wetAmt = wetShown = w; applyWet(w); };
   function applyWet(w) {
     const mats = [typeof cityRoadMat !== "undefined" && cityRoadMat, typeof ruralRoadMat !== "undefined" && ruralRoadMat, typeof crossMat !== "undefined" && crossMat].filter(Boolean);
     mats.forEach(function (m) {
@@ -301,7 +302,7 @@
     rainAmt += ((rainOn ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.25);
     // wet roads: they get wet while it rains and dry slowly (about three minutes) after it stops; puddles shine with the sky
     wetAmt = rainOn ? Math.min(1, wetAmt + dt / 25) : Math.max(0, wetAmt - dt / 180);
-    if (Math.abs(wetAmt - wetShown) > 0.02 || (wetAmt === 0 && wetShown !== 0)) { wetShown = wetAmt; applyWet(wetAmt); }
+    if (Math.abs(wetAmt - wetShown) > 0.02 || (wetAmt === 0 && wetShown !== 0)) { wetShown = wetAmt; try { applyWet(wetAmt); } catch (e) { wetAmt = wetShown = 0; } }
     if (rainAmt > 0.02 && !rainSys) rainSys = makeRain();
     if (rainSys) {
       rainSys.emitRate = Math.round(2400 * rainAmt);
@@ -8980,7 +8981,7 @@
     if (onePiece && !style) style = "black5";
     if (onePiece) {
       const ax = measureAxles();
-      const r0 = ax ? ax.r : Math.max(0.3, carDims.H * 0.2), xA = ax ? ax.x : carDims.W / 2 * 0.86, y0 = ax ? ax.y0 : 0;
+      const r0 = (ax ? ax.r : Math.max(0.3, carDims.H * 0.2)) * 1.16, xA = ax ? ax.x : carDims.W / 2 * 0.86, y0 = ax ? ax.y0 : 0;
       [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) {
         const zA = ax ? (q[1] > 0 ? ax.zf : ax.zr) : q[1] * (carDims.L / 2 - carDims.L * 0.19);
         const pivot = new BABYLON.TransformNode("mwPivotX", scene); pivot.parent = carBody; pivot.position.set(q[0] * xA, y0 + r0, zA);
@@ -8993,7 +8994,7 @@
       modFx.dy = rAvg * (k - 1);
       modelWheels.forEach(function (w) {
         const orig = style ? w.spin.getChildren().slice() : [];
-        const R = w.r * k * (w.pseudo ? 1.16 : 1);
+        const R = w.r * k;
         const m = style ? buildModWheel(style) : null;
         if (m) { orig.forEach(function (n) { n.setEnabled(false); }); m.parent = w.spin; m.scaling.set(R * 0.42, R, R); m.rotation.y = w.pivot.position.x < 0 ? Math.PI : 0; }
         else if (k !== 1) w.spin.scaling.setAll(k);
