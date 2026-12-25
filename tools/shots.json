@@ -1,3 +1,1 @@
-[{"name": "hud_off", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.save.steer='Wheel';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});", "wait": 186000},
- {"name": "hud_drive", "js": "var D=window.WC_DEBUG;window.__showStart(false);D.input.gas=true;", "wait": 5000},
- {"name": "hud_bike", "js": "var D=window.WC_DEBUG;D.input.gas=false;D.carNow('r15');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 9000}]
+[]
