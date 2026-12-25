@@ -5831,7 +5831,7 @@
   })();
 
   // ---------- Car physics ----------
-  const input = { gas: false, brake: false, rev: false, left: false, right: false, hand: false, axis: 0, axisOn: false };
+  const input = { wheelie: false, cruise: false, gas: false, brake: false, rev: false, left: false, right: false, hand: false, axis: 0, axisOn: false };
   const st = { sink: 0, x: W.spawn.x, z: W.spawn.z, y: 0.2, heading: W.spawn.heading, vx: 0, vz: 0, vy: 0, steer: 0, air: false, hp: 100, pitch: 0, roll: 0, vF: 0, vR: 0 };
   const WB = 2.8, BRAKE = 24;
   const GEAR_TOP = [0.2, 0.35, 0.5, 0.66, 0.83, 1.0], GEAR_PULL = [1.5, 1.25, 1.05, 0.9, 0.78, 0.68];
@@ -5879,6 +5879,11 @@
       st.shiftT = Math.max(0, (st.shiftT || 0) - dt);
       if (input.gas && !dead && !engineOn && clock - (st.startHint || 0) > 3) { st.startHint = clock; toast("🔑 Press ENGINE START first"); }
       // standing rev: hold GAS and BRAKE together when stopped: the engine screams, flames and bangs from the exhaust
+      // speed lock (cruise): keeps the speed it was locked at; brake switches it off
+      if (input.cruise) {
+        if (input.brake || !engineOn || dead) { input.cruise = false; cruiseUI(); }
+        else if (!input.gas) { const want = st.cruiseV || 0; if (vF < want - 0.3) { st.cruiseGas = true; } else st.cruiseGas = false; }
+      } else st.cruiseGas = false;
       const revIn = input.gas && input.brake && Math.abs(vF) < 1.5 && engineOn && !dead;
       st.revIn = revIn; st.revRpm = st.revRpm || 0;
       if (revIn) { st.revRpm = Math.min(1, st.revRpm + dt * 1.8); if (st.revRpm > 0.96 && clock - (st.popT || 0) > 0.12) { st.popT = clock; backfire(0.55); } }
@@ -5889,7 +5894,7 @@
       }
       st.lastGas = input.gas;
       if (st.crackle > 0) { st.crackle -= dt; if (clock - (st.popT || 0) > 0.07 + Math.random() * 0.12) { st.popT = clock; backfire(0.3 + Math.random() * 0.4); } }
-      if (input.gas && !dead && engineOn && !revIn) {
+      if ((input.gas || st.cruiseGas) && !dead && engineOn && !revIn) {
         const tq = 0.78 + 0.42 * Math.sin(st.rpm * Math.PI * 0.85);
         const fOk = fuelNow() > 0 ? 1 : (vAbs < 4 ? 0.3 : 0);
         vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1) * fOk;
@@ -5999,7 +6004,8 @@
       // motorbike: leans into the corner (more with speed), pops a wheelie on a hard launch, front wheel steers less
       const leanT = Math.max(-0.5, Math.min(0.5, Math.atan(lat / 9.8) * 0.85)) * Math.min(1, Math.max(0, spd - 2) / 8);
       susp.lean = (susp.lean || 0) + (leanT - (susp.lean || 0)) * Math.min(1, dts * 5);
-      const wTarget = (input.gas && engineOn && !st.revIn && !st.air && vF > 1 && vF < 16 && st.gear <= 2 && !input.brake) ? 0.32 + (st.boost ? 0.12 : 0) : 0;
+      const wTarget = input.wheelie && engineOn && !st.air && vF > 0.8 && !input.brake ? Math.min(0.62, 0.42 + Math.max(0, 20 - vF) * 0.01) + (st.boost ? 0.06 : 0)
+        : (input.gas && engineOn && !st.revIn && !st.air && vF > 1 && vF < 16 && st.gear <= 2 && !input.brake) ? 0.32 + (st.boost ? 0.12 : 0) : 0;
       susp.wh = (susp.wh || 0) + (wTarget - (susp.wh || 0)) * Math.min(1, dts * (wTarget > (susp.wh || 0) ? 2.2 : 4));
       carBody.rotation.z = -susp.lean; carBody.rotation.x = susp.p * 0.5 - susp.wh;
       carBody.position.y = modBaseY() + susp.hy + Math.sin(susp.wh) * (carDims.L || 2) * 0.42 + Math.abs(Math.sin(susp.lean)) * -0.05;
@@ -6020,12 +6026,15 @@
     }
     if (carModel && carModel.steerWheels) carModel.steerWheels.forEach(function (s1) { s1.m.rotationQuaternion = s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, -st.steer * 3.8)); });
     cockpitTick(!!CAM_MODES[camMode].fp);
+    // burnout (hold BRAKE + GAS while stopped): the back tyres spin flat out and smoke; steer to swing the tail round in a donut
+    const burnNow = !!st.revIn && !st.air;
+    if (burnNow && Math.abs(st.steer || 0) > 0.15 && !isBike()) { st.heading += st.steer * dt * 1.6; }
     modelWheels.forEach(function (w) {
-      w.spin.rotation.x += vF * dt / w.r;
+      w.spin.rotation.x += (burnNow && !w.front ? 38 * (0.4 + (st.revRpm || 0)) : vF) * dt / w.r;
       if (w.front) w.pivot.rotation.y = st.steer * (isBike() ? 0.45 : 1);
     });
 
-    const burnout = !st.air && input.gas && st.hp > 0 && vF > -0.5 && vF < 7 && st.gear === 1;
+    const burnout = !st.air && st.hp > 0 && ((input.gas && vF > -0.5 && vF < 7 && st.gear === 1) || !!st.revIn);
     // dirt track: brown dust and mud; grass: a little dust and green bits; desert: sand; snow: white spray. Paved road: tyre smoke only.
     const onGround = !st.air && !tempCar && Math.abs(st.y - W.terrainH(st.x, st.z)) < 1.2;
     const gk = W.ground ? W.ground(st.x, st.z) : 1;
@@ -6042,7 +6051,8 @@
       driftSmoke.emitRate = 0;
     } else {
       dustFx.forEach(function (ps) { ps.emitRate = 0; }); debrisFx.forEach(function (ps) { ps.emitRate = 0; });
-      driftSmoke.emitRate = fpv ? 0 : (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
+      driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 : st.revIn ? 260 * (0.3 + (st.revRpm || 0)) : burnout ? 70 : 0;
+      if (fpv && !st.revIn) driftSmoke.emitRate = 0;
     }
     st.vF = vF; st.vR = vR;
     if (!st.air && (Math.abs(vR) > 3.5 || (input.brake && vF > 12) || (input.hand && vF > 6) || burnout)) addSkid();
@@ -8362,6 +8372,21 @@
     el.addEventListener("pointerdown", on); el.addEventListener("pointerup", off);
     el.addEventListener("pointercancel", off); el.addEventListener("pointerleave", off);
   }
+  // bike WHEELIE button (hold) and SPEED LOCK (tap to lock the current speed, tap again or brake to free it)
+  (function () {
+    const rp = document.getElementById("right"); if (!rp || !document.createElement) return;
+    const col = document.createElement("div"); col.className = "pcol"; col.id = "xcol";
+    col.innerHTML = "<div class='btn mini' id='wheelieBtn' style='display:none;background:rgba(160,40,30,.6);font-size:10px;line-height:1.1'>FRONT<br>UP</div><div class='btn mini' id='cruiseBtn' style='font-size:10px;line-height:1.1;background:rgba(20,20,26,.55)'>SPEED<br>LOCK</div>";
+    rp.insertBefore(col, rp.firstChild);
+  })();
+  function cruiseUI() { const b = document.getElementById("cruiseBtn"); if (!b) return; b.classList.toggle("on", !!input.cruise); b.style.background = input.cruise ? "rgba(30,160,80,.8)" : "rgba(20,20,26,.55)"; b.innerHTML = input.cruise ? "LOCK<br>" + Math.round((st.cruiseV || 0) * 3.6) : "SPEED<br>LOCK"; }
+  if (document.getElementById("wheelieBtn")) hold("wheelieBtn", "wheelie");
+  if (document.getElementById("cruiseBtn")) document.getElementById("cruiseBtn").addEventListener("pointerdown", function (e) {
+    e.preventDefault(); if (mode !== "car") return;
+    if (!input.cruise) { if (!engineOn || (st.vF || 0) < 3) { toast("Drive faster than 10 km/h to lock the speed"); return; } st.cruiseV = st.vF; input.cruise = true; toast("Speed locked at " + Math.round(st.vF * 3.6) + " km/h"); }
+    else input.cruise = false;
+    cruiseUI();
+  });
   hold("gas", "gas"); hold("brake", "brake"); hold("rev", "rev"); hold("hand", "hand"); if (document.getElementById("nitro")) hold("nitro", "nitro");
   // MadOut style steering: two big arrow buttons
   if (document.getElementById("sLeft")) { hold("sLeft", "left"); hold("sRight", "right"); }
@@ -8570,7 +8595,7 @@
     audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
     audio.lp.frequency.setTargetAtTime(400 + rpm * 1400, t, 0.05);
     audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? (st.revIn ? 0.16 : 0.11) : 0.06), t, 0.1);
-    audio.sg.gain.setTargetAtTime(!st.air && Math.abs(st.vR || 0) > 4 ? 0.12 : 0, t, 0.05);
+    audio.sg.gain.setTargetAtTime(!st.air && (Math.abs(st.vR || 0) > 4 || (st.revIn && (st.revRpm || 0) > 0.3)) ? (st.revIn ? 0.16 : 0.12) : 0, t, 0.05);
   }
   function footstep(sp) {
     if (!audio || !soundOn) return;
@@ -9170,6 +9195,7 @@
   }
   // smart digital meter (cars and bikes): dark until ENGINE START, then a start-up sweep of the rev needle, then live speed, gear and RPM.
   // The same picture is shown on the HUD and on a screen behind the steering wheel in the cockpit view.
+  let bikeUiOn = false;
   let bikeMeter = null, bmLast = "", mWasOn = false, mBoot = 0, ckScreen = null, ckTex = null, ckT = 0;
   function meterValues() {
     const kmh = Math.round(Math.abs(st.vF || 0) * 3.6);
@@ -9209,6 +9235,13 @@
   }
   function bikeMeterTick() {
     const on = mode === "car" && !tempCar && !inMenu;
+    const bk = on && isBike();
+    if (bk !== bikeUiOn) {
+      bikeUiOn = bk;
+      const wb = document.getElementById("wheelieBtn"), g = document.getElementById("gas");
+      if (wb) wb.style.display = bk ? "" : "none";
+      if (g) { g.classList.toggle("bikeThr", bk); const sp = g.querySelector("span"); if (sp) sp.innerHTML = bk ? "⏫<br><b style='font-size:11px'>SPEED</b>" : "▲"; }
+    }
     if (engineOn && !mWasOn && on) mBoot = 1.4;            // the needle sweeps up and back when you start the engine
     mWasOn = engineOn;
     if (mBoot > 0) mBoot = Math.max(0, mBoot - engine.getDeltaTime() / 1000);
