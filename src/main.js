@@ -8929,8 +8929,11 @@
   const TYPE_NAME = { super: "SUPERCAR", car: "CAR", suv: "SUV / 4x4", big: "TRUCK & BUS", bike: "MOTORBIKE" };
   const gs = { open: false, sel: null, node: null, nodeC: null, cat: "all", rot: 2.1, drag: null, tok: 0, thumbs: {}, el: null };
   save.fav = save.fav || {};
+  // cheapest first, then more and more expensive (diamond cars at the end)
+  function priceKey(c) { return c.cur === "dia" ? 1e7 + (c.price || 0) : (c.price || 0); }
+  function byPrice(a, b) { return priceKey(a) - priceKey(b); }
   function gsList() {
-    return CARS.filter(function (c) {
+    return CARS.slice().sort(byPrice).filter(function (c) {
       if (c.id === "black" || c.id === "ranger") { if (save.cars.indexOf(c.id) < 0) return false; }
       if (gs.cat === "all") return true;
       if (gs.cat === "own") return save.cars.indexOf(c.id) >= 0;
@@ -9375,7 +9378,7 @@
     let h = "";
     const D = typeof dealerId === "string" ? W.dealers.find(function (q) { return q.id === dealerId; }) : null;
     if (D) h += "<div style='padding:4px 2px 8px;opacity:.85;font-size:12px'>Buy a car here: it waits for you outside on the yellow SALE bay, under a cover.</div>";
-    (D ? D.cars.map(carDefById).filter(Boolean) : CARS).forEach(function (c) {
+    (D ? D.cars.map(carDefById).filter(Boolean) : CARS).slice().sort(byPrice).forEach(function (c) {
       const own = save.cars.indexOf(c.id) >= 0;
       h += "<div class='row'><span style='flex:1'><b>" + c.name + "</b> <small>" + c.desc + "</small><br><small>Speed</small>" + stars(c.speed) + "<small>Acceleration</small>" + stars(c.accel) +
         "</span>" + (own ? "<span>✅</span>" : "<button data-car='" + c.id + "'>" + (c.cur === "dia" ? "💎 " + c.price : money(c.price)) + "</button>") + "</div>";
