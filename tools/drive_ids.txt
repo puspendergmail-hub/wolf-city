@@ -207,3 +207,4 @@
 1Caud4jmtLq4TXlUvNd2PDVWwFutC3pcC	yamaha_r1m.glb
 1fpk6qwZdRWS3ty8IaKXxA6m9w1_QNw8K	yamaha_yzf_2021.glb
 1hC_xRQNf3irsVgn9bMG2sQWLh-TGLonK	honda_cbr650r.glb
+1aPVDqMybFCwJqt9YodY9m3aCJXWJF301	mahendra_thar_3_door.glb
