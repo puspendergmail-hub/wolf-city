@@ -5930,7 +5930,7 @@
     if (!(landSquash > 0.0005)) carBody.position.y = modBaseY() + susp.hy;
     if (isBike() && !tempCar) {
       // motorbike: leans into the corner (more with speed), pops a wheelie on a hard launch, front wheel steers less
-      const leanT = Math.max(-0.72, Math.min(0.72, Math.atan(lat / 9.8) * 1.1)) * Math.min(1, spd / 4);
+      const leanT = Math.max(-0.5, Math.min(0.5, Math.atan(lat / 9.8) * 0.85)) * Math.min(1, Math.max(0, spd - 2) / 8);
       susp.lean = (susp.lean || 0) + (leanT - (susp.lean || 0)) * Math.min(1, dts * 5);
       const wTarget = (input.gas && engineOn && !st.revIn && !st.air && vF > 1 && vF < 16 && st.gear <= 2 && !input.brake) ? 0.32 + (st.boost ? 0.12 : 0) : 0;
       susp.wh = (susp.wh || 0) + (wTarget - (susp.wh || 0)) * Math.min(1, dts * (wTarget > (susp.wh || 0) ? 2.2 : 4));
@@ -8923,6 +8923,9 @@
     bike: "<svg viewBox='0 0 64 32'><circle cx='14' cy='22' r='8' fill='none' stroke='currentColor' stroke-width='3'/><circle cx='50' cy='22' r='8' fill='none' stroke='currentColor' stroke-width='3'/><path d='M14 22 L26 12 L40 12 L50 22 M30 12 L36 6 L46 8 M24 12 L20 6 L28 6' fill='none' stroke='currentColor' stroke-width='3'/></svg>",
     big: "<svg viewBox='0 0 64 32'><path d='M2 24 L2 4 L46 4 L46 24 Z M48 10 L56 10 L62 17 L62 24 L48 24 Z' fill='currentColor'/><circle cx='12' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='36' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/><circle cx='54' cy='25' r='5' fill='#111' stroke='currentColor' stroke-width='2'/></svg>"
   };
+  const NO_THUMB = { civi: 1, cyberx: 1, m3e46: 1 };
+  const icMask = function (k) { return "<i class='gic2' style='-webkit-mask-image:url(assets/thumbs/ic_" + k + ".png);mask-image:url(assets/thumbs/ic_" + k + ".png)'></i>"; };
+  const RIFLE = "<svg viewBox='0 0 64 24' width='34' height='14'><path fill='currentColor' d='M2 10h30l3-3h9v3h18v3H46l-2 2h-6l-2 6h-6l2-6H22l-6 3H6l2-5H2z'/></svg>";
   const TYPE_NAME = { super: "SUPERCAR", car: "CAR", suv: "SUV / 4x4", big: "TRUCK & BUS", bike: "MOTORBIKE" };
   const gs = { open: false, sel: null, node: null, nodeC: null, cat: "all", rot: 2.1, drag: null, tok: 0, thumbs: {}, el: null };
   save.fav = save.fav || {};
@@ -8931,15 +8934,14 @@
       if (c.id === "black" || c.id === "ranger") { if (save.cars.indexOf(c.id) < 0) return false; }
       if (gs.cat === "all") return true;
       if (gs.cat === "own") return save.cars.indexOf(c.id) >= 0;
-      if (gs.cat === "fav") return !!save.fav[c.id];
       return vtype(c) === gs.cat;
     });
   }
   function gsBuild() {
     const el = gs.el = document.createElement("div"); el.id = "gshop";
     el.innerHTML = "<div class='gtop'><span class='gback' id='gsBack'>◁</span><div><small>CARS</small><b id='gsTitle'>ALL</b></div><span class='gsp'></span><span class='cur'><i class='coin'></i><b id='gsGold'></b></span><span class='cur'><i>💎</i><b id='gsDia'></b></span></div>" +
-      "<div class='grail'><span data-sec='cars' class='on'>🚗</span><span data-sec='clothes'>👕</span><span data-sec='guns'>🔫</span><span data-sec='estate'>🏠</span><span data-sec='crates'>🎁</span></div>" +
-      "<div class='gfilt'>" + [["all", "ALL"], ["own", "✔"], ["fav", "★"], ["super", TYPE_ICON.super], ["car", TYPE_ICON.car], ["suv", TYPE_ICON.suv], ["bike", TYPE_ICON.bike], ["big", TYPE_ICON.big]].map(function (f) { return "<span data-cat='" + f[0] + "'>" + f[1] + "</span>"; }).join("") + "</div>" +
+      "<div class='grail'><span data-sec='cars' class='on'>" + icMask("super") + "</span><span data-sec='clothes'>👕</span><span data-sec='guns'>" + RIFLE + "</span><span data-sec='estate'>🏠</span><span data-sec='crates'>🎁</span></div>" +
+      "<div class='gfilt'>" + [["all", "ALL"], ["own", "✔"], ["super", icMask("super")], ["car", icMask("car")], ["suv", icMask("suv")], ["bike", icMask("bike")], ["big", icMask("big")]].map(function (f) { return "<span data-cat='" + f[0] + "'>" + f[1] + "</span>"; }).join("") + "</div>" +
       "<div class='glist' id='gsList'></div>" +
       "<div class='ginfo' id='gsInfo'></div><div class='gload' id='gsLoad'>Loading…</div>" +
       "<div class='gpaint' id='gsPaint'></div>" +
@@ -8980,8 +8982,8 @@
       const r = rarity(c), own = save.cars.indexOf(c.id) >= 0, d = document.createElement("div");
       d.className = "gcard" + (gs.sel === c ? " sel" : "") + (save.car === c.id ? " use" : "");
       d.style.background = r.bg;
-      d.innerHTML = (gs.thumbs[c.id] ? "<img src='" + gs.thumbs[c.id] + "'>" : "<div class='gsil'>" + TYPE_ICON[vtype(c)] + "</div>") +
-        "<span class='glv'>LV " + Math.max(1, Math.round((c.speed || 1) * 4 - 3)) + "</span>" + (own ? "<span class='gok'>✔</span>" : "<span class='gpr'>" + (c.cur === "dia" ? "💎 " + c.price : "🪙 " + (c.price || 0).toLocaleString()) + "</span>") + (save.fav[c.id] ? "<span class='gfv'>★</span>" : "");
+      d.innerHTML = (NO_THUMB[c.id] ? "<div class='gsil'>" + TYPE_ICON[vtype(c)] + "</div>" : "<img loading='lazy' src='assets/thumbs/" + c.id + ".webp'>") +
+        "<span class='glv'>LV " + Math.max(1, Math.round((c.speed || 1) * 4 - 3)) + "</span>" + (own ? "<span class='gok'>✔</span>" : "<span class='gpr'>" + (c.cur === "dia" ? "💎 " + c.price : "🪙 " + (c.price || 0).toLocaleString()) + "</span>") + "";
       d.onclick = function () { gsSelect(c); };
       L.appendChild(d);
     });
@@ -8998,10 +9000,8 @@
       "<span>Acceleration</span><em>" + ac + "</em>" + bar(ac, 120) + "<span>Durability</span><em>" + du + "</em>" + bar(du, 3500) +
       "<span>Handling</span><em>" + hd + "</em>" + bar(hd, 150) + "<span>Capacity</span><em>" + ca + "</em>" + bar(ca, 2000) + "</div>";
     const B = gs.el.querySelector("#gsBtns");
-    B.innerHTML = "<span class='gic' id='gsFav'>" + (save.fav[c.id] ? "★" : "☆") + "</span>" +
-      (own ? (save.car === c.id ? "<button class='gb gray'>✔ IN USE</button>" : "<button class='gb green' id='gsUse'>🚗 DRIVE</button>") + "<button class='gb yel' id='gsTune'>🔧 TUNING</button>"
+    B.innerHTML = (own ? (save.car === c.id ? "<button class='gb gray'>✔ IN USE</button>" : "<button class='gb green' id='gsUse'>🚗 DRIVE</button>") + "<button class='gb yel' id='gsTune'>🔧 TUNING</button>"
         : "<button class='gb yel' id='gsBuy'>" + (c.cur === "dia" ? "💎 " + c.price : "🪙 " + (c.price || 0).toLocaleString()) + "</button>");
-    B.querySelector("#gsFav").onclick = function () { save.fav[c.id] = !save.fav[c.id]; if (!save.fav[c.id]) delete save.fav[c.id]; writeSave(); gsSelect(c); };
     const use = B.querySelector("#gsUse"); if (use) use.onclick = function () { save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); toast("🚗 Ready to drive"); gsSelect(c); };
     const tune = B.querySelector("#gsTune"); if (tune) tune.onclick = function () { if (save.car !== c.id) { save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); } closeGarageShop(); openModify(); };
     const buy = B.querySelector("#gsBuy"); if (buy) buy.onclick = function () {
@@ -9020,10 +9020,6 @@
       if (tok !== gs.tok || !gs.open) { dispFree(c, o.node); return; }
       gs.node = o.node; gs.nodeC = c; o.node.position.set(LOBBY.x, W.groundH(LOBBY.x, LOBBY.z) + 0.02, LOBBY.z); o.node.rotation.y = gs.rot;
       gs.el.querySelector("#gsLoad").style.display = "none";
-      if (!gs.thumbs[c.id]) setTimeout(function () {
-        if (gs.nodeC !== c || !gs.open) return;
-        try { BABYLON.Tools.CreateScreenshotUsingRenderTarget(engine, camera, { width: 240, height: 135 }, function (data) { gs.thumbs[c.id] = data; if (gs.open) gsRender(); }); } catch (e) { /* */ }
-      }, 900);
     }).catch(function () { if (tok === gs.tok) gs.el.querySelector("#gsLoad").textContent = "Could not load"; });
   }
   // motorbike dash: a colour TFT meter with a sweeping rev bar, big digital speed and the gear
