@@ -1,2 +1,2 @@
-[{"name": "thar_side5", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "cam": [175, 3, -295, 182, 1.2, -300], "wait": 186000},
- {"name": "thar_rear5", "cam": [186, 1.5, -307, 181.5, 0.6, -300], "wait": 3000}]
+[{"name": "thar_side6", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "cam": [175, 3, -295, 182, 1.2, -300], "wait": 186000},
+ {"name": "thar_burn6", "js": "var D=window.WC_DEBUG;D.input.gas=true;D.input.brake=true;", "cam": [186, 1.5, -307, 181.5, 0.6, -300], "wait": 3000}]

@@ -8978,7 +8978,7 @@
     // always put real turning wheels over them, at the axles measured from where the tyres touch the ground
     const onePiece = !modelWheels.length && carDims && !tempCar && carModel && !isBike() && carDims.L < 6.2;
     let style = M.wheel && M.wheel !== "stock" ? M.wheel : null; const k = M.wsize || 1;
-    if (onePiece && !style) style = "black5";
+    if (onePiece && (!style || style === "black5")) style = "chrome5";
     if (onePiece) {
       const ax = measureAxles();
       const r0 = (ax ? ax.r : Math.max(0.3, carDims.H * 0.2)) * 1.2, xA = ax ? ax.xo + 0.03 - 0.36 * r0 * 0.62 : carDims.W / 2 * 0.86, y0 = ax ? ax.y0 : 0;
