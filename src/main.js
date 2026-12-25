@@ -8388,6 +8388,7 @@
     else input.cruise = false;
     cruiseUI();
   });
+  (function () { const g = document.getElementById("gas"), b = document.getElementById("brake"); if (g && g.querySelector("span")) g.querySelector("span").textContent = "GAS"; if (b) { b.classList.add("pedal"); b.classList.remove("btn", "mini"); b.innerHTML = "<span>BRAKE</span>"; } })();
   hold("gas", "gas"); hold("brake", "brake"); hold("rev", "rev"); hold("hand", "hand"); if (document.getElementById("nitro")) hold("nitro", "nitro");
   // MadOut style steering: two big arrow buttons
   if (document.getElementById("sLeft")) { hold("sLeft", "left"); hold("sRight", "right"); }
@@ -8395,10 +8396,23 @@
   (function () {
     const left = document.getElementById("left"); if (!left || document.getElementById("wheelCtl") || !document.createElement) return;
     const d = document.createElement("div"); d.id = "wheelCtl"; d.style.display = "none";
+    // race-style wheel: flat-bottom leather rim, red top marker, side grips with buttons, small hub, RPM lights
     d.innerHTML = "<svg id='wheelSvg' viewBox='0 0 100 100' width='150' height='150' style='transition:none'>" +
-      "<circle cx='50' cy='50' r='44' fill='none' stroke='rgba(20,22,28,.75)' stroke-width='11'/><circle cx='50' cy='50' r='44' fill='none' stroke='rgba(255,255,255,.55)' stroke-width='2'/>" +
-      "<rect x='45' y='4' width='10' height='9' rx='2' fill='#e33'/><circle cx='50' cy='50' r='11' fill='rgba(20,22,28,.85)' stroke='rgba(255,255,255,.5)' stroke-width='2'/>" +
-      "<path d='M8 52 L39 50 M92 52 L61 50 M50 61 L50 92' stroke='rgba(20,22,28,.85)' stroke-width='8' stroke-linecap='round'/></svg>";
+      "<defs><radialGradient id='wlL' cx='50%' cy='30%' r='75%'><stop offset='0' stop-color='#55555c'/><stop offset='.5' stop-color='#202024'/><stop offset='1' stop-color='#0a0a0c'/></radialGradient>" +
+      "<linearGradient id='wlM' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#f2f4f6'/><stop offset='.5' stop-color='#8d949b'/><stop offset='1' stop-color='#d4d8dc'/></linearGradient>" +
+      "<linearGradient id='wlR' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#ff5a4a'/><stop offset='1' stop-color='#b3150c'/></linearGradient></defs>" +
+      "<path d='M12 62 A40 40 0 1 1 88 62 L80 82 Q50 91 20 82 Z' fill='none' stroke='rgba(0,0,0,.45)' stroke-width='13' stroke-linejoin='round'/>" +
+      "<path d='M12 62 A40 40 0 1 1 88 62 L80 82 Q50 91 20 82 Z' fill='none' stroke='url(#wlL)' stroke-width='10' stroke-linejoin='round'/>" +
+      "<path d='M12 62 A40 40 0 1 1 88 62 L80 82 Q50 91 20 82 Z' fill='none' stroke='rgba(255,255,255,.35)' stroke-width='.8' stroke-dasharray='1.5 1.5' stroke-linejoin='round'/>" +
+      "<path d='M35 13.2 A40 40 0 0 1 65 13.2' fill='none' stroke='url(#wlR)' stroke-width='10'/><rect x='48.3' y='7' width='3.4' height='11' fill='#fff'/>" +
+      "<path d='M9 47 L36 49 L37 60 L11 61 Z' fill='#17171b' stroke='url(#wlM)' stroke-width='1.2'/><path d='M91 47 L64 49 L63 60 L89 61 Z' fill='#17171b' stroke='url(#wlM)' stroke-width='1.2'/>" +
+      "<circle cx='18' cy='54' r='2.6' fill='url(#wlR)'/><circle cx='26' cy='54' r='2.6' fill='#3a8dff'/><circle cx='82' cy='54' r='2.6' fill='#ffd23a'/><circle cx='74' cy='54' r='2.6' fill='#3cff6a'/>" +
+      "<path d='M45 64 L55 64 L53 84 L47 84 Z' fill='#17171b' stroke='url(#wlM)' stroke-width='1.2'/>" +
+      "<rect x='37' y='44' width='26' height='20' rx='6' fill='#141418' stroke='url(#wlM)' stroke-width='1.6'/>" +
+      "<text x='50' y='57.5' text-anchor='middle' style='font:900 7.5px Arial' fill='#ff3b2a'>WOLF</text>" +
+      "<rect x='33' y='31.5' width='34' height='7' rx='3.5' fill='#050506'/>" +
+      "<circle id='wLed0' cx='36.5' cy='35' r='2.3' fill='#26262b'/><circle id='wLed1' cx='40.4' cy='35' r='2.3' fill='#26262b'/><circle id='wLed2' cx='44.2' cy='35' r='2.3' fill='#26262b'/><circle id='wLed3' cx='48.0' cy='35' r='2.3' fill='#26262b'/><circle id='wLed4' cx='51.9' cy='35' r='2.3' fill='#26262b'/><circle id='wLed5' cx='55.8' cy='35' r='2.3' fill='#26262b'/><circle id='wLed6' cx='59.6' cy='35' r='2.3' fill='#26262b'/><circle id='wLed7' cx='63.5' cy='35' r='2.3' fill='#26262b'/>" +
+      "</svg>";
     left.appendChild(d);
   })();
   // steering: "Buttons" (arrows), "Wheel" (turn the on-screen wheel) or "Tilt" (turn the phone like a wheel)
@@ -9242,7 +9256,7 @@
       bikeUiOn = bk;
       const wb = document.getElementById("wheelieBtn"), g = document.getElementById("gas");
       if (wb) wb.style.display = bk ? "" : "none";
-      if (g) { g.classList.toggle("bikeThr", bk); const sp = g.querySelector("span"); if (sp) sp.innerHTML = bk ? "⏫<br><b style='font-size:11px'>SPEED</b>" : "▲"; }
+      if (g) { g.classList.toggle("bikeThr", bk); const sp = g.querySelector("span"); if (sp) sp.innerHTML = bk ? "⏫<br><b style='font-size:11px'>SPEED</b>" : "GAS"; }
     }
     if (engineOn && !mWasOn && on) mBoot = 1.4;            // the needle sweeps up and back when you start the engine
     mWasOn = engineOn;
@@ -9252,22 +9266,60 @@
     
     if (!bikeMeter) {
       if (!on) return;
-      bikeMeter = document.createElement("div"); bikeMeter.id = "bikeMeter";
-      bikeMeter.style.cssText = "position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:230px;height:86px;border-radius:14px 14px 22px 22px;background:linear-gradient(180deg,#0c0f14,#05070a);border:2px solid #3a4250;box-shadow:0 0 14px rgba(0,0,0,.7),inset 0 0 12px rgba(60,140,255,.15);z-index:5;color:#fff;font-family:'Arial Black',Arial,sans-serif;pointer-events:none;overflow:hidden";
-      bikeMeter.innerHTML = "<div id='bmRev' style='position:absolute;left:10px;right:10px;top:8px;height:14px;display:flex;gap:2px'></div><div id='bmSpd' style='position:absolute;left:12px;top:24px;font-size:44px;line-height:48px;letter-spacing:-1px'>0</div><div style='position:absolute;left:14px;bottom:6px;font:700 10px Arial;color:#8fb7ff'>km/h</div><div style='position:absolute;right:12px;top:26px;width:46px;height:46px;border-radius:8px;background:#141a22;border:2px solid #ffc21a;text-align:center;font-size:32px;line-height:44px;color:#ffc21a' id='bmGear'>N</div><div id='bmRpm' style='position:absolute;right:66px;bottom:8px;font:700 11px Arial;color:#9aa'>0 rpm</div><div id='bmOff' style='position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:800 13px Arial;color:#5a6270;background:#05070a'>ENGINE OFF</div>";
-      let h = ""; for (let i = 0; i < 18; i++) h += "<i style='flex:1;border-radius:2px;background:#1b2028;transform:skewX(-18deg)'></i>";
-      (document.getElementById("wrap") || document.body).appendChild(bikeMeter); bikeMeter.querySelector("#bmRev").innerHTML = h;
+      bikeMeter = buildMeter();
     }
     bikeMeter.style.display = on ? "block" : "none";
     const dash = document.getElementById("dash"); if (dash) dash.style.visibility = on ? "hidden" : "";
     if (!on) return;
-    const v = meterValues(), seg = Math.round(v.rpm * 18), key = v.kmh + "|" + seg + "|" + v.gear + "|" + engineOn;
+    const v = meterValues(), seg = Math.round(v.rpm * 200), fl = Math.round(typeof fuelNow === "function" ? fuelNow() : 100);
+    const key = v.kmh + "|" + seg + "|" + v.gear + "|" + engineOn + "|" + fl;
     if (key === bmLast) return; bmLast = key;
-    bikeMeter.querySelector("#bmOff").style.display = engineOn ? "none" : "flex";
-    bikeMeter.querySelector("#bmSpd").textContent = v.kmh; bikeMeter.querySelector("#bmGear").textContent = v.gear;
-    bikeMeter.querySelector("#bmRpm").textContent = Math.round((engineOn ? 800 : 0) + v.rpm * 7200) + " rpm";
-    const bars = bikeMeter.querySelector("#bmRev").children;
-    for (let i = 0; i < bars.length; i++) bars[i].style.background = i < seg ? (i > 14 ? "#ff2a2a" : i > 10 ? "#ffc21a" : "#2fd06a") : "#1b2028";
+    const q = function (id) { return bikeMeter.querySelector("#" + id); };
+    q("mOff").style.display = engineOn ? "none" : "";
+    q("mAll").style.opacity = engineOn ? "1" : "0.45";
+    q("mArc").setAttribute("stroke-dasharray", (METER_LEN * Math.min(v.rpm, 0.875)).toFixed(1) + " 999");
+    q("mRed").setAttribute("stroke-dasharray", (v.rpm > 0.875 ? METER_LEN * (v.rpm - 0.875) : 0).toFixed(1) + " 999");
+    q("mNeedle").setAttribute("transform", "rotate(" + (-135 + v.rpm * 270).toFixed(1) + " 100 100)");
+    q("mSpd").textContent = v.kmh; q("mGear").textContent = v.gear;
+    q("mGear").setAttribute("fill", v.rpm > 0.875 ? "#ff4a3a" : "#ffd23a");
+    q("mFuel").setAttribute("width", (0.6 * fl).toFixed(1)); q("mFuel").setAttribute("fill", fl < 20 ? "#ff3b2a" : "#40d8ff");
+    // RPM lights on the steering wheel: green, yellow, then red near the limiter
+    const lit = Math.round(v.rpm * 8);
+    for (let i = 0; i < 8; i++) { const L = document.getElementById("wLed" + i); if (L) L.setAttribute("fill", i < lit ? (i < 4 ? "#3cff6a" : i < 6 ? "#ffd23a" : "#ff3b2a") : "#26262b"); }
+  }
+  // transparent RPM meter: rings, numbers and needle only, so the road shows through it
+  const METER_LEN = 84 * Math.PI * 1.5;
+  function buildMeter() {
+    const el = document.createElement("div"); el.id = "bikeMeter";
+    el.style.cssText = "position:absolute;left:50%;bottom:2px;transform:translateX(-50%);width:190px;height:166px;z-index:5;pointer-events:none";
+    const pt = function (deg, r) { const a = deg * Math.PI / 180; return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r]; };
+    const arcD = function (d0, d1, r) { const p0 = pt(d0, r), p1 = pt(d1, r); return "M" + p0[0].toFixed(1) + " " + p0[1].toFixed(1) + " A" + r + " " + r + " 0 " + (d1 - d0 > 180 ? 1 : 0) + " 1 " + p1[0].toFixed(1) + " " + p1[1].toFixed(1); };
+    let ticks = "";
+    for (let i = 0; i <= 8; i++) {
+      const dg = 135 + i * 33.75, a = pt(dg, 92), b2 = pt(dg, 79), t = pt(dg, 66), red = i >= 7;
+      ticks += "<line x1='" + a[0].toFixed(1) + "' y1='" + a[1].toFixed(1) + "' x2='" + b2[0].toFixed(1) + "' y2='" + b2[1].toFixed(1) + "' stroke='" + (red ? "#ff3b2a" : "#fff") + "' stroke-width='3.5' stroke-linecap='round'/>";
+      ticks += "<text x='" + t[0].toFixed(1) + "' y='" + (t[1] + 5).toFixed(1) + "' text-anchor='middle' class='mT' fill='" + (red ? "#ff5a4a" : "#fff") + "'>" + i + "</text>";
+      if (i < 8) { const m1 = pt(dg + 16.9, 92), m2 = pt(dg + 16.9, 85); ticks += "<line x1='" + m1[0].toFixed(1) + "' y1='" + m1[1].toFixed(1) + "' x2='" + m2[0].toFixed(1) + "' y2='" + m2[1].toFixed(1) + "' stroke='rgba(255,255,255,.7)' stroke-width='2'/>"; }
+    }
+    el.innerHTML = "<svg viewBox='0 0 200 175' width='190' height='166' style='overflow:visible'>" +
+      "<style>.mT{font:800 13px Arial;paint-order:stroke;stroke:rgba(0,0,0,.75);stroke-width:3px}.mB{font-family:Arial;font-weight:900;paint-order:stroke;stroke:rgba(0,0,0,.7)}</style>" +
+      "<g id='mAll'>" +
+      "<path d='" + arcD(135, 405, 84) + "' fill='none' stroke='rgba(0,0,0,.35)' stroke-width='12'/>" +
+      "<path d='" + arcD(135, 405, 84) + "' fill='none' stroke='rgba(255,255,255,.22)' stroke-width='8'/>" +
+      "<path d='" + arcD(371.25, 405, 84) + "' fill='none' stroke='rgba(255,59,42,.45)' stroke-width='8'/>" +
+      "<path id='mArc' d='" + arcD(135, 405, 84) + "' fill='none' stroke='#40d8ff' stroke-width='8' stroke-linecap='round' stroke-dasharray='0 999'/>" +
+      "<path id='mRed' d='" + arcD(371.25, 405, 84) + "' fill='none' stroke='#ff3b2a' stroke-width='8' stroke-dasharray='0 999'/>" +
+      ticks +
+      "<g id='mNeedle' transform='rotate(-135 100 100)'><line x1='100' y1='108' x2='100' y2='28' stroke='rgba(0,0,0,.5)' stroke-width='6' stroke-linecap='round'/><line x1='100' y1='108' x2='100' y2='28' stroke='#ff3b2a' stroke-width='3.5' stroke-linecap='round'/></g>" +
+      "<circle cx='100' cy='100' r='7' fill='#1a1c22' stroke='#40d8ff' stroke-width='2.5'/>" +
+      "<text id='mGear' x='100' y='76' text-anchor='middle' class='mB' style='font-size:22px;stroke-width:3px' fill='#ffd23a'>N</text>" +
+      "<text x='100' y='90' text-anchor='middle' style='font:700 8px Arial;fill:#fff;opacity:.85'>RPM x1000</text>" +
+      "<text id='mSpd' x='100' y='145' text-anchor='middle' class='mB' style='font-size:42px;stroke-width:4px' fill='#fff'>0</text>" +
+      "<text x='100' y='160' text-anchor='middle' class='mB' style='font-size:10px;stroke-width:2.5px' fill='#40d8ff'>KM/H</text>" +
+      "<rect x='70' y='166' width='60' height='4' rx='2' fill='rgba(0,0,0,.45)'/><rect id='mFuel' x='70' y='166' width='60' height='4' rx='2' fill='#40d8ff'/>" +
+      "</g><text id='mOff' x='100' y='118' text-anchor='middle' class='mB' style='font-size:12px;stroke-width:3px' fill='#9aa3ad'>ENGINE OFF</text></svg>";
+    (document.getElementById("wrap") || document.body).appendChild(el);
+    return el;
   }
   function gsTick(dt) {
     if (!gs.open || !gs.node) return;

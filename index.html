@@ -285,6 +285,37 @@
   .dot:after { content: ""; position: absolute; right: 4px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e33; border: 1px solid #fff; }
 #gas.bikeThr{height:150px!important;border-radius:16px!important;background:linear-gradient(180deg,rgba(230,50,40,.85),rgba(120,15,10,.85))!important;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
 #gas.bikeThr.on{filter:brightness(1.35)}
+
+/* ---- control layout v2: solid metal pedals, round glossy buttons, each in its own place ---- */
+#right{width:250px;height:300px;display:block!important;bottom:10px;right:14px}
+#right .pcol{display:contents}
+#right #gas,#right #brake,#right #rev,#right #nitro,#right #hand,#right #cruiseBtn,#right #wheelieBtn{position:absolute;margin:0;box-sizing:border-box;touch-action:none}
+#right .pedal{color:#1d2024;font-weight:900;letter-spacing:.5px;align-items:flex-end;justify-content:center;padding-bottom:10px;
+  background:repeating-linear-gradient(180deg,#1e1f23 0 8px,transparent 8px 16px) 50% 14px/58% calc(100% - 46px) no-repeat,linear-gradient(180deg,#f6f8fa,#a3aab1 45%,#737a81 56%,#d9dde1);
+  border:3px solid #2a2d31;box-shadow:inset 0 0 0 3px #40d8ff,0 6px 12px rgba(0,0,0,.55);border-radius:14px}
+#right .pedal::after{content:"";position:absolute;left:50%;bottom:-14px;width:12px;height:14px;transform:translateX(-50%);background:linear-gradient(90deg,#6d737a,#eef1f3,#6d737a);z-index:-1}
+#right .pedal span{font-size:14px;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+#right .pedal.on{transform:perspective(220px) rotateX(16deg);box-shadow:inset 0 0 0 3px #ffd24a,0 3px 6px rgba(0,0,0,.6)}
+#right #gas{right:0;bottom:14px;width:78px;height:150px}
+#right #brake{right:92px;bottom:14px;width:92px;height:98px;background:repeating-linear-gradient(180deg,#1e1f23 0 8px,transparent 8px 16px) 50% 12px/66% calc(100% - 42px) no-repeat,linear-gradient(180deg,#f6f8fa,#a3aab1 45%,#737a81 56%,#d9dde1)}
+#right #rev{right:110px;bottom:124px;width:56px;height:56px;border-radius:50%;padding:0;align-items:center;font-size:24px;color:#fff;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.45),transparent 46%),#2a2d33;border:4px solid #c9ced3;box-shadow:0 5px 10px rgba(0,0,0,.55)}
+#right #rev::after{display:none}
+#right #rev span{font-size:24px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#right #nitro{right:2px;bottom:220px;width:70px;height:70px;border-radius:50%;font-size:17px;font-weight:900;color:#fff;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.55),transparent 46%),linear-gradient(180deg,#5fd0ff,#0b5fb8)!important;border:4px solid #d9dde1;box-shadow:0 6px 12px rgba(0,0,0,.55);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+#right #nitro i{bottom:7px!important;left:18%!important;width:64%!important;height:5px!important;border-radius:3px;background:#ffd23a!important}
+#right #cruiseBtn{right:84px;bottom:228px;width:54px;height:54px;border-radius:50%;line-height:1.05;color:#fff;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.4),transparent 46%),#1d1f24!important;border:3px solid #3cff6a;box-shadow:0 5px 10px rgba(0,0,0,.55)}
+#right #cruiseBtn.on{background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.45),transparent 46%),#1f9d4f!important}
+#right #hand{right:182px;bottom:124px;width:54px;height:54px;border-radius:50%;color:#fff;font-size:10px;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.4),transparent 46%),#3a2f12;border:3px solid #ffb020;box-shadow:0 5px 10px rgba(0,0,0,.55)}
+#right #wheelieBtn{right:196px;bottom:14px;width:56px;height:56px;border-radius:50%;color:#fff;
+  background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.4),transparent 46%),#8a1a12!important;border:3px solid #ff6a5a;box-shadow:0 5px 10px rgba(0,0,0,.55)}
+#right #gas.bikeThr{box-shadow:inset 0 0 0 3px #ffd0c8,0 6px 12px rgba(0,0,0,.55)}
+#right #gas.bikeThr span{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#actbtn{right:280px!important;bottom:176px!important}
+#actbtn2{right:280px!important;bottom:226px!important}
 </style>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });</script>
 </head>
@@ -433,9 +464,9 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=182"></script>
-<script src="src/world.js?v=182"></script>
-<script src="src/lang.js?v=182"></script>
-<script src="src/main.js?v=182"></script>
+<script src="src/motegi.js?v=183"></script>
+<script src="src/world.js?v=183"></script>
+<script src="src/lang.js?v=183"></script>
+<script src="src/main.js?v=183"></script>
 </body>
 </html>
