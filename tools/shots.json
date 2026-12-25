@@ -1,1 +1,2 @@
-[]
+[{"name": "car_layout", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.save.steer='Wheel';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);D.input.gas=true;", "wait": 188000},
+ {"name": "bike_layout", "js": "var D=window.WC_DEBUG;D.input.gas=false;D.carNow('r15');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 15000}]
