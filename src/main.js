@@ -8964,7 +8964,7 @@
       const xo = X[Math.floor(X.length * 0.95)], x = Math.max(carDims.W * 0.3, xo - r * 0.22);
       const zf = mid(F), zr = mid(R);
       if (zf - zr < carDims.L * 0.4) return null;
-      carModel._axles = { zf: zf, zr: zr, x: x, r: r, y0: y0 };
+      carModel._axles = { zf: zf, zr: zr, x: x, xo: xo, r: r, y0: y0 };
       return carModel._axles;
     } catch (e) { return null; }
   }
@@ -8981,7 +8981,7 @@
     if (onePiece && !style) style = "black5";
     if (onePiece) {
       const ax = measureAxles();
-      const r0 = (ax ? ax.r : Math.max(0.3, carDims.H * 0.2)) * 1.16, xA = ax ? ax.x : carDims.W / 2 * 0.86, y0 = ax ? ax.y0 : 0;
+      const r0 = (ax ? ax.r : Math.max(0.3, carDims.H * 0.2)) * 1.2, xA = ax ? ax.xo + 0.03 - 0.36 * r0 * 0.62 : carDims.W / 2 * 0.86, y0 = ax ? ax.y0 : 0;
       [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) {
         const zA = ax ? (q[1] > 0 ? ax.zf : ax.zr) : q[1] * (carDims.L / 2 - carDims.L * 0.19);
         const pivot = new BABYLON.TransformNode("mwPivotX", scene); pivot.parent = carBody; pivot.position.set(q[0] * xA, y0 + r0, zA);
@@ -8996,7 +8996,7 @@
         const orig = style ? w.spin.getChildren().slice() : [];
         const R = w.r * k;
         const m = style ? buildModWheel(style) : null;
-        if (m) { orig.forEach(function (n) { n.setEnabled(false); }); m.parent = w.spin; m.scaling.set(R * 0.42, R, R); m.rotation.y = w.pivot.position.x < 0 ? Math.PI : 0; }
+        if (m) { orig.forEach(function (n) { n.setEnabled(false); }); m.parent = w.spin; m.scaling.set(R * (w.pseudo ? 0.62 : 0.42), R, R); m.rotation.y = w.pivot.position.x < 0 ? Math.PI : 0; }
         else if (k !== 1) w.spin.scaling.setAll(k);
         const y0 = w.pivot.position.y; w.pivot.position.y = y0 - (M.lift || 0);
         modFx.wheels.push({ w: w, m: m || { dispose: function () { w.spin.scaling.setAll(1); } }, orig: orig, y0: y0 });

@@ -1,3 +1,2 @@
-[{"name": "thar_side4", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "cam": [175, 3, -295, 182, 1.2, -300], "wait": 186000},
- {"name": "wet_road3", "js": "window.__wet(1);", "cam": [176, 2.2, -318, 184, 0.3, -290], "wait": 4000},
- {"name": "bike_ui3", "js": "var D=window.WC_DEBUG;window.__wet(0);D.carNow('r15');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);D.input.gas=true;setTimeout(function(){D.input.wheelie=true;},2500);", "wait": 5000}]
+[{"name": "thar_side5", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "cam": [175, 3, -295, 182, 1.2, -300], "wait": 186000},
+ {"name": "thar_rear5", "cam": [186, 1.5, -307, 181.5, 0.6, -300], "wait": 3000}]
