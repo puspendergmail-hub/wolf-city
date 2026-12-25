@@ -45,7 +45,7 @@
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   // safe start: pick the quality from the phone's memory (Ultra only by choice in Settings); phones that were forced to Ultra before are reset once
   const mem = navigator.deviceMemory || 4, mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "");
-  const safeQ = !mobile ? "high" : mem <= 3 ? "low" : mem <= 6 ? "medium" : "high";
+  const safeQ = !mobile ? "high" : mem <= 3 ? "medium" : "high";   // never start on Low (it can still be chosen in Settings)
   try { if (!localStorage.getItem("wc_qsafe")) { localStorage.setItem("wc_qsafe", "1"); if (!params.get("q")) { quality = null; localStorage.removeItem("wc_quality"); } } } catch (e) { /* no storage */ }
   if (!QUALITY[quality]) quality = safeQ;
 
