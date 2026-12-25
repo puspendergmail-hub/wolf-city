@@ -1,1 +1,1 @@
-[{"name": "q_high", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.save.mods.thar3=Object.assign(D.save.mods.thar3||{},{paint:'#0b0b0d'});D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);window.__setQ('high');", "wait": 180000}, {"name": "q_medium", "js": "window.__setQ('medium');", "wait": 15000}, {"name": "q_low", "js": "window.__setQ('low');", "wait": 15000}, {"name": "q_ultra", "js": "window.__setQ('ultra');", "wait": 15000}]
+[{"name":"s1","car":[181.5,-300,0],"wait":20000}]

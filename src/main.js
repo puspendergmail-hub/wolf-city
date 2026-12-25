@@ -10,7 +10,7 @@
   function stage(msg) {
     setMsg(msg);
     stageN++;
-    const pc = Math.min(95, Math.round(stageN / 22 * 100));
+    const pc = Math.min(80, Math.round(stageN / 15 * 80));
     const f = document.getElementById("lfill"); if (f) f.style.width = pc + "%";
     const lp = document.getElementById("lpct"); if (lp) lp.textContent = pc + "%";
     return new Promise(function (r) { setTimeout(r, 30); });
@@ -10462,6 +10462,16 @@
   applyQuality();
   stream();
   setMsg("Preparing graphics...");
+  // the last part of loading: textures and shaders getting ready (80% -> 99%), shown honestly instead of a frozen bar
+  let waitMax = 1;
+  const waitTimer = setInterval(function () {
+    let n = 0; try { n = scene.getWaitingItemsCount(); } catch (e) { /* */ }
+    waitMax = Math.max(waitMax, n);
+    const pc = Math.round(80 + 19 * (1 - n / waitMax));
+    const f = document.getElementById("lfill"); if (f) f.style.width = pc + "%";
+    const lp = document.getElementById("lpct"); if (lp) lp.textContent = pc + "%";
+    if (started) clearInterval(waitTimer);
+  }, 250);
   let started = false;
   function hideLoading() {
     if (started) return; started = true;
@@ -10476,7 +10486,7 @@
       if (!l) return;
       l.style.transition = "opacity .6s"; l.style.opacity = 0;
       setTimeout(function () { l.remove(); }, 650);
-    }, Math.min(left, 9000) + 600);
+    }, Math.min(left, 1500) + 300);   // don't keep the player waiting for the intro video once the game is ready
   }
   scene.executeWhenReady(hideLoading);
   setTimeout(hideLoading, 15000);
