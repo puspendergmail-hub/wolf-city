@@ -553,6 +553,14 @@
     [[250, 1080], [420, 1150], [560, 1260], [520, 1380]]
   ].forEach(function (ctrl) { if (ctrl.length) W.roads.push({ pts: catmull(ctrl, 4), w: 8, kind: "rural", dirt: true }); });
 
+  // ---------- Wolf Woods off-road park: winding mud tracks through a forest, round and over the hill (south-west of the city) ----------
+  W.OFFROAD = { x0: -700, x1: -395, z0: -905, z1: -590, name: "WOLF WOODS OFF-ROAD" };
+  [
+    [[-684, -770], [-655, -712], [-615, -655], [-560, -618], [-492, -606], [-440, -628], [-418, -676], [-428, -722], [-446, -770], [-432, -826], [-458, -872], [-520, -890], [-580, -878], [-622, -846], [-652, -808], [-684, -770]],
+    [[-615, -655], [-575, -700], [-530, -742], [-500, -790], [-470, -820], [-432, -826]],
+    [[-492, -606], [-505, -660], [-540, -700], [-575, -745], [-600, -800], [-622, -846]]
+  ].forEach(function (ctrl) { W.roads.push({ pts: catmull(ctrl, 4), w: 7, kind: "rural", dirt: true, offroad: true }); });
+
   // ---------- Race track: Wolf Raceway (the circuit model), racing line from the model ----------
   if (W.MOTEGI) {
     const L = W.MOTEGI.line;
@@ -2234,25 +2242,54 @@
   // ---------- Paved ground map (4 m cells): roads, bridges, the city blocks, lots and dealerships; everything else is dirt / grass ----------
   (function () {
     const C = 4, N = Math.ceil(W.SIZE / C), M = new Uint8Array(N * N);
-    const mark = function (x, z, r) {
+    const mark = function (x, z, r, v) {
       const i0 = Math.max(0, Math.floor((x - r + W.HALF) / C)), i1 = Math.min(N - 1, Math.floor((x + r + W.HALF) / C));
       const j0 = Math.max(0, Math.floor((z - r + W.HALF) / C)), j1 = Math.min(N - 1, Math.floor((z + r + W.HALF) / C));
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) M[j * N + i] = 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * N + i; if (v === 2) { if (!M[q]) M[q] = 2; } else M[q] = 1; }
     };
-    W.roads.forEach(function (rd) {
-      if (rd.kind === "rail") return;
-      const r = rd.w / 2 + 1;
-      for (let k = 0; k < rd.pts.length - 1; k++) {
-        const a = rd.pts[k], b = rd.pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
-        for (let t = 0; t <= n; t++) mark(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n, r);
-      }
-    });
+    const roadMark = function (dirt) {
+      W.roads.forEach(function (rd) {
+        if (rd.kind === "rail" || !!rd.dirt !== dirt) return;
+        const r = rd.w / 2 + (dirt ? 0.5 : 1);
+        for (let k = 0; k < rd.pts.length - 1; k++) {
+          const a = rd.pts[k], b = rd.pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
+          for (let t = 0; t <= n; t++) mark(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n, r, dirt ? 2 : 1);
+        }
+      });
+    };
+    roadMark(false);
     const rect = function (x0, x1, z0, z1) { for (let z = z0; z <= z1; z += C) for (let x = x0; x <= x1; x += C) mark(x, z, 0); };
     rect(-W.CITY_R - 100, W.CITY_R + 100, -W.CITY_R - 100, W.CITY_R + 100);
     (W.lots || []).forEach(function (l) { if (l.w) rect(l.x - l.w / 2, l.x + l.w / 2, l.z - l.d / 2, l.z + l.d / 2); });
     (W.dealers || []).forEach(function (d) { const A = d.all; rect(A.x0, A.x1, A.z0, A.z1); });
     if (W.AIRPORT) rect(W.AIRPORT.x0, W.AIRPORT.x1, W.AIRPORT.z0, W.AIRPORT.z1);
-    W.paved = function (x, z) { const i = Math.floor((x + W.HALF) / C), j = Math.floor((z + W.HALF) / C); return i < 0 || j < 0 || i >= N || j >= N ? 0 : M[j * N + i]; };
+    roadMark(true);
+    // ground kind: 0 grass / sand, 1 paved, 2 dirt track
+    W.ground = function (x, z) { const i = Math.floor((x + W.HALF) / C), j = Math.floor((z + W.HALF) / C); return i < 0 || j < 0 || i >= N || j >= N ? 0 : M[j * N + i]; };
+    W.paved = function (x, z) { return W.ground(x, z) === 1 ? 1 : 0; };
+    // a forest round the off-road tracks: big trees lining both sides, more scattered between; none on a track or a road
+    const O = W.OFFROAD;
+    if (O) {
+      W.trees = W.trees.filter(function (t) { return !(t.x > O.x0 && t.x < O.x1 && t.z > O.z0 && t.z < O.z1 && W.ground(t.x, t.z)); });
+      const clear = function (x, z, r) { for (let a = 0; a < 6.28; a += 1.05) if (W.ground(x + Math.cos(a) * r, z + Math.sin(a) * r)) return false; return !W.ground(x, z) && W.terrainH(x, z) > W.WATER + 1.2; };
+      W.roads.forEach(function (rd) {
+        if (!rd.offroad) return;
+        for (let k = 2; k < rd.pts.length; k += 3) {
+          const a = rd.pts[k - 1], b = rd.pts[k], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+          [-1, 1].forEach(function (sd) {
+            if (rnd() < 0.25) return;
+            const off = 7 + rnd() * 6, x = b[0] + dz / l * off * sd, z = b[1] - dx / l * off * sd;
+            if (clear(x, z, 3)) { W.trees.push({ x: x, z: z, s: 0.85 + rnd() * 0.5, type: rnd() < 0.7 ? 2 : 1 }); W.addCollider({ x: x, z: z, r: 0.9, kind: "tree" }); }
+            const bo = 4.6 + rnd() * 1.5, bx = b[0] + dz / l * bo * sd, bz = b[1] - dx / l * bo * sd;
+            if (!W.ground(bx, bz) && rnd() < 0.7) W.trees.push({ x: bx, z: bz, s: 0.7 + rnd() * 0.7, type: 3 });
+          });
+        }
+      });
+      for (let i = 0; i < 260; i++) {
+        const x = O.x0 + rnd() * (O.x1 - O.x0), z = O.z0 + rnd() * (O.z1 - O.z0);
+        if (clear(x, z, 5)) { const t = rnd(); W.trees.push({ x: x, z: z, s: 0.8 + rnd() * 0.6, type: t < 0.6 ? 2 : t < 0.8 ? 1 : 3 }); if (t < 0.8) W.addCollider({ x: x, z: z, r: 0.9, kind: "tree" }); }
+      }
+    }
   })();
   W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;

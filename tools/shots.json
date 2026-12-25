@@ -1,1 +1,4 @@
-[{"name": "dust3", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx=\"Clear\";D.save.dn=\"Day\";D.carNow(\"thar3\");D.respawn({x:-600,z:-700,heading:0.6});window.__showStart(false);D.input.gas=true;setTimeout(function(){D.input.left=true;},2500);", "wait": 188000}]
+[{"name": "woods_drive", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:-672,z:-745,heading:0.46});window.__showStart(false);D.input.gas=true;", "wait": 186000},
+ {"name": "woods_turn", "js": "var D=window.WC_DEBUG;D.input.left=true;", "wait": 1600},
+ {"name": "woods_inside", "js": "var D=window.WC_DEBUG;D.input.left=false;D.setCam(3);", "wait": 2500},
+ {"name": "woods_wide", "js": "var D=window.WC_DEBUG;D.setCam(0);", "cam": [-560, 40, -560, -540, 2, -720], "wait": 4000}]

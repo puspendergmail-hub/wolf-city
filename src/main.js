@@ -561,7 +561,10 @@
   const dirtRoadMat = pbr("dirtRoad", new BABYLON.Color3(1, 1, 1), 0.95);
   usePh(dirtRoadMat, "coast_sand_01", 2, 2, 0.8);
   dirtRoadMat.albedoColor = new BABYLON.Color3(0.78, 0.6, 0.44);
-  [cityRoadMat, ruralRoadMat, crossMat, dirtRoadMat].forEach(function (m) { m.zOffset = -2; });
+  const mudMat = pbr("mudTrack", new BABYLON.Color3(1, 1, 1), 1);
+  usePh(mudMat, "brown_mud_leaves_01", 1.6, 1.2, 0.9);
+  mudMat.albedoColor = new BABYLON.Color3(0.92, 0.8, 0.68);
+  [cityRoadMat, ruralRoadMat, crossMat, dirtRoadMat, mudMat].forEach(function (m) { m.zOffset = -2; });
 
   // shapes that follow the ground: a strip along a line, and a rectangle laid on the land
   function stripMesh(name, x0, z0, x1, z1, w, yfn, vRep) {
@@ -696,7 +699,7 @@
       vd.positions = pos; vd.uvs = uv; vd.indices = idx;
       const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
       vd.applyToMesh(m);
-      m.material = rd.dirt ? dirtRoadMat : ruralRoadMat;
+      m.material = rd.offroad ? mudMat : rd.dirt ? dirtRoadMat : ruralRoadMat;
       m.receiveShadows = true;
       m.freezeWorldMatrix();
       const mid = pts[Math.floor((start + end) / 2)];
@@ -5276,11 +5279,37 @@
     m.isVisible = false;
     return m;
   }
-  const treeT = [treeTemplate(0), treeTemplate(1)];
+  // big spreading forest tree (type 2) and a low fern / bush clump (type 3) for the off-road woods
+  const leafDark = leafCard.clone("leafDark"); leafDark.albedoColor = new BABYLON.Color3(0.78, 0.86, 0.7);
+  function forestTemplate(type) {
+    const parts = [], rnd2 = function (i) { const v = Math.sin(i * 12.9898 + type * 78.233) * 43758.5453; return v - Math.floor(v); };
+    if (type === 2) {
+      const trunk = BABYLON.MeshBuilder.CreateCylinder("trunk", { height: 7.5, diameterTop: 0.35, diameterBottom: 0.95, tessellation: 8 }, scene);
+      trunk.position.y = 3.75; trunk.material = barkMat; parts.push(trunk);
+      for (let b = 0; b < 6; b++) {
+        const a = b * 1.05 + 0.3, br = BABYLON.MeshBuilder.CreateCylinder("br", { height: 4.2, diameterTop: 0.08, diameterBottom: 0.3, tessellation: 5 }, scene);
+        br.position.set(Math.cos(a) * 1.3, 6.2 + (b % 3) * 0.5, Math.sin(a) * 1.3); br.rotation.set(Math.sin(a) * 1.0, 0, -Math.cos(a) * 1.0); br.material = barkMat; parts.push(br);
+      }
+      for (let k = 0; k < 34; k++) {
+        const a = rnd2(k) * 6.283, r = 0.8 + rnd2(k + 40) * 4.2, y = 7.2 + rnd2(k + 80) * 3.4 - r * 0.25;
+        const q = BABYLON.MeshBuilder.CreatePlane("lc", { size: 3.2 + rnd2(k + 9) * 1.8, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+        q.position.set(Math.cos(a) * r, y, Math.sin(a) * r); q.rotation.set(rnd2(k + 3) * 1.4 - 0.7, a, rnd2(k + 5) * 1.4 - 0.7); q.material = k % 3 ? leafCard : leafDark; parts.push(q);
+      }
+    } else {
+      for (let k = 0; k < 7; k++) {
+        const a = k * 0.9, q = BABYLON.MeshBuilder.CreatePlane("bc", { width: 1.9, height: 1.3, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+        q.position.set(Math.cos(a) * 0.35, 0.55, Math.sin(a) * 0.35); q.rotation.set(-0.35, a, 0); q.material = k % 2 ? leafCard : leafDark; parts.push(q);
+      }
+    }
+    const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+    m.isVisible = false;
+    return m;
+  }
+  const treeT = [treeTemplate(0), treeTemplate(1), forestTemplate(2), forestTemplate(3)];
   const treeBuckets = new Map();
   W.trees.forEach(function (t) {
     const ch = chunkOf(t.x, t.z);
-    const key = chunks.indexOf(ch) * 2 + t.type;
+    const key = chunks.indexOf(ch) * 4 + t.type;
     if (!treeBuckets.has(key)) treeBuckets.set(key, { ch: ch, type: t.type, list: [] });
     treeBuckets.get(key).list.push(t);
   });
@@ -5959,17 +5988,23 @@
     });
 
     const burnout = !st.air && input.gas && st.hp > 0 && vF > -0.5 && vF < 7 && st.gear === 1;
-    // on dirt, grass or snow the wheels throw up a cloud of dust (white spray on snow) instead of tyre smoke
-    const offRoad = !st.air && !tempCar && W.paved && !W.paved(st.x, st.z) && Math.abs(st.y - W.terrainH(st.x, st.z)) < 1.2;
-    const spdA = Math.abs(vF);
-    if (offRoad) {
-      const sn = snowApplied;
-      dustFx.color1.set(sn ? 0.95 : 0.62, sn ? 0.96 : 0.52, sn ? 1 : 0.4, sn ? 0.45 : 0.3); dustFx.color2.set(sn ? 0.9 : 0.5, sn ? 0.92 : 0.42, sn ? 0.98 : 0.32, sn ? 0.28 : 0.18);
-      dustFx.emitRate = CAM_MODES[camMode].fp ? 0 : Math.min(180, (spdA > 3 ? spdA * 5 : 0) + Math.abs(vR) * 25 + (burnout ? 80 : 0));
+    // dirt track: brown dust and mud; grass: a little dust and green bits; desert: sand; snow: white spray. Paved road: tyre smoke only.
+    const onGround = !st.air && !tempCar && Math.abs(st.y - W.terrainH(st.x, st.z)) < 1.2;
+    const gk = W.ground ? W.ground(st.x, st.z) : 1;
+    const surf = !onGround || gk === 1 ? 0 : snowApplied ? 4 : gk === 2 ? 2 : W.desertF(st.x, st.z) > 0.5 ? 3 : 1;
+    const spdA = Math.abs(vF), slide = Math.abs(vR), fpv = CAM_MODES[camMode].fp;
+    const dk = carDims.W + "|" + carDims.L + "|" + isBike();
+    if (dk !== dustDimKey) { dustDimKey = dk; dustE.forEach(function (e, k) { e.position.set(isBike() ? 0 : (k ? 1 : -1) * (carDims.W / 2 - 0.25), 0.08, -carDims.L / 2 + (isBike() ? 0.35 : 0.85)); }); }
+    if (surf) {
+      const C = surf === 2 ? [0.5, 0.39, 0.27, 0.34] : surf === 3 ? [0.78, 0.66, 0.48, 0.3] : surf === 4 ? [0.95, 0.96, 1, 0.5] : [0.55, 0.47, 0.34, 0.16];
+      const B = surf === 1 ? [0.2, 0.32, 0.12] : surf === 4 ? [0.92, 0.94, 0.98] : surf === 3 ? [0.7, 0.58, 0.4] : [0.3, 0.22, 0.14];
+      const k = surf === 1 ? 0.35 : 1, base = Math.max(0, spdA - 2) * 2.2 + slide * 14 + (burnout ? 40 : 0);
+      dustFx.forEach(function (ps) { ps.color1.set(C[0], C[1], C[2], C[3]); ps.color2.set(C[0] * 0.9, C[1] * 0.9, C[2] * 0.9, C[3] * 0.6); ps.emitRate = Math.min(90, base * k); });
+      debrisFx.forEach(function (ps) { ps.color1.set(B[0], B[1], B[2], 1); ps.color2.set(B[0] * 1.3, B[1] * 1.3, B[2] * 1.3, 1); ps.emitRate = spdA > 4 || slide > 2 || burnout ? Math.min(70, (spdA * 1.2 + slide * 10 + (burnout ? 30 : 0)) * (surf === 3 ? 0.4 : 1)) : 0; });
       driftSmoke.emitRate = 0;
     } else {
-      dustFx.emitRate = 0;
-      driftSmoke.emitRate = CAM_MODES[camMode].fp ? 0 : (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
+      dustFx.forEach(function (ps) { ps.emitRate = 0; }); debrisFx.forEach(function (ps) { ps.emitRate = 0; });
+      driftSmoke.emitRate = fpv ? 0 : (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
     }
     st.vF = vF; st.vR = vR;
     if (!st.air && (Math.abs(vR) > 3.5 || (input.brake && vF > 12) || (input.hand && vF > 6) || burnout)) addSkid();
@@ -6245,10 +6280,31 @@
   const rearEmitter = new BABYLON.Mesh("rearE", scene); rearEmitter.parent = car; rearEmitter.position.set(0, 0.2, -1.6);
   const frontEmitter = new BABYLON.Mesh("frontE", scene); frontEmitter.parent = car; frontEmitter.position.set(0, 1.0, 1.7);
   const driftSmoke = makeSmoke(rearEmitter, new BABYLON.Color4(0.9, 0.9, 0.9, 0.5), new BABYLON.Color4(0.8, 0.8, 0.8, 0.3), 1.6);
-  const dustFx = makeSmoke(rearEmitter, new BABYLON.Color4(0.62, 0.52, 0.4, 0.3), new BABYLON.Color4(0.5, 0.42, 0.32, 0.18), 2.2);
-  dustFx.minEmitBox = new BABYLON.Vector3(-1.0, 0, -0.4); dustFx.maxEmitBox = new BABYLON.Vector3(1.0, 0.3, 0.4);
-  dustFx.minLifeTime = 1.2; dustFx.maxLifeTime = 2.8; dustFx.gravity = new BABYLON.Vector3(0, 0.35, 0);
-  dustFx.direction1 = new BABYLON.Vector3(-1.2, 0.6, -1.5); dustFx.direction2 = new BABYLON.Vector3(1.2, 1.6, -0.3);
+  // dirt kicked up by the rear tyres: a low cloud that grows and drifts behind each wheel, plus clumps of mud and grass thrown back
+  const dustE = [-1, 1].map(function (sd) { const e = new BABYLON.Mesh("dustE", scene); e.parent = car; e.position.set(sd * 0.8, 0.08, -1.3); return e; });
+  const dustFx = dustE.map(function (e) {
+    const ps = makeSmoke(e, new BABYLON.Color4(0.55, 0.43, 0.3, 0.32), new BABYLON.Color4(0.48, 0.38, 0.27, 0.2), 1);
+    ps.minEmitBox = new BABYLON.Vector3(-0.15, 0, -0.2); ps.maxEmitBox = new BABYLON.Vector3(0.15, 0.1, 0.2);
+    ps.minSize = 0.5; ps.maxSize = 1.0; ps.addSizeGradient(0, 0.5, 0.8); ps.addSizeGradient(1, 2.2, 3.2);
+    ps.minLifeTime = 0.7; ps.maxLifeTime = 1.6; ps.gravity = new BABYLON.Vector3(0, 0.15, 0);
+    ps.direction1 = new BABYLON.Vector3(-0.5, 0.15, -1.6); ps.direction2 = new BABYLON.Vector3(0.5, 0.7, -0.5);
+    ps.minEmitPower = 0.6; ps.maxEmitPower = 1.8;
+    return ps;
+  });
+  const debrisFx = dustE.map(function (e, k) {
+    const ps = new BABYLON.ParticleSystem("debris", 200, scene);
+    ps.particleTexture = sTex; ps.emitter = e;
+    ps.minEmitBox = new BABYLON.Vector3(-0.15, 0, -0.1); ps.maxEmitBox = new BABYLON.Vector3(0.15, 0.15, 0.1);
+    ps.color1 = new BABYLON.Color4(0.3, 0.22, 0.14, 1); ps.color2 = new BABYLON.Color4(0.42, 0.32, 0.2, 1); ps.colorDead = new BABYLON.Color4(0.35, 0.27, 0.17, 0);
+    ps.minSize = 0.06; ps.maxSize = 0.2; ps.minLifeTime = 0.35; ps.maxLifeTime = 0.8;
+    ps.gravity = new BABYLON.Vector3(0, -9.8, 0);
+    const sd = k ? 1 : -1;
+    ps.direction1 = new BABYLON.Vector3(sd * 0.1, 1.2, -2.2); ps.direction2 = new BABYLON.Vector3(sd * 0.9, 2.6, -1.0);
+    ps.minEmitPower = 2; ps.maxEmitPower = 4.5; ps.emitRate = 0;
+    ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD; ps.start();
+    return ps;
+  });
+  let dustDimKey = "";
   const engineSmoke = makeSmoke(frontEmitter, new BABYLON.Color4(0.5, 0.5, 0.5, 0.5), new BABYLON.Color4(0.3, 0.3, 0.3, 0.4), 1.0);
   const fire = makeSmoke(frontEmitter, new BABYLON.Color4(1, 0.6, 0.1, 0.9), new BABYLON.Color4(1, 0.2, 0, 0.6), 0.6);
   fire.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
