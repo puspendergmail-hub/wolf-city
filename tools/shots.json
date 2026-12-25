@@ -1,4 +1,4 @@
-[{"name": "woods_drive", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:-672,z:-745,heading:0.46});window.__showStart(false);D.input.gas=true;", "wait": 186000},
- {"name": "woods_turn", "js": "var D=window.WC_DEBUG;D.input.left=true;", "wait": 1600},
- {"name": "woods_inside", "js": "var D=window.WC_DEBUG;D.input.left=false;D.setCam(3);", "wait": 2500},
- {"name": "woods_wide", "js": "var D=window.WC_DEBUG;D.setCam(0);", "cam": [-560, 40, -560, -540, 2, -720], "wait": 4000}]
+[{"name": "thar_side2", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.save.mods.thar3=Object.assign(D.save.mods.thar3||{},{paint:'#0b0b0d'});D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "cam": [175, 3, -295, 182, 1.2, -300], "wait": 182000},
+ {"name": "woods_dust", "js": "var D=window.WC_DEBUG;D.respawn({x:-672,z:-745,heading:0.46});D.input.gas=true;setTimeout(function(){D.input.left=true;},3000);", "wait": 4500},
+ {"name": "wet_road", "js": "var D=window.WC_DEBUG;D.input.gas=false;D.input.left=false;D.save.wx='Rain';D.respawn({x:181.5,z:-300,heading:0});", "wait": 40000},
+ {"name": "wet_after", "js": "var D=window.WC_DEBUG;D.save.wx='Clear';", "cam": [178, 2.2, -312, 182, 0.5, -290], "wait": 12000}]

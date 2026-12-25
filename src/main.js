@@ -180,6 +180,7 @@
   }
   let lampGlow = null;
   // ---------- Weather: rain showers come and go (Settings: Auto / Clear / Rain) ----------
+  let wetAmt = 0, wetShown = 0, wetTex = null;
   let wxT = 0, rainOn = false, rainAmt = 0, rainSys = null, wxClock = 120 + Math.random() * 240;
   function makeRain() {
     const t = new BABYLON.DynamicTexture("rainT", { width: 8, height: 64 }, scene, true), c = t.getContext();
@@ -251,6 +252,37 @@
         m.emissiveColor = new BABYLON.Color3(Math.min(1, m.emissiveColor.r + k * 0.92), Math.min(1, m.emissiveColor.g + k * 0.95), Math.min(1, m.emissiveColor.b + k));
       });
   }
+  function wetTexture() {
+    if (wetTex) return wetTex;
+    const S = 256, t = new BABYLON.DynamicTexture("wetRough", { width: S, height: S }, scene, true), c = t.getContext();
+    c.fillStyle = "rgb(150,150,150)"; c.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) { const v = 120 + Math.random() * 70 | 0; c.fillStyle = "rgb(" + v + "," + v + "," + v + ")"; c.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
+    for (let i = 0; i < 26; i++) {           // puddles: smooth, almost mirror-like
+      const x = Math.random() * S, y = Math.random() * S, r = 8 + Math.random() * 26;
+      for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) {
+        const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); g.addColorStop(0, "rgba(12,12,12,1)"); g.addColorStop(0.7, "rgba(20,20,20,0.9)"); g.addColorStop(1, "rgba(150,150,150,0)");
+        c.fillStyle = g; c.beginPath(); c.ellipse(x + ox, y + oy, r * 1.6, r, 0, 0, 6.283); c.fill();
+      }
+    }
+    t.update(); t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.uScale = 1; t.vScale = 1;
+    wetTex = t; return t;
+  }
+  function applyWet(w) {
+    const mats = [typeof cityRoadMat !== "undefined" && cityRoadMat, typeof ruralRoadMat !== "undefined" && ruralRoadMat, typeof crossMat !== "undefined" && crossMat].filter(Boolean);
+    mats.forEach(function (m) {
+      if (m._dry === undefined) m._dry = { t: m.metallicTexture, r: m.roughness, a: m.albedoColor.clone(), e: m.environmentIntensity, b: m.bumpTexture ? m.bumpTexture.level : 0 };
+      const d = m._dry;
+      if (w > 0.03) {
+        if (m.metallicTexture !== wetTexture()) { m.metallicTexture = wetTexture(); m.useRoughnessFromMetallicTextureGreen = true; m.useMetallnessFromMetallicTextureBlue = false; m.useRoughnessFromMetallicTextureAlpha = false; }
+        m.roughness = 1 - 0.35 * w; m.metallic = 0;
+        m.albedoColor.set(d.a.r * (1 - 0.4 * w), d.a.g * (1 - 0.4 * w), d.a.b * (1 - 0.38 * w));
+        m.environmentIntensity = (d.e || 1) * (1 + 0.8 * w);
+        if (m.bumpTexture) m.bumpTexture.level = d.b * (1 - 0.6 * w);
+      } else {
+        m.metallicTexture = d.t; m.roughness = d.r; m.albedoColor.copyFrom(d.a); m.environmentIntensity = d.e; if (m.bumpTexture) m.bumpTexture.level = d.b;
+      }
+    });
+  }
   function updateWeather(dt) {
     const set = save.wx || "Auto", mo = new Date().getMonth(), winter = mo === 11 || mo <= 1;
     if (set === "Auto") { wxClock -= dt; if (wxClock <= 0) { rainOn = !rainOn; wxClock = rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 300; } }
@@ -267,6 +299,9 @@
       snowScanT -= dt; if (snowScanT <= 0) { snowScanT = 5; snowRescan(); }
     }
     rainAmt += ((rainOn ? 1 : 0) - rainAmt) * Math.min(1, dt * 0.25);
+    // wet roads: they get wet while it rains and dry slowly (about three minutes) after it stops; puddles shine with the sky
+    wetAmt = rainOn ? Math.min(1, wetAmt + dt / 25) : Math.max(0, wetAmt - dt / 180);
+    if (Math.abs(wetAmt - wetShown) > 0.02 || (wetAmt === 0 && wetShown !== 0)) { wetShown = wetAmt; applyWet(wetAmt); }
     if (rainAmt > 0.02 && !rainSys) rainSys = makeRain();
     if (rainSys) {
       rainSys.emitRate = Math.round(2400 * rainAmt);
@@ -563,7 +598,7 @@
   dirtRoadMat.albedoColor = new BABYLON.Color3(0.78, 0.6, 0.44);
   const mudMat = pbr("mudTrack", new BABYLON.Color3(1, 1, 1), 1);
   usePh(mudMat, "brown_mud_leaves_01", 1.6, 1.2, 0.9);
-  mudMat.albedoColor = new BABYLON.Color3(0.92, 0.8, 0.68);
+  mudMat.albedoColor = new BABYLON.Color3(0.6, 0.5, 0.43);
   [cityRoadMat, ruralRoadMat, crossMat, dirtRoadMat, mudMat].forEach(function (m) { m.zOffset = -2; });
 
   // shapes that follow the ground: a strip along a line, and a rectangle laid on the land
@@ -5697,6 +5732,9 @@
       // showroom finish: clear-coated paint, glossy glass, rubber tyres, bright chrome (applied once per material)
       try {
         const done = new Set();
+        // one-piece models with a single baked material: give the whole shell a light clear coat so it shines like paint
+        const mset = new Set(); res.meshes.forEach(function (m) { if (m.material && m.getTotalVertices && m.getTotalVertices()) mset.add(m.material); });
+        if (mset.size <= 2) mset.forEach(function (mt) { if (mt instanceof BABYLON.PBRMaterial && !mt._wcFinish) { mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 0.7; mt.clearCoat.roughness = 0.06; mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.1); } });
         res.meshes.forEach(function (m) {
           const mt = m.material; if (!mt || done.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || mt._wcFinish) return; done.add(mt); mt._wcFinish = true;
           const nm = (mt.name + " " + m.name).toLowerCase();
@@ -5996,10 +6034,10 @@
     const dk = carDims.W + "|" + carDims.L + "|" + isBike();
     if (dk !== dustDimKey) { dustDimKey = dk; dustE.forEach(function (e, k) { e.position.set(isBike() ? 0 : (k ? 1 : -1) * (carDims.W / 2 - 0.25), 0.08, -carDims.L / 2 + (isBike() ? 0.35 : 0.85)); }); }
     if (surf) {
-      const C = surf === 2 ? [0.5, 0.39, 0.27, 0.34] : surf === 3 ? [0.78, 0.66, 0.48, 0.3] : surf === 4 ? [0.95, 0.96, 1, 0.5] : [0.55, 0.47, 0.34, 0.16];
+      const C = surf === 2 ? [0.56, 0.45, 0.33, 0.45] : surf === 3 ? [0.78, 0.66, 0.48, 0.3] : surf === 4 ? [0.95, 0.96, 1, 0.5] : [0.55, 0.47, 0.34, 0.16];
       const B = surf === 1 ? [0.2, 0.32, 0.12] : surf === 4 ? [0.92, 0.94, 0.98] : surf === 3 ? [0.7, 0.58, 0.4] : [0.3, 0.22, 0.14];
-      const k = surf === 1 ? 0.35 : 1, base = Math.max(0, spdA - 2) * 2.2 + slide * 14 + (burnout ? 40 : 0);
-      dustFx.forEach(function (ps) { ps.color1.set(C[0], C[1], C[2], C[3]); ps.color2.set(C[0] * 0.9, C[1] * 0.9, C[2] * 0.9, C[3] * 0.6); ps.emitRate = Math.min(90, base * k); });
+      const k = surf === 1 ? 0.35 : 1, base = Math.max(0, spdA - 2) * 4.5 + slide * 22 + (burnout ? 50 : 0);
+      dustFx.forEach(function (ps) { ps.color1.set(C[0], C[1], C[2], C[3]); ps.color2.set(C[0] * 0.9, C[1] * 0.9, C[2] * 0.9, C[3] * 0.6); ps.emitRate = Math.min(140, base * k); });
       debrisFx.forEach(function (ps) { ps.color1.set(B[0], B[1], B[2], 1); ps.color2.set(B[0] * 1.3, B[1] * 1.3, B[2] * 1.3, 1); ps.emitRate = spdA > 4 || slide > 2 || burnout ? Math.min(70, (spdA * 1.2 + slide * 10 + (burnout ? 30 : 0)) * (surf === 3 ? 0.4 : 1)) : 0; });
       driftSmoke.emitRate = 0;
     } else {
@@ -8875,18 +8913,52 @@
     const g = c.createRadialGradient(64, 128, 10, 64, 128, 128); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.5, "rgba(255,255,255,0.55)"); g.addColorStop(1, "rgba(255,255,255,0)");
     c.fillStyle = g; c.fillRect(0, 0, 128, 256); t.hasAlpha = true; t.update(); modFx._neonT = t; return t;
   }
+  // find the axles of a one-piece model: the lowest vertices are the tyre contact patches, front and back
+  function measureAxles() {
+    try {
+      if (carModel._axles !== undefined) return carModel._axles;
+      carModel._axles = null;
+      carBody.computeWorldMatrix(true);
+      const inv = BABYLON.Matrix.Invert(carBody.getWorldMatrix()), v = new BABYLON.Vector3();
+      const xs = [], ys = [], zs = [];
+      carBody.getChildMeshes(false).forEach(function (m) {
+        if (!m.getTotalVertices || !m.getTotalVertices() || !m.isEnabled() || /^mw|^ck/.test(m.name)) return;
+        const pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind); if (!pos) return;
+        const M2 = m.computeWorldMatrix(true).multiply(inv), step = pos.length > 600000 ? 6 : 3;
+        for (let i = 0; i < pos.length; i += step) { BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(pos[i], pos[i + 1], pos[i + 2], M2, v); xs.push(v.x); ys.push(v.y); zs.push(v.z); }
+      });
+      if (xs.length < 100) return null;
+      let y0 = 1e9, y1 = -1e9; for (let i = 0; i < ys.length; i++) { if (ys[i] < y0) y0 = ys[i]; if (ys[i] > y1) y1 = ys[i]; }
+      const lim = y0 + (y1 - y0) * 0.035, F = [], R = [], X = [];
+      for (let i = 0; i < ys.length; i++) if (ys[i] < lim) { (zs[i] > 0 ? F : R).push(zs[i]); X.push(Math.abs(xs[i])); }
+      if (F.length < 4 || R.length < 4) return null;
+      const mid = function (a) { a.sort(function (p, q) { return p - q; }); return (a[Math.floor(a.length * 0.1)] + a[Math.floor(a.length * 0.9)]) / 2; };
+      X.sort(function (p, q) { return p - q; });
+      const r = Math.min(0.5, Math.max(0.3, Math.max(carDims.H * 0.2, carDims.L * 0.088)));
+      const xo = X[Math.floor(X.length * 0.95)], x = Math.max(carDims.W * 0.3, xo - r * 0.33);
+      const zf = mid(F), zr = mid(R);
+      if (zf - zr < carDims.L * 0.4) return null;
+      carModel._axles = { zf: zf, zr: zr, x: x, r: r, y0: y0 };
+      return carModel._axles;
+    } catch (e) { return null; }
+  }
   function modBaseY() { const M = save.mod || {}; return -(M.low || 0) + (M.lift || 0) + (modFx.dy || 0); }
   function applyExtraMods() {
     const M = save.mod || {};
     // wheels
     modFx.wheels.forEach(function (q) { q.m.dispose(); q.orig.forEach(function (n) { n.setEnabled(true); }); q.w.pivot.position.y = q.y0; });
     modFx.wheels = []; modFx.dy = 0;
-    const style = M.wheel && M.wheel !== "stock" ? M.wheel : null, k = M.wsize || 1;
-    // models made as one piece have no wheels of their own to turn: put turning wheels where the axles are
-    if (!modelWheels.length && style && carDims) {
-      const r0 = Math.max(0.3, carDims.H * 0.2), zA = carDims.L / 2 - carDims.L * 0.19, xA = carDims.W / 2 * 0.86;
+    // models made as one piece have no wheels of their own to turn (their baked tyres are often flat at the bottom):
+    // always put real turning wheels over them, at the axles measured from where the tyres touch the ground
+    const onePiece = !modelWheels.length && carDims && !tempCar && carModel && !isBike() && carDims.L < 6.2;
+    let style = M.wheel && M.wheel !== "stock" ? M.wheel : null; const k = M.wsize || 1;
+    if (onePiece && !style) style = "black5";
+    if (onePiece) {
+      const ax = measureAxles();
+      const r0 = ax ? ax.r : Math.max(0.3, carDims.H * 0.2), xA = ax ? ax.x : carDims.W / 2 * 0.86, y0 = ax ? ax.y0 : 0;
       [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) {
-        const pivot = new BABYLON.TransformNode("mwPivotX", scene); pivot.parent = carBody; pivot.position.set(q[0] * xA, r0, q[1] * zA);
+        const zA = ax ? (q[1] > 0 ? ax.zf : ax.zr) : q[1] * (carDims.L / 2 - carDims.L * 0.19);
+        const pivot = new BABYLON.TransformNode("mwPivotX", scene); pivot.parent = carBody; pivot.position.set(q[0] * xA, y0 + r0, zA);
         const spin = new BABYLON.TransformNode("mwSpinX", scene); spin.parent = pivot;
         modelWheels.push({ pivot: pivot, spin: spin, front: q[1] > 0, r: r0, pseudo: true });
       });

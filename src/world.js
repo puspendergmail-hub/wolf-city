@@ -2277,7 +2277,7 @@
         for (let k = 2; k < rd.pts.length; k += 3) {
           const a = rd.pts[k - 1], b = rd.pts[k], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
           [-1, 1].forEach(function (sd) {
-            if (rnd() < 0.25) return;
+            if (rnd() < 0.1) return;
             const off = 7 + rnd() * 6, x = b[0] + dz / l * off * sd, z = b[1] - dx / l * off * sd;
             if (clear(x, z, 3)) { W.trees.push({ x: x, z: z, s: 0.85 + rnd() * 0.5, type: rnd() < 0.7 ? 2 : 1 }); W.addCollider({ x: x, z: z, r: 0.9, kind: "tree" }); }
             const bo = 4.6 + rnd() * 1.5, bx = b[0] + dz / l * bo * sd, bz = b[1] - dx / l * bo * sd;
@@ -2285,7 +2285,7 @@
           });
         }
       });
-      for (let i = 0; i < 260; i++) {
+      for (let i = 0; i < 560; i++) {
         const x = O.x0 + rnd() * (O.x1 - O.x0), z = O.z0 + rnd() * (O.z1 - O.z0);
         if (clear(x, z, 5)) { const t = rnd(); W.trees.push({ x: x, z: z, s: 0.8 + rnd() * 0.6, type: t < 0.6 ? 2 : t < 0.8 ? 1 : 3 }); if (t < 0.8) W.addCollider({ x: x, z: z, r: 0.9, kind: "tree" }); }
       }
