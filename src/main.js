@@ -8917,7 +8917,8 @@
   // a custom wheel: tyre with tread, rim face with spokes; built facing +x, radius 1 (scaled later)
   function buildModWheel(style) {
     const parts = [], rimM = style === "black5" ? MODM.black : style === "mesh" ? MODM.gold : MODM.chrome;
-    const ty = BABYLON.MeshBuilder.CreateCylinder("mwT", { diameter: 2, height: 0.72, tessellation: 28 }, scene); ty.rotation.z = Math.PI / 2; ty.material = MODM.tyre; parts.push(ty);
+    const ty = BABYLON.MeshBuilder.CreateCylinder("mwT", { diameter: 2, height: 0.72, tessellation: 28, cap: BABYLON.Mesh.NO_CAP, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    const back = BABYLON.MeshBuilder.CreateCylinder("mwBk", { diameter: 1.96, height: 0.02, tessellation: 28 }, scene); back.rotation.z = Math.PI / 2; back.position.x = -0.05; back.material = MODM.tyre; parts.push(back); ty.rotation.z = Math.PI / 2; ty.material = MODM.tyre; parts.push(ty);
     const side = BABYLON.MeshBuilder.CreateTorus("mwS", { diameter: 1.72, thickness: 0.3, tessellation: 28 }, scene); side.rotation.z = Math.PI / 2; side.position.x = 0.3; side.material = MODM.tyre; parts.push(side);
     const barrel = BABYLON.MeshBuilder.CreateCylinder("mwB", { diameter: 1.42, height: 0.6, tessellation: 28 }, scene); barrel.rotation.z = Math.PI / 2; barrel.material = style === "deep" ? MODM.chrome : MODM.black; parts.push(barrel);
     const lip = BABYLON.MeshBuilder.CreateTorus("mwL", { diameter: 1.42, thickness: style === "deep" ? 0.12 : 0.06, tessellation: 28 }, scene); lip.rotation.z = Math.PI / 2; lip.position.x = 0.36; lip.material = rimM; parts.push(lip);
