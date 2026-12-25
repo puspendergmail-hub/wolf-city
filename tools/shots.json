@@ -1,4 +1,1 @@
-[{"name": "dust_drive", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:-600,z:-700,heading:0.6});window.__showStart(false);D.input.gas=true;setTimeout(function(){D.input.left=true;},2500);", "wait": 185000},
- {"name": "dust_drive2", "wait": 2500},
- {"name": "meter_hud", "js": "var D=window.WC_DEBUG;D.input.gas=true;D.input.left=false;", "wait": 2000},
- {"name": "meter_cockpit", "js": "var D=window.WC_DEBUG;D.setCam(3);", "wait": 4000}]
+[{"name": "dust3", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx=\"Clear\";D.save.dn=\"Day\";D.carNow(\"thar3\");D.respawn({x:-600,z:-700,heading:0.6});window.__showStart(false);D.input.gas=true;setTimeout(function(){D.input.left=true;},2500);", "wait": 188000}]

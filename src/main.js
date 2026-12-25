@@ -5964,8 +5964,8 @@
     const spdA = Math.abs(vF);
     if (offRoad) {
       const sn = snowApplied;
-      dustFx.color1.set(sn ? 0.95 : 0.62, sn ? 0.96 : 0.52, sn ? 1 : 0.4, sn ? 0.75 : 0.55); dustFx.color2.set(sn ? 0.9 : 0.5, sn ? 0.92 : 0.42, sn ? 0.98 : 0.32, sn ? 0.5 : 0.4);
-      dustFx.emitRate = CAM_MODES[camMode].fp ? 0 : Math.min(260, (spdA > 3 ? spdA * 5 : 0) + Math.abs(vR) * 25 + (burnout ? 80 : 0));
+      dustFx.color1.set(sn ? 0.95 : 0.62, sn ? 0.96 : 0.52, sn ? 1 : 0.4, sn ? 0.45 : 0.3); dustFx.color2.set(sn ? 0.9 : 0.5, sn ? 0.92 : 0.42, sn ? 0.98 : 0.32, sn ? 0.28 : 0.18);
+      dustFx.emitRate = CAM_MODES[camMode].fp ? 0 : Math.min(180, (spdA > 3 ? spdA * 5 : 0) + Math.abs(vR) * 25 + (burnout ? 80 : 0));
       driftSmoke.emitRate = 0;
     } else {
       dustFx.emitRate = 0;
@@ -6245,7 +6245,7 @@
   const rearEmitter = new BABYLON.Mesh("rearE", scene); rearEmitter.parent = car; rearEmitter.position.set(0, 0.2, -1.6);
   const frontEmitter = new BABYLON.Mesh("frontE", scene); frontEmitter.parent = car; frontEmitter.position.set(0, 1.0, 1.7);
   const driftSmoke = makeSmoke(rearEmitter, new BABYLON.Color4(0.9, 0.9, 0.9, 0.5), new BABYLON.Color4(0.8, 0.8, 0.8, 0.3), 1.6);
-  const dustFx = makeSmoke(rearEmitter, new BABYLON.Color4(0.62, 0.52, 0.4, 0.55), new BABYLON.Color4(0.5, 0.42, 0.32, 0.4), 2.2);
+  const dustFx = makeSmoke(rearEmitter, new BABYLON.Color4(0.62, 0.52, 0.4, 0.3), new BABYLON.Color4(0.5, 0.42, 0.32, 0.18), 2.2);
   dustFx.minEmitBox = new BABYLON.Vector3(-1.0, 0, -0.4); dustFx.maxEmitBox = new BABYLON.Vector3(1.0, 0.3, 0.4);
   dustFx.minLifeTime = 1.2; dustFx.maxLifeTime = 2.8; dustFx.gravity = new BABYLON.Vector3(0, 0.35, 0);
   dustFx.direction1 = new BABYLON.Vector3(-1.2, 0.6, -1.5); dustFx.direction2 = new BABYLON.Vector3(1.2, 1.6, -0.3);
@@ -9086,7 +9086,7 @@
     if (mBoot > 0) mBoot = Math.max(0, mBoot - engine.getDeltaTime() / 1000);
     // cockpit screen
     const fp = on && CAM_MODES[camMode].fp;
-    if (fp) { try { ensureCkScreen(); } catch (e) { /* */ } ckT -= engine.getDeltaTime() / 1000; if (ckT <= 0) { ckT = 0.06; drawCkScreen(); } }
+    
     if (!bikeMeter) {
       if (!on) return;
       bikeMeter = document.createElement("div"); bikeMeter.id = "bikeMeter";
@@ -9095,7 +9095,7 @@
       let h = ""; for (let i = 0; i < 18; i++) h += "<i style='flex:1;border-radius:2px;background:#1b2028;transform:skewX(-18deg)'></i>";
       (document.getElementById("wrap") || document.body).appendChild(bikeMeter); bikeMeter.querySelector("#bmRev").innerHTML = h;
     }
-    bikeMeter.style.display = on && !CAM_MODES[camMode].fp ? "block" : "none";
+    bikeMeter.style.display = on ? "block" : "none";
     const dash = document.getElementById("dash"); if (dash) dash.style.visibility = on ? "hidden" : "";
     if (!on) return;
     const v = meterValues(), seg = Math.round(v.rpm * 18), key = v.kmh + "|" + seg + "|" + v.gear + "|" + engineOn;
