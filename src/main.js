@@ -10534,6 +10534,7 @@
     } catch (e) { }
   }
   window.__showStart = function (on) { showStart(on); };
+  window.__setQ = function (q) { if (!QUALITY[q]) return; quality = q; applyQuality(); try { lastStream = -10; } catch (e) { /* */ } return q; };
   window.__wx = function () { return { set: save.wx, snowOn: snowOn, snowAmt: snowAmt, applied: snowApplied, sys: !!snowSys, rate: snowSys && snowSys.emitRate, terr: !!(terrainMat && terrainMat.diffuseTexture1 !== undefined), err: window.__wxErr }; };
   window.__dealer = function (id, k) { const d = W.dealers.find(function (q) { return q.id === id; }); if (!d) return "none"; const p = d.L(0, d.Dp / 2 + (k === "in" ? -10 : 24)); if (mode === "car") respawn({ x: p[0], z: p[1], heading: d.hd + Math.PI }); else { pl.x = p[0]; pl.z = p[1]; pl.y = d.G; } lastStream = -10; return p; };
   window.__dealerBuy = function (id, car) { const d = W.dealers.find(function (q) { return q.id === id; }); const c = carDefById(car || d.cars[0]); deliverCar(d, c); return d.sale[0]; };
