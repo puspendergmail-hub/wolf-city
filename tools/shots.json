@@ -1,1 +1,1 @@
-[{"name":"s1","car":[181.5,-300,0],"wait":20000}]
+[{"name": "thar_rear", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.save.mods.thar3=Object.assign(D.save.mods.thar3||{},{paint:'#0b0b0d'});D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 180000}, {"name": "thar_side", "cam": [175, 3, -295, 182, 1.2, -300], "wait": 6000}]
