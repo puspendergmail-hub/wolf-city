@@ -7530,7 +7530,7 @@
     knob.style.left = (ko + dx) + "px"; knob.style.top = (ko + dy) + "px";
   }
   window.addEventListener("pointermove", function (e) { if (e.pointerId === stick.id) moveStick(e); });
-  function knobOff() { return Math.max(0, ((joy.clientWidth || 130) - (knob.offsetWidth || 50)) / 2); }
+  function knobOff() { return joy.clientWidth ? Math.max(0, (joy.clientWidth - knob.offsetWidth) / 2) : 52; }
   function stickUp(e) { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; knob.style.left = knobOff() + "px"; knob.style.top = knobOff() + "px"; } }
   setTimeout(function () { knob.style.left = knobOff() + "px"; knob.style.top = knobOff() + "px"; }, 500);
   // RUN button (tap to switch running on or off) beside the joystick
@@ -9295,7 +9295,7 @@
   function bikeMeterTick() {
     const on = mode === "car" && !tempCar && !inMenu;
     const ft = mode === "foot" && !inMenu;
-    if (ft !== footUiOn) { footUiOn = ft; document.body.classList.toggle("footUI", ft); }
+    if (ft !== footUiOn) { footUiOn = ft; document.body.classList.toggle("footUI", ft); if (ft) setTimeout(function () { const j = document.getElementById("joy"), k = document.getElementById("knob"); if (j && k && j.clientWidth) { const o = (j.clientWidth - k.offsetWidth) / 2; k.style.left = o + "px"; k.style.top = o + "px"; } }, 50); }
     const bk = on && isBike();
     if (bk !== bikeUiOn) {
       bikeUiOn = bk;

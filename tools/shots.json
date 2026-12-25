@@ -1,3 +1,3 @@
-[{"name": "day_car", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 186000, "probe": "window.__perf()"},
- {"name": "day_foot", "js": "var D=window.WC_DEBUG;D.exitCar();", "wait": 6000, "probe": "window.__perf()"},
- {"name": "sunset_foot", "js": "var D=window.WC_DEBUG;D.save.dn='Sunset';", "wait": 6000, "probe": "window.__perf()"}]
+[{"name": "car190", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Sunset';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 186000},
+ {"name": "foot190a", "js": "var D=window.WC_DEBUG;D.exitCar();", "wait": 6000},
+ {"name": "foot190b", "wait": 6000}]
