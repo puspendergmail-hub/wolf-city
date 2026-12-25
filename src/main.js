@@ -87,7 +87,7 @@
     pMale7: { f: "people/male7.glb", h: 1.78 }, pRaceDrv: { f: "people/racedrv.glb", h: 1.8 },
     pDancer: { f: "people/dancer.glb", h: 1.8, anim: true }, pBoy: { f: "people/schoolboy.glb", h: 1.72, anim: true },
     // more aircraft and props
-    a340: { f: "air/a340.glb", len: 75 }, yacht: { f: "sea/yacht.glb", len: 42.4 }, speedboat: { f: "sea/speedboat.glb", len: 11.35 }, jetski: { f: "sea/jetski.glb", len: 3.83 }, cargoship: { f: "sea/cargoship.glb", len: 157.07 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
+    a340: { f: "air/a340.glb", len: 75 }, yacht: { f: "sea/yacht.glb", len: 42.4 }, speedboat: { f: "sea/speedboat.glb", len: 11.35 }, jetski: { f: "sea/jetski.glb", len: 3.83 }, submarine: { f: "sea/submarine.glb", len: 36, flip: true }, cargoship: { f: "sea/cargoship.glb", len: 157.07 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
     bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
     md84b: { f: "army/md84.glb", len: 6.6 }, whBig: { f: "army/warehouse_big.glb", len: 60 }, whSmall: { f: "army/warehouse_small.glb", len: 24 },
     garageCar: { f: "army/garage_car.glb", len: 30 }, milpack: { f: "army/milpack.glb", len: 0, scale: 1.5 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
@@ -119,7 +119,21 @@
     try {
       const hdr = new BABYLON.HDRCubeTexture(url, scene, 512, false, true, false, true, function () {
         scene.environmentTexture = hdr;
-        const box = scene.createDefaultSkybox(hdr, true, 2800, 0.0, false);
+        // the sky you see is an 8-bit photo (sharp, smooth clouds on every phone); the HDR only lights the world.
+        // A float cube shows blocky clouds on GPUs without float filtering.
+        let box = null;
+        try {
+          box = BABYLON.MeshBuilder.CreateBox("skyPhoto", { size: 2800 }, scene);
+          const sm = new BABYLON.StandardMaterial("skyPhotoM", scene); sm.backFaceCulling = false; sm.disableLighting = true;
+          const big = quality === "high" || quality === "ultra";
+          const st = new BABYLON.Texture("models/sky/" + (big ? "day4k.jpg" : "day2k.jpg"), scene, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE, null, function () {
+            try { const b2 = scene.createDefaultSkybox(hdr, true, 2800, 0.0, false); if (b2) { b2.infiniteDistance = true; b2.isPickable = false; if (b2.material) b2.material.fogEnabled = false; if (waterFancy) waterFancy.addToRenderList(b2); }
+              if (window.WC_SKYBOX) window.WC_SKYBOX.dispose(); window.WC_SKYBOX = b2; } catch (e) { /* */ } });
+          st.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; st.gammaSpace = true;
+          sm.reflectionTexture = st; sm.diffuseColor = new BABYLON.Color3(0, 0, 0); sm.specularColor = new BABYLON.Color3(0, 0, 0);
+          box.material = sm; box.renderingGroupId = 0;
+        } catch (e) { box = null; }
+        if (!box) box = scene.createDefaultSkybox(hdr, true, 2800, 0.0, false);
         window.WC_SKYBOX = box;
         if (waterFancy) waterFancy.addToRenderList(box);
         if (box) { box.infiniteDistance = true; box.isPickable = false; if (box.material) box.material.fogEnabled = false; sky.setEnabled(false); }
@@ -1238,7 +1252,7 @@
       const dt = new BABYLON.DynamicTexture("afbSignT", { width: 1024, height: 160 }, scene, true);
       const c = dt.getContext(); c.fillStyle = "#26331f"; c.fillRect(0, 0, 1024, 160); c.fillStyle = "#f0e6c8"; c.font = "bold 76px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("WOLF AIR FORCE BASE", 512, 84); dt.update();
       const m = new BABYLON.StandardMaterial("afbSignM", scene); m.diffuseTexture = dt; m.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35); m.specularColor = BABYLON.Color3.Black();
-      const p = BABYLON.MeshBuilder.CreatePlane("afbSign", { width: 16, height: 2.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      const p = BABYLON.MeshBuilder.CreatePlane("afbSign", { width: 16, height: 2.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene);
       p.position.set(AB.gateX - 20, y + 4, AB.z1 + 1); p.rotation.y = Math.PI; p.material = m; chunkOf(p.position.x, p.position.z).meshes.push(p);
       const ps = []; B(0.3, 5, 0.3, AB.gateX - 27.5, y + 2.5, AB.z1 + 1, ps); B(0.3, 5, 0.3, AB.gateX - 12.5, y + 2.5, AB.z1 + 1, ps); merge(ps, concreteMat, "afbSignPosts");
     })();
@@ -2057,7 +2071,7 @@
     sc.strokeStyle = "#ffd37a"; sc.lineWidth = 8; sc.strokeRect(12, 12, 1000, 232); sign.update();
     const signM = new BABYLON.StandardMaterial("caSignM", scene); signM.emissiveTexture = sign; signM.diffuseColor = C3(0, 0, 0); signM.disableLighting = true;
     [[x0 - 26.5, Y + 10.5, -373, 30, 7.5, -Math.PI / 2], [x0 + 6, Y + H + 5, -373, 48, 12, -Math.PI / 2]].forEach(function (q) {
-      const p = BABYLON.MeshBuilder.CreatePlane("caSign", { width: q[3], height: q[4], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      const p = BABYLON.MeshBuilder.CreatePlane("caSign", { width: q[3], height: q[4], sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene);
       p.position.set(q[0], q[1], q[2]); p.rotation.y = -q[5]; p.material = signM; chunkOf(q[0], q[2]).meshes.push(p);
     });
     bx("gold", 1, 9, 50, x0 + 6, Y + H + 4.5 - 6, -373);
@@ -2432,7 +2446,7 @@
       const t = new BABYLON.DynamicTexture("mlSignT" + text, { width: 1024, height: Math.round(1024 * h / w) }, scene, true), c = t.getContext(), H = Math.round(1024 * h / w);
       c.fillStyle = bg; c.fillRect(0, 0, 1024, H); c.fillStyle = fg; c.font = "bold " + Math.round(H * 0.62) + "px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(text, 512, H * 0.54); t.update();
       const m = new BABYLON.StandardMaterial("mlSignM" + text, scene); m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new C3(0.7, 0.7, 0.7);
-      const p = BABYLON.MeshBuilder.CreatePlane("mlSign", { width: w, height: h, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); p.position.set(x, y, z); p.rotation.y = ry || 0; p.material = m; chunkAt(p).meshes.push(p); return p;
+      const p = BABYLON.MeshBuilder.CreatePlane("mlSign", { width: w, height: h, sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene); p.position.set(x, y, z); p.rotation.y = ry || 0; p.material = m; chunkAt(p).meshes.push(p); return p;
     };
     sign("WOLF MALL", 30, 5, "#0d1117", "#e8c47a", M.x, G + 21, z1 + 0.6, Math.PI);
     sign("WOLF MALL", 30, 5, "#0d1117", "#e8c47a", M.x, Gr - 3.5, z0 - 0.7, 0);
@@ -2534,7 +2548,7 @@
         d.lift.ys.forEach(function (y, k) {
           const g = d.rect(-lw, lw, lv1 + 0.05, lv1 + 0.25), m = BABYLON.MeshBuilder.CreateBox("dlGate", { width: g.x1 - g.x0, height: 0.22, depth: g.z1 - g.z0 }, scene);
           m.position.set((g.x0 + g.x1) / 2, y + 1.0, (g.z0 + g.z1) / 2); m.material = hazM; d.lift.gm.push(m); m.setEnabled(k !== 0);
-          const s = BABYLON.MeshBuilder.CreatePlane("dlLiftSign", { width: 6, height: 1.1, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+          const s = BABYLON.MeshBuilder.CreatePlane("dlLiftSign", { width: 6, height: 1.1, sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene);
           const p = d.L(0, lv1 + 0.2); s.position.set(p[0], y + FH - 1.4, p[1]); s.rotation.y = Math.atan2(-d.F[0], -d.F[1]); s.material = signMat("lift" + d.id + k, ["⬍ CAR LIFT  ·  " + (k ? "FLOOR " + k : "GROUND")], 6, 1.1, th);
         });
       }
@@ -2580,7 +2594,7 @@
       });
       // big name over the entrance, a pylon by the road
       const ry = Math.atan2(-d.F[0], -d.F[1]);
-      const sw = Math.min(d.Wd - 6, d.name.length * 2.3), s1 = BABYLON.MeshBuilder.CreatePlane("dlSign", { width: sw, height: 3.4, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      const sw = Math.min(d.Wd - 6, d.name.length * 2.3), s1 = BABYLON.MeshBuilder.CreatePlane("dlSign", { width: sw, height: 3.4, sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene);
       const sp = d.L(0, hd + 2.8); s1.position.set(sp[0], top + 0.6, sp[1]); s1.rotation.y = ry; s1.material = signMat("n" + d.id, [d.name], sw, 3.4, th); chunkAt(s1).meshes.push(s1);
       const py = d.L(d.parkW / 2 - 4, hd + d.Pk + 2.5), pole = BABYLON.MeshBuilder.CreateBox("dlPylon", { width: 1.2, height: 13, depth: 1.2 }, scene); pole.position.set(py[0], G + 6.5, py[1]); pole.material = frame; chunkAt(pole).meshes.push(pole);
       W.addCollider({ x: py[0], z: py[1], r: 0.9, kind: "pillar" });
@@ -4557,8 +4571,8 @@
   }
 
   // ---------- Wolf Marina pier, office and boats; ships and yachts sailing at sea ----------
-  const SEA_DRAFT = { yacht: 2.2, speedboat: 0.55, jetski: 0.3, cargoship: 8 };
-  const SEA_LEN = { yacht: 38, speedboat: 9.6, jetski: 3.3, cargoship: 150 };
+  const SEA_DRAFT = { yacht: 2.2, speedboat: 0.55, jetski: 0.3, cargoship: 8, submarine: 5.2 };
+  const SEA_LEN = { yacht: 38, speedboat: 9.6, jetski: 3.3, cargoship: 150, submarine: 34 };
   // white foam churned up behind a moving boat (and a bow wave on big ships)
   function makeWake(sz, cap) {
     const ps = new BABYLON.ParticleSystem("wake", cap, scene);
@@ -4597,7 +4611,7 @@
     const st2 = new BABYLON.DynamicTexture("marSignT", { width: 512, height: 128 }, scene, true), c = st2.getContext();
     c.fillStyle = "#0d3b66"; c.fillRect(0, 0, 512, 128); c.fillStyle = "#fff"; c.font = "bold 64px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("WOLF MARINA", 256, 66); st2.update();
     const sm = new BABYLON.StandardMaterial("marSignM", scene); sm.diffuseTexture = st2; sm.emissiveTexture = st2; sm.emissiveColor = new BABYLON.Color3(0.4, 0.4, 0.4);
-    const sp = BABYLON.MeshBuilder.CreatePlane("marSign", { width: 10, height: 2.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); sp.position.set(M.x + 24, oy + 5.6, M.z0 + 9.9); sp.material = sm; chunkAt(sp).meshes.push(sp);
+    const sp = BABYLON.MeshBuilder.CreatePlane("marSign", { width: 10, height: 2.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene); sp.position.set(M.x + 24, oy + 5.6, M.z0 + 9.9); sp.material = sm; chunkAt(sp).meshes.push(sp);
   })();
   // ---------- inside a moored super yacht: saloon, dining, bar, master bed, sky lounge, stairs and the passerelle ----------
   let yachtMats = null;
@@ -4672,7 +4686,7 @@
     const M = W.MARINA2; if (!M) return;
     M.berths.forEach(function (b) {
       const y = W.WATER - SEA_DRAFT[b.key];
-      const spot = { key: b.key, x: b.x, z: b.z, h: b.h, y: y, o: null, r: b.key === "yacht" ? 22 : b.key === "speedboat" ? 8 : 5, deck: b.deck };
+      const spot = { key: b.key, x: b.x, z: b.z, h: b.h, y: y, o: null, r: b.key === "yacht" ? 22 : b.key === "submarine" ? 20 : b.key === "speedboat" ? 8 : 5, deck: b.deck };
       borrowSpots.push(spot);
       libSpawn(b.key).then(function (o) { o.node.position.set(b.x, y, b.z); o.node.rotation.y = b.h; spot.o = o; if (b.deck) yachtInterior(o.node, b.deck); if (spot === tempSpot) o.node.setEnabled(false); }).catch(function (e) { console.warn("sea", e); });
     });
@@ -4695,28 +4709,29 @@
     }
   }
   // driving a boat: throttle and steering on the water, it leans in turns, lifts its bow at speed, stops in shallow water
-  const BOAT_MAX = { yacht: 15, speedboat: 30, jetski: 26 };
+  const BOAT_MAX = { yacht: 15, speedboat: 30, jetski: 26, submarine: 13 };
   function updateBoat(dt) {
     const key = tempSpot ? tempSpot.key : "speedboat", vmax = BOAT_MAX[key] || 20, draft = SEA_DRAFT[key] || 0.6, F = flight;
+    const big = key === "yacht" || key === "submarine";
     if (mode !== "car") { planeHud(null); if (F.wake) F.wake.emitRate = 0; return; }
     const turn = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
-    if (input.gas) F.spd = Math.min(vmax, F.spd + dt * vmax * (key === "yacht" ? 0.12 : 0.35));
+    if (input.gas) F.spd = Math.min(vmax, F.spd + dt * vmax * (big ? 0.12 : 0.35));
     else if (input.brake || input.rev) F.spd = Math.max(-vmax * 0.3, F.spd - dt * vmax * 0.4);
     else F.spd *= Math.exp(-dt * 0.35);
-    st.heading += turn * dt * (key === "yacht" ? 0.35 : 0.9) * Math.min(1, Math.abs(F.spd) / 4 + 0.15) * Math.sign(F.spd || 1);
+    st.heading += turn * dt * (big ? 0.35 : 0.9) * Math.min(1, Math.abs(F.spd) / 4 + 0.15) * Math.sign(F.spd || 1);
     const nx = st.x + Math.sin(st.heading) * F.spd * dt, nz = st.z + Math.cos(st.heading) * F.spd * dt;
-    if (W.terrainH(nx, nz) < W.WATER - draft * 0.7 - 0.3) { st.x = nx; st.z = nz; }
+    if (W.terrainH(nx, nz) < W.WATER - Math.min(draft, 2.2) * 0.7 - 0.3) { st.x = nx; st.z = nz; }
     else { F.spd = -F.spd * 0.2; camShake = Math.max(camShake, 0.3); if (!F.shallowT || clock - F.shallowT > 3) { F.shallowT = clock; toast("⚠ Too shallow - turn back to open water"); } }
     const lim = W.HALF - 30; st.x = Math.max(-lim, Math.min(lim, st.x)); st.z = Math.max(-lim, Math.min(lim, st.z));
     st.vx = Math.sin(st.heading) * F.spd; st.vz = Math.cos(st.heading) * F.spd; st.vF = F.spd;
     const k = F.spd / vmax;
-    st.y = W.WATER - draft + Math.sin(clock * 1.7) * 0.08 + k * (key === "yacht" ? 0.1 : 0.35);
-    st.pitch = -Math.max(0, k) * (key === "yacht" ? 0.03 : 0.1) + Math.sin(clock * 1.3) * 0.012;
+    st.y = W.WATER - draft + Math.sin(clock * 1.7) * 0.08 + k * (big ? 0.1 : 0.35);
+    st.pitch = -Math.max(0, k) * (big ? 0.03 : 0.1) + Math.sin(clock * 1.3) * 0.012;
     st.roll = turn * k * (key === "jetski" ? 0.35 : 0.14) + Math.sin(clock * 1.1) * 0.02;
     st.air = false;
     car.position.set(st.x, st.y, st.z); car.rotation.set(st.pitch, st.heading, st.roll);
     blob.visibility = 0;
-    if (!F.wake) F.wake = makeWake(key === "yacht" ? 3.5 : key === "jetski" ? 1.1 : 1.8, 300);
+    if (!F.wake) F.wake = makeWake(key === "yacht" || key === "submarine" ? 3.5 : key === "jetski" ? 1.1 : 1.8, 300);
     wakeAt(F.wake, false, st.x, st.z, st.heading, SEA_LEN[key] || 8, Math.min(1, Math.abs(F.spd) / 6) * (key === "yacht" ? 45 : 55));
     planeHud("🚤 " + Math.round(Math.abs(F.spd) * 3.6) + " km/h   GAS = go, BRAKE = back, steer to turn" + (Math.hypot(st.x - W.MARINA2.x, st.z - (W.MARINA2.z0 - 50)) < 60 ? "   · EXIT at the pier" : ""));
   }
@@ -4797,7 +4812,7 @@
       const st2 = new BABYLON.DynamicTexture("evSignT", { width: 1024, height: 128 }, scene, true), g = st2.getContext();
       g.fillStyle = "#0d1117"; g.fillRect(0, 0, 1024, 128); g.fillStyle = "#2ee06f"; g.font = "bold 78px Arial"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("⚡ WOLF EV SUPERCHARGER", 512, 68); st2.update();
       const sgm = new BABYLON.StandardMaterial("evSignM", scene); sgm.diffuseTexture = st2; sgm.emissiveTexture = st2; sgm.emissiveColor = new C3(0.6, 0.6, 0.6);
-      const sign = BABYLON.MeshBuilder.CreatePlane("evSign", { width: 12, height: 1.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene); sign.position.set((x0 + x1) / 2, y + H + 1.1, zc + 3.6); sign.rotation.y = Math.PI; sign.material = sgm;
+      const sign = BABYLON.MeshBuilder.CreatePlane("evSign", { width: 12, height: 1.5, sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene); sign.position.set((x0 + x1) / 2, y + H + 1.1, zc + 3.6); sign.rotation.y = Math.PI; sign.material = sgm;
       [roof, sol, strip, sign].forEach(function (m) { m.freezeWorldMatrix(); chunkAt(m).meshes.push(m); });
       W.EV_HUB = { x: (x0 + x1) / 2, z: zc };
     }
@@ -9131,7 +9146,7 @@
     try { applyExtraMods(); } catch (e) { console.warn("mods", e); }
   }
   // ---------- Car shop (garage style): category filters, card list, the car turning in the showroom, stats, buy / drive / tuning ----------
-  const SUV_IDS = ["gladi20", "ranger", "rangergt", "black", "scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "cyberx", "carni", "pdraptor"];
+  const SUV_IDS = ["gladi20", "ranger", "rangergt", "black", "scorp", "scorpneon", "thar3", "tharjaat", "safar", "fortun", "fortun21", "fortunmod", "fortunblk", "gwagon", "gblack", "brabx", "escal", "rrs", "rr23", "rrs18", "def130", "lc300", "yuk", "yukd", "raptr", "gladi", "cybt", "cyberx", "carni", "pdraptor", "bolerom"];
   const BIG_IDS = ["vhbus", "wbus", "coachx", "tanker", "wfire", "wambu", "carryv", "wcab", "wpatrol", "pdcharger"];
   const SEDAN_IN_HYPER = ["fl5", "gryaris", "contgt", "bacalar", "batur", "a6", "royales", "royalew", "gt", "ctsv", "zebra", "m3t", "plaid", "pole1", "rangergt"];
   function vtype(c) {
@@ -9636,6 +9651,10 @@
     { id: "divo", name: "Wolf Divine W16", file: "cars/divo.glb", len: 4.64, price: 1500000, cur: "gold", speed: 1.78, accel: 1.75, grip: 1.55, paint: null, desc: "W16 hypercar" },
     { id: "r35", name: "Wolf Skyrun R35 GT", file: "cars/r35.glb", len: 4.71, price: 230000, cur: "gold", speed: 1.55, accel: 1.62, grip: 1.42, paint: null, desc: "Tuned GT" },
     { id: "m8w", name: "Wolf M-Eight Widebody", file: "cars/m8w.glb", len: 4.87, price: 210000, cur: "gold", speed: 1.5, accel: 1.55, grip: 1.35, paint: null, desc: "Widebody grand tourer" },
+    { id: "rs5w", name: "Wolf R-Five Sportback", file: "cars/rs5w.glb", len: 4.78, price: 120000, cur: "gold", speed: 1.4, accel: 1.45, grip: 1.32, paint: null, desc: "Fast German sport saloon" },
+    { id: "r34s", name: "Wolf Skyrun R34 Street", file: "cars/r34s.glb", len: 4.6, price: 98000, cur: "gold", speed: 1.34, accel: 1.36, grip: 1.25, paint: null, desc: "Street-tuned JDM legend" },
+    { id: "s90", name: "Wolf Nordic S-90", file: "cars/s90.glb", len: 4.96, price: 52000, cur: "gold", speed: 1.18, accel: 1.16, grip: 1.14, paint: null, desc: "Calm luxury saloon" },
+    { id: "bolerom", name: "Wolf Bolder 4x4 Custom", file: "cars/bolerom.glb", len: 4.0, h: 1.9, price: 18000, cur: "gold", speed: 1.0, accel: 1.02, grip: 1.1, paint: null, desc: "Modified desi off-roader" },
     { id: "s15", name: "Wolf Drift S-15", file: "cars/s15.glb", len: 4.52, price: 60000, cur: "gold", speed: 1.32, accel: 1.38, grip: 1.25, paint: null, desc: "Drift legend" },
     { id: "fl5", name: "Wolf Civi Type-W FL", file: "cars/fl5.glb", len: 4.59, price: 65000, cur: "gold", speed: 1.36, accel: 1.4, grip: 1.32, paint: null, desc: "Hot hatch" },
     { id: "m4adro", name: "Wolf M-Four Aero", file: "cars/m4adro.glb", len: 4.79, price: 160000, cur: "gold", speed: 1.48, accel: 1.52, grip: 1.35, paint: null, desc: "Carbon aero coupe" },
@@ -10176,13 +10195,13 @@
   const flyers = [], parkedRot = [];
   // ---------- Army tanks, trucks and helicopters you can take (they go back to their place when you leave them) ----------
   const BORROW_KIND = { abrams: "tank", t90: "tank", leopard: "tank", armytruck: "truck", md84: "truck", tiger: "truck", bmp3: "tank", type10: "tank",
-    f16: "plane", kf21: "plane", bizjet: "plane", crj: "plane", yacht: "boat", speedboat: "boat", jetski: "boat",
+    f16: "plane", kf21: "plane", bizjet: "plane", crj: "plane", yacht: "boat", speedboat: "boat", jetski: "boat", submarine: "boat",
     heli1: "heli", apache: "heli", blackhawk: "heli", seahawk: "heli", comanche: "heli", huey: "heli", dauphin: "heli", griffon: "heli" };
   const BORROW_STATS = { tank: { speed: 0.55, accel: 0.5, grip: 1.6 }, truck: { speed: 0.8, accel: 0.6, grip: 1.05 }, heli: { speed: 1.2, accel: 1, grip: 1 }, plane: { speed: 1, accel: 1, grip: 1 }, boat: { speed: 1, accel: 1, grip: 1 } };
   const borrowSpots = [];
   // private aircraft you buy once (like GTA): walk up to one at the airport, buy it, then fly it any time
   const AIR_SALE = { bizjet: { name: "Wolf Private Jet", price: 300000 }, crj: { name: "Wolf Business Jet XL", price: 650000 },
-    yacht: { name: "Wolf Super Yacht", price: 450000, boat: true }, speedboat: { name: "Wolf Speedboat", price: 45000, boat: true }, jetski: { name: "Wolf Jet Ski", price: 15000, boat: true } };
+    yacht: { name: "Wolf Super Yacht", price: 450000, boat: true }, speedboat: { name: "Wolf Speedboat", price: 45000, boat: true }, jetski: { name: "Wolf Jet Ski", price: 15000, boat: true }, submarine: { name: "Wolf Deep Submarine", price: 900000, boat: true } };
   function airOwned(key) { return !AIR_SALE[key] || !!(save.air && save.air[key]); }
   function buyAircraft(b) {
     const S = AIR_SALE[b.key];

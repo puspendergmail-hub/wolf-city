@@ -1,5 +1,5 @@
 // Wolf City service worker: keeps the game files on the phone so it opens fast and works offline after the first visit.
-const CACHE = "wolfcity-v191";
+const CACHE = "wolfcity-v192";
 const ASSETS = "wolfcity-assets";   // models, textures and libraries: kept across updates (not downloaded again after every version)
 const CORE = ["./", "./index.html", "./src/motegi.js", "./src/world.js", "./src/main.js", "./src/lang.js", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png", "./assets/intro.mp4"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); });
