@@ -30,14 +30,19 @@ for (const c of clips) {
     if (c.auto) await page.evaluate(c.auto);
     if (c.pre) { await page.evaluate((n) => { window.WC_REC = true; window.WC_DEBUG.step(n, 1 / 30); }, c.pre); }
     await page.evaluate(() => { window.WC_REC = true; });
+    const snd = [];
     for (let f = 0; f < c.frames; f++) {
-      await page.evaluate(([c, f]) => {
+      const sv = await page.evaluate(([c, f]) => {
+        if (c.inp) c.inp.forEach(function (q) { if (q[0] === f) Object.assign(window.WC_DEBUG.input, q[1]); });
         if (c.cam && c.cam2) { const t = f / Math.max(1, c.frames - 1), k = t * t * (3 - 2 * t); window.WC_CAM = c.cam.map((v, i) => v + (c.cam2[i] - v) * k); }
         if (c.orbit) { const o = c.orbit, a = o[4] + f * o[5]; window.WC_CAM = [o[0] + Math.sin(a) * o[3], o[2], o[1] + Math.cos(a) * o[3], o[0], o[6], o[1]]; }
         window.WC_DEBUG.step(1, 1 / 30);
+        return window.WC_SND ? window.WC_SND() : null;
       }, [c, f]);
+      snd.push(sv);
       await page.screenshot({ path: "rec/" + c.name + "/" + String(f).padStart(4, "0") + ".jpg", type: "jpeg", quality: 88, timeout: 120000 });
     }
+    fs.writeFileSync("rec/" + c.name + "/snd.json", JSON.stringify(snd));
     const st = await page.evaluate(() => window.WC_DEBUG.state());
     log.push("CLIP " + c.name + " ok in " + Math.round((Date.now() - t0) / 1000) + "s " + JSON.stringify(st));
   } catch (e) { log.push("CLIP FAILED " + c.name + ": " + e.message); }

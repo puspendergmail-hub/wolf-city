@@ -146,7 +146,7 @@
     gameHour = (gameHour + dt / 60) % 24;
     dnT -= dt; if (dnT > 0) return; dnT = 0.5;
     const dnMode = save.dn || "Auto";
-    const h = dnMode === "Day" ? 12 : dnMode === "Night" ? 23 : gameHour;
+    const h = dnMode === "Day" ? 12 : dnMode === "Sunset" ? 17.35 : dnMode === "Night" ? 23 : gameHour;
     const el = Math.sin((h - 6) / 12 * Math.PI);                    // sun height: 1 at noon, -1 at midnight
     const d = Math.max(0, Math.min(1, el * 2.2 + 0.35));             // daylight 0..1
     if (Math.abs(d - dnLast) < 0.004 && dnMode !== "Auto") return;
@@ -6117,6 +6117,7 @@
   }
   // exhaust pop on upshifts (short noise burst)
   function exhaustPop(vol) {
+    if (window.WC_REC) sndPops.push(vol || 0);
     if (!audio) return;
     try {
       const ctx = audio.ctx, src = ctx.createBufferSource(); src.buffer = audio.nb;
@@ -6807,14 +6808,14 @@
     pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
     pipeline.fxaaEnabled = q.fxaa;
     if (q.msaa && engine.webGLVersion >= 2) { try { pipeline.samples = q.msaa; pipeline.fxaaEnabled = false; } catch (e) { /* no MSAA */ } }
-    pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.25;
+    pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.8; pipeline.bloomWeight = 0.3; pipeline.bloomKernel = 64;
     pipeline.imageProcessingEnabled = true;
     pipeline.imageProcessing.toneMappingEnabled = true;
     pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-    pipeline.imageProcessing.exposure = 1.08; pipeline.imageProcessing.contrast = 1.22;
-    if (q.fx) {
+    pipeline.imageProcessing.exposure = 1.1; pipeline.imageProcessing.contrast = 1.26;
+    {
       const curves = new BABYLON.ColorCurves();
-      curves.globalSaturation = 18; curves.highlightsHue = 40; curves.highlightsDensity = 12; curves.shadowsHue = 220; curves.shadowsDensity = 10;
+      curves.globalSaturation = q.fx ? 22 : 14; curves.highlightsHue = 38; curves.highlightsDensity = q.fx ? 22 : 14; curves.shadowsHue = 215; curves.shadowsDensity = q.fx ? 14 : 8;
       pipeline.imageProcessing.colorCurvesEnabled = true; pipeline.imageProcessing.colorCurves = curves;
     }
     pipeline.imageProcessing.vignetteEnabled = q.fx; pipeline.imageProcessing.vignetteWeight = 1.6;
@@ -8605,6 +8606,17 @@
       audio = { ctx: ctx, master: master, o1: o1, o2: o2, lp: lp, eg: eg, sg: sg, nb: nb };
     } catch (e) { audio = null; }
   }
+  const sndPops = [];
+  // the engine sound's settings for this frame (used to put the game's own sound on recorded clips)
+  window.WC_SND = function () {
+    const sp = Math.abs(st.vF || 0), gear = (st.gear || 1) - 1;
+    let rpm = (st.rpm !== undefined ? st.rpm : 0.25) * 0.85 + (input.gas ? 0.15 : 0) - (st.shiftT > 0 ? 0.25 : 0);
+    if (st.revRpm > 0) rpm = Math.max(rpm, 0.2 + st.revRpm * 0.95 + (st.revRpm > 0.96 ? Math.sin(clock * 60) * 0.04 : 0));
+    const bk = mode === "car" && isBike();
+    const r = { f: (bk ? 70 : 42) + rpm * (bk ? 210 : 110) + gear * 5, lp: 400 + rpm * 1400, eg: !engineOn || mode !== "car" ? 0 : (input.gas ? (st.revIn ? 0.16 : 0.11) : 0.06),
+      sg: mode === "car" && !st.air && (Math.abs(st.vR || 0) > 4 || (st.revIn && (st.revRpm || 0) > 0.3)) ? (st.revIn ? 0.16 : 0.12) : 0, pops: sndPops.splice(0) };
+    return r;
+  };
   function updateSound() {
     if (!audio) return;
     const sp = Math.abs(st.vF || 0);
@@ -8910,7 +8922,7 @@
       "<div class='row'><span>Reset progress</span><button class='gray' id='setR'>RESET</button></div>");
     document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
     document.getElementById("setC").onclick = function () { const L = ["Buttons", "Wheel", "Tilt"]; save.steer = L[(L.indexOf(save.steer) + 1) % 3]; writeSave(); applySteerMode(); this.textContent = save.steer; if (save.steer === "Tilt") toast("📱 Turn the phone like a steering wheel"); };
-    document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 3]; writeSave(); this.textContent = save.dn; dnT = 0; };
+    document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Sunset", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 4]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
     document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain", "Snow"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 4]; writeSave(); this.textContent = save.wx; wxT = 0; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; if (radio.out) radio.out.gain.value = soundOn && radio.on >= 0 ? 0.22 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
