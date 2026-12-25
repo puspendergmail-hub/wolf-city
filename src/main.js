@@ -146,7 +146,7 @@
     gameHour = (gameHour + dt / 60) % 24;
     dnT -= dt; if (dnT > 0) return; dnT = 0.5;
     const dnMode = save.dn || "Auto";
-    const h = dnMode === "Day" ? 12 : dnMode === "Sunset" ? 17.35 : dnMode === "Night" ? 23 : gameHour;
+    const h = dnMode === "Day" ? 12 : dnMode === "Sunset" ? 17.8 : dnMode === "Night" ? 23 : gameHour;
     const el = Math.sin((h - 6) / 12 * Math.PI);                    // sun height: 1 at noon, -1 at midnight
     const d = Math.max(0, Math.min(1, el * 2.2 + 0.35));             // daylight 0..1
     if (Math.abs(d - dnLast) < 0.004 && dnMode !== "Auto") return;
@@ -8612,6 +8612,7 @@
   }
   const sndPops = [];
   // the engine sound's settings for this frame (used to put the game's own sound on recorded clips)
+  window.__perf = function () { let pc = 0; scene.particleSystems.forEach(function (p) { try { pc += p.getActiveCount(); } catch (e) { } }); return JSON.stringify({ fps: Math.round(engine.getFps()), mode: mode, active: scene.getActiveMeshes().length, meshes: scene.meshes.length, particles: pc, psN: scene.particleSystems.length, snow: !!snowOn, cam: [Math.round(camera.position.x), Math.round(camera.position.y), Math.round(camera.position.z)], pl: [Math.round(pl.x), Math.round(pl.z)] }); };
   window.WC_SND = function () {
     const sp = Math.abs(st.vF || 0), gear = (st.gear || 1) - 1;
     let rpm = (st.rpm !== undefined ? st.rpm : 0.25) * 0.85 + (input.gas ? 0.15 : 0) - (st.shiftT > 0 ? 0.25 : 0);

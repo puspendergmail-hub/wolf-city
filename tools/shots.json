@@ -1,2 +1,2 @@
-[{"name": "sunset_city", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Sunset';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 186000},
- {"name": "foot_layout2", "js": "var D=window.WC_DEBUG;D.exitCar();", "wait": 8000}]
+[{"name": "sunset2", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Sunset';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 186000, "probe": "window.__perf()"},
+ {"name": "foot3", "js": "var D=window.WC_DEBUG;D.exitCar();setTimeout(function(){window.__p1=window.__perf();},3000);", "wait": 5000, "probe": "window.__p1 + ' NOW ' + window.__perf()"}]
