@@ -255,12 +255,12 @@
   function wetTexture() {
     if (wetTex) return wetTex;
     const S = 256, t = new BABYLON.DynamicTexture("wetRough", { width: S, height: S }, scene, true), c = t.getContext();
-    c.fillStyle = "rgb(150,150,150)"; c.fillRect(0, 0, S, S);
-    for (let i = 0; i < 2600; i++) { const v = 120 + Math.random() * 70 | 0; c.fillStyle = "rgb(" + v + "," + v + "," + v + ")"; c.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
+    c.fillStyle = "rgb(110,110,110)"; c.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) { const v = 85 + Math.random() * 60 | 0; c.fillStyle = "rgb(" + v + "," + v + "," + v + ")"; c.fillRect(Math.random() * S, Math.random() * S, 2, 2); }
     for (let i = 0; i < 26; i++) {           // puddles: smooth, almost mirror-like
       const x = Math.random() * S, y = Math.random() * S, r = 8 + Math.random() * 26;
       for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) {
-        const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); g.addColorStop(0, "rgba(12,12,12,1)"); g.addColorStop(0.7, "rgba(20,20,20,0.9)"); g.addColorStop(1, "rgba(150,150,150,0)");
+        const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); g.addColorStop(0, "rgba(12,12,12,1)"); g.addColorStop(0.7, "rgba(20,20,20,0.9)"); g.addColorStop(1, "rgba(110,110,110,0)");
         c.fillStyle = g; c.beginPath(); c.ellipse(x + ox, y + oy, r * 1.6, r, 0, 0, 6.283); c.fill();
       }
     }
@@ -274,8 +274,8 @@
       const d = m._dry;
       if (w > 0.03) {
         if (m.metallicTexture !== wetTexture()) { m.metallicTexture = wetTexture(); m.useRoughnessFromMetallicTextureGreen = true; m.useMetallnessFromMetallicTextureBlue = false; m.useRoughnessFromMetallicTextureAlpha = false; }
-        m.roughness = 1 - 0.35 * w; m.metallic = 0;
-        m.albedoColor.set(d.a.r * (1 - 0.4 * w), d.a.g * (1 - 0.4 * w), d.a.b * (1 - 0.38 * w));
+        m.roughness = 1 - 0.55 * w; m.metallic = 0;
+        m.albedoColor.set(d.a.r * (1 - 0.5 * w), d.a.g * (1 - 0.5 * w), d.a.b * (1 - 0.47 * w));
         m.environmentIntensity = (d.e || 1) * (1 + 0.8 * w);
         if (m.bumpTexture) m.bumpTexture.level = d.b * (1 - 0.6 * w);
       } else {
@@ -8960,7 +8960,7 @@
       const mid = function (a) { a.sort(function (p, q) { return p - q; }); return (a[Math.floor(a.length * 0.1)] + a[Math.floor(a.length * 0.9)]) / 2; };
       X.sort(function (p, q) { return p - q; });
       const r = Math.min(0.5, Math.max(0.3, Math.max(carDims.H * 0.2, carDims.L * 0.088)));
-      const xo = X[Math.floor(X.length * 0.95)], x = Math.max(carDims.W * 0.3, xo - r * 0.33);
+      const xo = X[Math.floor(X.length * 0.95)], x = Math.max(carDims.W * 0.3, xo - r * 0.22);
       const zf = mid(F), zr = mid(R);
       if (zf - zr < carDims.L * 0.4) return null;
       carModel._axles = { zf: zf, zr: zr, x: x, r: r, y0: y0 };
@@ -8993,7 +8993,7 @@
       modFx.dy = rAvg * (k - 1);
       modelWheels.forEach(function (w) {
         const orig = style ? w.spin.getChildren().slice() : [];
-        const R = w.r * k * (w.pseudo ? 1.08 : 1);
+        const R = w.r * k * (w.pseudo ? 1.16 : 1);
         const m = style ? buildModWheel(style) : null;
         if (m) { orig.forEach(function (n) { n.setEnabled(false); }); m.parent = w.spin; m.scaling.set(R * 0.42, R, R); m.rotation.y = w.pivot.position.x < 0 ? Math.PI : 0; }
         else if (k !== 1) w.spin.scaling.setAll(k);
