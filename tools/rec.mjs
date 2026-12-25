@@ -4,7 +4,8 @@ import fs from "fs";
 const clips = JSON.parse(fs.readFileSync("tools/rec.json", "utf8"));
 fs.mkdirSync("rec", { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+const T_START = Date.now();
 const log = [];
 page.on("console", (m) => { if (m.type() !== "log") log.push(m.type() + ": " + m.text()); });
 page.on("pageerror", (e) => log.push("PAGEERROR: " + e.message));
@@ -32,6 +33,7 @@ for (const c of clips) {
     await page.evaluate(() => { window.WC_REC = true; });
     const snd = [];
     for (let f = 0; f < c.frames; f++) {
+      if (Date.now() - T_START > 125 * 60000) { log.push("time budget reached at " + c.name + " frame " + f); break; }
       const sv = await page.evaluate(([c, f]) => {
         if (c.inp) c.inp.forEach(function (q) { if (q[0] === f) Object.assign(window.WC_DEBUG.input, q[1]); });
         if (c.cam && c.cam2) { const t = f / Math.max(1, c.frames - 1), k = t * t * (3 - 2 * t); window.WC_CAM = c.cam.map((v, i) => v + (c.cam2[i] - v) * k); }
@@ -39,7 +41,7 @@ for (const c of clips) {
         window.WC_DEBUG.step(1, 1 / 30);
         return window.WC_SND ? window.WC_SND() : null;
       }, [c, f]);
-      snd.push(sv);
+      snd.push(sv); if (f % 30 === 0) fs.writeFileSync("rec/" + c.name + "/snd.json", JSON.stringify(snd));
       await page.screenshot({ path: "rec/" + c.name + "/" + String(f).padStart(4, "0") + ".jpg", type: "jpeg", quality: 88, timeout: 120000 });
     }
     fs.writeFileSync("rec/" + c.name + "/snd.json", JSON.stringify(snd));

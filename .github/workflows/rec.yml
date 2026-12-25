@@ -7,7 +7,7 @@ concurrency: { group: rec, cancel-in-progress: true }
 jobs:
   rec:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,6 +15,7 @@ jobs:
       - run: npm i playwright@1.47.2 && npx playwright install --with-deps chromium
       - run: (python3 -m http.server 8080 >/dev/null 2>&1 &) && sleep 2 && node tools/rec.mjs
       - name: Push the clips to the "rec" branch
+        if: always()
         run: |
           cd rec
           git init -q && git checkout -q -b rec

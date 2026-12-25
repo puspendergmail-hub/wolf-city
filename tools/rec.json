@@ -1,19 +1,133 @@
 [
- {"name": "v1_woods", "car": [-672, -745, 0.46],
+ {
+  "name": "v3_bikerev",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.carNow('r15'); window.__showStart(false);})()",
+  "warm": 35000,
+  "auto": "window.__showStart(false)",
+  "cam": [
+   184.0,
+   1.1,
+   -304.0,
+   181.5,
+   0.7,
+   -300.6
+  ],
+  "inp": [
+   [
+    0,
+    {
+     "gas": true,
+     "brake": true
+    }
+   ],
+   [
+    50,
+    {
+     "gas": false
+    }
+   ],
+   [
+    62,
+    {
+     "gas": true
+    }
+   ],
+   [
+    110,
+    {
+     "gas": false
+    }
+   ],
+   [
+    122,
+    {
+     "gas": true
+    }
+   ],
+   [
+    170,
+    {
+     "brake": false,
+     "wheelie": true
+    }
+   ]
+  ],
+  "frames": 175
+ },
+ {
+  "name": "v2_carburn",
+  "car": [
+   181.5,
+   -300,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.carNow('s15'); window.__showStart(false);})()",
+  "warm": 35000,
+  "auto": "window.__showStart(false)",
+  "cam": [
+   185.5,
+   1.3,
+   -307.0,
+   181.5,
+   0.7,
+   -301.0
+  ],
+  "inp": [
+   [
+    0,
+    {
+     "gas": true,
+     "brake": true
+    }
+   ],
+   [
+    60,
+    {
+     "gas": false
+    }
+   ],
+   [
+    74,
+    {
+     "gas": true
+    }
+   ],
+   [
+    130,
+    {
+     "gas": false
+    }
+   ],
+   [
+    140,
+    {
+     "gas": true
+    }
+   ],
+   [
+    175,
+    {
+     "brake": false
+    }
+   ]
+  ],
+  "frames": 165
+ },
+ {
+  "name": "v1_woods",
+  "car": [
+   -672,
+   -745,
+   0.46
+  ],
   "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('thar3'); window.__showStart(false);})()",
   "warm": 40000,
   "auto": "(function(){window.__showStart(false); var r=window.WC_WORLD.roads.filter(function(q){return q.offroad;})[0]; window.WC_DEBUG.auto(r.pts,15,true,2);})()",
-  "frames": 240},
- {"name": "v2_carburn", "car": [181.5, -300, 0],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.carNow('s15'); window.__showStart(false);})()",
-  "warm": 35000, "auto": "window.__showStart(false)",
-  "cam": [185.5, 1.3, -307.0, 181.5, 0.7, -301.0],
-  "inp": [[0, {"gas": true, "brake": true}], [60, {"gas": false}], [74, {"gas": true}], [130, {"gas": false}], [140, {"gas": true}], [175, {"brake": false}]],
-  "frames": 215},
- {"name": "v3_bikerev", "car": [181.5, -300, 0],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.carNow('r15'); window.__showStart(false);})()",
-  "warm": 35000, "auto": "window.__showStart(false)",
-  "cam": [184.0, 1.1, -304.0, 181.5, 0.7, -300.6],
-  "inp": [[0, {"gas": true, "brake": true}], [50, {"gas": false}], [62, {"gas": true}], [110, {"gas": false}], [122, {"gas": true}], [170, {"brake": false, "wheelie": true}]],
-  "frames": 230}
+  "frames": 150
+ }
 ]
