@@ -6122,7 +6122,8 @@
     try {
       const ctx = audio.ctx, src = ctx.createBufferSource(); src.buffer = audio.nb;
       const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = vol ? 900 + vol * 900 : 500;
-      const g = ctx.createGain(); g.gain.setValueAtTime(vol ? 0.3 + vol * 0.9 : 0.25, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (vol ? 0.09 + vol * 0.08 : 0.12));
+      const pk = (voiceCache && voiceCache.pop) || 1;
+      const g = ctx.createGain(); g.gain.setValueAtTime((vol ? 0.3 + vol * 0.9 : 0.25) * pk, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (vol ? 0.09 + vol * 0.08 : 0.12));
       src.connect(f); f.connect(g); g.connect(audio.master || ctx.destination); src.start(); src.stop(ctx.currentTime + 0.13);
     } catch (e) { /* sound not ready */ }
   }
@@ -8594,8 +8595,11 @@
       const o2 = ctx.createOscillator(); o2.type = "square";
       const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 600;
       const eg = ctx.createGain(); eg.gain.value = 0.08;
+      // third voice an octave up: the scream of a supercar or a sports bike (silent on normal cars)
+      const o3 = ctx.createOscillator(); o3.type = "sawtooth"; const g3 = ctx.createGain(); g3.gain.value = 0;
+      o3.connect(g3); g3.connect(lp);
       o1.connect(lp); o2.connect(lp); lp.connect(eg); eg.connect(master);
-      o1.start(); o2.start();
+      o1.start(); o2.start(); o3.start();
       // noise for skids and crashes
       const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -8603,7 +8607,7 @@
       const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1800; bp.Q.value = 3;
       const sg = ctx.createGain(); sg.gain.value = 0;
       skid.connect(bp); bp.connect(sg); sg.connect(master); skid.start();
-      audio = { ctx: ctx, master: master, o1: o1, o2: o2, lp: lp, eg: eg, sg: sg, nb: nb };
+      audio = { ctx: ctx, master: master, o1: o1, o2: o2, o3: o3, g3: g3, lp: lp, eg: eg, sg: sg, nb: nb };
     } catch (e) { audio = null; }
   }
   const sndPops = [];
@@ -8617,19 +8621,37 @@
       sg: mode === "car" && !st.air && (Math.abs(st.vR || 0) > 4 || (st.revIn && (st.revRpm || 0) > 0.3)) ? (st.revIn ? 0.16 : 0.12) : 0, pops: sndPops.splice(0) };
     return r;
   };
+  // engine voices: sports bikes loud and high, supercars a high scream, sporty German cars in between,
+  // everyday cars and Indian SUVs (Thar etc.) a calm, normal engine
+  let voiceKey = "", voiceCache = null;
+  function engineVoice() {
+    const c = curCarDef(), k = (mode === "car" && c && !tempCar) ? c.id : "";
+    if (k === voiceKey && voiceCache) return voiceCache;
+    voiceKey = k;
+    let v = { f0: 40, fr: 100, gs: 4, lp0: 360, lpr: 1150, h3: 0, vol: 0.85, pop: 0.8 };          // normal car
+    if (c && !tempCar) {
+      const ty = vtype(c), A = W.dealers.find(function (d) { return d.id === "autohaus"; });
+      if (ty === "bike") v = { f0: 85, fr: 310, gs: 6, lp0: 900, lpr: 3400, h3: 0.55, vol: 1.6, pop: 1.5 };
+      else if (ty === "super") v = { f0: 58, fr: 240, gs: 7, lp0: 750, lpr: 2900, h3: 0.45, vol: 1.4, pop: 1.35 };
+      else if (A && A.cars.indexOf(c.id) >= 0) v = { f0: 48, fr: 160, gs: 6, lp0: 520, lpr: 2000, h3: 0.2, vol: 1.15, pop: 1.1 };
+      else if (ty === "big") v = { f0: 30, fr: 70, gs: 3, lp0: 280, lpr: 800, h3: 0, vol: 0.9, pop: 0.6 };
+    }
+    voiceCache = v; return v;
+  }
   function updateSound() {
     if (!audio) return;
     const sp = Math.abs(st.vF || 0);
     const gear = (st.gear || 1) - 1;
     let rpm = (st.rpm !== undefined ? st.rpm : 0.25 + (sp % 12) / 12 * 0.75) * 0.85 + (input.gas ? 0.15 : 0) - (st.shiftT > 0 ? 0.25 : 0);
     if (st.revRpm > 0) rpm = Math.max(rpm, 0.2 + st.revRpm * 0.95 + (st.revRpm > 0.96 ? Math.sin(clock * 60) * 0.04 : 0));
-    const bk = mode === "car" && isBike();
-    const f = (bk ? 70 : 42) + rpm * (bk ? 210 : 110) + gear * 5;
+    const E = engineVoice();
+    const f = E.f0 + rpm * E.fr + gear * E.gs;
     const t = audio.ctx.currentTime;
     audio.o1.frequency.setTargetAtTime(f, t, 0.05);
     audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
-    audio.lp.frequency.setTargetAtTime(400 + rpm * 1400, t, 0.05);
-    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? (st.revIn ? 0.16 : 0.11) : 0.06), t, 0.1);
+    if (audio.o3) { audio.o3.frequency.setTargetAtTime(f * 2, t, 0.05); audio.g3.gain.setTargetAtTime(E.h3 * (0.4 + rpm * 0.6), t, 0.08); }
+    audio.lp.frequency.setTargetAtTime(E.lp0 + rpm * E.lpr, t, 0.05);
+    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? (st.revIn ? 0.16 : 0.11) : 0.06) * E.vol, t, 0.1);
     audio.sg.gain.setTargetAtTime(!st.air && (Math.abs(st.vR || 0) > 4 || (st.revIn && (st.revRpm || 0) > 0.3)) ? (st.revIn ? 0.16 : 0.12) : 0, t, 0.05);
   }
   function footstep(sp) {
