@@ -1,3 +1,1 @@
-[{"name": "car190", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Sunset';D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 186000},
- {"name": "foot190a", "js": "var D=window.WC_DEBUG;D.exitCar();", "wait": 6000},
- {"name": "foot190b", "wait": 6000}]
+[{"name": "trees191", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:-672,z:-745,heading:0.46});window.__showStart(false);", "cam": [-660, 6, -760, -600, 4, -680], "wait": 186000}]

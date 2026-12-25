@@ -5270,12 +5270,19 @@
         for (let n = 0; n < 40; n++) { const x = 128 + (Math.random() - 0.5) * wdt * 2; c.strokeStyle = "rgba(" + (30 + Math.random() * 25 | 0) + "," + (70 + Math.random() * 40 | 0) + "," + (35 + Math.random() * 20 | 0) + ",1)"; c.lineWidth = 2; c.beginPath(); c.moveTo(128, y); c.lineTo(x, y + 10 + Math.random() * 8); c.stroke(); }
       }
     } else {
-      for (let n = 0; n < 420; n++) {
-        const r = Math.sqrt(Math.random()) * 118, a = Math.random() * 6.283, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r;
-        const g = 85 + Math.random() * 70 | 0;
-        c.fillStyle = "rgba(" + (35 + Math.random() * 40 | 0) + "," + g + "," + (25 + Math.random() * 30 | 0) + ",1)";
-        c.beginPath(); c.ellipse(x, y, 4 + Math.random() * 4, 2 + Math.random() * 2, Math.random() * 3, 0, 6.283); c.fill();
+      // leaf clusters: each cluster darker at its heart and lit on top, with single leaves round the edge
+      const S = 512 / 256; c.save(); c.scale(1 / S, 1 / S);
+      for (let k = 0; k < 46; k++) {
+        const r0 = Math.sqrt(Math.random()) * 190, a0 = Math.random() * 6.283, cx = 256 + Math.cos(a0) * r0, cy = 256 + Math.sin(a0) * r0 * 0.9, cr = 34 + Math.random() * 30;
+        for (let n = 0; n < 38; n++) {
+          const rr = Math.sqrt(Math.random()) * cr, aa = Math.random() * 6.283, x = cx + Math.cos(aa) * rr, y = cy + Math.sin(aa) * rr;
+          const lit = Math.max(0, Math.min(1, 0.5 - (y - cy) / (cr * 2) + (Math.random() - 0.5) * 0.3)), core = 1 - rr / cr;
+          const g = 70 + lit * 95 - core * 25 | 0, r = 28 + lit * 45 + Math.random() * 18 | 0, bl = 18 + lit * 30 | 0;
+          c.fillStyle = "rgba(" + r + "," + g + "," + bl + ",1)";
+          c.beginPath(); c.ellipse(x, y, 7 + Math.random() * 6, 3.5 + Math.random() * 3, Math.random() * 3.14, 0, 6.283); c.fill();
+        }
       }
+      c.restore();
     }
     t.update(); t.hasAlpha = true;
     return t;
@@ -5305,8 +5312,8 @@
         const br = BABYLON.MeshBuilder.CreateCylinder("br", { height: 2.4, diameterTop: 0.06, diameterBottom: 0.16, tessellation: 5 }, scene);
         br.position.set(Math.cos(b * 1.6) * 0.5, 4.2 + b * 0.25, Math.sin(b * 1.6) * 0.5); br.rotation.set(Math.sin(b * 1.6) * 0.9, 0, -Math.cos(b * 1.6) * 0.9); br.material = barkMat; parts.push(br);
       }
-      for (let k = 0; k < 16; k++) {
-        const a = rnd2(k) * 6.283, r = 0.6 + rnd2(k + 40) * 1.6, y = 4.3 + rnd2(k + 80) * 2.6;
+      for (let k = 0; k < 26; k++) {
+        const a = rnd2(k) * 6.283, r = 0.5 + rnd2(k + 40) * 1.9, y = 4.1 + rnd2(k + 80) * 3.0;
         const q = BABYLON.MeshBuilder.CreatePlane("lc", { size: 2.6 + rnd2(k + 9) * 1.2, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
         q.position.set(Math.cos(a) * r, y, Math.sin(a) * r); q.rotation.set(rnd2(k + 3) * 1.2 - 0.6, a, rnd2(k + 5) * 1.2 - 0.6); q.material = leafCard; parts.push(q);
       }
@@ -5326,7 +5333,7 @@
         const a = b * 1.05 + 0.3, br = BABYLON.MeshBuilder.CreateCylinder("br", { height: 4.2, diameterTop: 0.08, diameterBottom: 0.3, tessellation: 5 }, scene);
         br.position.set(Math.cos(a) * 1.3, 6.2 + (b % 3) * 0.5, Math.sin(a) * 1.3); br.rotation.set(Math.sin(a) * 1.0, 0, -Math.cos(a) * 1.0); br.material = barkMat; parts.push(br);
       }
-      for (let k = 0; k < 34; k++) {
+      for (let k = 0; k < 48; k++) {
         const a = rnd2(k) * 6.283, r = 0.8 + rnd2(k + 40) * 4.2, y = 7.2 + rnd2(k + 80) * 3.4 - r * 0.25;
         const q = BABYLON.MeshBuilder.CreatePlane("lc", { size: 3.2 + rnd2(k + 9) * 1.8, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
         q.position.set(Math.cos(a) * r, y, Math.sin(a) * r); q.rotation.set(rnd2(k + 3) * 1.4 - 0.7, a, rnd2(k + 5) * 1.4 - 0.7); q.material = k % 3 ? leafCard : leafDark; parts.push(q);
