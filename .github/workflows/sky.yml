@@ -1,0 +1,23 @@
+name: sky-fetch
+# one-off: fetch the sky photo (Poly Haven, CC0), shrink it to 4096x2048 and commit it to models/sky
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sky:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - run: |
+          mkdir -p models/sky
+          curl -sSL --retry 3 -o raw.jpg "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/kloofendal_48d_partly_cloudy_puresky.jpg"
+          file raw.jpg; ls -la raw.jpg
+          python3 -c "
+          from PIL import Image; Image.MAX_IMAGE_PIXELS=None
+          im=Image.open('raw.jpg').convert('RGB'); print(im.size)
+          im.resize((4096,2048),Image.LANCZOS).save('models/sky/day4k.jpg',quality=86)
+          im.resize((2048,1024),Image.LANCZOS).save('models/sky/day2k.jpg',quality=86)"
+          ls -la models/sky
+          git config user.name "Wolf Studio" && git config user.email "puspendergurjar88@gmail.com"
+          git add models/sky && git commit -qm "sky photo 4k/2k (Poly Haven CC0)" && git push
