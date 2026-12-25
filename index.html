@@ -316,26 +316,6 @@
 #right #gas.bikeThr span{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #actbtn{right:280px!important;bottom:176px!important}
 #actbtn2{right:280px!important;bottom:226px!important}
-
-/* ---- car layout (Touch Friendly Pro) and bike layout (Sport Bike) ---- */
-#right{height:330px!important}
-#right #rev{right:196px!important;bottom:22px!important;width:58px!important;height:58px!important}
-#right #hand{right:100px!important;bottom:176px!important}
-#right #cruiseBtn{right:16px!important;bottom:182px!important}
-#right #nitro{right:10px!important;bottom:252px!important;width:66px!important;height:66px!important}
-#right #nitro i{bottom:-12px!important;left:4%!important;width:92%!important;height:6px!important;background:#40d8ff!important;box-shadow:0 0 8px #40d8ff}
-#right #nitro{overflow:visible!important}
-#wheelCtl{width:176px!important;height:176px!important;border-radius:50%;box-shadow:0 0 0 3px rgba(64,216,255,.85),0 0 22px rgba(64,216,255,.7),0 8px 16px rgba(0,0,0,.5);background:rgba(10,14,22,.18)}
-#wheelSvg{width:176px!important;height:176px!important}
-.arrow{width:92px!important;height:92px!important;border-radius:50%!important;background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.35),transparent 50%),linear-gradient(180deg,#2c3038,#121418)!important;border:3px solid #9aa3ad!important;box-shadow:0 6px 14px rgba(0,0,0,.6)!important}
-.arrow.on{border-color:#40d8ff!important;box-shadow:0 0 16px rgba(64,216,255,.8)!important}
-body.bikeUI #right #hand{display:none!important}
-body.bikeUI #right #cruiseBtn{right:100px!important;bottom:176px!important}
-body.bikeUI #right #wheelieBtn{right:14px!important;bottom:180px!important;width:60px!important;height:60px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.4),transparent 46%),#1d1f24!important;border:3px solid #ff5a4a!important}
-body.bikeUI #right #nitro{background:radial-gradient(circle at 50% 28%,rgba(255,255,255,.55),transparent 46%),linear-gradient(180deg,#ff6a5a,#a5120a)!important}
-body.bikeUI #right #nitro i{background:#ff4a3a!important;box-shadow:0 0 8px #ff4a3a}
-body:not(.bikeUI) #right #wheelieBtn{display:none!important}
-#right #gas span{font-size:13px}
 </style>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });</script>
 </head>
@@ -349,7 +329,7 @@ body:not(.bikeUI) #right #wheelieBtn{display:none!important}
 <div id="topbtns">
   <button class="tb" id="qbtn" style="display:none">Quality</button>
   <button class="tb" id="cbtn" title="Camera">🎥</button>
-  <button class="tb" id="rbtn" title="Settings">⚙</button>
+  <button class="tb" id="rbtn" title="Repair">🔧</button>
 </div>
 <div class="ui" id="toast"></div>
 <div class="ui" id="buy"><b id="buyname"></b><span id="buytext"></span><br><button id="buybtn">BUY</button></div>
@@ -484,9 +464,9 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=184"></script>
-<script src="src/world.js?v=184"></script>
-<script src="src/lang.js?v=184"></script>
-<script src="src/main.js?v=184"></script>
+<script src="src/motegi.js?v=183"></script>
+<script src="src/world.js?v=183"></script>
+<script src="src/lang.js?v=183"></script>
+<script src="src/main.js?v=183"></script>
 </body>
 </html>

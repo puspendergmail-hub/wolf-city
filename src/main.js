@@ -6181,7 +6181,11 @@
     }
   }
 
-  function damage(v) { st.hp = 100; }        // cars do not break in Wolf City
+  function damage(v) {
+    const before = st.hp;
+    st.hp = Math.max(0, st.hp - v);
+    if (before > 0 && st.hp <= 0) toast("Car wrecked! Tap Repair.");
+  }
   let lastHit = 0;
   function hit(impact, normal, point) {
     const now = performance.now();
@@ -8416,10 +8420,9 @@
   let tiltAxis = null;
   function applySteerMode() {
     const L = document.getElementById("sLeft"), R = document.getElementById("sRight"), Wc = document.getElementById("wheelCtl");
-    const arrows = save.steer === "Buttons" || bikeUiOn;
-    if (L) L.style.display = arrows ? "flex" : "none";
-    if (R) R.style.display = arrows ? "flex" : "none";
-    if (Wc) Wc.style.display = save.steer === "Wheel" && !bikeUiOn ? "block" : "none";
+    if (L) L.style.display = save.steer === "Buttons" ? "flex" : "none";
+    if (R) R.style.display = save.steer === "Buttons" ? "flex" : "none";
+    if (Wc) Wc.style.display = save.steer === "Wheel" ? "block" : "none";
     if (save.steer !== "Tilt" && tiltAxis !== null) { tiltAxis = null; input.axisOn = false; input.axis = 0; }
   }
   window.addEventListener("deviceorientation", function (e) {
@@ -8458,7 +8461,6 @@
   window.addEventListener("keyup", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
   document.getElementById("qbtn").addEventListener("click", function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); });
   document.getElementById("cbtn").addEventListener("click", function () { camMode = (camMode + 1) % CAM_MODES.length; });
-  document.getElementById("rbtn").addEventListener("click", function (e) { e.stopImmediatePropagation(); const ms = document.getElementById("m_settings"); if (ms) ms.click(); }, true);
   document.getElementById("rbtn").addEventListener("click", function () {
     repairCar();
     if (Math.hypot(st.vx, st.vz) < 2) respawn({ x: st.x, z: st.z, heading: st.heading });
@@ -9254,10 +9256,7 @@
       bikeUiOn = bk;
       const wb = document.getElementById("wheelieBtn"), g = document.getElementById("gas");
       if (wb) wb.style.display = bk ? "" : "none";
-      if (g) { const sp = g.querySelector("span"); if (sp) sp.textContent = bk ? "THROTTLE" : "GAS"; }
-      document.body.classList.toggle("bikeUI", bk);
-      if (wb) wb.innerHTML = "<span style='font-size:20px;line-height:1'>🏍</span><b style='font-size:9px'>WHEELIE</b>";
-      try { applySteerMode(); } catch (e) { }
+      if (g) { g.classList.toggle("bikeThr", bk); const sp = g.querySelector("span"); if (sp) sp.innerHTML = bk ? "⏫<br><b style='font-size:11px'>SPEED</b>" : "GAS"; }
     }
     if (engineOn && !mWasOn && on) mBoot = 1.4;            // the needle sweeps up and back when you start the engine
     mWasOn = engineOn;
