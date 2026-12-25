@@ -1,1 +1,4 @@
-[{"name": "thar_rear", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.save.mods.thar3=Object.assign(D.save.mods.thar3||{},{paint:'#0b0b0d'});D.carNow('thar3');D.respawn({x:181.5,z:-300,heading:0});window.__showStart(false);", "wait": 180000}, {"name": "thar_side", "cam": [175, 3, -295, 182, 1.2, -300], "wait": 6000}]
+[{"name": "dust_drive", "js": "var D=window.WC_DEBUG;D.hideMenu();D.save.wx='Clear';D.save.dn='Day';D.carNow('thar3');D.respawn({x:-600,z:-700,heading:0.6});window.__showStart(false);D.input.gas=true;setTimeout(function(){D.input.left=true;},2500);", "wait": 185000},
+ {"name": "dust_drive2", "wait": 2500},
+ {"name": "meter_hud", "js": "var D=window.WC_DEBUG;D.input.gas=true;D.input.left=false;", "wait": 2000},
+ {"name": "meter_cockpit", "js": "var D=window.WC_DEBUG;D.setCam(3);", "wait": 4000}]

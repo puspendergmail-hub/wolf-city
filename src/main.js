@@ -5959,7 +5959,18 @@
     });
 
     const burnout = !st.air && input.gas && st.hp > 0 && vF > -0.5 && vF < 7 && st.gear === 1;
-    driftSmoke.emitRate = CAM_MODES[camMode].fp ? 0 : (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
+    // on dirt, grass or snow the wheels throw up a cloud of dust (white spray on snow) instead of tyre smoke
+    const offRoad = !st.air && !tempCar && W.paved && !W.paved(st.x, st.z) && Math.abs(st.y - W.terrainH(st.x, st.z)) < 1.2;
+    const spdA = Math.abs(vF);
+    if (offRoad) {
+      const sn = snowApplied;
+      dustFx.color1.set(sn ? 0.95 : 0.62, sn ? 0.96 : 0.52, sn ? 1 : 0.4, sn ? 0.75 : 0.55); dustFx.color2.set(sn ? 0.9 : 0.5, sn ? 0.92 : 0.42, sn ? 0.98 : 0.32, sn ? 0.5 : 0.4);
+      dustFx.emitRate = CAM_MODES[camMode].fp ? 0 : Math.min(260, (spdA > 3 ? spdA * 5 : 0) + Math.abs(vR) * 25 + (burnout ? 80 : 0));
+      driftSmoke.emitRate = 0;
+    } else {
+      dustFx.emitRate = 0;
+      driftSmoke.emitRate = CAM_MODES[camMode].fp ? 0 : (!st.air && Math.abs(vR) > 4) ? 160 : burnout ? 70 : 0;
+    }
     st.vF = vF; st.vR = vR;
     if (!st.air && (Math.abs(vR) > 3.5 || (input.brake && vF > 12) || (input.hand && vF > 6) || burnout)) addSkid();
     else skidLast = null;
@@ -6234,6 +6245,10 @@
   const rearEmitter = new BABYLON.Mesh("rearE", scene); rearEmitter.parent = car; rearEmitter.position.set(0, 0.2, -1.6);
   const frontEmitter = new BABYLON.Mesh("frontE", scene); frontEmitter.parent = car; frontEmitter.position.set(0, 1.0, 1.7);
   const driftSmoke = makeSmoke(rearEmitter, new BABYLON.Color4(0.9, 0.9, 0.9, 0.5), new BABYLON.Color4(0.8, 0.8, 0.8, 0.3), 1.6);
+  const dustFx = makeSmoke(rearEmitter, new BABYLON.Color4(0.62, 0.52, 0.4, 0.55), new BABYLON.Color4(0.5, 0.42, 0.32, 0.4), 2.2);
+  dustFx.minEmitBox = new BABYLON.Vector3(-1.0, 0, -0.4); dustFx.maxEmitBox = new BABYLON.Vector3(1.0, 0.3, 0.4);
+  dustFx.minLifeTime = 1.2; dustFx.maxLifeTime = 2.8; dustFx.gravity = new BABYLON.Vector3(0, 0.35, 0);
+  dustFx.direction1 = new BABYLON.Vector3(-1.2, 0.6, -1.5); dustFx.direction2 = new BABYLON.Vector3(1.2, 1.6, -0.3);
   const engineSmoke = makeSmoke(frontEmitter, new BABYLON.Color4(0.5, 0.5, 0.5, 0.5), new BABYLON.Color4(0.3, 0.3, 0.3, 0.4), 1.0);
   const fire = makeSmoke(frontEmitter, new BABYLON.Color4(1, 0.6, 0.1, 0.9), new BABYLON.Color4(1, 0.2, 0, 0.6), 0.6);
   fire.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
@@ -9025,26 +9040,69 @@
       gs.el.querySelector("#gsLoad").style.display = "none";
     }).catch(function () { if (tok === gs.tok) gs.el.querySelector("#gsLoad").textContent = "Could not load"; });
   }
-  // motorbike dash: a colour TFT meter with a sweeping rev bar, big digital speed and the gear
-  let bikeMeter = null, bmLast = "";
+  // smart digital meter (cars and bikes): dark until ENGINE START, then a start-up sweep of the rev needle, then live speed, gear and RPM.
+  // The same picture is shown on the HUD and on a screen behind the steering wheel in the cockpit view.
+  let bikeMeter = null, bmLast = "", mWasOn = false, mBoot = 0, ckScreen = null, ckTex = null, ckT = 0;
+  function meterValues() {
+    const kmh = Math.round(Math.abs(st.vF || 0) * 3.6);
+    let rpm = Math.max(st.revRpm || 0, (st.rpm || 0.12) * (input.gas ? 1 : 0.8));
+    if (!engineOn) rpm = 0;
+    if (mBoot > 0) { const k = 1 - mBoot / 1.4; rpm = k < 0.5 ? k * 2 : (1 - k) * 2; }
+    const gear = !engineOn ? "-" : (st.vF || 0) < -0.5 ? "R" : kmh < 2 && !input.gas ? "N" : String(st.gear || 1);
+    return { kmh: engineOn ? kmh : 0, rpm: Math.max(0, Math.min(1, rpm)), gear: gear };
+  }
+  function drawCkScreen() {
+    if (!ckTex) return;
+    const c = ckTex.getContext(), W2 = 512, H2 = 212, v = meterValues();
+    c.fillStyle = "#020305"; c.fillRect(0, 0, W2, H2);
+    if (!engineOn) { c.fillStyle = "#30343c"; c.font = "700 26px Arial"; c.textAlign = "center"; c.fillText("PRESS ENGINE START", W2 / 2, H2 / 2 + 8); ckTex.update(); return; }
+    // rev arc (left) and speed (right), coloured bar like a real digital cluster
+    const cx = 150, cy = 150, R = 110;
+    c.lineWidth = 16; c.strokeStyle = "#1a2029"; c.beginPath(); c.arc(cx, cy, R, Math.PI * 0.9, Math.PI * 2.1); c.stroke();
+    const a1 = Math.PI * 0.9 + v.rpm * Math.PI * 1.2;
+    const g = c.createLinearGradient(cx - R, 0, cx + R, 0); g.addColorStop(0, "#22d36b"); g.addColorStop(0.65, "#ffc21a"); g.addColorStop(1, "#ff2a2a");
+    c.strokeStyle = g; c.beginPath(); c.arc(cx, cy, R, Math.PI * 0.9, a1); c.stroke();
+    c.strokeStyle = "#fff"; c.lineWidth = 4; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a1) * (R - 18), cy + Math.sin(a1) * (R - 18)); c.stroke();
+    c.fillStyle = "#9fb3c8"; c.font = "700 16px Arial"; c.textAlign = "center"; c.fillText("x1000 rpm", cx, cy - 30);
+    c.fillStyle = "#ffc21a"; c.font = "900 54px Arial"; c.fillText(v.gear, cx, cy + 14);
+    c.fillStyle = "#fff"; c.font = "900 92px Arial"; c.textAlign = "right"; c.fillText(String(v.kmh), W2 - 30, 128);
+    c.fillStyle = "#8fb7ff"; c.font = "700 20px Arial"; c.fillText("km/h", W2 - 30, 160);
+    const fl = typeof fuelNow === "function" ? fuelNow() : 100; c.fillStyle = "#1a2029"; c.fillRect(300, 182, 180, 10); c.fillStyle = fl < 20 ? "#ff3b2a" : "#2fd06a"; c.fillRect(300, 182, 1.8 * fl, 10);
+    ckTex.update();
+  }
+  function ensureCkScreen() {
+    const ck = carModel && carModel.cockpit;
+    if (!ck || ck.screen) return ck && ck.screen;
+    if (!ckTex) { ckTex = new BABYLON.DynamicTexture("ckMeterT", { width: 512, height: 212 }, scene, true); }
+    const m = new BABYLON.StandardMaterial("ckMeterM", scene); m.diffuseColor = new BABYLON.Color3(0, 0, 0); m.emissiveTexture = ckTex; m.emissiveColor = new BABYLON.Color3(1, 1, 1); m.disableLighting = true;
+    const p = BABYLON.MeshBuilder.CreatePlane("ckMeter", { width: 0.26, height: 0.108 }, scene); p.parent = ck.root; p.position.set(0, 0.115, 0.21); p.rotation.x = -0.18; p.material = m; p.isPickable = false;
+    const bezel = BABYLON.MeshBuilder.CreateBox("ckBezel", { width: 0.29, height: 0.13, depth: 0.03 }, scene); bezel.parent = ck.root; bezel.position.set(0, 0.115, 0.228); bezel.rotation.x = -0.18; bezel.material = cockpitMats.hub; bezel.isPickable = false;
+    ck.screen = p; ck.bezel = bezel; return p;
+  }
   function bikeMeterTick() {
-    const on = mode === "car" && !tempCar && isBike() && !inMenu;
+    const on = mode === "car" && !tempCar && !inMenu;
+    if (engineOn && !mWasOn && on) mBoot = 1.4;            // the needle sweeps up and back when you start the engine
+    mWasOn = engineOn;
+    if (mBoot > 0) mBoot = Math.max(0, mBoot - engine.getDeltaTime() / 1000);
+    // cockpit screen
+    const fp = on && CAM_MODES[camMode].fp;
+    if (fp) { try { ensureCkScreen(); } catch (e) { /* */ } ckT -= engine.getDeltaTime() / 1000; if (ckT <= 0) { ckT = 0.06; drawCkScreen(); } }
     if (!bikeMeter) {
       if (!on) return;
       bikeMeter = document.createElement("div"); bikeMeter.id = "bikeMeter";
       bikeMeter.style.cssText = "position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:230px;height:86px;border-radius:14px 14px 22px 22px;background:linear-gradient(180deg,#0c0f14,#05070a);border:2px solid #3a4250;box-shadow:0 0 14px rgba(0,0,0,.7),inset 0 0 12px rgba(60,140,255,.15);z-index:5;color:#fff;font-family:'Arial Black',Arial,sans-serif;pointer-events:none;overflow:hidden";
-      bikeMeter.innerHTML = "<div id='bmRev' style='position:absolute;left:10px;right:10px;top:8px;height:14px;display:flex;gap:2px'></div><div id='bmSpd' style='position:absolute;left:12px;top:24px;font-size:44px;line-height:48px;letter-spacing:-1px'>0</div><div style='position:absolute;left:14px;bottom:6px;font:700 10px Arial;color:#8fb7ff'>km/h</div><div style='position:absolute;right:12px;top:26px;width:46px;height:46px;border-radius:8px;background:#141a22;border:2px solid #ffc21a;text-align:center;font-size:32px;line-height:44px;color:#ffc21a' id='bmGear'>N</div><div id='bmRpm' style='position:absolute;right:66px;bottom:8px;font:700 11px Arial;color:#9aa'>0 rpm</div>";
-      let h = ""; for (let i = 0; i < 18; i++) h += "<i style='flex:1;border-radius:2px;background:#1b2028;transform:skewX(-18deg)'></i>"; 
+      bikeMeter.innerHTML = "<div id='bmRev' style='position:absolute;left:10px;right:10px;top:8px;height:14px;display:flex;gap:2px'></div><div id='bmSpd' style='position:absolute;left:12px;top:24px;font-size:44px;line-height:48px;letter-spacing:-1px'>0</div><div style='position:absolute;left:14px;bottom:6px;font:700 10px Arial;color:#8fb7ff'>km/h</div><div style='position:absolute;right:12px;top:26px;width:46px;height:46px;border-radius:8px;background:#141a22;border:2px solid #ffc21a;text-align:center;font-size:32px;line-height:44px;color:#ffc21a' id='bmGear'>N</div><div id='bmRpm' style='position:absolute;right:66px;bottom:8px;font:700 11px Arial;color:#9aa'>0 rpm</div><div id='bmOff' style='position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:800 13px Arial;color:#5a6270;background:#05070a'>ENGINE OFF</div>";
+      let h = ""; for (let i = 0; i < 18; i++) h += "<i style='flex:1;border-radius:2px;background:#1b2028;transform:skewX(-18deg)'></i>";
       (document.getElementById("wrap") || document.body).appendChild(bikeMeter); bikeMeter.querySelector("#bmRev").innerHTML = h;
     }
-    bikeMeter.style.display = on ? "block" : "none";
+    bikeMeter.style.display = on && !CAM_MODES[camMode].fp ? "block" : "none";
     const dash = document.getElementById("dash"); if (dash) dash.style.visibility = on ? "hidden" : "";
     if (!on) return;
-    const kmh = Math.round(Math.abs(st.vF || 0) * 3.6), rpm = Math.max(st.revRpm || 0, (st.rpm || 0.12) * (input.gas ? 1 : 0.8)), seg = Math.round(rpm * 18);
-    const gear = (st.vF || 0) < -0.5 ? "R" : kmh < 2 && !input.gas ? "N" : String(st.gear || 1), key = kmh + "|" + seg + "|" + gear;
+    const v = meterValues(), seg = Math.round(v.rpm * 18), key = v.kmh + "|" + seg + "|" + v.gear + "|" + engineOn;
     if (key === bmLast) return; bmLast = key;
-    bikeMeter.querySelector("#bmSpd").textContent = kmh; bikeMeter.querySelector("#bmGear").textContent = gear;
-    bikeMeter.querySelector("#bmRpm").textContent = Math.round(1200 + rpm * 13800) + " rpm";
+    bikeMeter.querySelector("#bmOff").style.display = engineOn ? "none" : "flex";
+    bikeMeter.querySelector("#bmSpd").textContent = v.kmh; bikeMeter.querySelector("#bmGear").textContent = v.gear;
+    bikeMeter.querySelector("#bmRpm").textContent = Math.round((engineOn ? 800 : 0) + v.rpm * 7200) + " rpm";
     const bars = bikeMeter.querySelector("#bmRev").children;
     for (let i = 0; i < bars.length; i++) bars[i].style.background = i < seg ? (i > 14 ? "#ff2a2a" : i > 10 ? "#ffc21a" : "#2fd06a") : "#1b2028";
   }

@@ -2231,6 +2231,29 @@
       W.dropSpots.push({ x: d.L(0, hd + d.Pk / 2)[0], z: d.L(0, hd + d.Pk / 2)[1], name: d.name.replace("WOLF ", "Wolf ").replace(/\B[A-Z]+/g, function (m) { return m.toLowerCase(); }) });
     });
   })();
+  // ---------- Paved ground map (4 m cells): roads, bridges, the city blocks, lots and dealerships; everything else is dirt / grass ----------
+  (function () {
+    const C = 4, N = Math.ceil(W.SIZE / C), M = new Uint8Array(N * N);
+    const mark = function (x, z, r) {
+      const i0 = Math.max(0, Math.floor((x - r + W.HALF) / C)), i1 = Math.min(N - 1, Math.floor((x + r + W.HALF) / C));
+      const j0 = Math.max(0, Math.floor((z - r + W.HALF) / C)), j1 = Math.min(N - 1, Math.floor((z + r + W.HALF) / C));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) M[j * N + i] = 1;
+    };
+    W.roads.forEach(function (rd) {
+      if (rd.kind === "rail") return;
+      const r = rd.w / 2 + 1;
+      for (let k = 0; k < rd.pts.length - 1; k++) {
+        const a = rd.pts[k], b = rd.pts[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
+        for (let t = 0; t <= n; t++) mark(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n, r);
+      }
+    });
+    const rect = function (x0, x1, z0, z1) { for (let z = z0; z <= z1; z += C) for (let x = x0; x <= x1; x += C) mark(x, z, 0); };
+    rect(-W.CITY_R - 100, W.CITY_R + 100, -W.CITY_R - 100, W.CITY_R + 100);
+    (W.lots || []).forEach(function (l) { if (l.w) rect(l.x - l.w / 2, l.x + l.w / 2, l.z - l.d / 2, l.z + l.d / 2); });
+    (W.dealers || []).forEach(function (d) { const A = d.all; rect(A.x0, A.x1, A.z0, A.z1); });
+    if (W.AIRPORT) rect(W.AIRPORT.x0, W.AIRPORT.x1, W.AIRPORT.z0, W.AIRPORT.z1);
+    W.paved = function (x, z) { const i = Math.floor((x + W.HALF) / C), j = Math.floor((z + W.HALF) / C); return i < 0 || j < 0 || i >= N || j >= N ? 0 : M[j * N + i]; };
+  })();
   W.spawn = { x: W.showroom.x + 10, z: W.showroom.z, heading: Math.PI / 2 };
   window.WC_WORLD = W;
 })();
