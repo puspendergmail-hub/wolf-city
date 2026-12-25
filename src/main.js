@@ -2625,7 +2625,7 @@
     }
   }
   const dispRef = {};
-  function dispSpawn(c) { const k = libKeyFor(c); dispRef[k] = (dispRef[k] || 0) + 1; return libSpawn(k, null, true); }
+  function dispSpawn(c, now) { const k = libKeyFor(c); dispRef[k] = (dispRef[k] || 0) + 1; return libSpawn(k, null, now ? "now" : true); }
   function dispFree(c, node) {
     const k = libKeyFor(c); try { if (node && !node.isDisposed()) node.dispose(); } catch (e) { /* */ }
     dispRef[k] = Math.max(0, (dispRef[k] || 1) - 1);
@@ -9016,7 +9016,7 @@
     if (gs.nodeC === c && gs.node) return;
     const tok = ++gs.tok; gs.el.querySelector("#gsLoad").style.display = "block";
     if (gs.node) { dispFree(gs.nodeC, gs.node); gs.node = null; gs.nodeC = null; }
-    dispSpawn(c).then(function (o) {
+    dispSpawn(c, true).then(function (o) {
       if (tok !== gs.tok || !gs.open) { dispFree(c, o.node); return; }
       gs.node = o.node; gs.nodeC = c; o.node.position.set(LOBBY.x, W.groundH(LOBBY.x, LOBBY.z) + 0.02, LOBBY.z); o.node.rotation.y = gs.rot;
       gs.el.querySelector("#gsLoad").style.display = "none";
@@ -9768,7 +9768,7 @@
       const i = L.f.lastIndexOf("/");
       libCont[key] = carReadyP.then(function () {
         const base = (window.WC_REMOTE && window.WC_REMOTE[L.f]) ? "https://puspendergmail-hub.github.io/wolf-city/models/" : "models/";
-        return new Promise(function (ok, bad) { const job = { dir: base + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }; if (prio) libQueue.unshift(job); else libQueue.push(job); libPump(); });
+        return new Promise(function (ok, bad) { const job = { dir: base + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }; if (prio === "now") { BABYLON.SceneLoader.LoadAssetContainerAsync(job.dir, job.file, scene).then(function (c) { c.meshes.forEach(function (m) { m.isPickable = false; }); ok(c); }).catch(function (e) { bad(e); }); return; } if (prio) libQueue.unshift(job); else libQueue.push(job); libPump(); });
       });
     }
     return libCont[key];
