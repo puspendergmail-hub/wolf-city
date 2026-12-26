@@ -1,9 +1,13 @@
 [
 {
-"name": "c_bank",
-"url": "?r=11",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();setTimeout(function(){try{window.__b=D.intNow('bank');}catch(e){window.__b='ERR '+e.message;}},30000);setTimeout(function(){window.WC_CAM=[1692,501.7,-1706.5,1702,501.5,-1696];},36000);",
-"wait": 60000,
-"probe": "JSON.stringify({b:window.__b,cam:!!window.WC_CAM})"
+"name": "a_water",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=[430,9,-1215,500,0,-1300];D.hideMenu&&D.hideMenu();D.respawn({x:460,z:-1180,heading:3.14});",
+"wait": 70000
+},
+{
+"name": "b_water_low",
+"url": "?q=medium",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=[430,9,-1215,500,0,-1300];D.hideMenu&&D.hideMenu();D.respawn({x:460,z:-1180,heading:3.14});",
+"wait": 70000
 }
 ]

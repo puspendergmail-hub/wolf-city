@@ -530,10 +530,21 @@
   // water only where there really is water: sea, lake, river and the dock basin
   const waterMat = pbr("waterMat", new BABYLON.Color3(0.04, 0.16, 0.22), 0.06, 0.0);
   waterMat.alpha = 0.9;
-  const waveTex = noiseTex("waves", 256, [128, 128, 255], 40);
-  waterMat.bumpTexture = waveTex; waveTex.level = 0.35; waveTex.uScale = waveTex.vScale = 60;
+  // real moving water: an ocean wave normal map (wind waves from one side) in two layers that drift in different
+  // directions and speeds, so the surface never looks frozen; a clear coat gives the sharp sky / sun glints
+  const waveTex = new BABYLON.Texture("models/tex/water_normal.png", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+  waveTex.wrapU = waveTex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; waveTex.level = 0.55; waveTex.uScale = waveTex.vScale = 90; waveTex.anisotropicFilteringLevel = 8;
+  const waveTex2 = new BABYLON.Texture("models/tex/water_normal.png", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+  waveTex2.wrapU = waveTex2.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; waveTex2.level = 0.4; waveTex2.uScale = waveTex2.vScale = 230; waveTex2.wAng = 1.9;
+  waterMat.bumpTexture = waveTex; waterMat.albedoColor = new BABYLON.Color3(0.02, 0.11, 0.16); waterMat.metallic = 0; waterMat.roughness = 0.1; waterMat.environmentIntensity = 1.25;
+  try { waterMat.clearCoat.isEnabled = true; waterMat.clearCoat.intensity = 1; waterMat.clearCoat.roughness = 0.02; waterMat.clearCoat.bumpTexture = waveTex2; } catch (e) { /* */ }
+  scene.onBeforeRenderObservable.add(function () {
+    const t = performance.now() / 1000;
+    waveTex.uOffset = t * 0.012; waveTex.vOffset = t * 0.007;
+    waveTex2.uOffset = -t * 0.02; waveTex2.vOffset = t * 0.016;
+  });
   const waterParts = [];
-  const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 8000, height: 3000 }, scene);
+  const sea = BABYLON.MeshBuilder.CreateGround("sea", { width: 8000, height: 3000, subdivisionsX: 200, subdivisionsY: 75 }, scene);
   sea.position.set(0, W.WATER, -880 - 1500); waterParts.push(sea);
   const lake = BABYLON.MeshBuilder.CreateDisc("lake", { radius: W.LAKE.r * 1.15, tessellation: 40 }, scene);
   lake.rotation.x = Math.PI / 2; lake.position.set(W.LAKE.x, W.WATER, W.LAKE.z); waterParts.push(lake);
@@ -575,7 +586,9 @@
     if (fancy && BABYLON.WaterMaterial && !waterFancy) {
       try {
         const wm = new BABYLON.WaterMaterial("waterFancy", scene, new BABYLON.Vector2(256, 256));
-        wm.bumpTexture = waveTex; wm.windForce = -6; wm.waveHeight = 0.12; wm.bumpHeight = 0.25; wm.waveLength = 0.12;
+        const wb = new BABYLON.Texture("models/tex/water_normal.png", scene); wb.uScale = wb.vScale = 1;
+        wm.bumpTexture = wb; wm.windForce = -9; wm.windDirection = new BABYLON.Vector2(0.8, 0.6); wm.waveHeight = 0.3; wm.bumpHeight = 0.45; wm.waveLength = 0.08; wm.waveSpeed = 40;
+        try { scene.meshes.forEach(function (m) { if (m.material && /^tower|lobbyGlass|towerCrown/.test(m.material.name)) wm.addToRenderList(m); }); } catch (e) { /* */ }
         wm.waterColor = new BABYLON.Color3(0.04, 0.2, 0.28); wm.colorBlendFactor = 0.35; wm.backFaceCulling = true;
         if (window.WC_SKYBOX) wm.addToRenderList(window.WC_SKYBOX);
         waterFancy = wm;
