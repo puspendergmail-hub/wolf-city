@@ -1,24 +1,13 @@
 [
  {
-  "name": "01_gunstore",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.intNow('gunstore');setTimeout(function(){var p=D.pl;window.WC_CAM=[p.x+1.5,p.y+1.7,p.z+0.5,p.x+6,p.y+1.4,p.z+8];},40000);",
-  "wait": 70000
+  "name": "01_windows",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.carNow('m4f');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){window.__w=D.win();},45000);setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+3.4,s.y+1.3,s.z+1.2,s.x,s.y+0.9,s.z];},50000);",
+  "wait": 70000,
+  "probe": "String(window.__w)"
  },
  {
-  "name": "02_towers_close",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.intNow(null);D.respawn({x:-240,z:575,heading:0});setTimeout(function(){window.WC_CAM=[40,30,250,150,40,330];},20000);",
-  "wait": 60000
- },
- {
-  "name": "03_towers_far",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=[-100,70,-100,150,40,150];",
+  "name": "02_towers",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=[40,30,250,150,40,330];",
   "wait": 40000
- },
- {
-  "name": "04_drive_link",
-  "url": "?car=m4f&drive=1",
-  "js": "var D=window.WC_DEBUG;var s=D.st;window.WC_CAM=null;",
-  "wait": 40000,
-  "probe": "JSON.stringify({car:window.WC_DEBUG.save.car})"
  }
 ]
