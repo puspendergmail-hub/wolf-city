@@ -1,8 +1,88 @@
 [
- {"name": "bike_burnout", "car": [181.5, -300, 0],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('r15'); window.__showStart(false);})()",
-  "warm": 30000, "auto": "window.__showStart(false)",
-  "cam": [184.0, 1.1, -304.0, 181.5, 0.7, -300.6],
-  "inp": [[0, {"gas": true, "brake": true}], [40, {"gas": false}], [48, {"gas": true}], [80, {"gas": false}], [88, {"gas": true}], [105, {"brake": false, "wheelie": true}]],
-  "frames": 125}
+ {
+  "name": "a_pov",
+  "car": [
+   -166,
+   -470,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(3);})()",
+  "warm": 40000,
+  "auto": "window.__showStart(false); window.WC_DEBUG.setCam(3)",
+  "inp": [
+   [
+    0,
+    {
+     "gas": true
+    }
+   ],
+   [
+    110,
+    {
+     "left": true
+    }
+   ],
+   [
+    125,
+    {
+     "left": false
+    }
+   ],
+   [
+    150,
+    {
+     "right": true
+    }
+   ],
+   [
+    160,
+    {
+     "right": false
+    }
+   ]
+  ],
+  "pre": 20,
+  "frames": 210
+ },
+ {
+  "name": "b_chase",
+  "car": [
+   -166,
+   -470,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(0);})()",
+  "warm": 15000,
+  "auto": "window.__showStart(false); window.WC_DEBUG.setCam(0)",
+  "inp": [
+   [
+    0,
+    {
+     "gas": true
+    }
+   ]
+  ],
+  "pre": 40,
+  "frames": 150
+ },
+ {
+  "name": "c_orbit",
+  "car": [
+   -166,
+   -430,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(0);})()",
+  "warm": 15000,
+  "orbit": [
+   -166,
+   -430,
+   2.2,
+   7.5,
+   0.6,
+   0.012,
+   0.7
+  ],
+  "frames": 150
+ }
 ]
