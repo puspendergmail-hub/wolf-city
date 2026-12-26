@@ -5594,6 +5594,52 @@
   const carMats = {};
   let usingModel = false;
 
+  // ---- live reflections on the player's car: a small cube camera rides with the car and sees the sky, roads and
+  // buildings around it, so the paint, glass and chrome mirror the real street (like a showroom car), not just the sky.
+  const CARREF = { probe: null, mats: new Set() };
+  (function () {
+    if (params.get("cref") === "0" || quality === "low") return;
+    try {
+      const size = quality === "ultra" ? 256 : quality === "high" ? 128 : 64;
+      const pr = new BABYLON.ReflectionProbe("carProbe", size, scene, true, true);
+      pr.refreshRate = quality === "ultra" ? 2 : quality === "high" ? 3 : 6;
+      CARREF.probe = pr;
+      const isCar = function (m) { let n = m; while (n) { if (n === car) return true; n = n.parent; } return false; };
+      const pick = function () {
+        const rl = pr.renderList; rl.length = 0;
+        if (window.WC_SKYBOX) rl.push(window.WC_SKYBOX);
+        const cp = car.getAbsolutePosition(), R = quality === "ultra" ? 220 : 150;
+        const ms = scene.meshes;
+        for (let i = 0; i < ms.length && rl.length < 180; i++) {
+          const m = ms[i];
+          if (!m.isEnabled() || !m.isVisible || m === window.WC_SKYBOX || !m.getTotalVertices || m.getTotalVertices() < 4) continue;
+          if (m.material && (m.material.alpha < 0.98 || m.material.needAlphaBlending && m.material.needAlphaBlending())) continue;
+          const bi = m.getBoundingInfo && m.getBoundingInfo(); if (!bi) continue;
+          const bs = bi.boundingSphere, r = bs.radiusWorld;
+          if (r < 2.5) continue;                         // small props: not worth a reflection
+          const d = BABYLON.Vector3.Distance(bs.centerWorld, cp) - r;
+          if (d > R || isCar(m)) continue;
+          rl.push(m);
+        }
+      };
+      let t = 0;
+      scene.onBeforeRenderObservable.add(function () {
+        const cp = car.getAbsolutePosition();
+        pr.position.set(cp.x, cp.y + 1.1, cp.z);
+        t -= engine.getDeltaTime(); if (t <= 0) { t = 2000; try { pick(); } catch (e) { /* */ } }
+      });
+    } catch (e) { CARREF.probe = null; }
+  })();
+  // give one car material the live reflection (paint, glass, chrome)
+  const carRefl = function (mt) {
+    if (!CARREF.probe || !mt || CARREF.mats.has(mt) || !(mt instanceof BABYLON.PBRMaterial)) return;
+    CARREF.mats.add(mt);
+    try {
+      mt.reflectionTexture = CARREF.probe.cubeTexture;
+      mt.realTimeFiltering = true;
+      mt.realTimeFilteringQuality = BABYLON.Constants.TEXTURE_FILTERING_QUALITY_LOW;
+    } catch (e) { /* */ }
+  };
   const paint = pbr("paint", new BABYLON.Color3(0.55, 0.03, 0.03), 0.3, 0.6);
   paint.clearCoat.isEnabled = true; paint.clearCoat.roughness = 0.05;
   const codeCar = [];
@@ -5757,17 +5803,19 @@
         const done = new Set();
         // one-piece models with a single baked material: give the whole shell a light clear coat so it shines like paint
         const mset = new Set(); res.meshes.forEach(function (m) { if (m.material && m.getTotalVertices && m.getTotalVertices()) mset.add(m.material); });
-        if (mset.size <= 2) mset.forEach(function (mt) { if (mt instanceof BABYLON.PBRMaterial && !mt._wcFinish) { mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 0.7; mt.clearCoat.roughness = 0.06; mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.1); } });
+        if (mset.size <= 2) mset.forEach(function (mt) { if (mt instanceof BABYLON.PBRMaterial && !mt._wcFinish) { mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 0.8; mt.clearCoat.roughness = 0.03; mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.2); carRefl(mt); } });
         res.meshes.forEach(function (m) {
           const mt = m.material; if (!mt || done.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || mt._wcFinish) return; done.add(mt); mt._wcFinish = true;
           const nm = (mt.name + " " + m.name).toLowerCase();
-          if (/glass|window|windscreen|windshield/.test(nm) && !/light|lamp/.test(nm)) { mt.roughness = Math.min(mt.roughness === undefined ? 0.05 : mt.roughness, 0.05); mt.environmentIntensity = 1.4; return; }
+          if (/glass|window|windscreen|windshield/.test(nm) && !/light|lamp/.test(nm)) { mt.roughness = Math.min(mt.roughness === undefined ? 0.05 : mt.roughness, 0.05); mt.environmentIntensity = 1.4; carRefl(mt); return; }
           if (/tyre|tire|rubber/.test(nm)) { mt.roughness = Math.max(mt.roughness || 0, 0.85); mt.metallic = 0; mt.environmentIntensity = 0.5; return; }
-          if (/chrome|chrom|crome|mirror|rim/.test(nm)) { mt.metallic = Math.max(mt.metallic || 0, 0.9); mt.roughness = Math.min(mt.roughness === undefined ? 0.1 : mt.roughness, 0.18); mt.environmentIntensity = 1.3; return; }
+          if (/chrome|chrom|crome|mirror|rim/.test(nm)) { mt.metallic = Math.max(mt.metallic || 0, 0.9); mt.roughness = Math.min(mt.roughness === undefined ? 0.1 : mt.roughness, 0.18); mt.environmentIntensity = 1.3; carRefl(mt); return; }
           if (/paint|body|colou?r|pintura|exterior|carpaint|car_paint|primary|coloured|bodyl/.test(nm) && !/interior|int_|cabin|seat|leather/.test(nm)) {
-            mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 1; mt.clearCoat.roughness = 0.04;
-            mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.15);
-            if (mt.roughness === undefined || mt.roughness > 0.45) mt.roughness = 0.35;
+            // real car paint: glossy base under a mirror-like clear coat that catches the street
+            mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 1; mt.clearCoat.roughness = 0.015;
+            mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.25);
+            if (mt.roughness === undefined || mt.roughness > 0.3) mt.roughness = 0.24;
+            carRefl(mt);
           }
         });
       } catch (e) { }
