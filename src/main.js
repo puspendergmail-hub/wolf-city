@@ -8149,7 +8149,7 @@
       limbs.gun.parent = null;
       hero.ready = true;
       hero.soldierMeshes = res.meshes;
-      if (BODIES[save.look.hero]) loadBoy(save.look.hero);
+      if (BODIES[save.look.hero]) { res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) m.isVisible = false; }); loadBoy(save.look.hero); }   // never show the armoured soldier while your character loads
       loadExtraAnims();
     }).catch(function (e) { console.warn("character failed", e); });
   })();
@@ -8256,7 +8256,6 @@
       boy.ready = false; boy.on = false; boy.copy = null;
       try { boy.meshes.forEach(function (m) { const i = shadowCasters.indexOf(m); if (i >= 0) shadowCasters.splice(i, 1); }); if (boy.fit) boy.fit.dispose(false, true); } catch (e) { /* */ }
       boy.meshes = []; boy.bones = null;
-      if (hero.soldierMeshes) hero.soldierMeshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) m.isVisible = true; });   // soldier stands in while the new body loads
     }
     boy.loading = true; boy.key = key;
     const BD = BODIES[key];
