@@ -1,0 +1,28 @@
+name: sky-fetch-2
+# fetch another Poly Haven (CC0) sky photo, tonemapped JPG, as models/sky/<out>4k.jpg and <out>2k.jpg
+on:
+  workflow_dispatch:
+    inputs:
+      id: { description: "poly haven id", default: "belfast_sunset_puresky" }
+      out: { description: "output name", default: "sunset" }
+permissions:
+  contents: write
+jobs:
+  sky:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - run: |
+          mkdir -p models/sky
+          for id in "${{ github.event.inputs.id }}" the_sky_is_on_fire kiara_1_dawn; do
+            curl -sSL --retry 3 -o raw.jpg "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/${id}.jpg" && file raw.jpg | grep -q JPEG && echo "got $id" && break
+          done
+          python3 -c "
+          from PIL import Image; Image.MAX_IMAGE_PIXELS=None
+          im=Image.open('raw.jpg').convert('RGB'); print(im.size)
+          im.resize((4096,2048),Image.LANCZOS).save('models/sky/${{ github.event.inputs.out }}4k.jpg',quality=86)
+          im.resize((2048,1024),Image.LANCZOS).save('models/sky/${{ github.event.inputs.out }}2k.jpg',quality=86)"
+          git config user.name "Wolf Studio" && git config user.email "puspendergurjar88@gmail.com"
+          git pull -q --rebase || true
+          git add models/sky && git commit -qm "sunset sky photo (Poly Haven CC0)" && git push
