@@ -1,7 +1,13 @@
 [
 {
-"name": "a_ignition",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.ign();},95000);",
-"wait": 95500
+"name": "a_showroom",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();",
+"wait": 70000
+},
+{
+"name": "b_dealer",
+"url": "?r=8",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.respawn({x:-240,z:600,heading:3.14});setTimeout(function(){window.WC_CAM=[-232,4,612,-240,1,630];},40000);",
+"wait": 90000
 }
 ]

@@ -2482,7 +2482,7 @@
       trucks: { acc: new C3(0.98, 0.72, 0.04), frame: new C3(0.32, 0.34, 0.37), bg: "#161616", fg: "#ffc21a", sub: "#ffffff", tag: "BUSES · TRUCKS · SERVICE VEHICLES" }
     };
     const glass = new BABYLON.PBRMaterial("dlGlass", scene); glass.albedoColor = new C3(0.45, 0.58, 0.66); glass.metallic = 0.2; glass.roughness = 0.03; glass.alpha = 0.26; glass.backFaceCulling = false;
-    const floorM = pbr("dlFloor", new C3(0.92, 0.92, 0.9), 0.1); usePh(floorM, "concrete_pavement_02", 14, 10); floorM.roughness = 0.07;
+    const floorM = pbr("dlFloor", new C3(0.95, 0.95, 0.94), 0.1); usePh(floorM, "marble_01", 10, 7); floorM.roughness = 0.06; floorM.environmentIntensity = 1.1;   // polished marble showroom floor
     const slabM = pbr("dlSlab", new C3(0.94, 0.94, 0.93), 0.45);
     const upM = pbr("dlUpFloor", new C3(0.2, 0.2, 0.22), 0.12, 0.1);
     const podM = pbr("dlPod", new C3(0.05, 0.05, 0.06), 0.22, 0.4);
@@ -5007,8 +5007,8 @@
     glass.alpha = 0.28; glass.backFaceCulling = false;
     const steel = pbr("srSteel", new BABYLON.Color3(0.18, 0.19, 0.21), 0.3, 0.9);
     const floorMat = pbr("srFloor", new BABYLON.Color3(0.92, 0.92, 0.9), 0.08, 0.0);   // polished stone, shows reflections
-    usePh(floorMat, "concrete_pavement_02", 8, 6);
-    floorMat.roughness = 0.1;
+    usePh(floorMat, "marble_01", 6, 4.5);
+    floorMat.roughness = 0.07; floorMat.environmentIntensity = 1.1;
     const white = pbr("srWhite", new BABYLON.Color3(0.95, 0.95, 0.95), 0.4);
     const dark = pbr("srDark", new BABYLON.Color3(0.07, 0.07, 0.08), 0.3, 0.2);
     const lightM = pbr("srLight", new BABYLON.Color3(1, 1, 1), 0.3); lightM.emissiveColor = new BABYLON.Color3(1, 0.97, 0.9);
@@ -6084,13 +6084,15 @@
       yaw = Math.max(-yawLim, Math.min(yawLim, yaw));
       if (input.hand && Math.abs(vF) > 6) yaw *= 1.7;
       // power oversteer: flooring it while already sliding swings the tail out a bit more (drift with the throttle)
-      if (sliding && input.gas && !isBike() && Math.abs(vF) > 8) yaw += Math.sign(vR || 0) * -0.25 * Math.min(1, Math.abs(vR) / 8);
+      // (only while steering into the slide; counter-steer catches it, so holding GAS on a phone never spins you round)
+      if (sliding && input.gas && !input.hand && !isBike() && Math.abs(vF) > 8 && Math.abs(st.steer) > 0.08 && Math.sign(st.steer) === -Math.sign(vR || 0)) yaw += Math.sign(vR || 0) * -0.15 * Math.min(1, Math.abs(vR) / 8);
       st.yawR = (st.yawR || 0) + (yaw - (st.yawR || 0)) * Math.min(1, dt * (sliding ? 4.5 : 8.5));
       st.heading += st.yawR * dt;
       st.heading += (st.yawV || 0) * dt; st.yawV = (st.yawV || 0) * Math.exp(-dt * 2.5);      // spin from crashes
       // tyres: full grip until they slide, then less grip (a slide carries on, like a real drift)
       const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP * (snowApplied ? 0.72 : 1);
-      vR *= Math.exp(-grip * dt);
+      const cs = Math.abs(vR) > 3.2 && Math.abs(st.steer) > 0.06 && Math.sign(st.steer) === Math.sign(vR) && !input.hand ? 1.6 : 1;   // counter-steer catches a slide
+      vR *= Math.exp(-grip * cs * dt);
       const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
       st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
     }
