@@ -4272,6 +4272,55 @@
     }
     return best;
   }
+  // ---------- automatic glass doors: walk up to a shop, office or tower front and the doors slide open for you ----------
+  const AD = { door: null, t: 0, last: { x: 0, z: 0 }, push: 0, cool: 0 };
+  const adGlass = (function () { const m = new BABYLON.PBRMaterial("autoDoorGlass", scene); m.albedoColor = new BABYLON.Color3(0.55, 0.68, 0.72); m.alpha = 0.35; m.metallic = 0.2; m.roughness = 0.05; m.environmentIntensity = 1.3; return m; })();
+  const adFrame = (function () { const m = new BABYLON.PBRMaterial("autoDoorFrame", scene); m.albedoColor = new BABYLON.Color3(0.22, 0.23, 0.25); m.metallic = 0.9; m.roughness = 0.3; return m; })();
+  function buildAutoDoor(p, nx, nz) {
+    const root = new BABYLON.TransformNode("autoDoor", scene); root.position.copyFrom(p); root.rotation.y = Math.atan2(nx, nz);
+    const mk = function (w, h, d, x, y, z, m) { const b = BABYLON.MeshBuilder.CreateBox("ad", { width: w, height: h, depth: d }, scene); b.position.set(x, y, z); b.material = m; b.parent = root; b.isPickable = false; return b; };
+    mk(2.5, 0.18, 0.2, 0, 2.5, 0, adFrame); mk(0.1, 2.6, 0.2, -1.22, 1.3, 0, adFrame); mk(0.1, 2.6, 0.2, 1.22, 1.3, 0, adFrame);
+    const sensor = mk(0.3, 0.06, 0.08, 0, 2.62, 0.12, adFrame); const sm = new BABYLON.StandardMaterial("adSensor", scene); sm.emissiveColor = new BABYLON.Color3(0.1, 1, 0.3); sm.disableLighting = true; sensor.material = sm;
+    const L = mk(1.18, 2.38, 0.04, -0.6, 1.2, 0, adGlass), R = mk(1.18, 2.38, 0.04, 0.6, 1.2, 0, adGlass);
+    [L, R].forEach(function (g) { mk(1.18, 0.06, 0.06, 0, -1.16, 0, adFrame).parent = g; mk(0.05, 2.38, 0.06, g === L ? 0.57 : -0.57, 0, 0, adFrame).parent = g; });
+    return { root: root, L: L, R: R };
+  }
+  function doorChime() {
+    if (!audio) return;
+    try { const ctx = audio.ctx, t0 = ctx.currentTime;
+      const src = ctx.createBufferSource(); src.buffer = audio.nb; const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 500; const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.18, t0 + 0.1); g.gain.linearRampToValueAtTime(0, t0 + 0.6); src.connect(f); f.connect(g); g.connect(audio.master || ctx.destination); src.start(t0); src.stop(t0 + 0.65);   // the motor hum
+    } catch (e) { /* */ }
+  }
+  function autoDoorTick(dt) {
+    AD.cool = Math.max(0, AD.cool - dt);
+    if (AD.door) {
+      AD.t += dt; const k = Math.min(1, AD.t / 0.55), e = k * k * (3 - 2 * k);
+      AD.door.L.position.x = -0.6 - e * 1.15; AD.door.R.position.x = 0.6 + e * 1.15;
+      if (AD.t > 0.75 && !AD.go) { AD.go = true; try { AD.enter(); } catch (er) { /* */ } }
+      if (AD.t > 2.6) { AD.door.root.dispose(); AD.door = null; AD.go = false; AD.cool = 3; }
+      return;
+    }
+    const sp = Math.hypot(pl.x - AD.last.x, pl.z - AD.last.z) / Math.max(dt, 0.001); AD.last.x = pl.x; AD.last.z = pl.z;
+    if (mode !== "foot" || seq || inMenu || AD.cool > 0 || hotelWhere() || inInt() || inPolice() || inMall() || jail || sp < 0.6) { AD.push = 0; return; }
+    let rect = null, enter = null;
+    const tw = nearTowerDoor();
+    if (tw) { rect = { x: tw.x, z: tw.z, hw: tw.w / 2, hd: tw.d / 2, y: (tw.y || 0) }; enter = function () { hotelFrom = { x: pl.x, z: pl.z }; curB = tw; useTowerRoof(tw); hotelGo("lobby"); }; }
+    else { const c = nearBuildingDoor(); if (c) { rect = { x: c.x, z: c.z, hw: c.hw, hd: c.hd }; enter = function () { intFrom = { x: pl.x, z: pl.z }; intGo(Math.max(c.hw, c.hd) < 11 ? "shop" : "apt"); }; } }
+    if (!rect) { AD.push = 0; return; }
+    // nearest wall face and how far the player is from it
+    const dx = pl.x - rect.x, dz = pl.z - rect.z, ox = Math.abs(dx) - rect.hw, oz = Math.abs(dz) - rect.hd;
+    let nx = 0, nz = 0, px, pz;
+    if (ox > oz) { nx = Math.sign(dx); px = rect.x + nx * rect.hw; pz = Math.max(rect.z - rect.hd + 1.3, Math.min(rect.z + rect.hd - 1.3, pl.z)); }
+    else { nz = Math.sign(dz); pz = rect.z + nz * rect.hd; px = Math.max(rect.x - rect.hw + 1.3, Math.min(rect.x + rect.hw - 1.3, pl.x)); }
+    const dist = Math.max(ox, oz), fwd = Math.sin(pl.heading) * -nx + Math.cos(pl.heading) * -nz;
+    if (dist < 1.6 && fwd > 0.6) AD.push += dt; else AD.push = 0;
+    if (AD.push > 0.25) {
+      AD.push = 0; AD.t = 0; AD.go = false; AD.enter = enter;
+      AD.door = buildAutoDoor(new BABYLON.Vector3(px + nx * 0.05, W.groundH(px + nx * 0.6, pz + nz * 0.6, pl.y), pz + nz * 0.05), nx, nz);
+      doorChime(); heroAnim("Walk", 0.8);
+    }
+  }
+  scene.onBeforeRenderObservable.add(function () { try { autoDoorTick(Math.min(0.1, engine.getDeltaTime() / 1000)); } catch (e) { /* */ } });
   function intGo(kind) {
     const fade = document.getElementById("fade"); fade.textContent = kind ? INTS[kind].name : "🚪"; fade.style.opacity = 1;
     setTimeout(function () {
@@ -5961,6 +6010,7 @@
   let heliUI = false;
   function showHeliUI(v) { if (v === heliUI) return; heliUI = v; if (v && !heliWired) wireHeli(); if (heliUpB) heliUpB.style.display = heliDnB.style.display = v ? "block" : "none"; if (!v) { flight.up = flight.down = 0; } }
   function updateCar(dt) {
+    try { ignitionTick(dt); } catch (e) { ign = null; }
     const isHeli = !!(tempCar && tempCar.kind === "heli"), isPlane = !!(tempCar && tempCar.kind === "plane");
     showHeliUI((isHeli || isPlane) && mode === "car" && pl.seat !== "pass");
     if (isHeli) { updateHeli(dt); return; }
@@ -6653,6 +6703,15 @@
     if (window.WC_CAM) { const c = window.WC_CAM; camera.position.set(c[0], c[1], c[2]); camera.setTarget(new BABYLON.Vector3(c[3], c[4], c[5])); return; }
     if (intro) { introCamera(dt); return; }
     if (inMenu) { menuCamera(dt); return; }
+    if (ign && mode === "car" && (!tempCar || tempCar.stolen) && !isBike() && carDims) {
+      const f = carFrame(), D = carDims, ps = seatLocal(D, "pass"), dr = seatLocal(D, "driver");
+      const eye = toWorld(f, new BABYLON.Vector3(ps.x * 1.05, ps.y + 0.55, ps.z - 0.15));
+      const look = toWorld(f, new BABYLON.Vector3(dr.x * 0.35, dr.y + 0.28, dr.z + D.L * 0.13));
+      camera.minZ = 0.05; camera.fov += (0.95 - camera.fov) * Math.min(1, dt * 6);
+      camera.position.copyFrom(eye); camera.setTarget(look); camPos.copyFrom(eye);
+      try { carGlassView(true); } catch (e) { /* */ }
+      return;
+    }
     if (mode === "foot" || (seq && (seq.kind === "in" ? seq.phase === "walk" : seq.kind === "rideIn"))) { footCamera(dt); return; }
     if (mode === "ride" && ride && ride.cabin) {
       const m2 = CAM_MODES[camMode], sp = ride.seat;
@@ -7691,7 +7750,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (mode === "foot" && !seq && /^STEAL/.test(actBtn.textContent) && stealCand) { startSteal(stealCand); return; } if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -7711,13 +7770,55 @@
   });
   // engine start button: every time you get in behind the wheel, press START to fire the engine up
   var engineOn = true, startBtn = null;
+  // ignition: the driver reaches for the key / start button, the starter cranks, the dash wakes up, then the engine catches
+  let ign = null, ignReach = 0;
+  function starterSound(len) {
+    if (!audio) return;
+    try {
+      const ctx = audio.ctx, t0 = ctx.currentTime;
+      const src = ctx.createBufferSource(); src.buffer = audio.nb; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 420; bp.Q.value = 2.2;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t0);
+      // the starter motor turns the engine over: chug-chug-chug, a little faster each turn
+      let t = t0 + 0.05, per = 0.13;
+      while (t < t0 + len) { g.gain.linearRampToValueAtTime(0.55, t + per * 0.25); g.gain.linearRampToValueAtTime(0.12, t + per * 0.9); t += per; per = Math.max(0.08, per * 0.94); }
+      g.gain.linearRampToValueAtTime(0, t + 0.05);
+      const wh = ctx.createOscillator(); wh.type = "sawtooth"; wh.frequency.setValueAtTime(95, t0); wh.frequency.linearRampToValueAtTime(150, t0 + len);
+      const wg = ctx.createGain(); wg.gain.setValueAtTime(0.05, t0); wg.gain.linearRampToValueAtTime(0, t0 + len + 0.05);
+      src.connect(bp); bp.connect(g); g.connect(audio.master || ctx.destination);
+      wh.connect(wg); wg.connect(audio.master || ctx.destination);
+      src.start(t0); src.stop(t0 + len + 0.1); wh.start(t0); wh.stop(t0 + len + 0.1);
+      // key click first
+      const c = ctx.createBufferSource(); c.buffer = audio.nb; const cf = ctx.createBiquadFilter(); cf.type = "highpass"; cf.frequency.value = 3000;
+      const cg = ctx.createGain(); cg.gain.setValueAtTime(0.4, t0); cg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.04);
+      c.connect(cf); cf.connect(cg); cg.connect(audio.master || ctx.destination); c.start(t0); c.stop(t0 + 0.05);
+    } catch (e) { /* no sound */ }
+  }
+  function startIgnition() {
+    ign = { t: 0, caught: false, crank: 0.75 + Math.random() * 0.35 };
+    setTimeout(function () { starterSound(ign ? ign.crank : 0.8); }, 380);
+    toast(tempCar && tempCar.stolen ? "🔧 Hot-wiring..." : "🔑 Turning the key...");
+  }
+  function ignitionTick(dt) {
+    if (!ign) { ignReach = Math.max(0, ignReach - dt * 3); return; }
+    ign.t += dt; const T = ign.t, catchT = 0.38 + ign.crank;
+    ignReach = T < 0.35 ? T / 0.35 : T < catchT + 0.15 ? 1 : Math.max(0, 1 - (T - catchT - 0.15) / 0.35);
+    if (T > 0.38 && !ign.caught) st.rpm = 0.12 + 0.08 * Math.abs(Math.sin(T * 24));                 // needle twitches while cranking
+    if (!ign.caught && T > catchT) {
+      ign.caught = true; engineOn = true; camShake = Math.max(camShake, 0.3);
+      try { exhaustPop(0.7); setTimeout(function () { exhaustPop(0.4); }, 90); } catch (er) { /* */ }
+      st.revRpm = 0.75;                                                                                  // first rev as it fires up
+      toast("🔥 Engine started");
+    }
+    if (T > catchT + 0.6) ign = null;
+  }
   function showStart(on) {
     if (!startBtn) {
       startBtn = document.createElement("div"); startBtn.id = "startBtn";
       startBtn.style.cssText = "position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:92px;height:92px;border-radius:50%;z-index:6;display:none;align-items:center;justify-content:center;text-align:center;" +
         "background:radial-gradient(circle at 50% 40%,#e23b3b,#8e0f0f 70%);border:4px solid #c9ccd2;box-shadow:0 0 0 3px #222,0 0 18px rgba(255,60,60,.7);color:#fff;font:900 13px/1.1 sans-serif;letter-spacing:.5px;user-select:none;touch-action:manipulation";
       startBtn.innerHTML = "ENGINE<br>START<br><small style='font-size:9px;opacity:.8'>STOP</small>";
-      const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (engineOn) return; engineOn = true; showStart(false); camShake = Math.max(camShake, 0.25); toast("🔑 Engine started"); try { exhaustPop(); } catch (er) { /* */ } };
+      const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (engineOn || ign) return; showStart(false); startIgnition(); };
       startBtn.addEventListener("touchend", go, { passive: false }); startBtn.addEventListener("click", go);
       (document.getElementById("wrap") || document.body).appendChild(startBtn);
     }
@@ -7796,6 +7897,13 @@
     const B = (boy.on && boy.bones) ? boy.bones : hero.bones, h = req.h, driver = req.driver;
     const F = new BABYLON.Vector3(Math.sin(h), 0, Math.cos(h)), U = new BABYLON.Vector3(0, 1, 0), R = new BABYLON.Vector3(Math.cos(h), 0, -Math.sin(h));
     const mix = function (a, ka, b, kb, c, kc) { return a.scale(ka).add(b.scale(kb)).add(c ? c.scale(kc) : BABYLON.Vector3.Zero()); };
+    if (req.punch !== undefined) {
+      // right arm: pulled back (k < 0), then thrown straight out at window height (k = 1)
+      const k = req.punch;
+      if (k < 0) { aimBone(B.RightArm, B.RightForeArm, mix(F, -0.5, U, -0.6, R, 0.5)); aimBone(B.RightForeArm, B.RightHand, mix(F, 0.9, U, 0.3, R, -0.2)); }
+      else { aimBone(B.RightArm, B.RightForeArm, mix(F, 0.3 + 0.7 * k, U, -0.8 + 0.85 * k, R, 0.25 - 0.2 * k)); aimBone(B.RightForeArm, B.RightHand, mix(F, 0.6 + 0.4 * k, U, 0.5 - 0.45 * k, R, -0.25 + 0.2 * k)); }
+      return;
+    }
     if (req.bike) {
       // rider: leaning into the corner, chest forward over the tank, knees gripping, feet back on the pegs, hands on the bars
       const ln = req.lean || 0, cl = Math.cos(ln), sl = Math.sin(ln);
@@ -7816,7 +7924,12 @@
       const out = i ? 1 : -1;
       aimBone(B[sd + "UpLeg"], B[sd + "Leg"], mix(F, 0.97, U, -0.05, R, out * 0.12));
       aimBone(B[sd + "Leg"], B[sd + "Foot"], mix(U, -0.85, F, 0.5));
-      if (driver) {
+      if (driver && i === 1 && ignReach > 0.01) {
+        // reaching to the right of the steering column: key / start button
+        const k = ignReach;
+        aimBone(B[sd + "Arm"], B[sd + "ForeArm"], mix(F, 0.6 + 0.25 * k, U, -0.7 + 0.35 * k, R, out * (0.18 + 0.22 * k)));
+        aimBone(B[sd + "ForeArm"], B[sd + "Hand"], mix(F, 0.85, U, 0.38 - 0.5 * k, R, -out * (0.35 - 0.45 * k)));
+      } else if (driver) {
         aimBone(B[sd + "Arm"], B[sd + "ForeArm"], mix(F, 0.6, U, -0.7, R, out * 0.18));
         aimBone(B[sd + "ForeArm"], B[sd + "Hand"], mix(F, 0.85, U, 0.38, R, -out * 0.35));
       } else {
@@ -7862,6 +7975,86 @@
     d.node.rotation.y = d.rotE.y + d.openSign * 1.05 * k;
   }
   let seq = null;                     // the walk-in / climb-out sequence that is playing
+  // ---------- stealing a car: walk to the driver door, smash the window with your elbow, unlock, get in, hot-wire it ----------
+  let stealCand = null;
+  const glassBits = [];
+  function glassShatter(p) {
+    try {
+      const ps = new BABYLON.ParticleSystem("glassBits", 140, scene);
+      ps.particleTexture = new BABYLON.Texture("data:image/svg+xml;base64," + btoa("<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><polygon points='2,1 15,6 7,15' fill='white'/></svg>"), scene);
+      ps.emitter = p.clone(); ps.minEmitBox = new BABYLON.Vector3(-0.3, -0.15, -0.3); ps.maxEmitBox = new BABYLON.Vector3(0.3, 0.15, 0.3);
+      ps.color1 = new BABYLON.Color4(0.85, 0.95, 1, 1); ps.color2 = new BABYLON.Color4(0.6, 0.8, 0.9, 0.9); ps.colorDead = new BABYLON.Color4(0.6, 0.8, 0.9, 0);
+      ps.minSize = 0.015; ps.maxSize = 0.05; ps.minLifeTime = 0.5; ps.maxLifeTime = 1.1; ps.gravity = new BABYLON.Vector3(0, -9.8, 0);
+      ps.direction1 = new BABYLON.Vector3(-1.5, 1, -1.5); ps.direction2 = new BABYLON.Vector3(1.5, 2.2, 1.5); ps.minEmitPower = 1; ps.maxEmitPower = 3.2;
+      ps.manualEmitCount = 120; ps.minAngularSpeed = -8; ps.maxAngularSpeed = 8; ps.start();
+      setTimeout(function () { ps.dispose(); }, 2000);
+    } catch (e) { /* */ }
+    if (audio) try {
+      crashSound(0.45);
+      const ctx = audio.ctx, t0 = ctx.currentTime;
+      for (let k = 0; k < 7; k++) {           // tinkling shards
+        const src = ctx.createBufferSource(); src.buffer = audio.nb; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 3500 + Math.random() * 4000; f.Q.value = 12;
+        const g = ctx.createGain(); const t = t0 + 0.03 + Math.random() * 0.4; g.gain.setValueAtTime(0, t0); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+        src.connect(f); f.connect(g); g.connect(audio.master || ctx.destination); src.start(t0); src.stop(t + 0.15);
+      }
+    } catch (e) { /* */ }
+  }
+  function clickSound() {
+    if (!audio) return;
+    try { const ctx = audio.ctx, t0 = ctx.currentTime; [0, 0.09].forEach(function (d) { const src = ctx.createBufferSource(); src.buffer = audio.nb; const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = 4; const g = ctx.createGain(); g.gain.setValueAtTime(0.5, t0 + d); g.gain.exponentialRampToValueAtTime(0.001, t0 + d + 0.035); src.connect(f); f.connect(g); g.connect(audio.master || ctx.destination); src.start(t0 + d); src.stop(t0 + d + 0.05); }); } catch (e) { /* */ }
+  }
+  function startSteal(t) {
+    if (seq || !t) return;
+    t.hold = 30; t.v = 0;
+    seq = { kind: "steal", car: t, t: 0, phase: "walk" };
+    camYaw = 0; camPitch = 0;
+  }
+  function stealRun(S, dt) {
+    const t = S.car, D = rideDims(t), f = rideFrame(t);
+    t.v = 0; t.hold = 30;
+    const door = toWorld(f, doorLocal(D, "driver"));
+    if (S.phase === "walk") {
+      const dx = door.x - pl.x, dz = door.z - pl.z, d = Math.hypot(dx, dz);
+      if (d > 0.3 && S.t < 6) { const sp = Math.min(3.4, d * 3); pl.x += dx / d * sp * dt; pl.z += dz / d * sp * dt; pl.heading = turnTo(pl.heading, Math.atan2(dx, dz), dt * 10); pl.y = W.groundH(pl.x, pl.z, pl.y); person.position.set(pl.x, pl.y, pl.z); person.rotation.set(0, pl.heading, 0); heroAnim("Walk", 1); return; }
+      S.phase = "smash"; S.t = 0;
+    }
+    const face = t.h + (Math.sign(seatLocal(D, "driver").x) < 0 ? Math.PI / 2 : -Math.PI / 2);
+    if (S.phase === "smash") {
+      pl.heading = turnTo(pl.heading, face, dt * 12); person.rotation.set(0, pl.heading, 0); heroAnim("Idle", 1);
+      // wind up, then drive the elbow / fist through the side window
+      const k = S.t < 0.3 ? -0.4 * (S.t / 0.3) : S.t < 0.42 ? -0.4 + 1.4 * ((S.t - 0.3) / 0.12) : Math.max(0, 1 - (S.t - 0.42) / 0.4);
+      if (hero.ready) hero.sitReq = { h: pl.heading, punch: k };
+      if (!S.hit && S.t > 0.42) {
+        S.hit = true; camShake = Math.max(camShake, 0.35);
+        const win = toWorld(f, new BABYLON.Vector3(seatLocal(D, "driver").x * 1.9, D.H * 0.72, seatLocal(D, "driver").z + 0.2));
+        glassShatter(win); toast("💥 Window smashed");
+      }
+      if (S.t > 0.95) { S.phase = "unlock"; S.t = 0; clickSound(); toast("🔓 Unlocked"); }
+      return;
+    }
+    if (S.phase === "unlock") {
+      if (S.t < 0.5) { if (hero.ready) hero.sitReq = { h: pl.heading, punch: 0.55 * Math.sin(S.t / 0.5 * Math.PI) }; return; }
+      seq = null; stealTake(t);
+    }
+  }
+  function stealTake(t) {
+    const key = t.visKey, L = LIB[key]; if (!L) return;
+    const x = t.x, z = t.z, h = t.h;
+    // the traffic car is gone from the street (it comes back somewhere else later); you now have it
+    try { placeTraffic(t, -300 + Math.random() * 600); t.hold = 0; } catch (e) { /* */ }
+    if (tempSpot && tempSpot.o) tempSpot.o.node.setEnabled(true);
+    tempSpot = null;
+    tempCar = { id: "s_" + key, name: key, file: L.f, len: L.len || 5, cur: "gold", price: 0, paint: null, desc: "", kind: "car", flip: !!L.flip, speed: 1.05, accel: 1.05, grip: 1.05, stolen: true };
+    const tc = tempCar; tc.loading = true;
+    loadCar(tc.file, tc.len).then(function () {
+      tc.loading = false; if (tempCar !== tc) return;
+      applyCar(true); respawn({ x: x, z: z, heading: h + (L.flip ? Math.PI : 0) });
+      pl.seat = "driver"; enterCar(true);
+      engineOn = false; showStart(true);
+      try { addWanted(t.patrol ? 2 : 1, "car theft"); } catch (e) { /* */ }
+      toast("🔧 Press START to hot-wire it");
+    });
+  }
   function startEnter(seat) {
     if (seq || Math.hypot(pl.x - st.x, pl.z - st.z) > 5) return;
     carBody.computeWorldMatrix(true);
@@ -7884,10 +8077,12 @@
       if (S.kind === "in") { pl.seat = S.seat; enterCar(true); }
       else if (S.kind === "out") { exitCar(); }
       else if (S.kind === "rideIn") { ride = S.car; pl.seat = "pass"; setMode("ride"); }
+      else if (S.kind === "steal") { stealTake(S.car); }
       else { ride = null; setMode("foot"); }
       return;
     }
     actBtn.style.display = "none"; actBtn2.style.display = "none";
+    if (S.kind === "steal") { stealRun(S, dt); return; }
     if (S.kind === "in") {
       const wm = carFrame(), D = carDims;
       const door = toWorld(wm, doorLocal(D, S.seat));
@@ -8149,6 +8344,8 @@
     const nm = dCar < 5 || nt ? null : nearMetro();
     actBtn2.style.display = dCar < 5 || nt || nm ? "block" : "none";
     actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : nt ? "RIDE 🚕" : "METRO 🚇";
+    stealCand = nt && !nt.bus && nt.vis && LIB[nt.visKey] && (LIB[nt.visKey].len || 5) < 7 ? nt : null;
+    if (stealCand) { actBtn.style.display = "block"; actBtn.textContent = "STEAL 🔓"; }
     const hw2 = hotelWhere(), bed = jail ? null : nearBed();
     if (hw2 === "lobby" || hw2 === "rooms") hotelClamp(hw2);
     if (hw2 === "roof" && curB) { const RF = roofOf(); pl.x = Math.max(RF.x0 + 0.8, Math.min(RF.x1 - 0.8, pl.x)); pl.z = Math.max(RF.z0 + 0.8, Math.min(RF.z1 - 0.8, pl.z)); person.position.x = pl.x; person.position.z = pl.z; }   // the parapet keeps you on the roof
@@ -11029,7 +11226,7 @@
   window.__saleAct = function () { saleAction(); return saleNow && saleNow.state; };
   window.__lift = function (id, k) { const d = W.dealers.find(function (q) { return q.id === id; }); const L = d.lift; if (k !== undefined && !L.moving) { L.target = k; L.moving = true; L.gates.forEach(function (g) { g.off = false; }); } return { y: L.y, k: L.k, moving: !!L.moving, st: [st.x, st.y, st.z], mode: mode }; };
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
-  window.WC_DEBUG = { mod: function (o) { Object.assign(save.mod, o); try { applyMods(); } catch (e) { return e.message; } return "ok"; }, hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
+  window.WC_DEBUG = { ign: function () { engineOn = false; startIgnition(); return "ok"; }, stealNear: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.vis || t.bus) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; exitCar(); pl.x = b.x + 6; pl.z = b.z; startSteal(b); return [b.visKey, Math.round(bd)]; }, mod: function (o) { Object.assign(save.mod, o); try { applyMods(); } catch (e) { return e.message; } return "ok"; }, hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
     return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, openGarageShop: openGarageShop, gsSelect: function (id) { gsSelect(CARS.find(function (c) { return c.id === id; })); }, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, flyTest: function (key) { const b = borrowSpots.filter(function (q) { return q.key === key; })[0]; if (!b) return 'none'; save.air = save.air || {}; save.air[key] = true; if (mode === 'car') exitCar(); pl.x = b.x + 4; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points
