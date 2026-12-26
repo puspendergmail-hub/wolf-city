@@ -4134,7 +4134,8 @@
   // ---------- Walk-in interiors for every other building: apartments (living room, kitchen, bedroom) and shops ----------
   const INTS = {
     apt: { x: -1200, y: 500, z: -1950, w: 16, d: 12, h: 3.1, built: false, name: "🏠 Apartment" },
-    shop: { x: 1700, y: 500, z: -1950, w: 16, d: 11, h: 3.6, built: false, name: "🛒 Shop" }
+    shop: { x: 1700, y: 500, z: -1950, w: 16, d: 11, h: 3.6, built: false, name: "🛒 Shop" },
+    bank: { x: 1700, y: 500, z: -1700, w: 20, d: 16, h: 5.2, built: false, name: "🏦 Wolf National Bank" }
   };
   let intFrom = null;
   function intCol(I, x, z, w, d) { W.addCollider({ x: I.x + x, z: I.z + z, hw: w / 2, hd: d / 2, bot: I.y - 1, top: I.y + 3.5, kind: "building" }); }
@@ -4260,6 +4261,48 @@
     hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 3, I.z), 25);
     (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
   }
+  // walk-in bank hall: marble floor and columns, teller windows behind glass, queue posts, waiting sofas, the vault door
+  function buildBank() {
+    const I = INTS.bank; if (I.built) return; I.built = true;
+    const M = {
+      floor: pbr("bkFloor", new BABYLON.Color3(1, 1, 1), 0.08), wall: pbr("bkWall", new BABYLON.Color3(0.92, 0.9, 0.85), 0.7), ceil: pbr("bkCeil", new BABYLON.Color3(0.96, 0.96, 0.95), 0.9),
+      wood: pbr("bkWood", new BABYLON.Color3(0.32, 0.2, 0.12), 0.35), gold: pbr("bkGold", new BABYLON.Color3(0.85, 0.68, 0.32), 0.25, 1), glass: pbr("bkGlass", new BABYLON.Color3(0.6, 0.72, 0.75), 0.03, 0.2),
+      dark: pbr("bkDark", new BABYLON.Color3(0.06, 0.06, 0.07), 0.3, 0.3), steel: pbr("bkSteel", new BABYLON.Color3(0.7, 0.72, 0.74), 0.22, 1), leather: pbr("bkLeather", new BABYLON.Color3(0.18, 0.1, 0.07), 0.45),
+      green: pbr("bkGreen", new BABYLON.Color3(0.16, 0.38, 0.18), 0.9), light: new BABYLON.StandardMaterial("bkLight", scene), sign: new BABYLON.StandardMaterial("bkSign", scene), red: pbr("bkRope", new BABYLON.Color3(0.55, 0.05, 0.08), 0.8)
+    };
+    try { usePh(M.floor, "marble_01", 5, 4); M.floor.roughness = 0.06; M.floor.environmentIntensity = 1.1; usePh(M.wall, "beige_wall_001", 5, 1.5); } catch (e) { /* */ }
+    M.glass.alpha = 0.3; M.light.emissiveColor = new BABYLON.Color3(1, 0.96, 0.88); M.light.disableLighting = true;
+    const sT = new BABYLON.DynamicTexture("bkSignT", { width: 1024, height: 128 }, scene, true); (function () { const c = sT.getContext(); c.fillStyle = "#0e2a1f"; c.fillRect(0, 0, 1024, 128); c.fillStyle = "#e8c66a"; c.font = "bold 66px serif"; c.textAlign = "center"; c.fillText("WOLF NATIONAL BANK", 512, 88); sT.update(); })();
+    M.sign.emissiveTexture = sT; M.sign.disableLighting = true;
+    const L = {}; Object.keys(M).forEach(function (k) { L[k] = []; });
+    const b = function (k, w, h, d, x, y, z) { return hotelBox(I, w, h, d, x, y, z, L, k); };
+    const hw = I.w / 2, hd = I.d / 2, H = I.h;
+    b("floor", I.w, 0.2, I.d, 0, -0.1, 0); b("ceil", I.w, 0.2, I.d, 0, H, 0);
+    b("wall", I.w, H, 0.2, 0, H / 2, -hd); b("wall", I.w, H, 0.2, 0, H / 2, hd); b("wall", 0.2, H, I.d, -hw, H / 2, 0); b("wall", 0.2, H, I.d, hw, H / 2, 0);
+    b("wood", I.w, 0.9, 0.05, 0, 0.45, -hd + 0.13); b("wood", I.w, 0.9, 0.05, 0, 0.45, hd - 0.13);                      // wood panelling
+    b("glass", 2.4, 2.6, 0.05, -hw + 2.5, 1.3, -hd + 0.12); b("gold", 2.6, 0.1, 0.12, -hw + 2.5, 2.65, -hd + 0.14);       // glass entrance
+    // marble columns with gold caps
+    [-6, -2, 2, 6].forEach(function (x) { [-2.5].forEach(function (z) { b("wall", 0.7, H, 0.7, x, H / 2, z); b("gold", 0.85, 0.15, 0.85, x, H - 0.3, z); b("gold", 0.85, 0.15, 0.85, x, 0.08, z); }); });
+    // teller counter along the back: wood front, stone top, glass screens, six windows with brass number plates
+    b("wood", I.w - 3, 1.15, 0.8, 0, 0.58, hd - 3.2); b("dark", I.w - 2.8, 0.06, 0.95, 0, 1.18, hd - 3.2);
+    for (let k = 0; k < 6; k++) { const x = -7 + k * 2.8; b("glass", 2.5, 1.2, 0.03, x, 1.82, hd - 3.45); b("gold", 0.05, 1.25, 0.06, x + 1.27, 1.82, hd - 3.45); b("gold", 0.4, 0.14, 0.03, x, 2.52, hd - 3.48); b("dark", 0.5, 0.35, 0.05, x, 1.42, hd - 2.95); b("leather", 0.5, 0.5, 0.5, x, 0.5, hd - 2.2); }
+    b("gold", I.w - 2.8, 0.06, 0.06, 0, 2.46, hd - 3.45);
+    b("sign", 7, 0.85, 0.05, 0, 3.7, hd - 0.14);
+    // vault door in the back-right corner (big round steel door with a wheel)
+    const vd = b("steel", 2.4, 2.4, 0.4, hw - 2.2, 1.35, hd - 0.35); vd.scaling.set(1, 1, 1);
+    b("dark", 2.8, 2.8, 0.2, hw - 2.2, 1.35, hd - 0.15); b("gold", 0.9, 0.12, 0.12, hw - 2.2, 1.35, hd - 0.6); b("gold", 0.12, 0.9, 0.12, hw - 2.2, 1.35, hd - 0.6);
+    // queue posts with red ropes, waiting area with leather sofas, plants, a desk for loans
+    for (let k = 0; k < 5; k++) { b("gold", 0.08, 0.95, 0.08, -4 + k * 2, 0.48, 1.2); b("gold", 0.3, 0.04, 0.3, -4 + k * 2, 0.02, 1.2); if (k < 4) b("red", 1.9, 0.06, 0.06, -3 + k * 2, 0.85, 1.2); }
+    [-1, 1].forEach(function (sd) { const x = sd * (hw - 2.2); b("leather", 2.4, 0.45, 0.9, x, 0.25, -hd + 3); b("leather", 2.4, 0.6, 0.25, x, 0.7, -hd + 2.55); b("leather", 0.25, 0.55, 0.9, x - 1.2, 0.45, -hd + 3); b("leather", 0.25, 0.55, 0.9, x + 1.2, 0.45, -hd + 3); b("dark", 0.5, 0.5, 0.5, x + sd * -1.8, 0.25, -hd + 1.2); b("green", 0.7, 1.1, 0.7, x + sd * -1.8, 1.05, -hd + 1.2); });
+    b("wood", 1.8, 0.75, 0.9, -hw + 2.2, 0.38, 2); b("leather", 0.55, 0.9, 0.55, -hw + 2.2, 0.45, 2.9); b("dark", 0.5, 0.35, 0.04, -hw + 2.2, 0.95, 1.8);
+    // chandeliers and light coves
+    [-5, 0, 5].forEach(function (x) { b("gold", 0.08, 1, 0.08, x, H - 0.5, 0); b("light", 1.2, 0.25, 1.2, x, H - 1.1, 0); b("gold", 1.4, 0.06, 1.4, x, H - 0.95, 0); });
+    b("light", I.w - 1, 0.05, 0.3, 0, H - 0.06, -hd + 0.4); b("light", I.w - 1, 0.05, 0.3, 0, H - 0.06, hd - 0.4);
+    hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 3.6, I.z), 30);
+    (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
+    intCol(I, 0, hd - 3.2, I.w - 3, 0.8); [-6, -2, 2, 6].forEach(function (x) { intCol(I, x, -2.5, 0.7, 0.7); });
+    [-1, 1].forEach(function (sd) { intCol(I, sd * (hw - 2.2), -hd + 2.9, 2.6, 1.1); }); intCol(I, -hw + 2.2, 2, 1.8, 0.9); intCol(I, 0, 1.2, 9, 0.2);
+  }
   function inInt() { for (const k in INTS) { const I = INTS[k]; if (I.built && Math.abs(pl.x - I.x) < I.w / 2 + 1 && Math.abs(pl.z - I.z) < I.d / 2 + 1 && Math.abs(pl.y - I.y) < 4) return I; } return null; }
   // any other building you stand right next to (not towers, hotel, police, bank or houses: they have their own)
   const intNear = [];
@@ -4327,7 +4370,7 @@
   function intGo(kind) {
     const fade = document.getElementById("fade"); fade.textContent = kind ? INTS[kind].name : "🚪"; fade.style.opacity = 1;
     setTimeout(function () {
-      if (kind) { const I = INTS[kind]; if (kind === "apt") buildApt(); else buildShop(); pl.x = I.x - I.w / 2 + 2; pl.z = I.z - I.d / 2 + 1.2; pl.y = I.y; pl.heading = footYaw = 0; }
+      if (kind) { const I = INTS[kind]; if (kind === "apt") buildApt(); else if (kind === "bank") buildBank(); else buildShop(); pl.x = I.x - I.w / 2 + 2; pl.z = I.z - I.d / 2 + 1.2; pl.y = I.y; pl.heading = footYaw = 0; }
       else { const q = intFrom; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
       pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
       setTimeout(function () { fade.style.opacity = 0; }, 450);
@@ -7756,7 +7799,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (mode === "foot" && !seq && /^STEAL/.test(actBtn.textContent) && stealCand) { startSteal(stealCand); return; } if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (mode === "foot" && !seq && /^STEAL/.test(actBtn.textContent) && stealCand) { startSteal(stealCand); return; } if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && /^BANK/.test(actBtn.textContent)) { openBank(); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -7766,7 +7809,7 @@
     const nb = nearBorrow(); if (nb) { if (!airOwned(nb.key)) { buyAircraft(nb); return; } takeVehicle(nb); return; }
     if (nearMallDoor()) { mallEnter(); return; }
     if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; curB = null; hotelGo("lobby"); return; }
-    if (nearBank()) { openBank(); return; }
+    if (nearBank()) { if (inInt() === INTS.bank) { openBank(); return; } intFrom = { x: pl.x, z: pl.z }; intGo("bank"); return; }
     const cg = nearCasinoGame(); if (cg) { openCasinoGame(cg); return; }
     const lf = nearLift(); if (lf) { openLift(lf); return; }
     if (nearPoliceDoor() && !inPolice()) { polFrom = { x: pl.x, z: pl.z }; policeGo(true); return; }
@@ -8360,8 +8403,8 @@
     } else if (inInt()) {
       const I = inInt(); intClamp(I);
       const atDoor = pl.z < I.z - I.d / 2 + 2.2 && pl.x < I.x - I.w / 2 + 4;
-      const bd = nearBed();
-      actBtn.style.display = atDoor || bd ? "block" : "none"; actBtn.textContent = bd && !atDoor ? "SLEEP 😴" : "EXIT 🚪"; actBtn2.style.display = "none";
+      const bd = nearBed(), teller = I === INTS.bank && pl.z > I.z + I.d / 2 - 5.4;
+      actBtn.style.display = atDoor || bd || teller ? "block" : "none"; actBtn.textContent = teller && !atDoor ? "BANK 🏦" : bd && !atDoor ? "SLEEP 😴" : "EXIT 🚪"; actBtn2.style.display = "none";
     } else if (inPolice()) {
       policeClamp();
       const atDoor = pl.z < POL.z - POL.d / 2 + 3.5 && Math.abs(pl.x - POL.x) < 4;
@@ -11232,7 +11275,7 @@
   window.__saleAct = function () { saleAction(); return saleNow && saleNow.state; };
   window.__lift = function (id, k) { const d = W.dealers.find(function (q) { return q.id === id; }); const L = d.lift; if (k !== undefined && !L.moving) { L.target = k; L.moving = true; L.gates.forEach(function (g) { g.off = false; }); } return { y: L.y, k: L.k, moving: !!L.moving, st: [st.x, st.y, st.z], mode: mode }; };
   window.__goFoot = function (x, y, z, h) { if (mode === "car") setMode("foot"); pl.x = x; pl.y = y; pl.z = z; pl.vy = 0; pl.heading = h; footYaw = h; camYaw = 0; return [x, y, z]; };
-  window.WC_DEBUG = { ign: function () { engineOn = false; startIgnition(); return "ok"; }, stealNear: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.vis || t.bus) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; exitCar(); pl.x = b.x + 6; pl.z = b.z; startSteal(b); return [b.visKey, Math.round(bd)]; }, mod: function (o) { Object.assign(save.mod, o); try { applyMods(); } catch (e) { return e.message; } return "ok"; }, hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
+  window.WC_DEBUG = { intNow: function (k) { exitCar(); intFrom = { x: pl.x, z: pl.z }; intGo(k); return "ok"; }, ign: function () { engineOn = false; startIgnition(); return "ok"; }, stealNear: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.vis || t.bus) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; exitCar(); pl.x = b.x + 6; pl.z = b.z; startSteal(b); return [b.visKey, Math.round(bd)]; }, mod: function (o) { Object.assign(save.mod, o); try { applyMods(); } catch (e) { return e.message; } return "ok"; }, hotel: function (w) { if (!hotelFrom) hotelFrom = { x: pl.x, z: pl.z }; hotelGo(w); }, sleep: function () { sleepNow(); }, mallNow: function () { mallEnter(); }, borrow: function (k) { const b = borrowSpots.find(function (q) { return q.key === k; }); if (!b) return "none " + borrowSpots.length; pl.x = b.x + 3; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, flight: function () { return flight; }, dbgLeg: function () { const f = function (q) { return q ? [q.x, q.y, q.z, q.w].map(function (v) { return +v.toFixed(3); }) : null; };
     const g = hero.groups[hero.cur || "Idle"]; let fr = null; try { fr = g.animatables[0] && g.animatables[0].masterFrame; } catch (e) {}
     return JSON.stringify({ cur: hero.cur, sLeg: f(hero.bones.LeftUpLeg.rotationQuaternion), sArm: f(hero.bones.LeftArm.rotationQuaternion), bLeg: boy.bones && f(boy.bones.LeftUpLeg.rotationQuaternion), fr: fr, boyOn: boy.on, sVis: hero.soldierMeshes && hero.soldierMeshes[1] && hero.soldierMeshes[1].isVisible, nAG: scene.animationGroups.length, nAnim: scene.getAllAnimatablesByTarget ? 1 : 0, act: scene._activeAnimatables ? scene._activeAnimatables.length : -1, t: scene._animationTime }); }, body: function (b) { setHeroBody(b); }, heroCur: function () { return hero.cur + " " + Object.keys(hero.groups).filter(function (k) { return hero.groups[k].isPlaying; }).join(","); }, nodes: function (pre) { const n = scene.transformNodes.filter(function (t) { return t.name.indexOf(pre) === 0; }); return n.length + " " + n.slice(0, 12).map(function (t) { return Math.round(t.position.x) + "," + Math.round(t.position.z) + (t.isEnabled() ? "" : "off"); }).join(" "); }, libQ: function () { return libQueue.length; }, wheelsN: function () { return modelWheels.length + " " + modelWheels.map(function (w) { return (w.front ? "F" : "R") + w.r.toFixed(2); }).join(" "); }, jail: function (n) { goToJail(n || 1); }, intGo: function (k) { if (k) intFrom = { x: pl.x, z: pl.z }; intGo(k); }, release: function () { releaseJail(); }, police: function () { polFrom = { x: pl.x, z: pl.z }; policeGo(true); }, enterTower: function (i) { const t = W.towers[i || 0]; hotelFrom = { x: pl.x, z: pl.z }; curB = t; useTowerRoof(t); hotelGo("lobby"); return t.roofY; }, steerMode: function (m) { save.steer = m; applySteerMode(); }, steerWheels: function () { return carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.m.name; }).join(",") : "none"; }, repairShop: function () { openRepairShop(); }, planeTest: function () { tempCar = { kind: "plane", file: "x", len: 15 }; flight.home = { x: st.x, z: st.z, h: st.heading, y: st.y }; Object.assign(flight, { thr: 0, spd: 0, pitch: 0, bank: 0, vy: 0, crashT: 0 }); }, pilot: function () { const b = borrowSpots.filter(function (q) { return BORROW_KIND[q.key] === "plane" && q.x < -1000; })[0]; if (b) takeVehicle(b); return !!b; }, fly: function (o) { Object.assign(flight, o || {}); return { spd: flight.spd, thr: flight.thr, pitch: flight.pitch, y: st.y, x: st.x, z: st.z, crash: flight.crashT }; }, planeNow: function () { cabinBoard(nearPlane() || { x: 1730, z: 330 }); }, cabinSit: function () { cabinSit(); }, metroNow: function () { metroBoard(ringTrains[0]); return ringTrains[0].cars[1].position; }, metroExit: function () { metroExit(); }, anim: function (n) { heroAnim(n, 1); }, boy: function () { return boy; }, rideNow: function () { let b = null, bd = 1e9; traffic.forEach(function (t) { if (!t.m) return; const d = Math.hypot(t.x - pl.x, t.z - pl.z); if (d < bd) { bd = d; b = t; } }); if (!b) return "none"; ride = b; b.hold = 30; b.v = 0; pl.seat = "pass"; setMode("ride"); return [b.x, b.z, b.h]; }, info: function () { const hb = hero.bones && hero.bones.Hips; const hp = hb ? nodeWorld(hb) : null; const r = { dims: carDims, hipH: hero.hipH, st: [st.x, st.y, st.z], person: [person.position.x, person.position.y, person.position.z], hips: hp && [hp.x, hp.y, hp.z], seat: pl.seat, mode: mode, seq: seq && seq.phase }; console.log("INFO " + JSON.stringify(r)); return r; }, startEnter: startEnter, startExit: startExit, setCam: function (m) { camMode = m; }, getSeq: function () { return seq; }, respawn: respawn, stream: function () { lastStream = -10; }, openChapters: openChapters, endMission: function () { if (mission) endMission(false); }, addWanted: addWanted, cops: cops, getWanted: function () { return wanted; }, openCarShop: openCarShop, openGarage: openGarage, openGarageShop: openGarageShop, gsSelect: function (id) { gsSelect(CARS.find(function (c) { return c.id === id; })); }, traffic: traffic, peds: peds, openModify: openModify, openWardrobe: openWardrobe, openCrates: openCrates, openCrate: openCrate, openDaily: openDaily, startDrone: startDrone, stopDrone: stopDrone, openWheel: openWheel, playIntro: playIntro, finishIntro: finishIntro, startMission: startMission, MISSIONS: MISSIONS, orderCar: orderCar, showMenu: showMenu, hideMenu: hideMenu, exitCar: exitCar, enterCar: enterCar, startDelivery: startDelivery, startTaxi: startTaxi, openShop: openShop, equip: equip, openPhone: openPhone, bookCab: bookCab, callCar: callCar, setFiring: function (v) { firing = v; }, applyCar: applyCar, flyTest: function (key) { const b = borrowSpots.filter(function (q) { return q.key === key; })[0]; if (!b) return 'none'; save.air = save.air || {}; save.air[key] = true; if (mode === 'car') exitCar(); pl.x = b.x + 4; pl.z = b.z; takeVehicle(b); return [b.x, b.z]; }, carNow: function (id) { const c = CARS.find(function (x) { return x.id === id; }); if (!c) return 'no'; save.car = id; if (save.cars.indexOf(id) < 0) save.cars.push(id); save.mod = modsFor(c); applyCar(); return c.file; }, save: save, st: st, pl: pl, stick: stick, input: input };
   // autopilot (used to film promo videos): follows a list of points

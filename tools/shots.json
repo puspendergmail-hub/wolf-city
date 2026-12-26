@@ -9,5 +9,17 @@
 "url": "?r=8",
 "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.respawn({x:-240,z:600,heading:3.14});setTimeout(function(){window.WC_CAM=[-232,4,612,-240,1,630];},40000);",
 "wait": 90000
+},
+{
+"name": "c_bank",
+"url": "?r=9",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();setTimeout(function(){D.intNow('bank');},30000);setTimeout(function(){window.WC_CAM=[1700-8,500+1.7,-1700-6.5,1700+2,500+1.5,-1700+4];},36000);",
+"wait": 60000
+},
+{
+"name": "d_apt",
+"url": "?r=10",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();setTimeout(function(){D.intNow('apt');},30000);setTimeout(function(){window.WC_CAM=[-1200+6.5,500+1.7,-1950-4.5,-1200-3,500+0.9,-1950+3];},36000);",
+"wait": 60000
 }
 ]
