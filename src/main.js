@@ -4164,6 +4164,8 @@
       book: pbr("apBook", new BABYLON.Color3(1, 1, 1), 0.8), art: new BABYLON.StandardMaterial("apArt", scene)
     };
     M.floor.albedoTexture = plankTex("apFloorT", [150, 104, 66]); M.floor.albedoTexture.uScale = 3; M.floor.albedoTexture.vScale = 6;
+    // real materials: oak parquet, marble worktop, plaster walls (photo textures, Poly Haven CC0)
+    try { usePh(M.floor, "herringbone_parquet", 4, 3, 0.4, true); M.floor.environmentIntensity = 0.6; usePh(M.stone, "marble_01", 2, 0.4); M.stone.roughness = 0.12; usePh(M.wall, "beige_wall_001", 4, 1); M.wall.albedoColor = new BABYLON.Color3(1.08, 1.06, 1.03); } catch (e) { /* drawn fallback */ }
     M.rug.albedoTexture = noiseTex("apRugT", 128, [170, 150, 128], 25, function (ctx, s2) { ctx.strokeStyle = "rgba(90,60,40,0.5)"; ctx.lineWidth = 6; ctx.strokeRect(10, 10, s2 - 20, s2 - 20); ctx.strokeRect(24, 24, s2 - 48, s2 - 48); });
     M.light.emissiveColor = new BABYLON.Color3(1, 0.95, 0.85); M.light.disableLighting = true;
     const skyT = new BABYLON.DynamicTexture("apSkyT", { width: 256, height: 256 }, scene, true); (function () { const c = skyT.getContext(); const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, "#7fb2e0"); g.addColorStop(0.7, "#cfe3f2"); g.addColorStop(1, "#9aa8a0"); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
@@ -4227,6 +4229,7 @@
     M.floor.albedoTexture = noiseTex("spFloorT", 256, [218, 216, 210], 6, function (ctx, s2) { ctx.fillStyle = "rgba(90,90,90,0.35)"; for (let k = 0; k <= 4; k++) { ctx.fillRect(k * s2 / 4, 0, 2, s2); ctx.fillRect(0, k * s2 / 4, s2, 2); } });
     M.floor.albedoTexture.uScale = M.floor.albedoTexture.vScale = 6;
     M.light.emissiveColor = new BABYLON.Color3(1, 1, 0.97); M.light.disableLighting = true;
+    try { usePh(M.floor, "marble_01", 5, 4, 0.3); M.floor.roughness = 0.15; M.floor.environmentIntensity = 0.9; } catch (e) { /* drawn fallback */ }
     const fT = new BABYLON.DynamicTexture("spFridgeT", { width: 256, height: 256 }, scene, true); (function () { const c = fT.getContext(); c.fillStyle = "#cfe8f5"; c.fillRect(0, 0, 256, 256);
       for (let r = 0; r < 5; r++) { c.fillStyle = "#9aa"; c.fillRect(0, r * 51 + 48, 256, 3); for (let k = 0; k < 14; k++) { c.fillStyle = ["#d22", "#2a5", "#f90", "#14c", "#eee", "#a2d"][(r * 3 + k) % 6]; c.fillRect(6 + k * 18, r * 51 + 14, 12, 34); c.fillStyle = "#fff8"; c.fillRect(8 + k * 18, r * 51 + 18, 3, 22); } } fT.update(); })();
     M.fridge.emissiveTexture = fT; M.fridge.diffuseColor = BABYLON.Color3.Black();
@@ -6705,8 +6708,9 @@
     if (inMenu) { menuCamera(dt); return; }
     if (ign && mode === "car" && (!tempCar || tempCar.stolen) && !isBike() && carDims) {
       const f = carFrame(), D = carDims, ps = seatLocal(D, "pass"), dr = seatLocal(D, "driver");
-      const eye = toWorld(f, new BABYLON.Vector3(ps.x * 1.05, ps.y + 0.55, ps.z - 0.15));
-      const look = toWorld(f, new BABYLON.Vector3(dr.x * 0.35, dr.y + 0.28, dr.z + D.L * 0.13));
+      // from the back seat, over the driver's shoulder: the hand going to the key, the dash and the windscreen
+      const eye = toWorld(f, new BABYLON.Vector3(ps.x * 0.25, ps.y + 0.62, ps.z - D.L * 0.16));
+      const look = toWorld(f, new BABYLON.Vector3(dr.x * 0.45, dr.y + 0.22, dr.z + D.L * 0.2));
       camera.minZ = 0.05; camera.fov += (0.95 - camera.fov) * Math.min(1, dt * 6);
       camera.position.copyFrom(eye); camera.setTarget(look); camPos.copyFrom(eye);
       try { carGlassView(true); } catch (e) { /* */ }

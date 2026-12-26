@@ -2,13 +2,6 @@
 {
 "name": "a_ignition",
 "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.ign();},95000);",
-"wait": 95700
-},
-{
-"name": "b_steal",
-"url": "?r=7",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();setTimeout(function(){window.__st=D.stealNear();},60000);",
-"wait": 62500,
-"probe": "JSON.stringify({st:window.__st})"
+"wait": 95500
 }
 ]
