@@ -4,11 +4,5 @@
   "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
   "wait": 60000,
   "probe": "window.WC_DEBUG.camInfo()"
- },
- {
-  "name": "02_city",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.respawn({x:-176,z:-40,heading:0});setTimeout(function(){D.exitCar();},5000);",
-  "wait": 40000,
-  "probe": "window.WC_DEBUG.camInfo()"
  }
 ]

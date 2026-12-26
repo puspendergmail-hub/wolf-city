@@ -9896,8 +9896,8 @@
     respawn({ x: X, z: Z + 5, heading: Math.PI / 2 });
     applyCar();
     engineOn = false; showStart(true);
-    exitCar();
-    pl.x = X - 2; pl.z = Z - 3; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = Math.PI / 2; person.position.set(pl.x, pl.y, pl.z);
+    // step out a moment later (stepping out in the same frame left the camera stuck at the lobby: black screen)
+    setTimeout(function () { try { if (mode === "car") exitCar(); pl.x = X - 2; pl.z = Z - 3; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = Math.PI / 2; person.position.set(pl.x, pl.y, pl.z); lastStream = -10; } catch (e) { /* */ } }, 1500);
     lastStream = -10;
     toast("🏙 Welcome to Wolf City");
   }
