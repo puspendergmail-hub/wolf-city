@@ -997,6 +997,7 @@
     };
     // real 3D buildings first: towers and apartments inside the blocks, shops and houses along the streets
     W.gunshop2 = null;
+    (W.reserved = W.reserved || []).push({ x0: W.showroom.x + W.showroom.w / 2, x1: W.showroom.x + W.showroom.w / 2 + 45, z0: W.showroom.z - 25, z1: W.showroom.z + 25 });   // keep the showroom driveway free (players start there)
     const REAL = [["office_atl", 2, 0], ["office_b2", 2, 0], ["office_low", 3, 0], ["apt_hirise", 2, 0], ["apt_complex", 2, 0], ["apt_a", 3, 0],
       ["shop_brick", 10, 1], ["gunshop2", 1, 1], ["house_m2", 3, 1], ["house_m1", 1, 1], ["house_m3", 4, 1]];
     REAL.forEach(function (R) {
