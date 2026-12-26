@@ -262,7 +262,7 @@
       }
       (document.getElementById("wrap") || document.body).appendChild(lensEl);
     }
-    lensEl.style.opacity = String(Math.max(0, Math.min(0.75, k)));
+    const o = Math.round(Math.max(0, Math.min(0.75, k)) * 50) / 50; if (o !== lensEl._o) { lensEl._o = o; lensEl.style.opacity = String(o); }
   }
   function stormTick(dt) {
     rainSound(rainAmt);
