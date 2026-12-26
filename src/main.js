@@ -5598,25 +5598,25 @@
   // buildings around it, so the paint, glass and chrome mirror the real street (like a showroom car), not just the sky.
   const CARREF = { probe: null, mats: new Set() };
   (function () {
-    if (params.get("cref") === "0" || quality === "low") return;
+    if (params.get("cref") === "0" || quality === "low" || quality === "medium" || (/HeadlessChrome/i.test(navigator.userAgent) && params.get("cref") !== "1")) return;
     try {
       const size = quality === "ultra" ? 256 : quality === "high" ? 128 : 64;
       const pr = new BABYLON.ReflectionProbe("carProbe", size, scene, true, true);
-      pr.refreshRate = quality === "ultra" ? 2 : quality === "high" ? 3 : 6;
+      pr.refreshRate = quality === "ultra" ? 3 : quality === "high" ? 5 : 8;
       CARREF.probe = pr;
       const isCar = function (m) { let n = m; while (n) { if (n === car) return true; n = n.parent; } return false; };
       const pick = function () {
         const rl = pr.renderList; rl.length = 0;
         if (window.WC_SKYBOX) rl.push(window.WC_SKYBOX);
-        const cp = car.getAbsolutePosition(), R = quality === "ultra" ? 220 : 150;
+        const cp = car.getAbsolutePosition(), R = quality === "ultra" ? 180 : 120;
         const ms = scene.meshes;
-        for (let i = 0; i < ms.length && rl.length < 180; i++) {
+        for (let i = 0; i < ms.length && rl.length < 70; i++) {
           const m = ms[i];
           if (!m.isEnabled() || !m.isVisible || m === window.WC_SKYBOX || !m.getTotalVertices || m.getTotalVertices() < 4) continue;
           if (m.material && (m.material.alpha < 0.98 || m.material.needAlphaBlending && m.material.needAlphaBlending())) continue;
           const bi = m.getBoundingInfo && m.getBoundingInfo(); if (!bi) continue;
           const bs = bi.boundingSphere, r = bs.radiusWorld;
-          if (r < 2.5) continue;                         // small props: not worth a reflection
+          if (r < 4) continue;                         // small props: not worth a reflection
           const d = BABYLON.Vector3.Distance(bs.centerWorld, cp) - r;
           if (d > R || isCar(m)) continue;
           rl.push(m);
@@ -5651,8 +5651,6 @@
     CARREF.mats.add(mt);
     try {
       mt.reflectionTexture = CARREF.probe.cubeTexture;
-      mt.realTimeFiltering = true;
-      mt.realTimeFilteringQuality = BABYLON.Constants.TEXTURE_FILTERING_QUALITY_LOW;
     } catch (e) { /* */ }
   };
   const paint = pbr("paint", new BABYLON.Color3(0.55, 0.03, 0.03), 0.3, 0.6);
