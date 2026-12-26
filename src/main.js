@@ -166,6 +166,8 @@
     const warm = 1 - Math.min(1, Math.max(0, el * 3));                // orange near sunrise / sunset
     if (d < 0.2) sun.diffuse.set(0.55, 0.65, 1); else sun.diffuse.set(1, 0.96 - warm * 0.3, 0.88 - warm * 0.5);   // moonlight at night
     sunBase = 0.6 + 2.0 * d; sun.intensity = sunBase;
+    // colour grading follows the hour and the weather: golden at sunrise / sunset, cooler and greyer in rain, blue at night
+    try { const cc = pipeline && pipeline.imageProcessing.colorCurves; if (cc) { const rn = typeof rainAmt === "number" ? rainAmt : 0; cc.highlightsHue = 38 - (d < 0.2 ? 0 : 0) ; cc.highlightsDensity = 14 + warm * 40 * (1 - rn); cc.globalSaturation = (QUALITY[quality].fx ? 22 : 14) - rn * 28 - (d < 0.2 ? 10 : 0); cc.shadowsHue = 215; cc.shadowsDensity = 8 + (d < 0.2 ? 22 : 0) + rn * 12; } } catch (e) { /* */ }
     hemi.intensity = 0.42 + 0.03 * d;                                // nights are moonlit, not pitch black
     hemi.diffuse.set(0.62 + 0.38 * d, 0.66 + 0.34 * d, 0.85 + 0.15 * d);
     scene.environmentIntensity = 0.42 + 0.58 * d;
@@ -7539,7 +7541,7 @@
   })();
 
   // ---------- Quality / effects ----------
-  let shadowGen = null, pipeline = null, glow = null, ssao = null, flare = null;
+  let shadowGen = null, pipeline = null, glow = null, ssao = null, flare = null, godRays = null, ssr = null;
   const flareEmitter = new BABYLON.Mesh("flareE", scene);
   (function () {
     if (!BABYLON.LensFlareSystem) return;
@@ -7611,6 +7613,23 @@
         ssao.radius = 2; ssao.totalStrength = 1.1; ssao.samples = 8; ssao.maxZ = 150;
       } catch (e) { ssao = null; }
     }
+    // volumetric light: sun rays through the air and between the towers (High and Ultra)
+    if (godRays) { try { godRays.dispose(camera); } catch (e) { /* */ } godRays = null; }
+    if (q.fx && BABYLON.VolumetricLightScatteringPostProcess) {
+      try {
+        godRays = new BABYLON.VolumetricLightScatteringPostProcess("godRays", quality === "ultra" ? 0.5 : 0.3, camera, null, quality === "ultra" ? 90 : 55, BABYLON.Texture.BILINEAR_SAMPLINGMODE, engine, false, scene);
+        godRays.mesh.scaling.setAll(140); godRays.mesh.material.diffuseTexture = null;
+        godRays.exposure = 0.12; godRays.decay = 0.965; godRays.weight = 0.55; godRays.density = 0.92;
+      } catch (e) { godRays = null; }
+    }
+    // screen-space reflections (Ultra): shiny cars, glass and wet roads reflect the street like a mirror
+    if (ssr) { try { ssr.dispose(); } catch (e) { /* */ } ssr = null; }
+    if (quality === "ultra" && BABYLON.SSRRenderingPipeline) {
+      try {
+        ssr = new BABYLON.SSRRenderingPipeline("ssr", scene, [camera], false, BABYLON.Constants.TEXTURETYPE_UNSIGNED_BYTE);
+        ssr.strength = 0.7; ssr.reflectionSpecularFalloffExponent = 2; ssr.maxDistance = 220; ssr.step = 6; ssr.thickness = 0.6; ssr.blurDispersionStrength = 0.03; ssr.ssrDownsample = 1; ssr.blurDownsample = 1; ssr.roughnessFactor = 0.2;
+      } catch (e) { ssr = null; }
+    }
     document.getElementById("qbtn").textContent = "Quality: " + quality;
     try { localStorage.setItem("wc_quality", quality); } catch (e) { /* ignore */ }
     lastStream = -10;
@@ -7618,6 +7637,7 @@
   function updateSun() {
     const d = sun.direction;
     flareEmitter.position.set(camera.position.x - d.x * 1500, camera.position.y - d.y * 1500, camera.position.z - d.z * 1500);
+    if (godRays) { godRays.mesh.position.set(camera.position.x - d.x * 900, camera.position.y - d.y * 900, camera.position.z - d.z * 900); const day = sun.intensity > 1.3 && (typeof rainAmt !== "number" || rainAmt < 0.4); godRays.mesh.setEnabled(day); godRays.exposure = day ? 0.12 : 0; }
     // keep the shadow map steady: move the light only in whole shadow texels (no shimmering edges)
     const dl = Math.hypot(d.x, d.y, d.z) || 1, dx = d.x / dl, dy = d.y / dl, dz = d.z / dl;
     let rx = dz, rz = -dx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;          // right = up x dir
