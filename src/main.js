@@ -117,33 +117,25 @@
     sky.material = skyMat;
   }
   sky.infiniteDistance = true; sky.isPickable = false;
+  // the sky you see: a sharp 8-bit photo on a box, made right away (it does not wait for the HDR, which only lights the world)
   (function () {
-    const url = "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr";
     try {
-      const hdr = new BABYLON.HDRCubeTexture(url, scene, 512, false, true, false, true, function () {
-        scene.environmentTexture = hdr;
-        // the sky you see is an 8-bit photo (sharp, smooth clouds on every phone); the HDR only lights the world.
-        // A float cube shows blocky clouds on GPUs without float filtering.
-        let box = null;
-        try {
-          box = BABYLON.MeshBuilder.CreateBox("skyPhoto", { size: 2800 }, scene);
-          const sm = new BABYLON.StandardMaterial("skyPhotoM", scene); sm.backFaceCulling = false; sm.disableLighting = true;
-          const big = quality === "high" || quality === "ultra";
-          // keep the sharp photo sky (the old code swapped it for the 1k HDR cube, which looked smeared and purple)
-          const st = new BABYLON.Texture("models/sky/" + (big ? "day4k.jpg" : "day2k.jpg"), scene, false, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
-          st.anisotropicFilteringLevel = 8;
-          scene.onBeforeRenderObservable.add(function () { st.uOffset = (st.uOffset + scene.getEngine().getDeltaTime() * 0.0000012) % 1; });   // clouds drift slowly with the wind
-          st.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; st.gammaSpace = true;
-          sm.reflectionTexture = st; sm.diffuseColor = new BABYLON.Color3(0, 0, 0); sm.specularColor = new BABYLON.Color3(0, 0, 0);
-          box.material = sm; box.renderingGroupId = 0;
-        } catch (e) { box = null; }
-        if (!box) box = scene.createDefaultSkybox(hdr, true, 2800, 0.0, false);
-        window.WC_SKYBOX = box;
-        if (waterFancy) waterFancy.addToRenderList(box);
-        if (box) { box.infiniteDistance = true; box.isPickable = false; if (box.material) box.material.fogEnabled = false; sky.setEnabled(false); }
-        scene.fogColor = new BABYLON.Color3(0.74, 0.8, 0.88);
-      }, function () { /* keep the old sky */ });
+      const box = BABYLON.MeshBuilder.CreateBox("skyPhoto", { size: 2800 }, scene);
+      const sm = new BABYLON.StandardMaterial("skyPhotoM", scene); sm.backFaceCulling = false; sm.disableLighting = true;
+      const big = quality === "high" || quality === "ultra";
+      const st = new BABYLON.Texture("models/sky/" + (big ? "day4k.jpg" : "day2k.jpg"), scene, true, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE);
+      st.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; st.gammaSpace = true;
+      scene.onBeforeRenderObservable.add(function () { st.uOffset = (st.uOffset + scene.getEngine().getDeltaTime() * 0.0000012) % 1; });   // clouds drift slowly with the wind
+      sm.reflectionTexture = st; sm.diffuseColor = new BABYLON.Color3(0, 0, 0); sm.specularColor = new BABYLON.Color3(0, 0, 0); sm.fogEnabled = false;
+      box.material = sm; box.infiniteDistance = true; box.isPickable = false;
+      window.WC_SKYBOX = box; sky.setEnabled(false);
+      setTimeout(function () { try { if (waterFancy) waterFancy.addToRenderList(box); } catch (e) { /* */ } }, 0);
     } catch (e) { /* keep the old sky */ }
+    try {
+      const hdr = new BABYLON.HDRCubeTexture("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr", scene, 512, false, true, false, true, function () {
+        scene.environmentTexture = hdr; scene.fogColor = new BABYLON.Color3(0.74, 0.8, 0.88);
+      }, function () { /* keep the default light */ });
+    } catch (e) { /* */ }
   })();
 
   const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5, -1, -0.35), scene);
@@ -5550,7 +5542,7 @@
   const crownM = pbr("towerCrown", new BABYLON.Color3(0.82, 0.82, 0.8), 0.6); usePh(crownM, "concrete_wall_008", 2, 1);
   const roofBoxM = pbr("roofBox", new BABYLON.Color3(0.6, 0.62, 0.64), 0.5, 0.5);
   const beaconM = pbr("beacon", new BABYLON.Color3(1, 0.1, 0.1), 0.3); beaconM.emissiveColor = new BABYLON.Color3(1, 0.15, 0.1);
-  const towerGroups = [[], [], [], []], extras = { lobby: [], crown: [], roofbox: [], beacon: [], dark: [] };
+  const towerGroups = [[], [], [], []], extras = { lobby: [], crown: [], roofbox: [], beacon: [], dark: [], mull: [] };
   const fu = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 6); };
   const roofUV = new BABYLON.Vector4(0, 0, 0.05, 0.05);
   const fu0 = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 7); };
@@ -5560,6 +5552,22 @@
     const F = function (a2, b2) { const v = F0(a2, b2), ou = Math.floor(Math.random() * 7) * 0.37, ov = Math.floor(Math.random() * 5) * 0.29; return new BABYLON.Vector4(v.x + ou, v.y + ov, v.z + ou, v.w + ov); };
     const b = BABYLON.MeshBuilder.CreateBox("tw", { width: w, height: h, depth: d, faceUV: [F(w, h), F(w, h), F(d, h), F(d, h), roofUV, roofUV] }, scene);
     b.position.set(x, y + h / 2, z); towerGroups[style].push(b);
+    // facade relief so towers are not flat boxes: floor ledges every storey, steel mullions on glass, deep fins on the finned style
+    const kind = towerStyles[style].kind, FH = 3.6;
+    for (let yy = y + FH; yy < y + h - 1; yy += FH) {
+      const lb = BABYLON.MeshBuilder.CreateBox("ledge", { width: w + (kind === "punched" ? 0.5 : 0.24), height: kind === "punched" ? 0.28 : 0.14, depth: d + (kind === "punched" ? 0.5 : 0.24) }, scene);
+      lb.position.set(x, yy, z); (kind === "punched" ? extras.crown : extras.mull).push(lb);
+    }
+    if (kind !== "punched") {
+      const step = kind === "fins" ? 2.4 : 3.0, dep = kind === "fins" ? 0.7 : 0.22, wid = kind === "fins" ? 0.22 : 0.12, list = kind === "fins" ? extras.dark : extras.mull;
+      [[w, d / 2, 0], [w, -d / 2, 0], [d, w / 2, 1], [d, -w / 2, 1]].forEach(function (f) {
+        for (let a = -f[0] / 2 + step; a < f[0] / 2 - 0.5; a += step) {
+          const m = BABYLON.MeshBuilder.CreateBox("fin", { width: f[2] ? dep : wid, height: h, depth: f[2] ? wid : dep }, scene);
+          if (f[2]) m.position.set(x + f[1] + Math.sign(f[1]) * dep / 2, y + h / 2, z + a); else m.position.set(x + a, y + h / 2, z + f[1] + Math.sign(f[1]) * dep / 2);
+          list.push(m);
+        }
+      });
+    }
   }
   function plainBox(list, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("tx", { width: w, height: h, depth: d }, scene); b.position.set(x, y + h / 2, z); list.push(b); return b; }
   W.towers.forEach(function (t, ti) {
@@ -5593,7 +5601,7 @@
     m.material = towerMats[i]; m.receiveShadows = true; m.freezeWorldMatrix();
     towerMeshes.push(m);
   });
-  [[extras.lobby, lobbyM], [extras.crown, crownM], [extras.roofbox, roofBoxM], [extras.beacon, beaconM], [extras.dark, pbr("towerDark", new BABYLON.Color3(0.1, 0.1, 0.12), 0.4, 0.6)]].forEach(function (o) {
+  [[extras.lobby, lobbyM], [extras.crown, crownM], [extras.roofbox, roofBoxM], [extras.beacon, beaconM], [extras.dark, pbr("towerDark", new BABYLON.Color3(0.1, 0.1, 0.12), 0.4, 0.6)], [extras.mull, pbr("towerMull", new BABYLON.Color3(0.55, 0.57, 0.6), 0.28, 0.9)]].forEach(function (o) {
     if (!o[0].length) return; const m = BABYLON.Mesh.MergeMeshes(o[0], true, true); m.material = o[1]; m.receiveShadows = true; m.freezeWorldMatrix(); towerMeshes.push(m);
   });
 
