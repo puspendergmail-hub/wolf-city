@@ -5598,26 +5598,11 @@
       plainBox(extras.core, w * 0.34, h, d * 0.34, x, y, z);
       for (let yy = y; yy < y + h - 1; yy += 3.6) {
         plainBox(extras.slab, w - 0.5, 0.32, d - 0.5, x, yy + 3.25, z);                             // ceiling with light panels
-        if (Math.random() < 0.8) plainBox(extras.desk, w * 0.5, 0.8, 0.8, x + (Math.random() - 0.5) * w * 0.3, yy + 0.05, z + d * 0.33);
-        if (Math.random() < 0.8) plainBox(extras.desk, 0.8, 0.8, d * 0.5, x - w * 0.33, yy + 0.05, z + (Math.random() - 0.5) * d * 0.3);
-        if (Math.random() < 0.5) plainBox(extras.desk, w * 0.3, 1.6, 0.12, x + w * 0.2, yy + 0.05, z - d * 0.3);    // partition
       }
     } else towerGroups[style].push(b);
-    // facade relief so towers are not flat boxes: floor ledges every storey, steel mullions on glass, deep fins on the finned style
-    const kind = towerStyles[style].kind, FH = 3.6;
-    for (let yy = y + FH; yy < y + h - 1; yy += FH) {
-      const lb = BABYLON.MeshBuilder.CreateBox("ledge", { width: w + (kind === "punched" ? 0.5 : 0.24), height: kind === "punched" ? 0.28 : 0.14, depth: d + (kind === "punched" ? 0.5 : 0.24) }, scene);
-      lb.position.set(x, yy, z); (kind === "punched" ? extras.crown : extras.mull).push(lb);
-    }
-    if (kind !== "punched") {
-      const step = kind === "fins" ? 2.4 : 3.0, dep = kind === "fins" ? 0.7 : 0.22, wid = kind === "fins" ? 0.22 : 0.12, list = kind === "fins" ? extras.dark : extras.mull;
-      [[w, d / 2, 0], [w, -d / 2, 0], [d, w / 2, 1], [d, -w / 2, 1]].forEach(function (f) {
-        for (let a = -f[0] / 2 + step; a < f[0] / 2 - 0.5; a += step) {
-          const m = BABYLON.MeshBuilder.CreateBox("fin", { width: f[2] ? dep : wid, height: h, depth: f[2] ? wid : dep }, scene);
-          if (f[2]) m.position.set(x + f[1] + Math.sign(f[1]) * dep / 2, y + h / 2, z + a); else m.position.set(x + a, y + h / 2, z + f[1] + Math.sign(f[1]) * dep / 2);
-          list.push(m);
-        }
-      });
+    // light facade relief: a ledge every second storey on stone towers (glass towers show their floors through the glass)
+    if (!glassTowers && towerStyles[style].kind === "punched") for (let yy = y + 7.2; yy < y + h - 1; yy += 7.2) {
+      const lb = BABYLON.MeshBuilder.CreateBox("ledge", { width: w + 0.5, height: 0.28, depth: d + 0.5 }, scene); lb.position.set(x, yy, z); extras.crown.push(lb);
     }
   }
   function plainBox(list, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("tx", { width: w, height: h, depth: d }, scene); b.position.set(x, y + h / 2, z); list.push(b); return b; }
@@ -5671,7 +5656,14 @@
     glassGroups.forEach(function (g, i) {
       if (!g.length) return;
       const m = BABYLON.Mesh.MergeMeshes(g, true, true), c = TINTS[i];
-      const gm = new BABYLON.PBRMaterial("towerGlass" + i, scene); gm.albedoColor = new BABYLON.Color3(c[0], c[1], c[2]); gm.metallic = 0.9; gm.roughness = 0.05; gm.alpha = 0.6; gm.environmentIntensity = 1.15;
+      const gm = new BABYLON.PBRMaterial("towerGlass" + i, scene); gm.albedoColor = new BABYLON.Color3(1, 1, 1); gm.metallic = 0.9; gm.roughness = 0.05; gm.environmentIntensity = 1.15;
+      // glass panes in steel frames drawn in one picture (no thousands of frame pieces): 4 panes wide, 2 floors high per repeat
+      const gt = new BABYLON.DynamicTexture("glassGrid" + i, { width: 256, height: 256 }, scene, true), gc = gt.getContext();
+      gc.clearRect(0, 0, 256, 256); gc.fillStyle = "rgba(" + Math.round(c[0] * 255) + "," + Math.round(c[1] * 255) + "," + Math.round(c[2] * 255) + ",0.6)"; gc.fillRect(0, 0, 256, 256);
+      gc.fillStyle = "rgba(150,156,162,1)"; for (let k = 0; k < 4; k++) gc.fillRect(k * 64, 0, 5, 256); gc.fillRect(0, 0, 256, 7); gc.fillRect(0, 128, 256, 7);
+      gc.fillStyle = "rgba(40,44,50,0.92)"; gc.fillRect(0, 7, 256, 16); gc.fillRect(0, 135, 256, 16);       // dark band at each floor slab
+      gt.hasAlpha = true; gt.update(); gt.wrapU = gt.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+      gm.albedoTexture = gt; gm.useAlphaFromAlbedoTexture = true;
       gm.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND; gm.backFaceCulling = true;
       m.material = gm; m.receiveShadows = true; m.freezeWorldMatrix(); m.isPickable = false; m.alphaIndex = 10; towerMeshes.push(m);
     });
@@ -5804,7 +5796,7 @@
   // real scanned-style trees (maple, fir, lilac) take over from the simple ones once they have loaded:
   // a full 3D tree near you and its flat picture ("billboard") far away, all drawn as thin instances
   (function () {
-    if (quality === "low" || params.get("realtrees") === "0") return;
+    if (quality === "low" || quality === "medium" || params.get("realtrees") === "0") return;
     const files = { 0: ["maple.glb", /Acer_medium/, 10.5], 1: ["fir.glb", /Christmas_tree(_[236])?$/, 10], 2: ["maple.glb", /Acer_large/, 15], 3: ["lilac.glb", /Lilac_bush/, 2.2] };
     const cache = {};
     function load(f) { return cache[f] || (cache[f] = BABYLON.SceneLoader.LoadAssetContainerAsync("models/trees/", f, scene)); }
@@ -5841,7 +5833,7 @@
           m.receiveShadows = true; m.isPickable = false; m.alwaysSelectAsActiveMesh = false;
           (m.material && m.material.subMaterials ? m.material.subMaterials : [m.material]).forEach(function (mt) { if (mt) { mt.backFaceCulling = false; if (mt.transparencyMode !== undefined && mt.opacityTexture === null) { /* */ } } });
         });
-        if (far) { far.setEnabled(false); near.addLODLevel(QUALITY[quality].treeNear || 230, far); }
+        if (far) { far.setEnabled(false); near.addLODLevel(QUALITY[quality].treeNear || 140, far); }
         near.setEnabled(bk.ch.on !== false);
         bk.ch.meshes.push(near);
         const old = bk.mesh, i0 = bk.ch.meshes.indexOf(old); if (i0 >= 0) bk.ch.meshes.splice(i0, 1); old.dispose();
@@ -7919,7 +7911,7 @@
     document.getElementById("shop").style.display = "block";
   }
   function equip(k) {
-    weapon = k;
+    weapon = k; reloading = 0;
     scoped = false;
     if (limbs.flash) { const mz = (k && WEAPONS[k] && WEAPONS[k].muz) || [0.06, 0.6]; limbs.flash.position.set(0, mz[0], mz[1]); }
     if (k) { const w = WEAPONS[k]; const take = Math.min(w.mag, save.guns[k]); save.guns[k] -= take; clip = take; }
@@ -8373,6 +8365,7 @@
   }
   // ---------- Wardrobe (character look) ----------
   save.look = save.look || { hero: "aarav", girl: false, shirt: "#14474f", jeans: "#1f294d", hair: "#100c0a", skin: "#b8856a" };
+  if (!save.look.heroV) { save.look.heroV = 1; if (!save.look.hero || save.look.hero === "soldier") save.look.hero = "aarav"; }
   if (params.get("hero")) save.look.hero = params.get("hero");
   function hex(c) { return BABYLON.Color3.FromHexString(c); }
   function applyLook() {
@@ -9166,7 +9159,7 @@
     } catch (e) { /* */ }
   }
   function finishReload() {
-    const w = WEAPONS[weapon];
+    const w = WEAPONS[weapon]; if (!w) { reloading = 0; return; }
     const take = Math.min(w.mag - clip, save.guns[weapon]);
     save.guns[weapon] -= take; clip += take; writeSave();
   }
@@ -9896,21 +9889,17 @@
   function goHome() {
     document.getElementById("playmode").style.display = "none";
     goFull(); hideMenu();
-    // start in the main city, standing on the pavement; your M-Four and the R-Five Sportback are parked in front of you
-    ["m4f", "rs5w"].forEach(function (id) { if (save.cars.indexOf(id) < 0) save.cars.push(id); });
-    if (save.car !== "m4f" && save.car !== "rs5w") { save.car = "m4f"; save.mod = modsFor(CARS.find(function (x) { return x.id === "m4f"; })); }
-    writeSave();
-    const X = -176, Z = -40;
+    // start outside the showroom door on foot, your own car parked beside you
+    const X = W.showroom.x + W.showroom.w / 2 + 12, Z = W.showroom.z;
     if (mode !== "car") setMode("car");
     pl.seat = "driver";
-    respawn({ x: X, z: Z, heading: 0 });
+    respawn({ x: X, z: Z + 5, heading: Math.PI / 2 });
     applyCar();
     engineOn = false; showStart(true);
     exitCar();
-    pl.x = X + 9; pl.z = Z - 4; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = -Math.PI / 2 - 0.35; person.position.set(pl.x, pl.y, pl.z);
-    placeSpare(save.car === "m4f" ? "rs5w" : "m4f", X, Z - 9, 0);
+    pl.x = X - 2; pl.z = Z - 3; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = Math.PI / 2; person.position.set(pl.x, pl.y, pl.z);
     lastStream = -10;
-    toast("🏙 Wolf City — your cars are ready");
+    toast("🏙 Welcome to Wolf City");
   }
   // the second car parked beside yours: walk to it and press DRIVE to swap (the other one stays parked there)
   let spare = null;
@@ -11310,14 +11299,15 @@
   }
   // traffic gets real models (the old box cars stay as a fallback until a model is ready)
   // city cars (first TRAFFIC_N), then the highway / mountain cars use HWY_MODELS; buses stop at the bus stops
-  const TRAFFIC_MODELS = ["taxi", "gSedan", "busA", "cvPolice", "gHatch", "cvAmbu", "gPick", "cvBus", "cvVan", "cvTaxi", "busC", "gSport", "cvPolice", "gCoupe", "busB", "gMini", "m5cs", "cvTruck", "escalade", "cvTow"];
-  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "cyber", "m5cs", "escalade", "rrsport", "ghost", "armytruck"];
+  const TRAFFIC_MODELS = ["taxi", "m5cs", "busA", "police", "escalade", "ambulance", "ghost", "busC", "rrsport", "taxi", "gblack", "busB", "m5cs", "vulkan", "escalade", "rrsport", "police", "taxi", "ghost", "m5cs"];
+  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "m5cs", "m5cs", "escalade", "rrsport", "ghost", "armytruck"];
   setTimeout(function () {
     traffic.forEach(function (t, i) {
       const key = t.path ? HWY_MODELS[i % HWY_MODELS.length] : TRAFFIC_MODELS[i % TRAFFIC_MODELS.length];
       t.visKey = key;
       if (!t.path && /^bus|cvBus/.test(key)) t.bus = true;
-      if (!t.path && key === "cvPolice") t.patrol = true;
+      if (!t.path && (key === "cvPolice" || key === "police")) t.patrol = true;
+      try { t.m.isVisible = false; t.m.getChildMeshes(false).forEach(function (q) { q.isVisible = false; }); } catch (e) { /* */ }
       libSpawn(key, t.m).then(function (o) {
         t.vis = o; t.m.isVisible = false;
         if (t.patrol) {    // flashing light bar on the patrol cars

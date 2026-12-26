@@ -1112,10 +1112,7 @@
     }
   });
   // road works with cones and barriers
-  [[183, -320], [-170, -60], [450, 260]].forEach(function (c) {
-    for (let k = 0; k < 6; k++) prop("cone", c[0] + 4.5, c[1] - 10 + k * 4);
-    prop("barrier", c[0] + 3.5, c[1] - 14, 1); prop("barrier", c[0] + 3.5, c[1] + 14, 1);
-  });
+  // (no road works in the middle of the streets: traffic drove straight through them)
   // barriers along the quay and at the end of roads
   for (let x = 800; x <= 1160; x += 24) prop("barrier", x, W.DOCK.z1 + 4, 0);
   W.props.forEach(function (pr) { pr.r = { cone: 0.3, bin: 0.4, bench: 0.9, barrier: 1.1 }[pr.type]; pr.kind = "prop"; W.addCollider(pr); });
