@@ -1,0 +1,40 @@
+name: chars-import
+# Mixamo characters and animations (FBX on Google Drive) -> GLB for the game
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  chars:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: pip install numpy pillow && npm i -g gltfpack@0.22.0
+      - run: |
+          curl -sSL -o FBX2glTF "https://github.com/facebookincubator/FBX2glTF/releases/download/v0.9.7/FBX2glTF-linux-x64" && chmod +x FBX2glTF && ./FBX2glTF --help | head -3
+      - name: convert
+        run: |
+          mkdir -p work models/people/mx models/anims && cd work
+          get() { curl -sSL --retry 3 -o "$2" "https://drive.usercontent.google.com/download?id=$1&export=download&confirm=t"; echo "$2 $(stat -c%s "$2") $(head -c 20 "$2" | tr -dc 'A-Za-z ')"; }
+          # characters
+          for pair in "195eZkeUBkXrKtBL3K3KzeU_0pWsK411u:boy1" "18S80nTZmEtXSfNXfhU4WWvnxIB-VdlbH:boy2" "1zNQFmh_CDYwiTCzHAJEr-sCsFfmQVkkk:girl1"; do
+            id=${pair%%:*}; n=${pair##*:}; get $id $n.fbx
+            ../FBX2glTF --binary --input $n.fbx --output $n > /dev/null 2>&1 || echo "FAIL $n"
+            ls -la $n.glb || continue
+            python3 ../tools/glbtool.py info $n.glb || true
+            gltfpack -i $n.glb -o p_$n.glb -noq -km -kn -kv > /dev/null 2>&1 || cp $n.glb p_$n.glb
+            python3 ../tools/glbtool.py shrink p_$n.glb ../models/people/mx/$n.glb 1024 || cp p_$n.glb ../models/people/mx/$n.glb
+            ls -la ../models/people/mx/$n.glb
+          done
+          # animations (Mixamo, rotations only)
+          for pair in "1cpRykaqM5BEH2uGbACCnYCpePQsOD3co:Idle" "15-vEXFBW34NrNJjItqTGq7WhNmSO1n9K:Idle2" "1FGZ-ya1uTCOXhTHVq5lenew73wPG9vx2:Walk" "17qs2jFera0U6vBk_WEZXyklduuVwBtep:Run" "1AgxD1ztrXRrx2ru9I2UyLGsha2a8LwUr:Jump" "1EqLJ1q5_mergyd4Tnx_IiovXAaIUju-v:Punch" "1IMusRsIX38m1GLO1ZeyM20LM-H0rGKXO:Drive" "1nOBuCCGN-JbU0CvIjXs6t75pQ2CFH2jK:CarIn" "1uiTjIZ3bQLQCx4Kvm0rgC6NQTOJ_2EaS:CarOut"; do
+            id=${pair%%:*}; n=${pair##*:}; get $id a_$n.fbx
+            ../FBX2glTF --binary --input a_$n.fbx --output a_$n > /dev/null 2>&1 || echo "FAIL anim $n"
+            python3 ../tools/animonly.py a_$n.glb ../models/anims/$n.glb $n || echo "FAIL strip $n"
+            rm -f a_$n.fbx
+          done
+          ls -la ../models/people/mx ../models/anims
+      - run: |
+          git config user.name "Wolf Studio" && git config user.email "puspendergurjar88@gmail.com"
+          git add models/people/mx models/anims && git commit -qm "Mixamo characters (2 boys, 1 girl) and animations converted to GLB" && git pull -q --rebase && git push
