@@ -1,19 +1,19 @@
 [
 {
 "name": "a_rs5_ref",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.save.wx='Clear';D.save.dn='Day';D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+3.6,s.y+1.5,s.z+5.2,s.x,s.y+0.6,s.z];},40000);",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.save.wx='Clear';D.save.dn='Day';D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){},30000);setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+3.6,s.y+1.5,s.z+5.2,s.x,s.y+0.6,s.z];},45000);",
 "wait": 110000
 },
 {
-"name": "b_rs5_old",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.save.wx='Clear';D.save.dn='Day';D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+3.6,s.y+1.5,s.z+5.2,s.x,s.y+0.6,s.z];},40000);",
+"name": "b_rim1",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.save.wx='Clear';D.save.dn='Day';D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.mod({wheel:'g01'});},30000);setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+4.6,s.y+0.9,s.z+0.6,s.x,s.y+0.6,s.z];},45000);",
 "wait": 110000,
-"url": "?cref=0"
+"url": "?r=2"
 },
 {
-"name": "c_r34_ref",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.save.wx='Clear';D.save.dn='Day';D.carNow('r34s');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+-4.2,s.y+1.5,s.z+4.6,s.x,s.y+0.6,s.z];},40000);",
+"name": "c_rim5",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.save.wx='Clear';D.save.dn='Day';D.carNow('s90');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.mod({wheel:'g05',rim:'#1a1a1a'});},30000);setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+4.6,s.y+0.9,s.z+0.6,s.x,s.y+0.6,s.z];},45000);",
 "wait": 110000,
-"url": "?r=1"
+"url": "?r=3"
 }
 ]
