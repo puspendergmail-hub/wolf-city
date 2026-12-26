@@ -246,8 +246,27 @@
     ps.billboardMode = BABYLON.ParticleSystem.BILLBOARDMODE_Y; ps.emitRate = 0; ps.start();
     return ps;
   }
+  // raindrops on the "lens" while it rains (a soft overlay that appears and fades; none inside buildings)
+  let lensEl = null;
+  function lensDrops(k) {
+    if (!lensEl) {
+      lensEl = document.createElement("canvas"); lensEl.width = 640; lensEl.height = 360; lensEl.id = "lensDrops";
+      lensEl.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:3;opacity:0;transition:opacity 1.5s";
+      const c = lensEl.getContext("2d");
+      for (let i = 0; i < 70; i++) {
+        const x = Math.random() * 640, y = Math.random() * 360, r = 2 + Math.random() * 7;
+        const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+        g.addColorStop(0, "rgba(255,255,255,0.55)"); g.addColorStop(0.6, "rgba(200,215,235,0.18)"); g.addColorStop(1, "rgba(120,140,170,0.05)");
+        c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r * 0.85, r, 0, 0, 6.283); c.fill();
+        if (Math.random() < 0.3) { c.fillStyle = "rgba(220,230,245,0.12)"; c.fillRect(x - r * 0.25, y, r * 0.5, r * (3 + Math.random() * 6)); }   // a drop running down
+      }
+      (document.getElementById("wrap") || document.body).appendChild(lensEl);
+    }
+    lensEl.style.opacity = String(Math.max(0, Math.min(0.75, k)));
+  }
   function stormTick(dt) {
     rainSound(rainAmt);
+    try { const inside = (typeof inInt === "function" && inInt()) || (typeof hotelWhere === "function" && hotelWhere()); const fp = typeof CAM_MODES !== "undefined" && CAM_MODES[camMode] && CAM_MODES[camMode].fp; lensDrops(inside || fp ? 0 : rainAmt * (stormOn ? 0.75 : 0.5)); } catch (e) { /* */ }
     if (rainAmt > 0.05 && quality !== "low") {
       if (!splashSys) splashSys = makeSplash();
       const gy = W.groundH(camera.position.x, camera.position.z, camera.position.y);
