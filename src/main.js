@@ -5630,6 +5630,21 @@
       });
     } catch (e) { CARREF.probe = null; }
   })();
+  // brand badges, logos and number plates come off every vehicle model (Play policy: no real brands)
+  function hideBadges(meshes) {
+    const BADGE_RX = /logo|badge|emblem|marque|insignia|lettering|brand|licen[cs]e.?plate|numberplate|manufacturerplate|\bnplate\b|remap_plate/i;
+    let n = 0;
+    (meshes || []).forEach(function (m) {
+      try {
+        if (!m || !m.getTotalVertices || !m.getTotalVertices()) return;
+        const mn = (m.material && m.material.name) || "";
+        let hit = BADGE_RX.test(mn) && !/etc|atlas/i.test(mn);
+        for (let q = m; !hit && q; q = q.parent) { if (q.name && BADGE_RX.test(q.name) && !/etc|atlas/i.test(q.name)) hit = true; }
+        if (hit) { m.isVisible = false; m.setEnabled(false); n++; }
+      } catch (e) { /* */ }
+    });
+    return n;
+  }
   // give one car material the live reflection (paint, glass, chrome)
   const carRefl = function (mt) {
     if (!CARREF.probe || !mt || CARREF.mats.has(mt) || !(mt instanceof BABYLON.PBRMaterial)) return;
@@ -5798,6 +5813,7 @@
       holder.parent = carBody;
       if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
       try { carModel.steerWheels = findSteeringWheels(res.meshes); } catch (e) { carModel.steerWheels = []; }
+      try { hideBadges(res.meshes); } catch (e) { /* */ }
       // showroom finish: clear-coated paint, glossy glass, rubber tyres, bright chrome (applied once per material)
       try {
         const done = new Set();
@@ -10177,6 +10193,7 @@
     return libLoad(key, prio).then(function (c) {
       const inst = c.instantiateModelsToScene(function (n) { return n; }, false);
       const root = inst.rootNodes[0];
+      try { hideBadges(root.getChildMeshes(false)); } catch (e) { /* */ }
       const hold = new BABYLON.TransformNode("lib_" + key, scene);
       const mid = new BABYLON.TransformNode("libf_" + key, scene);
       mid.parent = hold; root.parent = mid;
