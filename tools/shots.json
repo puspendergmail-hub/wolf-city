@@ -4,5 +4,34 @@
   "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
   "wait": 150000,
   "probe": "window.WC_DEBUG.camInfo()"
+ },
+ {
+  "name": "02_in_car",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.enterCar();",
+  "wait": 60000,
+  "probe": "JSON.stringify({mode:window.WC_DEBUG.info().mode,car:window.WC_DEBUG.save.car})"
+ },
+ {
+  "name": "03_drive",
+  "js": "var D=window.WC_DEBUG;D.input&&(D.input.gas=true);setTimeout(function(){D.input&&(D.input.gas=false);},8000);",
+  "wait": 20000,
+  "probe": "JSON.stringify([window.WC_DEBUG.st.x,window.WC_DEBUG.st.z])"
+ },
+ {
+  "name": "04_gun",
+  "js": "var D=window.WC_DEBUG;D.exitCar();setTimeout(function(){D.save.guns.rifle=60;D.equip('rifle');D.setFiring(true);setTimeout(function(){D.setFiring(false);},2000);},5000);",
+  "wait": 30000,
+  "probe": "window.WC_DEBUG.heroInfo()"
+ },
+ {
+  "name": "05_gunstore",
+  "js": "var D=window.WC_DEBUG;D.equip(null);D.intNow('gunstore');",
+  "wait": 50000
+ },
+ {
+  "name": "06_ananya",
+  "js": "var D=window.WC_DEBUG;D.intNow(null);D.setBody('ananya');setTimeout(function(){var p=D.pl,h=p.heading;window.WC_CAM=[p.x+Math.sin(h)*2.8,p.y+1.5,p.z+Math.cos(h)*2.8,p.x,p.y+1,p.z];},80000);",
+  "wait": 110000,
+  "probe": "window.WC_DEBUG.heroInfo()"
  }
 ]
