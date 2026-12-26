@@ -5887,6 +5887,55 @@
     });
     return n;
   }
+  // ---------- dirt: the car gets dusty and muddy off-road and in the rain; it dulls the shine; the car wash cleans it ----------
+  const DIRT = { mats: new Set(), tex: null, t: 0, shown: -1 };
+  function dirtTex() {
+    if (DIRT.tex) return DIRT.tex;
+    // detail map channels: R = colour (0.5 = no change, lower = grime), G/A = normal (neutral), B = roughness (higher = duller)
+    const S = 512, t = new BABYLON.DynamicTexture("carDirt", { width: S, height: S }, scene, true), c = t.getContext();
+    const img = c.createImageData(S, S), D = img.data;
+    const field = new Float32Array(S * S);
+    for (let k = 0; k < 260; k++) {                     // splashes and dust blotches of many sizes
+      const x0 = Math.random() * S, y0 = Math.random() * S, r = 6 + Math.pow(Math.random(), 2.2) * 70, a = 0.25 + Math.random() * 0.6;
+      const r2 = r * r, xa = Math.max(0, x0 - r | 0), xb = Math.min(S - 1, x0 + r | 0), ya = Math.max(0, y0 - r | 0), yb = Math.min(S - 1, y0 + r | 0);
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) { const d = ((x - x0) * (x - x0) + (y - y0) * (y - y0)) / r2; if (d < 1) field[y * S + x] += a * (1 - d) * (1 - d); }
+    }
+    for (let x = 0; x < S; x += 2 + (Math.random() * 6 | 0)) {   // drip streaks running down
+      const len = Math.random() * S * 0.5, y0 = Math.random() * S, a = 0.2 + Math.random() * 0.4;
+      for (let y = 0; y < len; y++) { const yy = (y0 + y | 0) % S; field[yy * S + x] += a * (1 - y / len); }
+    }
+    for (let i = 0; i < S * S; i++) {
+      const f = Math.min(1, field[i] * 0.8 + Math.random() * 0.12);
+      D[i * 4] = Math.round(255 * (0.5 - 0.32 * f)); D[i * 4 + 1] = 128; D[i * 4 + 2] = Math.round(255 * (0.5 + 0.45 * f)); D[i * 4 + 3] = 128;
+    }
+    c.putImageData(img, 0, 0); t.update(); t.uScale = t.vScale = 3; t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+    DIRT.tex = t; return t;
+  }
+  function dirtMat(mt) {
+    if (!mt || DIRT.mats.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || !mt.detailMap) return;
+    DIRT.mats.add(mt); mt._ccBase = mt.clearCoat ? mt.clearCoat.intensity : 1; mt._rBase = mt.roughness; DIRT.shown = -1;
+  }
+  function dirtTick(dt, surfName, speed) {
+    const M = save.mod; if (!M || tempCar) return;
+    let d = M.dirt || 0;
+    if (mode === "car" && speed > 3) {
+      if (/dirt|sand|grass|water|snow/.test(surfName || "")) d += dt * 0.012 * Math.min(2, speed / 10);
+      else if (/wet/.test(surfName || "")) d += dt * 0.0035;
+      else d += dt * 0.00015;
+    }
+    M.dirt = Math.min(1, d);
+    DIRT.t -= dt; if (DIRT.t > 0) return; DIRT.t = 1;
+    if (Math.abs(M.dirt - DIRT.shown) < 0.02) return;
+    DIRT.shown = M.dirt; const k = M.dirt;
+    DIRT.mats.forEach(function (mt) {
+      try {
+        if (k > 0.02) { mt.detailMap.isEnabled = true; mt.detailMap.texture = dirtTex(); mt.detailMap.diffuseBlendLevel = Math.min(1, k * 1.1); mt.detailMap.roughnessBlendLevel = Math.min(1, k * 1.2); mt.detailMap.bumpLevel = 0; }
+        else mt.detailMap.isEnabled = false;
+        if (mt.clearCoat) mt.clearCoat.intensity = (mt._ccBase || 1) * (1 - 0.85 * k);
+      } catch (e) { /* */ }
+    });
+    if (Math.random() < 0.02) writeSave();
+  }
   // give one car material the live reflection (paint, glass, chrome)
   const carRefl = function (mt) {
     if (!CARREF.probe || !mt || CARREF.mats.has(mt) || !(mt instanceof BABYLON.PBRMaterial)) return;
@@ -6063,7 +6112,7 @@
         const done = new Set();
         // one-piece models with a single baked material: give the whole shell a light clear coat so it shines like paint
         const mset = new Set(); res.meshes.forEach(function (m) { if (m.material && m.getTotalVertices && m.getTotalVertices()) mset.add(m.material); });
-        if (mset.size <= 2) mset.forEach(function (mt) { if (mt instanceof BABYLON.PBRMaterial && !mt._wcFinish) { mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 0.8; mt.clearCoat.roughness = 0.03; mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.2); carRefl(mt); } });
+        if (mset.size <= 2) mset.forEach(function (mt) { if (mt instanceof BABYLON.PBRMaterial && !mt._wcFinish) { mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 0.8; mt.clearCoat.roughness = 0.03; mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.2); carRefl(mt); dirtMat(mt); } });
         res.meshes.forEach(function (m) {
           const mt = m.material; if (!mt || done.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || mt._wcFinish) return; done.add(mt); mt._wcFinish = true;
           const nm = (mt.name + " " + m.name).toLowerCase();
@@ -6075,7 +6124,7 @@
             mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 1; mt.clearCoat.roughness = 0.015;
             mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.25);
             if (mt.roughness === undefined || mt.roughness > 0.3) mt.roughness = 0.24;
-            carRefl(mt);
+            carRefl(mt); dirtMat(mt);
           }
         });
       } catch (e) { }
@@ -6344,6 +6393,7 @@
       const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
       st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
       try { driftTick(dt, vF, vR); } catch (e) { /* */ }
+      try { dirtTick(dt, SG.name, Math.abs(vF)); } catch (e) { /* */ }
     }
 
     st.x += st.vx * dt;
@@ -7762,6 +7812,7 @@
       if (save.gold < 30) { toast("Not enough gold"); return; }
       save.gold -= 30; writeSave(); document.getElementById("menuinfo").style.display = "none";
       const fade = document.getElementById("fade"); fade.textContent = "🧽 Washing..."; fade.style.opacity = 1;
+      if (save.mod) { save.mod.dirt = 0; DIRT.t = 0; writeSave(); }
       setTimeout(function () { fade.style.opacity = 0; toast("✨ Clean and shiny!"); }, 1000);
     };
   }
