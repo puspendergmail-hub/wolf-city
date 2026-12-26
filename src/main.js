@@ -4017,8 +4017,8 @@
     const M = W.mall, dx = pl.x - M.x, dz = pl.z - (M.z + M.d / 2 + 2);
     return Math.abs(dx) < 10 && Math.abs(dz) < 6 && pl.y < W.groundH(pl.x, pl.z) + 3;
   }
-  function mallEnter() { buildMallInside(); pl.x = MALLIN.x; pl.z = MALLIN.z - MALLIN.d / 2 + 2.5; pl.y = MALLIN.y; pl.vy = 0; pl.heading = footYaw = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); toast("Welcome to Wolf Mall 🛍"); }
-  function mallLeave() { const M = W.mall; pl.x = M.x; pl.z = M.z + M.d / 2 + 4; pl.y = W.groundH(pl.x, pl.z, M.G + 1); pl.vy = 0; pl.heading = footYaw = 0; person.position.set(pl.x, pl.y, pl.z); }
+  function mallEnter() { doorFade(true); setTimeout(function () { buildMallInside(); pl.x = MALLIN.x; pl.z = MALLIN.z - MALLIN.d / 2 + 2.5; pl.y = MALLIN.y; pl.vy = 0; pl.heading = footYaw = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); toast("Welcome to Wolf Mall 🛍"); setTimeout(function () { doorFade(false); }, 120); }, 150); }
+  function mallLeave() { doorFade(true); setTimeout(function () { const M = W.mall; pl.x = M.x; pl.z = M.z + M.d / 2 + 4; pl.y = W.groundH(pl.x, pl.z, M.G + 1); pl.vy = 0; pl.heading = footYaw = 0; person.position.set(pl.x, pl.y, pl.z); setTimeout(function () { doorFade(false); }, 120); }, 150); }
   function mallClamp() {
     const hw = MALLIN.w / 2 - 0.6, hd = MALLIN.d / 2 - 0.6;
     pl.x = Math.max(MALLIN.x - hw, Math.min(MALLIN.x + hw, pl.x)); pl.z = Math.max(MALLIN.z - hd, Math.min(MALLIN.z + hd, pl.z));
@@ -4184,13 +4184,13 @@
   }
   function policeGo(inside) {
     buildPolice();
-    const fade = document.getElementById("fade"); fade.textContent = "👮"; fade.style.opacity = 1;
+    const fade = doorFade(true);
     setTimeout(function () {
       if (inside) { pl.x = POL.x; pl.z = POL.z - POL.d / 2 + 2; pl.y = POL.y; pl.heading = footYaw = 0; }
       else { const q = polFrom || W.policeHQ; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
       pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
-      setTimeout(function () { fade.style.opacity = 0; }, 500);
-    }, 400);
+      setTimeout(function () { doorFade(false); }, 140);
+    }, 160);
   }
   function policeClamp() {
     const hw = POL.w / 2 - 0.5, hd = POL.d / 2 - 0.5;
@@ -4487,14 +4487,16 @@
     } catch (e) { /* */ }
   }, 12000);
   scene.onBeforeRenderObservable.add(function () { try { autoDoorTick(Math.min(0.1, engine.getDeltaTime() / 1000)); } catch (e) { /* */ } });
+  // going through a door: no black screen, just a quick soft flash of light (like stepping from the street into a lit room)
+  function doorFade(on) { const f = document.getElementById("fade"); if (on) { f.classList.add("door"); f.textContent = ""; f.style.opacity = 0.9; } else { f.style.opacity = 0; setTimeout(function () { if (f.style.opacity === "0") f.classList.remove("door"); }, 400); } return f; }
   function intGo(kind) {
-    const fade = document.getElementById("fade"); fade.textContent = kind ? INTS[kind].name : "🚪"; fade.style.opacity = 1;
+    const fade = doorFade(true);
     setTimeout(function () {
       if (kind) { const I = INTS[kind]; if (kind === "apt") buildApt(); else if (kind === "bank") buildBank(); else buildShop(); pl.x = I.x - I.w / 2 + 2; pl.z = I.z - I.d / 2 + 1.2; pl.y = I.y; pl.heading = footYaw = 0; }
       else { const q = intFrom; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
       pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
-      setTimeout(function () { fade.style.opacity = 0; }, 450);
-    }, 380);
+      setTimeout(function () { doorFade(false); }, 120);
+    }, 150);
   }
   function intClamp(I) { pl.x = Math.max(I.x - I.w / 2 + 0.4, Math.min(I.x + I.w / 2 - 0.4, pl.x)); pl.z = Math.max(I.z - I.d / 2 + 0.4, Math.min(I.z + I.d / 2 - 0.4, pl.z)); pl.y = I.y; person.position.set(pl.x, pl.y, pl.z); }
   // every tall building works like the hotel: ground-floor lobby, a middle floor and its real roof (shared interior sets)
@@ -4533,15 +4535,15 @@
   }
   function hotelGo(where) {
     buildHotel();
-    const fade = document.getElementById("fade"); fade.textContent = where === "street" ? "🏨" : "🛗"; fade.style.opacity = 1;
+    const fade = doorFade(true);
     setTimeout(function () {
       if (where === "lobby") { pl.x = HLOB.x; pl.z = HLOB.z - HLOB.d / 2 + 2.5; pl.y = HLOB.y; pl.heading = footYaw = 0; }
       else if (where === "rooms") { pl.x = HROOM.x - HROOM.w / 2 + 2; pl.z = HROOM.z - HROOM.d / 2 + 1.5; pl.y = HROOM.y; pl.heading = footYaw = Math.PI / 2; }
       else if (where === "roof") { const RF = roofOf(); pl.x = curB ? RF.lift.x : RF.lift.x + 2; pl.z = curB ? RF.lift.z - 4.5 : RF.lift.z + 7; pl.y = RF.y; pl.heading = footYaw = 0; }
       else { const q = hotelFrom || { x: HOTEL.x, z: HOTEL.z - HOTEL.hd - 5 }; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); curB = null; }
       pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
-      setTimeout(function () { fade.style.opacity = 0; }, 500);
-    }, 400);
+      setTimeout(function () { doorFade(false); }, 140);
+    }, 160);
   }
   function openLift() {
     info("🛗 Lift", "<div class='row'><span>" + (curB ? "Roof (top floor)" : "Roof · helipad") + "</span><button data-f='roof'>GO</button></div>" +
