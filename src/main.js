@@ -6250,6 +6250,24 @@
     });
 
     const burnout = !st.air && st.hp > 0 && ((input.gas && vF > -0.5 && vF < 7 && st.gear === 1) || !!st.revIn);
+    // tyre squeal on asphalt: sliding sideways, hard braking at speed, burnouts
+    try {
+      if (audio && !isBike() && !tempCar) {
+        if (!audio.squeal) {
+          const ctx = audio.ctx, src = ctx.createBufferSource(); src.buffer = audio.nb; src.loop = true;
+          const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 9;
+          const bp2 = ctx.createBiquadFilter(); bp2.type = "peaking"; bp2.frequency.value = 2600; bp2.gain.value = 8; bp2.Q.value = 6;
+          const g = ctx.createGain(); g.gain.value = 0; src.connect(bp); bp.connect(bp2); bp2.connect(g); g.connect(audio.master || ctx.destination); src.start();
+          audio.squeal = { g: g, bp: bp };
+        }
+        const paved = !st.air && (!W.ground || W.ground(st.x, st.z) === 1);
+        const sl = Math.abs(vR), hardBrake = (input.brake || input.hand) && Math.abs(vF) > 12;
+        let want = paved ? Math.min(1, Math.max(0, (sl - 2.8) / 6)) * 0.32 + (hardBrake ? 0.16 : 0) + (st.revIn ? 0.22 : 0) : 0;
+        if (mode !== "car" || !engineOn) want = 0;
+        const t = audio.ctx.currentTime; audio.squeal.g.gain.setTargetAtTime(want, t, 0.06);
+        audio.squeal.bp.frequency.setTargetAtTime(1300 + Math.min(900, sl * 60) + Math.sin(clock * 9) * 80, t, 0.05);
+      } else if (audio && audio.squeal) audio.squeal.g.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.05);
+    } catch (e) { /* */ }
     // dirt track: brown dust and mud; grass: a little dust and green bits; desert: sand; snow: white spray. Paved road: tyre smoke only.
     const onGround = !st.air && !tempCar && Math.abs(st.y - W.terrainH(st.x, st.z)) < 1.2;
     const gk = W.ground ? W.ground(st.x, st.z) : 1;
@@ -7876,6 +7894,7 @@
   function setMode(m) {
     const was = mode;
     mode = m;
+    try { if (m !== "car" && audio && audio.squeal) audio.squeal.g.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.03); } catch (e) { /* */ }
     try {
       if (m === "car" && was !== "car" && pl.seat !== "pass" && !tempCar && !navigator.webdriver) { engineOn = false; showStart(true); }
       else if (m !== "car" || pl.seat === "pass") { showStart(false); engineOn = true; }
