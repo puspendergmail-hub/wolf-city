@@ -157,7 +157,7 @@
   const headLight = new BABYLON.SpotLight("headLight", new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(0, -0.15, 1), 1.0, 2, scene);
   headLight.intensity = 0; headLight.range = 70; headLight.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
   function updateDayNight(dt) {
-    gameHour = (gameHour + dt / 60) % 24;
+    gameHour = (gameHour + dt / 150) % 24;   // a full day takes an hour of play (daylight lasts about 25 minutes)
     dnT -= dt; if (dnT > 0) return; dnT = 0.5;
     const dnMode = save.dn || "Auto";
     const h = dnMode === "Day" ? 12 : dnMode === "Sunset" ? 17.8 : dnMode === "Night" ? 23 : gameHour;
@@ -302,7 +302,7 @@
     const set = save.wx || "Auto", mo = new Date().getMonth(), winter = mo === 11 || mo <= 1;
     if (set === "Auto") { wxClock -= dt; if (wxClock <= 0) { rainOn = !rainOn; wxClock = rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 300; } }
     else rainOn = set === "Rain";
-    snowOn = set === "Snow" || (set === "Auto" && winter);
+    snowOn = set === "Snow";   // snow only when chosen (Auto used to snow all winter: new players saw a dark, dotted screen)
     if (snowOn) rainOn = false;
     snowAmt += ((snowOn ? 1 : 0) - snowAmt) * Math.min(1, dt * 0.5);
     if (snowAmt > 0.02 && !snowSys) snowSys = makeSnow();
@@ -2501,7 +2501,7 @@
     const podM = pbr("dlPod", new C3(0.05, 0.05, 0.06), 0.22, 0.4);
     const steel = pbr("dlSteel", new C3(0.62, 0.64, 0.67), 0.28, 0.9);
     const lightM = new BABYLON.StandardMaterial("dlLight", scene); lightM.emissiveColor = new C3(1, 0.97, 0.9); lightM.disableLighting = true;
-    const potM = pbr("dlPot", new C3(0.12, 0.12, 0.13), 0.5), bushM = pbr("dlBush", new C3(0.13, 0.3, 0.1), 0.85);
+    const potM = pbr("dlPot", new C3(0.12, 0.12, 0.13), 0.5), bushM = pbr("dlBush", new C3(0.13, 0.3, 0.1), 0.85); try { usePh(bushM, "aerial_grass_rock", 3, 3, 0.8); bushM.albedoColor = new C3(0.5, 0.85, 0.42); } catch (e) { /* */ }
     const conc = pbr("dlKerb", new C3(0.7, 0.7, 0.68), 0.85);
     const hazT = new BABYLON.DynamicTexture("dlHazT", { width: 256, height: 32 }, scene, true); (function () { const c = hazT.getContext(); c.fillStyle = "#111"; c.fillRect(0, 0, 256, 32); c.fillStyle = "#ffc400"; for (let x = -32; x < 288; x += 32) { c.beginPath(); c.moveTo(x, 32); c.lineTo(x + 16, 0); c.lineTo(x + 32, 0); c.lineTo(x + 16, 32); c.fill(); } hazT.update(); })();
     const hazM = new BABYLON.StandardMaterial("dlHaz", scene); hazM.diffuseTexture = hazT; hazM.emissiveColor = new C3(0.35, 0.35, 0.35);
@@ -2611,7 +2611,7 @@
       const sp = d.L(0, hd + 2.8); s1.position.set(sp[0], top + 0.6, sp[1]); s1.rotation.y = ry; s1.material = signMat("n" + d.id, [d.name], sw, 3.4, th); chunkAt(s1).meshes.push(s1);
       const py = d.L(d.parkW / 2 - 4, hd + d.Pk + 2.5), pole = BABYLON.MeshBuilder.CreateBox("dlPylon", { width: 1.2, height: 13, depth: 1.2 }, scene); pole.position.set(py[0], G + 6.5, py[1]); pole.material = frame; chunkAt(pole).meshes.push(pole);
       W.addCollider({ x: py[0], z: py[1], r: 0.9, kind: "pillar" });
-      const s2 = BABYLON.MeshBuilder.CreatePlane("dlPylonS", { width: 7, height: 4.6, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+      const s2 = BABYLON.MeshBuilder.CreatePlane("dlPylonS", { width: 7, height: 4.6, sideOrientation: BABYLON.Mesh.DOUBLESIDE, backUVs: new BABYLON.Vector4(1, 0, 0, 1) }, scene);
       s2.position.set(py[0], G + 10, py[1]); s2.rotation.y = ry + Math.PI / 2; s2.material = signMat("p" + d.id, [d.name.replace("WOLF ", ""), th.tag], 7, 4.6, th); chunkAt(s2).meshes.push(s2);
       dealerFx.push({ d: d, cars: null, on: false, sale: null });
     });
@@ -4379,6 +4379,21 @@
       doorChime(); heroAnim("Walk", 0.8);
     }
   }
+  // signs: text is never seen mirrored from behind; the back of a one-sided sign gets a plain dark panel instead
+  setTimeout(function fixSigns() {
+    try {
+      const backM = pbr("signBack", new BABYLON.Color3(0.12, 0.12, 0.13), 0.6, 0.4); let n = 0;
+      scene.meshes.slice().forEach(function (m) {
+        if (!m || m._signFixed || m.rotationQuaternion || !/sign|board/i.test(m.name) || !m.getTotalVertices || m.getTotalVertices() !== 4 || !m.material) return;
+        const mt = m.material, tex = mt.diffuseTexture || mt.emissiveTexture || mt.albedoTexture; if (!tex) return;
+        m._signFixed = true;
+        if (mt.backFaceCulling === false && !mt._sharedTwoSided) { mt.backFaceCulling = true; }
+        const b = m.clone(m.name + "_back"); b.material = backM; b._signFixed = true; b.rotation.y += Math.PI; if (b.rotationQuaternion) b.rotationQuaternion = null;
+        b.isPickable = false; n++;
+      });
+      window.__signsFixed = n;
+    } catch (e) { /* */ }
+  }, 12000);
   scene.onBeforeRenderObservable.add(function () { try { autoDoorTick(Math.min(0.1, engine.getDeltaTime() / 1000)); } catch (e) { /* */ } });
   function intGo(kind) {
     const fade = document.getElementById("fade"); fade.textContent = kind ? INTS[kind].name : "🚪"; fade.style.opacity = 1;
@@ -5109,10 +5124,10 @@
       const so = BABYLON.MeshBuilder.CreateBox("sofa", { width: 2, height: 0.9, depth: 5 }, scene); so.position.set(p[0], 0.65, p[1]); so.material = sofaM;
     });
     const potM = pbr("pot", new BABYLON.Color3(0.15, 0.15, 0.16), 0.5);
-    const bushM = pbr("bushM", new BABYLON.Color3(0.15, 0.32, 0.12), 0.8);
+    const bushM = pbr("bushM", new BABYLON.Color3(0.15, 0.32, 0.12), 0.8); try { usePh(bushM, "aerial_grass_rock", 3, 3, 0.8); bushM.albedoColor = new BABYLON.Color3(0.5, 0.85, 0.42); } catch (e) { /* */ }
     [[x0 + 2, z0 + 2], [x0 + 2, z1 - 2], [x1 - 2, z0 + 2], [x1 - 2, z1 - 2]].forEach(function (p) {
       const pot = BABYLON.MeshBuilder.CreateCylinder("pot", { diameter: 1.2, height: 1, tessellation: 12 }, scene); pot.position.set(p[0], 0.7, p[1]); pot.material = potM;
-      const bush = BABYLON.MeshBuilder.CreateIcoSphere("bush", { radius: 1.1, subdivisions: 2 }, scene); bush.position.set(p[0], 1.9, p[1]); bush.material = bushM;
+      const bush = BABYLON.MeshBuilder.CreateIcoSphere("bush", { radius: 1.1, subdivisions: 4 }, scene); bush.position.set(p[0], 1.9, p[1]); bush.material = bushM;
     });
     // sign on the roof edge
     const signTex = new BABYLON.DynamicTexture("srSign", { width: 1024, height: 160 }, scene, true);
@@ -5788,11 +5803,15 @@
   paint.clearCoat.isEnabled = true; paint.clearCoat.roughness = 0.05;
   const codeCar = [];
   (function () {
-    const lower = BABYLON.MeshBuilder.CreateBox("lower", { width: 1.85, height: 0.6, depth: 4.5 }, scene);
-    lower.position.y = 0.62;
-    const cabin = BABYLON.MeshBuilder.CreateBox("cabin", { width: 1.6, height: 0.55, depth: 2.3 }, scene);
-    cabin.position.set(0, 1.19, -0.25);
-    [lower, cabin].forEach(function (m) { m.material = paint; m.parent = carBody; codeCar.push(m); shadowCasters.push(m); });
+    // while the real car model downloads: a car shape under a silver showroom cover (not red boxes)
+    const coverM = pbr("carCoverWait", new BABYLON.Color3(0.62, 0.63, 0.66), 0.42, 0.1);
+    try { coverM.sheen.isEnabled = true; coverM.sheen.intensity = 0.7; coverM.sheen.color = new BABYLON.Color3(0.9, 0.92, 1); } catch (e) { /* */ }
+    const lower = BABYLON.MeshBuilder.CreateSphere("lower", { segments: 24 }, scene);
+    lower.scaling.set(1.9, 0.78, 4.55); lower.position.y = 0.6;
+    const cabin = BABYLON.MeshBuilder.CreateSphere("cabin", { segments: 20 }, scene);
+    cabin.scaling.set(1.5, 0.62, 2.4); cabin.position.set(0, 1.0, -0.3);
+    [lower, cabin].forEach(function (m) { m.material = coverM; m.parent = carBody; codeCar.push(m); shadowCasters.push(m); });
+    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(function (q) { const t = BABYLON.MeshBuilder.CreateCylinder("waitTyre", { diameter: 0.66, height: 0.24, tessellation: 20 }, scene); t.rotation.z = Math.PI / 2; t.position.set(q[0] * 0.8, 0.33, q[1] * 1.42); t.material = pbr("waitTyreM", new BABYLON.Color3(0.03, 0.03, 0.03), 0.9); t.parent = carBody; codeCar.push(t); });
   })();
 
   let carModel = null, loadingCarFile = null;
@@ -6261,6 +6280,23 @@
     // burnout (hold BRAKE + GAS while stopped): the back tyres spin flat out and smoke; steer to swing the tail round in a donut
     const burnNow = !!st.revIn && !st.air;
     if (burnNow && Math.abs(st.steer || 0) > 0.15 && !isBike()) { st.heading += st.steer * dt * 1.6; }
+    // independent suspension: each wheel follows the ground under it (twisted ground, kerbs, ramps), the body stays level-ish
+    try {
+      if (modelWheels.length === 4 && !st.air && !isBike()) {
+        const H = {};
+        modelWheels.forEach(function (w) { const p = w.pivot.getAbsolutePosition(); H[(w.front ? "f" : "r") + (w.pivot.position.x > 0 ? "l" : "r")] = W.groundH(p.x, p.z, st.y + 1); });
+        if (H.fl !== undefined && H.fr !== undefined && H.rl !== undefined && H.rr !== undefined) {
+          const e = Math.max(-0.12, Math.min(0.12, (H.fl - H.fr - H.rl + H.rr) / 4));
+          const bump = Math.min(1, Math.abs(vF) / 20) * 0.006;
+          modelWheels.forEach(function (w, i) {
+            const k = (w.front ? 1 : -1) * (w.pivot.position.x > 0 ? 1 : -1);
+            const want = e * k + Math.sin(clock * (19 + i * 3.7) + i) * bump;
+            const prev = w._sus || 0, now = prev + (want - prev) * Math.min(1, dt * 14);
+            w.pivot.position.y += now - prev; w._sus = now;
+          });
+        }
+      } else modelWheels.forEach(function (w) { if (w._sus) { w.pivot.position.y -= w._sus; w._sus = 0; } });
+    } catch (e) { /* */ }
     modelWheels.forEach(function (w) {
       w.spin.rotation.x += (burnNow && !w.front ? 38 * (0.4 + (st.revRpm || 0)) : vF) * dt / w.r;
       if (w.front) w.pivot.rotation.y = st.steer * (isBike() ? 0.45 : 1);
@@ -9462,6 +9498,7 @@
   function applyExtraMods() {
     const M = save.mod || {};
     // wheels
+    modelWheels.forEach(function (w) { if (w._sus) { w.pivot.position.y -= w._sus; w._sus = 0; } });
     modFx.wheels.forEach(function (q) { q.m.dispose(); q.orig.forEach(function (n) { n.setEnabled(true); }); q.w.pivot.position.y = q.y0; });
     modFx.wheels = []; modFx.dy = 0;
     // models made as one piece have no wheels of their own to turn (their baked tyres are often flat at the bottom):

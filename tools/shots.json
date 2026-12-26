@@ -1,8 +1,14 @@
 [
 {
-"name": "a_water_high",
-"url": "?q=high",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=[430,9,-1215,500,0,-1300];D.hideMenu&&D.hideMenu();D.respawn({x:460,z:-1180,heading:3.14});",
-"wait": 80000
+"name": "a_lobby_wait",
+"js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();",
+"wait": 40000,
+"probe": "JSON.stringify({signs:window.__signsFixed})"
+},
+{
+"name": "b_street",
+"url": "?r=12",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.carNow('s90');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){var s=D.st;window.WC_CAM=[s.x-6,s.y+2.2,s.z-7,s.x,s.y+1,s.z+6];},50000);",
+"wait": 100000
 }
 ]
