@@ -1,0 +1,24 @@
+name: tex-fetch
+# one-off: fetch CC0 facade photo textures (ambientCG) for a look, as a release asset
+on:
+  workflow_dispatch:
+    inputs:
+      ids: { description: "space separated ambientCG ids", default: "Facade001 Facade002 Facade003 Facade005 Facade006 Facade007 Facade008 Facade009 Facade010 Facade012 Facade014 Facade015 Facade016 Facade018 Facade020 Facade022" }
+permissions:
+  contents: write
+jobs:
+  tex:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir -p out && cd out
+          for id in ${{ github.event.inputs.ids }}; do
+            curl -sSL --retry 3 -o $id.zip "https://ambientcg.com/get?file=${id}_1K-JPG.zip" || continue
+            mkdir -p $id && (cd $id && unzip -q ../$id.zip) || true
+            ls $id
+          done
+          rm -f *.zip; cd .. && tar czf facades.tgz out && ls -la facades.tgz
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view tex -R ${{ github.repository }} >/dev/null 2>&1 || gh release create tex -R ${{ github.repository }} -t tex -n "texture downloads"
+          gh release upload tex facades.tgz -R ${{ github.repository }} --clobber
