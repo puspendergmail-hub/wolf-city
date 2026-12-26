@@ -180,7 +180,7 @@
     hemi.diffuse.set(0.62 + 0.38 * d, 0.66 + 0.34 * d, 0.85 + 0.15 * d);
     scene.environmentIntensity = 0.42 + 0.58 * d;
     if (scene.environmentTexture) scene.environmentTexture.level = 0.15 + 0.85 * d;
-    if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = (0.08 + 0.92 * d) * (1 - 0.5 * (typeof rainAmt === "number" ? rainAmt : 0));
+    if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = (0.08 + 0.92 * d) * (1 - 0.5 * (typeof rainAmt === "number" ? rainAmt : 0)); if (window.WC_SKYTEX && window.WC_SKYTEX.cur === "sunset") window.WC_SKYBOX.material.reflectionTexture.level = Math.max(window.WC_SKYBOX.material.reflectionTexture.level, 1.0 * (1 - 0.5 * (typeof rainAmt === "number" ? rainAmt : 0)));
     scene.fogColor.set(0.08 + 0.66 * d, 0.1 + 0.7 * d, 0.16 + 0.72 * d);
     scene.clearColor.set(0.04 + 0.61 * d, 0.06 + 0.7 * d, 0.12 + 0.78 * d, 1);
     const night = d < 0.35;
