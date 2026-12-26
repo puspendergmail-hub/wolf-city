@@ -212,3 +212,5 @@
 1fVtDFPGscKgLzfKLTF-UtuGTfGcsNwOt	audi_rs5.glb
 1YpHlXkA0xPOQzUrYsZmjFYLSL2T2GnsR	volvo_s90.glb
 1bFbzgacsS705SuIRouvdXgf3n3iwvptn	submarine.glb
+1kImXiWzdRuBhOtt6XoA_Jq8Sa97fe5-G	car_alloy_wheel.glb
+1Rc58cFc67rEWbVU0bwsNUUVP-qYI3Oi-	alloy_wheel_rims_free.glb
