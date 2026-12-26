@@ -5374,7 +5374,9 @@
   const roofUV = new BABYLON.Vector4(0, 0, 0.05, 0.05);
   const fu0 = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 7); };
   function shaft(style, w, h, d, x, y, z) {
-    const F = towerStyles[style].kind === "curtain" ? fu0 : fu;
+    const F0 = towerStyles[style].kind === "curtain" ? fu0 : fu;
+    // each face starts at a different place in the facade photo, so neighbouring towers never look copy-pasted
+    const F = function (a2, b2) { const v = F0(a2, b2), ou = Math.floor(Math.random() * 7) * 0.37, ov = Math.floor(Math.random() * 5) * 0.29; return new BABYLON.Vector4(v.x + ou, v.y + ov, v.z + ou, v.w + ov); };
     const b = BABYLON.MeshBuilder.CreateBox("tw", { width: w, height: h, depth: d, faceUV: [F(w, h), F(w, h), F(d, h), F(d, h), roofUV, roofUV] }, scene);
     b.position.set(x, y + h / 2, z); towerGroups[style].push(b);
   }
