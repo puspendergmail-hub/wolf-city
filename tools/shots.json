@@ -1,13 +1,49 @@
 [
-{
-"name": "a_clean",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.save.wx='Clear';D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.mod({paint:'#eef0f2'});},40000);setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+3.6,s.y+1.4,s.z+4.8,s.x,s.y+0.6,s.z];},55000);",
-"wait": 100000
-},
-{
-"name": "b_dirty",
-"url": "?r=15",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.save.wx='Clear';D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.mod({paint:'#eef0f2',dirt:0.85});},40000);setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+3.6,s.y+1.4,s.z+4.8,s.x,s.y+0.6,s.z];},55000);",
-"wait": 100000
-}
+ {
+  "name": "c_office_atl",
+  "js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();D.save.wx='Clear';var P=D.realAt('office_atl');if(P){D.respawn({x:P.x+(P.hw+90)*Math.sin(P.rot*Math.PI/2)+6,z:P.z+(P.hd+90)*Math.cos(P.rot*Math.PI/2)+6,heading:0});setTimeout(function(){D.stream();},3000);setTimeout(function(){var f=[Math.sin(P.rot*Math.PI/2),Math.cos(P.rot*Math.PI/2)];window.WC_CAM=[P.x+f[0]*(P.hw+90),P.y+30,P.z+f[1]*(P.hd+90),P.x,P.y+40,P.z];},20000);}",
+  "wait": 90000,
+  "probe": "JSON.stringify(window.WC_DEBUG.realAt('office_atl'))"
+ },
+ {
+  "name": "d_shop",
+  "js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();D.save.wx='Clear';var P=D.realAt('shop_brick');if(P){D.respawn({x:P.x+(P.hw+16)*Math.sin(P.rot*Math.PI/2)+6,z:P.z+(P.hd+16)*Math.cos(P.rot*Math.PI/2)+6,heading:0});setTimeout(function(){D.stream();},3000);setTimeout(function(){var f=[Math.sin(P.rot*Math.PI/2),Math.cos(P.rot*Math.PI/2)];window.WC_CAM=[P.x+f[0]*(P.hw+16),P.y+4,P.z+f[1]*(P.hd+16),P.x,P.y+4,P.z];},20000);}",
+  "wait": 80000,
+  "probe": "JSON.stringify(window.WC_DEBUG.realAt('shop_brick'))"
+ },
+ {
+  "name": "e_gunshop2",
+  "js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();D.save.wx='Clear';var P=D.realAt('gunshop2');if(P){D.respawn({x:P.x+(P.hw+14)*Math.sin(P.rot*Math.PI/2)+6,z:P.z+(P.hd+14)*Math.cos(P.rot*Math.PI/2)+6,heading:0});setTimeout(function(){D.stream();},3000);setTimeout(function(){var f=[Math.sin(P.rot*Math.PI/2),Math.cos(P.rot*Math.PI/2)];window.WC_CAM=[P.x+f[0]*(P.hw+14),P.y+3,P.z+f[1]*(P.hd+14),P.x,P.y+2,P.z];},20000);}",
+  "wait": 80000
+ },
+ {
+  "name": "f_house",
+  "js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();D.save.wx='Clear';var P=D.realAt('house_m2');if(P){D.respawn({x:P.x+(P.hw+22)*Math.sin(P.rot*Math.PI/2)+6,z:P.z+(P.hd+22)*Math.cos(P.rot*Math.PI/2)+6,heading:0});setTimeout(function(){D.stream();},3000);setTimeout(function(){var f=[Math.sin(P.rot*Math.PI/2),Math.cos(P.rot*Math.PI/2)];window.WC_CAM=[P.x+f[0]*(P.hw+22),P.y+6,P.z+f[1]*(P.hd+22),P.x,P.y+3,P.z];},20000);}",
+  "wait": 80000
+ },
+ {
+  "name": "g_apts",
+  "js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();D.save.wx='Clear';var P=D.realAt('apt_complex');if(P){D.respawn({x:P.x+(P.hw+70)*Math.sin(P.rot*Math.PI/2)+6,z:P.z+(P.hd+70)*Math.cos(P.rot*Math.PI/2)+6,heading:0});setTimeout(function(){D.stream();},3000);setTimeout(function(){var f=[Math.sin(P.rot*Math.PI/2),Math.cos(P.rot*Math.PI/2)];window.WC_CAM=[P.x+f[0]*(P.hw+70),P.y+25,P.z+f[1]*(P.hd+70),P.x,P.y+25,P.z];},20000);}",
+  "wait": 80000
+ },
+ {
+  "name": "h_aarav",
+  "url": "?hero=aarav",
+  "js": "var D=window.WC_DEBUG;D.save.wx='Clear';D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.exitCar();},8000);setTimeout(function(){var p=D.pl;window.WC_CAM=[p.x+1.6,p.y+1.5,p.z+3.2,p.x,p.y+1.0,p.z];},45000);",
+  "wait": 80000,
+  "probe": "window.WC_DEBUG.heroInfo()"
+ },
+ {
+  "name": "i_ananya_rifle",
+  "url": "?hero=ananya",
+  "js": "var D=window.WC_DEBUG;D.save.wx='Clear';D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.exitCar();D.save.guns.rifle=90;D.equip('rifle');},8000);setTimeout(function(){var p=D.pl;window.WC_CAM=[p.x+2.4,p.y+1.6,p.z+1.2,p.x,p.y+1.2,p.z+0.3];},45000);",
+  "wait": 80000,
+  "probe": "window.WC_DEBUG.heroInfo()+' trees:'+window.WC_DEBUG.treesInfo()"
+ },
+ {
+  "name": "j_kabir_shotgun",
+  "url": "?hero=kabir",
+  "js": "var D=window.WC_DEBUG;D.save.wx='Clear';D.respawn({x:-240,z:575,heading:0});setTimeout(function(){D.exitCar();D.save.guns.shotgun=30;D.equip('shotgun');D.setFiring(true);setTimeout(function(){D.setFiring(false);},1500);},40000);setTimeout(function(){var p=D.pl;window.WC_CAM=[p.x+2.4,p.y+1.6,p.z+1.2,p.x,p.y+1.2,p.z+0.3];},45000);",
+  "wait": 80000
+ }
 ]

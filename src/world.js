@@ -773,7 +773,19 @@
     supermarket: { file: "supermarket.glb", F: 60,  size: [516.5, 191.02, 480.5] },
     garage:      { file: "garage.glb",      F: 9,   size: [7.53, 3.08, 9.07] },
     stairs:      { file: "stairs.glb",      F: 16,  size: [1612.28, 756.6, 1584.19] },
-    heliport:    { file: "heliport.glb",    F: 70,  size: [3727.94, 235.26, 3727.94] }
+    heliport:    { file: "heliport.glb",    F: 70,  size: [3727.94, 235.26, 3727.94] },
+    // real buildings (front door on the model's +z side)
+    apt_a:       { file: "apt_a.glb",       F: 29.5, size: [1128, 1260, 1050] },
+    apt_hirise:  { file: "apt_hirise.glb",  F: 38,  size: [5580, 16135.18, 5580] },
+    apt_complex: { file: "apt_complex.glb", F: 49,  size: [42.25, 44.74, 49.3] },
+    office_b2:   { file: "office_b2.glb",   F: 60,  size: [290.11, 339.82, 98.46] },
+    office_atl:  { file: "office_atl.glb",  F: 50,  size: [60.83, 212, 96.85], hide: /Billboard/ },
+    office_low:  { file: "office_low.glb",  F: 36,  size: [3200, 3531.45, 3016.15] },
+    shop_brick:  { file: "shop_brick.glb",  F: 11,  size: [0.94, 0.78, 0.79] },
+    gunshop2:    { file: "gunshop2.glb",    F: 11,  size: [6, 3.79, 8.19], hide: /^sign_gunStoresign|signBracket/ },
+    house_m1:    { file: "house_m1.glb",    F: 30,  size: [25.72, 20.74, 35.11] },
+    house_m2:    { file: "house_m2.glb",    F: 20,  size: [21.06, 8.6, 21.07] },
+    house_m3:    { file: "house_m3.glb",    F: 9,   size: [0.26, 0.25, 0.28] }
   };
   W.footprint = function (name, rot) {
     const m = W.MODELS[name];
@@ -983,6 +995,32 @@
       if (x > 170 && z > 300) return true;                                                // mansions
       return false;
     };
+    // real 3D buildings first: towers and apartments inside the blocks, shops and houses along the streets
+    W.gunshop2 = null;
+    const REAL = [["office_atl", 2, 0], ["office_b2", 2, 0], ["office_low", 3, 0], ["apt_hirise", 2, 0], ["apt_complex", 2, 0], ["apt_a", 3, 0],
+      ["shop_brick", 10, 1], ["gunshop2", 1, 1], ["house_m2", 3, 1], ["house_m1", 1, 1], ["house_m3", 4, 1]];
+    REAL.forEach(function (R) {
+      let made = 0;
+      for (let tries = 0; tries < 400 && made < R[1]; tries++) {
+        const B = block(Math.floor(rnd() * 3), Math.floor(rnd() * 3)), side = Math.floor(rnd() * 4), rot = [2, 1, 0, 3][side];
+        const fp = W.footprint(R[0], rot), al = rnd() * 2 - 1;
+        let x, z;
+        if (R[2]) {              // on the edge of the block, door to the street
+          if (side === 0) { z = B.z0 + fp.hd + 2; x = B.cx + al * (B.w / 2 - fp.hw - 2); }
+          if (side === 2) { z = B.z1 - fp.hd - 2; x = B.cx + al * (B.w / 2 - fp.hw - 2); }
+          if (side === 1) { x = B.x1 - fp.hw - 2; z = B.cz + al * (B.d / 2 - fp.hd - 2); }
+          if (side === 3) { x = B.x0 + fp.hw + 2; z = B.cz + al * (B.d / 2 - fp.hd - 2); }
+        } else { x = B.x0 + fp.hw + 6 + rnd() * Math.max(0, B.w - fp.hw * 2 - 12); z = B.z0 + fp.hd + 6 + rnd() * Math.max(0, B.d - fp.hd * 2 - 12); }
+        if (busy(x, z, fp.hw, fp.hd)) continue;
+        const p = place(R[0], x, z, rot, Math.min(W.cityH(x, z - fp.hd), W.cityH(x, z + fp.hd)) + 0.15);
+        if (R[0] === "gunshop2") {
+          const F = [[0, -1], [1, 0], [0, 1], [-1, 0]][side];
+          W.gunshop2 = p;
+          W.markers.push({ id: "gunshop2", x: x - F[0] * 0 + [0, 1, 0, -1][side] * (fp.hw + 3), z: z + [-1, 0, 1, 0][side] * (fp.hd + 3), y: p.y + 0.05, kind: "gunshop", name: "Corner Gun Store" });
+        }
+        made++;
+      }
+    });
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
       const B = block(a, b);
       let made = 0;
