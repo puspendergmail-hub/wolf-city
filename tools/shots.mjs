@@ -25,7 +25,7 @@ for (const s of shots) {
     if (s.js) await page.evaluate(s.js);
     await page.waitForTimeout(s.wait || 20000);
     if (s.probe) { const r = await Promise.race([page.evaluate(s.probe).then(String).catch((e) => "ERR " + e.message), new Promise((ok) => setTimeout(() => ok("PROBE TIMEOUT"), 60000))]); log.push("PROBE " + s.name + ": " + r); fs.writeFileSync("out/console.txt", log.join("\n")); }
-    await page.screenshot({ path: "out/" + s.name + ".jpg", type: "jpeg", quality: 90, timeout: 180000 });
+    await page.screenshot({ path: "out/" + s.name + ".jpg", type: "jpeg", quality: 90, timeout: 420000 });
   } catch (e) { log.push("SHOT FAILED " + s.name + ": " + e.message); }
   fs.writeFileSync("out/console.txt", log.join("\n"));
 }
