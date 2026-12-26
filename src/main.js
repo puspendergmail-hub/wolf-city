@@ -5219,6 +5219,29 @@
     nightMats.push(m);
     return m;
   });
+  // photo facades (ambientCG, CC0): real glass curtain walls and office fronts instead of drawn windows.
+  // Each picture covers about 18-24 m x 28-31 m of building; the tower faces repeat it (12 m x 6-7 m per UV unit).
+  (function () {
+    if (params.get("photofac") === "0") return;
+    const FAC = [
+      { c: "facade006", n: "facade006", mr: "facade006", night: "facade009", u: 12 / 18, v: 7 / 28 },   // curtain: green glass, white floor bands
+      { c: "facade002", n: "facade001", mr: "facade001", night: "facade010", u: 12 / 24, v: 6 / 31 },   // dark glass with stone panels
+      { c: "facade001", n: "facade001", mr: "facade001", night: "facade007", u: 12 / 22, v: 6 / 31 },   // dark glass grid
+      { c: "facade003", n: "facade001", mr: "facade001", night: "facade008", u: 12 / 24, v: 6 / 31 }    // glass with warm panels
+    ];
+    const T = function (f, u, v) { const t = new BABYLON.Texture("models/tex/" + f + ".jpg", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE); t.uScale = u; t.vScale = v; t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8; return t; };
+    towerMats.forEach(function (m, i) {
+      const F = FAC[i]; if (!F) return;
+      try {
+        const col = T(F.c + "_color", F.u, F.v), nit = T(F.night + "_color", F.u, F.v);
+        m.albedoTexture = col; m.albedoColor = new BABYLON.Color3(1, 1, 1);
+        if (QUALITY[quality].res >= 0.6) { const nb = T(F.n + "_normalgl", F.u, F.v); m.bumpTexture = nb; m.invertNormalMapY = false; m.bumpTexture.level = 0.8; }
+        const mr = T(F.mr + "_mr", F.u, F.v); m.metallicTexture = mr; m.useRoughnessFromMetallicTextureGreen = true; m.useMetallnessFromMetallicTextureBlue = true; m.useRoughnessFromMetallicTextureAlpha = false;
+        m.metallic = 1; m.roughness = 1; m.environmentIntensity = 1.0;
+        m.emissiveTexture = col; m._dayEm = col; m._nightEm = nit; m._glassOffice = true; m.emissiveColor = new BABYLON.Color3(0.06, 0.06, 0.06);
+      } catch (e) { /* keep the drawn facade */ }
+    });
+  })();
   const lobbyM = pbr("lobbyGlass", new BABYLON.Color3(0.22, 0.32, 0.36), 0.03, 0.8); lobbyM.emissiveColor = new BABYLON.Color3(0.16, 0.15, 0.11);
   const crownM = pbr("towerCrown", new BABYLON.Color3(0.82, 0.82, 0.8), 0.6); usePh(crownM, "concrete_wall_008", 2, 1);
   const roofBoxM = pbr("roofBox", new BABYLON.Color3(0.6, 0.62, 0.64), 0.5, 0.5);
@@ -5999,9 +6022,18 @@
       if (input.hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
       vF -= (0.0014 * vF * Math.abs(vF) + 0.9 * Math.sign(vF)) * dt;
       if (!input.gas && !input.rev && Math.abs(vF) < 0.3) vF = 0;
+      // turning with weight: the tyres can only push so hard sideways (fast = wider line, like a real car),
+      // and the car's mass makes it take a moment to start and stop rotating
       let yaw = (vF / WB) * Math.tan(st.steer);
+      const sliding = Math.abs(vR) > 3.2;
+      const aMax = 9.81 * 1.1 * GRIP * (snowApplied ? 0.7 : 1);
+      const yawLim = aMax / Math.max(2, Math.abs(vF)) * (input.hand ? 2.6 : sliding ? 2.0 : 1.6);   // ~2g: forgiving like an action game, but you feel the speed in corners
+      yaw = Math.max(-yawLim, Math.min(yawLim, yaw));
       if (input.hand && Math.abs(vF) > 6) yaw *= 1.7;
-      st.heading += yaw * dt;
+      // power oversteer: flooring it while already sliding swings the tail out a bit more (drift with the throttle)
+      if (sliding && input.gas && !isBike() && Math.abs(vF) > 8) yaw += Math.sign(vR || 0) * -0.25 * Math.min(1, Math.abs(vR) / 8);
+      st.yawR = (st.yawR || 0) + (yaw - (st.yawR || 0)) * Math.min(1, dt * (sliding ? 4.5 : 8.5));
+      st.heading += st.yawR * dt;
       st.heading += (st.yawV || 0) * dt; st.yawV = (st.yawV || 0) * Math.exp(-dt * 2.5);      // spin from crashes
       // tyres: full grip until they slide, then less grip (a slide carries on, like a real drift)
       const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP * (snowApplied ? 0.72 : 1);
@@ -6742,6 +6774,7 @@
     const tf = 0.82 + Math.min(0.22, sp / MAX_SPEED * 0.22) + (st.boost ? 0.12 : 0);
     camera.fov += (tf - camera.fov) * Math.min(1, dt * 3);
     if (st.boost) { camera.position.x += (Math.random() - 0.5) * 0.05; camera.position.y += (Math.random() - 0.5) * 0.05; }
+    else if (sp > 33 && !st.air) { const k = Math.min(1, (sp - 33) / 30) * 0.018; camera.position.y += Math.sin(clock * 47) * k; camera.position.x += Math.sin(clock * 31) * k * 0.6; }   // fast: the road buzzes through the car
     const nb = document.getElementById("nitroBar"); if (nb) nb.style.width = Math.round(st.n2o === undefined ? 100 : st.n2o) + "%";
   }
 
@@ -9044,7 +9077,7 @@
   if (save.car && !save.mods[save.car]) save.mods[save.car] = save.mod;
   if (save.car) save.mod = save.mods[save.car];
   function modsFor(c) { if (!save.mods[c.id]) save.mods[c.id] = Object.assign({ paint: c.paint, rim: null, tint: 0, low: 0 }, c.preset || {}); return save.mods[c.id]; }
-  const PAINTS = ["#0b0b0d", "#f2f2f2", "#b3121a", "#1b3fa8", "#e8b10f", "#1e7a3a", "#ff6a00", "#7a2fd0", "#8c9196", "#d9a5b3"];
+  const PAINTS = ["#07080a", "#eef0f2", "#9a0b12", "#0d2f7a", "#b9bdc2", "#4a4f55", "#7d8388", "#0f3d26", "#c96a00", "#5a1020", "#b59a6a", "#4b1f78", "#1aa0c8", "#d4b000"];   // real factory colours: obsidian, pearl white, soul red, racing blue, silver, gunmetal, nardo grey, racing green, papaya, burgundy, champagne, purple, miami blue, yellow
   // ---------- Custom mods on any car: alloy wheels (bigger, spinning), neon underglow, police lights, speaker box, lift ----------
   const modFx = { wheels: [], neon: null, police: null, speaker: null, t: 0 };
   const MODM = {
@@ -9221,8 +9254,10 @@
     if (prim && M.paint) {
       prim.albedoTexture = null;
       prim.albedoColor = hex(M.paint);
-      prim.metallic = 0.65; prim.roughness = 0.28;
-      if (prim.clearCoat) { prim.clearCoat.isEnabled = true; prim.clearCoat.roughness = 0.05; }
+      // factory metallic paint: coloured metal flake base under a thick glossy clear coat
+      prim.metallic = 0.55; prim.roughness = 0.3;
+      if (prim.clearCoat) { prim.clearCoat.isEnabled = true; prim.clearCoat.intensity = 1; prim.clearCoat.roughness = 0.015; }
+      try { carRefl(prim); } catch (e) { /* */ }
     }
     ["roda.0", "roda.1"].forEach(function (n) { const mt = carMats[n]; if (mt && M.rim && n === "roda.1") { mt.albedoTexture = null; mt.albedoColor = hex(M.rim); mt.metallic = 0.9; mt.roughness = 0.25; } });
     ["glass", "glass.001"].forEach(function (n) {
