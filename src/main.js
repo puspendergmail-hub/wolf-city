@@ -6130,13 +6130,17 @@
       }
       if (input.hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
       vF -= (0.0014 * vF * Math.abs(vF) + 0.9 * Math.sign(vF)) * dt;
+      // engine braking: lifting off in gear slows the car like a real one (more in low gears)
+      if (!input.gas && !st.cruiseGas && engineOn && vF > 3 && !input.brake) vF -= (0.6 + 1.4 * (1 - (st.gear || 1) / 6)) * dt;
       if (!input.gas && !input.rev && Math.abs(vF) < 0.3) vF = 0;
       // turning with weight: the tyres can only push so hard sideways (fast = wider line, like a real car),
       // and the car's mass makes it take a moment to start and stop rotating
       let yaw = (vF / WB) * Math.tan(st.steer);
       const sliding = Math.abs(vR) > 3.2;
       const aMax = 9.81 * 1.1 * GRIP * (snowApplied ? 0.7 : 1);
-      const yawLim = aMax / Math.max(2, Math.abs(vF)) * (input.hand ? 2.6 : sliding ? 2.0 : 1.6);   // ~2g: forgiving like an action game, but you feel the speed in corners
+      // weight transfer: braking loads the front tyres (sharper turn-in), full throttle unloads them (a little understeer)
+      const wt = 1 + (input.brake && vF > 5 ? 0.18 : 0) - (input.gas && !sliding ? 0.06 : 0);
+      const yawLim = aMax / Math.max(2, Math.abs(vF)) * (input.hand ? 2.6 : sliding ? 2.0 : 1.6) * wt;   // ~2g: forgiving like an action game, but you feel the speed in corners
       yaw = Math.max(-yawLim, Math.min(yawLim, yaw));
       if (input.hand && Math.abs(vF) > 6) yaw *= 1.7;
       // power oversteer: flooring it while already sliding swings the tail out a bit more (drift with the throttle)
