@@ -128,7 +128,7 @@
       scene.onBeforeRenderObservable.add(function () { st.uOffset = (st.uOffset + scene.getEngine().getDeltaTime() * 0.0000012) % 1; });   // clouds drift slowly with the wind
       sm.reflectionTexture = st; sm.diffuseColor = new BABYLON.Color3(0, 0, 0); sm.specularColor = new BABYLON.Color3(0, 0, 0); sm.fogEnabled = false;
       box.material = sm; box.infiniteDistance = true; box.isPickable = false;
-      window.WC_SKYBOX = box; sky.setEnabled(false);
+      window.WC_SKYBOX = box; sky.setEnabled(false); window.WC_SKYTEX = { day: st, mat: sm, big: big, sunset: null, cur: "day" };
       setTimeout(function () { try { if (waterFancy) waterFancy.addToRenderList(box); } catch (e) { /* */ } }, 0);
     } catch (e) { /* keep the old sky */ }
     try {
@@ -166,8 +166,16 @@
     const warm = 1 - Math.min(1, Math.max(0, el * 3));                // orange near sunrise / sunset
     if (d < 0.2) sun.diffuse.set(0.55, 0.65, 1); else sun.diffuse.set(1, 0.96 - warm * 0.3, 0.88 - warm * 0.5);   // moonlight at night
     sunBase = 0.6 + 2.0 * d; sun.intensity = sunBase;
+    // golden hour: a real sunset sky photo (purple clouds, orange sun) replaces the day sky between about 5 and 7:30 pm (and 5:30-7 am)
+    try {
+      const SK = window.WC_SKYTEX, sunsetNow = dnMode === "Sunset" || (dnMode === "Auto" && ((h > 16.8 && h < 19.4) || (h > 5.4 && h < 7.2)));
+      if (SK && (sunsetNow ? "sunset" : "day") !== SK.cur) {
+        if (sunsetNow && !SK.sunset) { SK.sunset = new BABYLON.Texture("models/sky/sunset" + (SK.big ? "4k" : "2k") + ".jpg", scene, true, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); SK.sunset.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; SK.sunset.gammaSpace = true; }
+        const nt = sunsetNow ? SK.sunset : SK.day; nt.level = SK.mat.reflectionTexture.level; SK.mat.reflectionTexture = nt; SK.cur = sunsetNow ? "sunset" : "day";
+      }
+    } catch (e) { /* */ }
     // colour grading follows the hour and the weather: golden at sunrise / sunset, cooler and greyer in rain, blue at night
-    try { const cc = pipeline && pipeline.imageProcessing.colorCurves; if (cc) { const rn = typeof rainAmt === "number" ? rainAmt : 0; cc.highlightsHue = 38 - (d < 0.2 ? 0 : 0) ; cc.highlightsDensity = 14 + warm * 40 * (1 - rn); cc.globalSaturation = (QUALITY[quality].fx ? 22 : 14) - rn * 28 - (d < 0.2 ? 10 : 0); cc.shadowsHue = 215; cc.shadowsDensity = 8 + (d < 0.2 ? 22 : 0) + rn * 12; } } catch (e) { /* */ }
+    try { const cc = pipeline && pipeline.imageProcessing.colorCurves; if (cc) { const rn = typeof rainAmt === "number" ? rainAmt : 0; cc.highlightsHue = 38 - warm * 14; cc.highlightsDensity = 14 + warm * 40 * (1 - rn); cc.globalSaturation = (QUALITY[quality].fx ? 22 : 14) - rn * 28 - (d < 0.2 ? 10 : 0); cc.shadowsHue = warm > 0.3 && d >= 0.2 ? 262 : 215; cc.shadowsDensity = 8 + (d < 0.2 ? 22 : 0) + rn * 12 + (d >= 0.2 ? warm * 26 * (1 - rn) : 0); } } catch (e) { /* */ }
     hemi.intensity = 0.42 + 0.03 * d;                                // nights are moonlit, not pitch black
     hemi.diffuse.set(0.62 + 0.38 * d, 0.66 + 0.34 * d, 0.85 + 0.15 * d);
     scene.environmentIntensity = 0.42 + 0.58 * d;

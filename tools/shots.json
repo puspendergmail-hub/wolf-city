@@ -1,9 +1,7 @@
 [
  {
-  "name": "01_ultra",
-  "url": "?q=ultra",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();setTimeout(function(){var p=D.pl;window.WC_CAM=[p.x-4,p.y+2,p.z,p.x+40,p.y+12,p.z-30];},120000);",
-  "wait": 150000,
-  "probe": "window.WC_DEBUG.camInfo()"
+  "name": "01_sunset",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.save.dn='Sunset';D.goHome();setTimeout(function(){var p=D.pl;window.WC_CAM=[p.x-4,p.y+2,p.z,p.x+60,p.y+10,p.z+20];},120000);",
+  "wait": 150000
  }
 ]
