@@ -1,13 +1,8 @@
 [
 {
-"name": "a_water",
+"name": "a_water_high",
+"url": "?q=high",
 "js": "var D=window.WC_DEBUG;window.WC_CAM=[430,9,-1215,500,0,-1300];D.hideMenu&&D.hideMenu();D.respawn({x:460,z:-1180,heading:3.14});",
-"wait": 70000
-},
-{
-"name": "b_water_low",
-"url": "?q=medium",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=[430,9,-1215,500,0,-1300];D.hideMenu&&D.hideMenu();D.respawn({x:460,z:-1180,heading:3.14});",
-"wait": 70000
+"wait": 80000
 }
 ]

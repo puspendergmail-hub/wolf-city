@@ -536,7 +536,7 @@
   waveTex.wrapU = waveTex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; waveTex.level = 0.55; waveTex.uScale = waveTex.vScale = 90; waveTex.anisotropicFilteringLevel = 8;
   const waveTex2 = new BABYLON.Texture("models/tex/water_normal.png", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
   waveTex2.wrapU = waveTex2.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; waveTex2.level = 0.4; waveTex2.uScale = waveTex2.vScale = 230; waveTex2.wAng = 1.9;
-  waterMat.bumpTexture = waveTex; waterMat.albedoColor = new BABYLON.Color3(0.02, 0.11, 0.16); waterMat.metallic = 0; waterMat.roughness = 0.1; waterMat.environmentIntensity = 1.25;
+  waterMat.bumpTexture = waveTex; waterMat.albedoColor = new BABYLON.Color3(0.012, 0.07, 0.1); waterMat.metallic = 0; waterMat.roughness = 0.12; waterMat.environmentIntensity = 1.0;
   try { waterMat.clearCoat.isEnabled = true; waterMat.clearCoat.intensity = 1; waterMat.clearCoat.roughness = 0.02; waterMat.clearCoat.bumpTexture = waveTex2; } catch (e) { /* */ }
   scene.onBeforeRenderObservable.add(function () {
     const t = performance.now() / 1000;
