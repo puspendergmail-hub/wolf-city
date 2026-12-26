@@ -1,13 +1,8 @@
 [
  {
   "name": "01_play",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();setTimeout(function(){var p=D.pl;window.WC_CAM=[p.x-6,p.y+3,p.z-6,p.x+4,p.y+1,p.z+4];},60000);",
-  "wait": 90000,
-  "probe": "window.WC_DEBUG.heroInfo()"
- },
- {
-  "name": "02_city",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=[40,30,250,150,40,330];",
-  "wait": 40000
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
+  "wait": 70000,
+  "probe": "JSON.stringify({pl:[D=window.WC_DEBUG,0][1]||[window.WC_DEBUG.pl.x,window.WC_DEBUG.pl.y,window.WC_DEBUG.pl.z],st:[window.WC_DEBUG.st.x,window.WC_DEBUG.st.y,window.WC_DEBUG.st.z],fade:document.getElementById('fade').style.opacity})"
  }
 ]
