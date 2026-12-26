@@ -6089,6 +6089,19 @@
   }); }
   let heliUI = false;
   function showHeliUI(v) { if (v === heliUI) return; heliUI = v; if (v && !heliWired) wireHeli(); if (heliUpB) heliUpB.style.display = heliDnB.style.display = v ? "block" : "none"; if (!v) { flight.up = flight.down = 0; } }
+  const phys2 = { u: 0, v: 0, r: 0 };
+  let phys2P = null, phys2Key = "";
+  function usePhys2() { return !!window.WCPhys && (save.phys || "Real") === "Real" && !isBike() && !tempCar; }
+  function phys2Params() {
+    const c = curCarDef() || {}, k = (carDims ? carDims.L + "|" + carDims.H : "") + "|" + GRIP + "|" + (c.id || "");
+    if (k !== phys2Key || !phys2P) {
+      phys2Key = k;
+      const kind = carDims && carDims.H > 1.62 ? "suv" : (c.speed || 1) >= 1.35 ? "super" : "car";
+      phys2P = window.WCPhys.params(carDims, GRIP, kind);
+      phys2P.drive = kind === "super" ? 0.62 : kind === "suv" ? 0.5 : 1;     // supercars: AWD with a rear bias; SUVs: 4x4; others: rear-wheel drive
+    }
+    return phys2P;
+  }
   function updateCar(dt) {
     try { ignitionTick(dt); } catch (e) { ign = null; }
     const isHeli = !!(tempCar && tempCar.kind === "heli"), isPlane = !!(tempCar && tempCar.kind === "plane");
@@ -6107,6 +6120,7 @@
     st.steer += (target * maxSteer - st.steer) * Math.min(1, dt * 7);
 
     if (!st.air) {
+      const vF0 = vF;
       // 6-speed gearbox: strong pull in low gears, a short torque cut on each upshift (with an exhaust pop)
       const vAbs = Math.max(0, vF), GT = GEAR_TOP;
       if (!st.gear) st.gear = 1;
@@ -6154,6 +6168,15 @@
       // engine braking: lifting off in gear slows the car like a real one (more in low gears)
       if (!input.gas && !st.cruiseGas && engineOn && vF > 3 && !input.brake) vF -= (0.6 + 1.4 * (1 - (st.gear || 1) / 6)) * dt;
       if (!input.gas && !input.rev && Math.abs(vF) < 0.3) vF = 0;
+      if (usePhys2()) {
+        // real tyre physics (src/carphys.js): slip angles, weight transfer, friction circle, turning inertia
+        const P2 = phys2Params(), ax = (vF - vF0) / Math.max(dt, 0.001);
+        phys2.u = vF; phys2.v = vR; phys2.r = st.yawR || 0;
+        P2.snow = !!snowApplied;
+        window.WCPhys.step(phys2, { steer: st.steer, ax: Math.max(-12, Math.min(8, ax)), hand: !!input.hand, driveRear: P2.drive, throttle: input.gas ? 1 : 0 }, P2, dt);
+        vF = phys2.u; vR = phys2.v; st.yawR = phys2.r;
+        st.heading += st.yawR * dt;
+      } else {
       // turning with weight: the tyres can only push so hard sideways (fast = wider line, like a real car),
       // and the car's mass makes it take a moment to start and stop rotating
       let yaw = (vF / WB) * Math.tan(st.steer);
@@ -6169,11 +6192,12 @@
       if (sliding && input.gas && !input.hand && !isBike() && Math.abs(vF) > 8 && Math.abs(st.steer) > 0.08 && Math.sign(st.steer) === -Math.sign(vR || 0)) yaw += Math.sign(vR || 0) * -0.15 * Math.min(1, Math.abs(vR) / 8);
       st.yawR = (st.yawR || 0) + (yaw - (st.yawR || 0)) * Math.min(1, dt * (sliding ? 4.5 : 8.5));
       st.heading += st.yawR * dt;
-      st.heading += (st.yawV || 0) * dt; st.yawV = (st.yawV || 0) * Math.exp(-dt * 2.5);      // spin from crashes
       // tyres: full grip until they slide, then less grip (a slide carries on, like a real drift)
       const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP * (snowApplied ? 0.72 : 1);
       const cs = Math.abs(vR) > 3.2 && Math.abs(st.steer) > 0.06 && Math.sign(st.steer) === Math.sign(vR) && !input.hand ? 1.6 : 1;   // counter-steer catches a slide
       vR *= Math.exp(-grip * cs * dt);
+      }
+      st.heading += (st.yawV || 0) * dt; st.yawV = (st.yawV || 0) * Math.exp(-dt * 2.5);      // spin from crashes
       const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
       st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
     }
@@ -9376,6 +9400,7 @@
     info("⚙️ Settings", "<div class='row'><span>Graphics</span><button id='setQ'>" + quality + "</button></div>" +
       "<div class='row'><span>Sound</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
       "<div class='row'><span>Time of day</span><button id='setT'>" + (save.dn || "Auto") + "</button></div>" +
+      "<div class='row'><span>Driving physics</span><button id='setPh'>" + (save.phys || "Real") + "</button></div>" +
       "<div class='row'><span>Weather</span><button id='setW'>" + (save.wx || "Auto") + "</button></div>" +
       "<div class='row'><span>Steering</span><button id='setC'>" + save.steer + "</button></div>" +
       "<div class='row'><span>Language</span><button id='setL'>" + ((window.WC_LANG && WC_LANG.get() === "hi") ? "हिंदी" : "English") + "</button></div>" +
@@ -9384,6 +9409,7 @@
     document.getElementById("setC").onclick = function () { const L = ["Buttons", "Wheel", "Tilt"]; save.steer = L[(L.indexOf(save.steer) + 1) % 3]; writeSave(); applySteerMode(); this.textContent = save.steer; if (save.steer === "Tilt") toast("📱 Turn the phone like a steering wheel"); };
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Sunset", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 4]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
+    document.getElementById("setPh").onclick = function () { save.phys = (save.phys || "Real") === "Real" ? "Arcade" : "Real"; writeSave(); this.textContent = save.phys; toast(save.phys === "Real" ? "🏎 Real tyre physics" : "🎮 Arcade driving"); };
     document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain", "Snow"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 4]; writeSave(); this.textContent = save.wx; wxT = 0; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; if (radio.out) radio.out.gain.value = soundOn && radio.on >= 0 ? 0.22 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
     document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };

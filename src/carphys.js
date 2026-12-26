@@ -1,0 +1,80 @@
+// Wolf City real car physics (no library, free): a two-axle tyre model for the player's car.
+// The game keeps its own engine / gearbox / brakes for the forward speed; this works out the sideways
+// motion and the turning from real tyre forces:
+//  - slip angle of the front and rear tyres (where the tyre points vs where it is going)
+//  - tyre grip that rises with slip then saturates and falls off a little (Pacejka-like curve)
+//  - weight moving to the front when braking, to the back when accelerating (changes grip front / rear)
+//  - friction circle: a tyre that is pushing the car forward or braking hard has less sideways grip
+//  - the car's mass and its turning inertia, so it takes time to start and stop rotating
+// At walking speed the tyre maths gets unstable, so it blends into simple geometric steering.
+(function (root) {
+  "use strict";
+  const G = 9.81;
+  function tyre(alpha, load, mu, B) {
+    // lateral force of one axle (N): rises with slip angle, peaks near 8-10 degrees, then eases off
+    const x = B * alpha;
+    return -mu * load * Math.sin(1.35 * Math.atan(x - 0.25 * (x - Math.atan(x))));
+  }
+  // s: { u: forward m/s, v: sideways m/s (right +), r: yaw rate rad/s (right turn +) }
+  // c: { steer (rad, right +), ax (m/s2 forward accel this step), hand (bool), driveRear (0..1 share of drive on the rear),
+  //      throttle (0..1), brake (0..1) }
+  // p: { L: wheelbase, a: CG->front axle, h: CG height, m, Iz, mu, Bf, Br, snow }
+  function step(s, c, p, dt) {
+    const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+    for (let k = 0; k < n; k++) sub(s, c, p, h);
+    return s;
+  }
+  function sub(s, c, p, dt) {
+    const L = p.L, a = p.a, b = L - p.a, m = p.m, Iz = p.Iz;
+    const u = s.u, au = Math.abs(u);
+    const mu = p.mu * (p.snow ? 0.72 : 1);
+    // weight transfer from the forward acceleration (brake -> nose down, more front grip)
+    const dW = m * c.ax * p.h / L;
+    let Wf = Math.max(0.15 * m * G, m * G * b / L - dW), Wr = Math.max(0.15 * m * G, m * G * a / L + dW);
+    // friction circle: the forward force a tyre is using comes off its sideways grip
+    const fxR = Math.min(0.95, Math.abs(c.ax) * m * (c.ax > 0 ? (c.driveRear === undefined ? 1 : c.driveRear) : 0.4) / (mu * Wr));
+    const fxF = Math.min(0.95, Math.abs(c.ax) * m * (c.ax > 0 ? (1 - (c.driveRear === undefined ? 1 : c.driveRear)) : 0.6) / (mu * Wf));
+    let muR = mu * Math.sqrt(1 - fxR * fxR), muF = mu * Math.sqrt(1 - fxF * fxF);
+    if (c.hand) muR *= 0.42;                                   // handbrake: rear tyres locked, they slide
+    // geometric (low speed) turning, used below 3 m/s and blended up to 6 m/s
+    const kin = u < 0 ? 1 : au < 3 ? 1 : au > 6 ? 0 : (6 - au) / 3;   // reversing: simple geometric steering
+    const uu = Math.max(au, 0.5) * (u < 0 ? -1 : 1);
+    const sgn = u < 0 ? -1 : 1;
+    const af = Math.atan2(s.v + a * s.r, Math.abs(uu)) - c.steer * sgn;
+    const ar = Math.atan2(s.v - b * s.r, Math.abs(uu));
+    let Fyf = tyre(af, Wf, muF, p.Bf), Fyr = tyre(ar, Wr, muR, p.Br);
+    // sideways acceleration and turning from the tyre forces
+    const cs = Math.cos(c.steer);
+    let vdot = (Fyf * cs + Fyr) / m - uu * s.r;
+    let rdot = (a * Fyf * cs - b * Fyr) / Iz * sgn;
+    // stability assist (like a gentle ESC): when the car rotates much faster than the steering asks for, it is
+    // eased back, so a slide is a controllable drift and not a spin; off while the handbrake is held
+    if (!c.hand && p.assist && au > 4) {
+      const rWant = Math.max(-mu * G / au, Math.min(mu * G / au, u / L * Math.tan(c.steer)));
+      const ex = s.r - rWant;
+      if (Math.abs(ex) > 0.25) rdot -= (ex - Math.sign(ex) * 0.25) * p.assist;
+    }
+    if (kin > 0) {
+      const rK = u / L * Math.tan(c.steer);
+      vdot = vdot * (1 - kin) + (-s.v * 8) * kin;
+      rdot = rdot * (1 - kin) + ((rK - s.r) * 10) * kin;
+    }
+    // the body frame turns with the car: sideways speed swaps into forward speed and back (u' = v r), and the
+    // front tyres' side force has a backwards part when they are steered
+    const udot = kin > 0 ? 0 : (s.v * s.r - Fyf * Math.sin(c.steer) * sgn / m) * (1 - kin);
+    s.u += udot * dt;
+    s.v += vdot * dt;
+    s.r += rdot * dt;
+    // tyres scrub a little energy when the car slides (keeps big drifts from going on for ever)
+    s.v *= Math.exp(-dt * 0.35);
+    if (au < 0.05 && !c.throttle) { s.v *= Math.exp(-dt * 6); s.r *= Math.exp(-dt * 6); }
+    s.Wf = Wf; s.Wr = Wr; s.af = af; s.ar = ar;
+  }
+  function params(dims, grip, kind) {
+    const L = Math.max(2.2, Math.min(4.2, (dims && dims.L || 4.6) * 0.6));
+    const m = kind === "suv" ? 2100 : kind === "super" ? 1450 : 1600;
+    const a = L * (kind === "super" ? 0.55 : 0.47);           // mid-engine supercars carry more weight at the back
+    return { L: L, a: a, h: kind === "suv" ? 0.72 : kind === "super" ? 0.42 : 0.52, m: m, Iz: m * 0.36 * L * L, mu: 1.05 * (grip || 1), Bf: 10.5, Br: 11.5, snow: false, assist: 2.2 };
+  }
+  root.WCPhys = { step: step, params: params, tyre: tyre };
+})(typeof window !== "undefined" ? window : globalThis);
