@@ -9890,7 +9890,7 @@
     document.getElementById("playmode").style.display = "none";
     goFull(); hideMenu();
     // start outside the showroom door on foot, your own car parked beside you
-    const X = W.showroom.x + W.showroom.w / 2 + 9, Z = W.showroom.z;
+    const X = SR.x + 6, Z = SR.z + 14;
     if (mode !== "car") setMode("car");
     pl.seat = "driver";
     respawn({ x: X, z: Z + 5, heading: Math.PI / 2 });

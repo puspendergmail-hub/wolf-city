@@ -2,6 +2,7 @@
  {
   "name": "01_play",
   "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
-  "wait": 70000
+  "wait": 70000,
+  "probe": "(function(){var D=window.WC_DEBUG;return JSON.stringify({pl:[D.pl.x,D.pl.y,D.pl.z],mode:D.info().mode,seq:D.info().seq})})()"
  }
 ]
