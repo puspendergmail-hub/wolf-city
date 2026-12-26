@@ -2,13 +2,6 @@
 {
 "name": "a_lobby_wait",
 "js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();",
-"wait": 40000,
-"probe": "JSON.stringify({signs:window.__signsFixed})"
-},
-{
-"name": "b_street",
-"url": "?r=12",
-"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.carNow('s90');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){var s=D.st;window.WC_CAM=[s.x-6,s.y+2.2,s.z-7,s.x,s.y+1,s.z+6];},50000);",
-"wait": 100000
+"wait": 40000
 }
 ]

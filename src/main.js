@@ -5806,14 +5806,14 @@
   const codeCar = [];
   (function () {
     // while the real car model downloads: a car shape under a silver showroom cover (not red boxes)
-    const coverM = pbr("carCoverWait", new BABYLON.Color3(0.62, 0.63, 0.66), 0.42, 0.1);
-    try { coverM.sheen.isEnabled = true; coverM.sheen.intensity = 0.7; coverM.sheen.color = new BABYLON.Color3(0.9, 0.92, 1); } catch (e) { /* */ }
+    const coverM = pbr("carCoverWait", new BABYLON.Color3(0.2, 0.21, 0.23), 0.55, 0.05);
+    try { coverM.sheen.isEnabled = true; coverM.sheen.intensity = 0.35; coverM.sheen.color = new BABYLON.Color3(0.6, 0.62, 0.7); } catch (e) { /* */ }
     const lower = BABYLON.MeshBuilder.CreateSphere("lower", { segments: 24 }, scene);
-    lower.scaling.set(1.9, 0.78, 4.55); lower.position.y = 0.6;
+    lower.scaling.set(1.95, 0.95, 4.6); lower.position.y = 0.52;
     const cabin = BABYLON.MeshBuilder.CreateSphere("cabin", { segments: 20 }, scene);
-    cabin.scaling.set(1.5, 0.62, 2.4); cabin.position.set(0, 1.0, -0.3);
+    cabin.scaling.set(1.55, 0.7, 2.5); cabin.position.set(0, 0.92, -0.3);
     [lower, cabin].forEach(function (m) { m.material = coverM; m.parent = carBody; codeCar.push(m); shadowCasters.push(m); });
-    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(function (q) { const t = BABYLON.MeshBuilder.CreateCylinder("waitTyre", { diameter: 0.66, height: 0.24, tessellation: 20 }, scene); t.rotation.z = Math.PI / 2; t.position.set(q[0] * 0.8, 0.33, q[1] * 1.42); t.material = pbr("waitTyreM", new BABYLON.Color3(0.03, 0.03, 0.03), 0.9); t.parent = carBody; codeCar.push(t); });
+    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(function (q) { const t = BABYLON.MeshBuilder.CreateCylinder("waitTyre", { diameter: 0.66, height: 0.24, tessellation: 20 }, scene); t.rotation.z = Math.PI / 2; t.position.set(q[0] * 0.72, 0.31, q[1] * 1.42); t.material = pbr("waitTyreM", new BABYLON.Color3(0.03, 0.03, 0.03), 0.9); t.parent = carBody; codeCar.push(t); });
   })();
 
   let carModel = null, loadingCarFile = null;
