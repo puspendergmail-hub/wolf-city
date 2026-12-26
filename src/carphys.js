@@ -27,7 +27,7 @@
   function sub(s, c, p, dt) {
     const L = p.L, a = p.a, b = L - p.a, m = p.m, Iz = p.Iz;
     const u = s.u, au = Math.abs(u);
-    const mu = p.mu * (p.snow ? 0.72 : 1);
+    const mu = p.mu * (p.surf !== undefined ? p.surf : (p.snow ? 0.72 : 1));   // surface: dry 1, wet ~0.7, grass ~0.64, snow 0.5, water 0.38
     // weight transfer from the forward acceleration (brake -> nose down, more front grip)
     const dW = m * c.ax * p.h / L;
     let Wf = Math.max(0.15 * m * G, m * G * b / L - dW), Wr = Math.max(0.15 * m * G, m * G * a / L + dW);

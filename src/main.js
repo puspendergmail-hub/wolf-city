@@ -6089,6 +6089,49 @@
   }); }
   let heliUI = false;
   function showHeliUI(v) { if (v === heliUI) return; heliUI = v; if (v && !heliWired) wireHeli(); if (heliUpB) heliUpB.style.display = heliDnB.style.display = v ? "block" : "none"; if (!v) { flight.up = flight.down = 0; } }
+  function surfaceGrip() {
+    const gy = W.terrainH(st.x, st.z), onT = Math.abs(st.y - gy) < 1.2;
+    let mu = 1, name = "asphalt";
+    const gk = onT && W.ground ? W.ground(st.x, st.z) : 1;
+    if (onT && gk !== 1) {
+      if (snowApplied) { mu = 0.5; name = "snow"; }
+      else if (gk === 2) { mu = 0.72; name = "dirt"; }
+      else if (W.desertF && W.desertF(st.x, st.z) > 0.5) { mu = 0.58; name = "sand"; }
+      else { mu = 0.64; name = "grass"; }
+    } else if (snowApplied) { mu = 0.62; name = "snowy road"; }
+    // rain: a wet road holds about 70 % of the dry grip; very wet and fast: the tyres start to aquaplane
+    const sp = Math.hypot(st.vx, st.vz);
+    if (wetAmt > 0.05 && name !== "snow") { mu *= 1 - 0.3 * wetAmt; if (wetAmt > 0.6 && sp > 26) mu *= 1 - Math.min(0.3, (sp - 26) * 0.02) * wetAmt; name = "wet " + name; }
+    // flooded ground next to the water (shallow edge): it slides a lot
+    if (onT && gy < W.WATER + 0.25 && gy > W.WATER - 0.9) { mu = Math.min(mu, 0.38); name = "water"; }
+    return { mu: mu, name: name };
+  }
+  // drift points: sliding sideways at speed scores, longer drifts build a combo; points turn into gold when the drift ends
+  const DR = { on: false, pts: 0, t: 0, idle: 0, el: null };
+  function driftTick(dt, vF, vR) {
+    if (!DR.el) {
+      DR.el = document.createElement("div"); DR.el.id = "driftHud";
+      DR.el.style.cssText = "position:absolute;top:64px;left:50%;transform:translateX(-50%) skewX(-10deg);z-index:7;display:none;pointer-events:none;text-align:center;font:900 italic 30px/1 system-ui,sans-serif;color:#fff;text-shadow:0 0 12px #ff3d7f,0 2px 0 #000;letter-spacing:1px";
+      (document.getElementById("wrap") || document.body).appendChild(DR.el);
+    }
+    const ang = Math.atan2(Math.abs(vR), Math.abs(vF) + 0.01);
+    const sliding = mode === "car" && pl.seat !== "pass" && !st.air && Math.abs(vF) > 8 && ang > 0.2 && ang < 1.35 && !isBike() && !tempCar;
+    if (sliding) {
+      if (!DR.on) { DR.on = true; DR.pts = 0; DR.t = 0; }
+      DR.t += dt; DR.idle = 0;
+      const combo = 1 + Math.floor(DR.t / 2);
+      DR.pts += Math.abs(vF) * ang * dt * 22 * combo;
+      DR.el.style.display = "block";
+      DR.el.innerHTML = "DRIFT<br><span style='font-size:40px;color:#ffd54a'>" + Math.round(DR.pts).toLocaleString() + "</span>" + (combo > 1 ? " <span style='font-size:22px;color:#7cf'>x" + combo + "</span>" : "");
+    } else if (DR.on) {
+      DR.idle += dt;
+      if (DR.idle > 1.2 || st.hp <= 0) {
+        DR.on = false; DR.el.style.display = "none";
+        const p = Math.round(DR.pts), g = Math.floor(p / 40);
+        if (p > 150) { save.gold += g; writeSave(); try { updateMoneyUI(); } catch (e) { /* */ } toast("🔥 Drift " + p.toLocaleString() + " pts  →  🪙 +" + g); }
+      }
+    }
+  }
   const phys2 = { u: 0, v: 0, r: 0 };
   let phys2P = null, phys2Key = "";
   function usePhys2() { return !!window.WCPhys && (save.phys || "Real") === "Real" && !isBike() && !tempCar; }
@@ -6121,6 +6164,8 @@
 
     if (!st.air) {
       const vF0 = vF;
+      // what the tyres are on: dry asphalt, wet road (rain), grass, dirt, sand, snow, flooded ground
+      const SG = surfaceGrip(); st.surfMu = SG.mu; st.surfName = SG.name;
       // 6-speed gearbox: strong pull in low gears, a short torque cut on each upshift (with an exhaust pop)
       const vAbs = Math.max(0, vF), GT = GEAR_TOP;
       if (!st.gear) st.gear = 1;
@@ -6149,7 +6194,11 @@
       if ((input.gas || st.cruiseGas) && !dead && engineOn && !revIn) {
         const tq = 0.78 + 0.42 * Math.sin(st.rpm * Math.PI * 0.85);
         const fOk = fuelNow() > 0 ? 1 : (vAbs < 4 ? 0.3 : 0);
-        vF += ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1) * fOk;
+        let dvE = ACCEL * GEAR_PULL[st.gear - 1] * tq * (st.shiftT > 0 ? 0.15 : 1) * Math.pow(Math.max(0, 1 - vAbs / MAX_SPEED), 0.5) * dt * (st.hp < 30 ? 0.5 : 1) * fOk;
+        // traction: the driven tyres can only push as hard as their grip allows; the rest is wheelspin and smoke
+        const trac = 9.81 * 1.15 * GRIP * SG.mu * (isBike() ? 0.7 : 0.62) * dt;
+        st.spinX = Math.max(0, dvE - trac) / Math.max(dt, 0.001); if (dvE > trac) dvE = trac + (dvE - trac) * 0.25;
+        vF += dvE;
         useFuel(Math.max(2, vAbs) * dt);
       }
       // nitro: a strong push and a higher top speed while the tank lasts
@@ -6158,7 +6207,7 @@
       if (st.boost) { st.n2o = Math.max(0, st.n2o - dt * 22); vF += 11 * dt * Math.max(0, 1 - vAbs / (MAX_SPEED * 1.35)); }
       else st.n2o = Math.min(100, st.n2o + dt * 5);
       // brake: stops the car. reverse: brakes when going forward, then drives backwards
-      if (input.brake) vF -= Math.sign(vF) * Math.min(Math.abs(vF), BRAKE * 1.15 * dt);
+      if (input.brake) { const bMax = Math.min(BRAKE * 1.15, 9.81 * 1.15 * GRIP * SG.mu); st.absOn = BRAKE * 1.15 > bMax * 1.05 && Math.abs(vF) > 4; vF -= Math.sign(vF) * Math.min(Math.abs(vF), bMax * dt); } else st.absOn = false;
       if (input.rev) {
         if (vF > 0.5) vF -= BRAKE * dt;
         else if (!dead) vF = Math.max(-14, vF - 6 * dt);
@@ -6172,7 +6221,7 @@
         // real tyre physics (src/carphys.js): slip angles, weight transfer, friction circle, turning inertia
         const P2 = phys2Params(), ax = (vF - vF0) / Math.max(dt, 0.001);
         phys2.u = vF; phys2.v = vR; phys2.r = st.yawR || 0;
-        P2.snow = !!snowApplied;
+        P2.snow = !!snowApplied; P2.surf = SG.mu;
         window.WCPhys.step(phys2, { steer: st.steer, ax: Math.max(-12, Math.min(8, ax)), hand: !!input.hand, driveRear: P2.drive, throttle: input.gas ? 1 : 0 }, P2, dt);
         vF = phys2.u; vR = phys2.v; st.yawR = phys2.r;
         st.heading += st.yawR * dt;
@@ -6193,13 +6242,14 @@
       st.yawR = (st.yawR || 0) + (yaw - (st.yawR || 0)) * Math.min(1, dt * (sliding ? 4.5 : 8.5));
       st.heading += st.yawR * dt;
       // tyres: full grip until they slide, then less grip (a slide carries on, like a real drift)
-      const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP * (snowApplied ? 0.72 : 1);
+      const grip = (input.hand ? 1.4 : Math.abs(vR) > 3.2 ? (input.gas ? 2.6 : 3.6) : (Math.abs(vF) > 25 && Math.abs(st.steer) > 0.1 ? 5 : 9)) * GRIP * (snowApplied ? 0.72 : 1) * (0.35 + 0.65 * SG.mu);
       const cs = Math.abs(vR) > 3.2 && Math.abs(st.steer) > 0.06 && Math.sign(st.steer) === Math.sign(vR) && !input.hand ? 1.6 : 1;   // counter-steer catches a slide
       vR *= Math.exp(-grip * cs * dt);
       }
       st.heading += (st.yawV || 0) * dt; st.yawV = (st.yawV || 0) * Math.exp(-dt * 2.5);      // spin from crashes
       const nfx = Math.sin(st.heading), nfz = Math.cos(st.heading);
       st.vx = nfx * vF + nfz * vR; st.vz = nfz * vF - nfx * vR;
+      try { driftTick(dt, vF, vR); } catch (e) { /* */ }
     }
 
     st.x += st.vx * dt;
@@ -6324,7 +6374,8 @@
       } else modelWheels.forEach(function (w) { if (w._sus) { w.pivot.position.y -= w._sus; w._sus = 0; } });
     } catch (e) { /* */ }
     modelWheels.forEach(function (w) {
-      w.spin.rotation.x += (burnNow && !w.front ? 38 * (0.4 + (st.revRpm || 0)) : vF) * dt / w.r;
+      const ws = (burnNow && !w.front ? 38 * (0.4 + (st.revRpm || 0)) : vF + (!w.front ? Math.min(30, (st.spinX || 0) * 0.7) : 0)) * (st.absOn && (st.surfMu || 1) < 0.8 ? 0.55 + 0.45 * Math.sin(clock * 38) : 1);   // launch wheelspin, ABS pulsing on slippery roads
+      w.spin.rotation.x += ws * dt / w.r;
       if (w.front) w.pivot.rotation.y = st.steer * (isBike() ? 0.45 : 1);
     });
 
@@ -6341,7 +6392,8 @@
         }
         const paved = !st.air && (!W.ground || W.ground(st.x, st.z) === 1);
         const sl = Math.abs(vR), hardBrake = (input.brake || input.hand) && Math.abs(vF) > 12;
-        let want = paved ? Math.min(1, Math.max(0, (sl - 2.8) / 6)) * 0.32 + (hardBrake ? 0.16 : 0) + (st.revIn ? 0.22 : 0) : 0;
+        const dryish = (st.surfMu || 1) > 0.85;   // wet roads hiss instead of squealing
+        let want = paved ? (Math.min(1, Math.max(0, (sl - 2.8) / 6)) * 0.32 + (hardBrake && !st.absOn ? 0.16 : hardBrake ? 0.08 : 0)) * (dryish ? 1 : 0.35) + (st.revIn ? 0.22 : 0) + Math.min(0.2, (st.spinX || 0) * 0.02) : 0;
         if (mode !== "car" || !engineOn) want = 0;
         const t = audio.ctx.currentTime; audio.squeal.g.gain.setTargetAtTime(want, t, 0.06);
         audio.squeal.bp.frequency.setTargetAtTime(1300 + Math.min(900, sl * 60) + Math.sin(clock * 9) * 80, t, 0.05);
@@ -6363,7 +6415,7 @@
       driftSmoke.emitRate = 0;
     } else {
       dustFx.forEach(function (ps) { ps.emitRate = 0; }); debrisFx.forEach(function (ps) { ps.emitRate = 0; });
-      driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 : st.revIn ? 260 * (0.3 + (st.revRpm || 0)) : burnout ? 70 : 0;
+      driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 * ((st.surfMu || 1) < 0.85 ? 0.35 : 1) : st.revIn ? 260 * (0.3 + (st.revRpm || 0)) : burnout ? 70 : (st.spinX || 0) > 2 && Math.abs(vF) < 14 ? Math.min(140, st.spinX * 12) : 0;
       if (fpv && !st.revIn) driftSmoke.emitRate = 0;
     }
     st.vF = vF; st.vR = vR;
@@ -7974,6 +8026,7 @@
     const was = mode;
     mode = m;
     try { if (m !== "car" && audio && audio.squeal) audio.squeal.g.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.03); } catch (e) { /* */ }
+    try { if (m !== "car" && DR.el) { DR.el.style.display = "none"; DR.on = false; } } catch (e) { /* */ }
     try {
       if (m === "car" && was !== "car" && pl.seat !== "pass" && !tempCar && !navigator.webdriver) { engineOn = false; showStart(true); }
       else if (m !== "car" || pl.seat === "pass") { showStart(false); engineOn = true; }
