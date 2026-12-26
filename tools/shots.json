@@ -2,7 +2,7 @@
  {
   "name": "01_play",
   "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
-  "wait": 60000,
+  "wait": 150000,
   "probe": "window.WC_DEBUG.camInfo()"
  }
 ]
