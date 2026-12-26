@@ -4435,13 +4435,51 @@
     (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
     intCol(I, 0, hd - 2.6, I.w - 4, 0.7);
     // the real gun models hang on the pegboard
-    const show = [["rifle.glb", -4.2, 2.3], ["shotgun.glb", -1.2, 2.3], ["marksman.glb", 2.2, 2.3], ["smg.glb", -3.2, 1.35], ["pistol.glb", -0.6, 1.35], ["pistol.glb", 0.6, 1.35], ["smg.glb", 3.6, 1.35]];
+    // the wall is full: three rows of long guns, a row of SMGs and pistols, pistols under the glass, ammo on the side shelves
+    const show = [];
+    ["rifle.glb", "shotgun.glb", "marksman.glb", "rifle.glb", "shotgun.glb"].forEach(function (f, k) { show.push([f, -4.6 + k * 2.3, 2.62, 0]); });
+    ["marksman.glb", "rifle.glb", "shotgun.glb", "rifle.glb", "marksman.glb"].forEach(function (f, k) { show.push([f, -4.6 + k * 2.3, 2.05, 0]); });
+    for (let k = 0; k < 8; k++) show.push([k % 2 ? "pistol.glb" : "smg.glb", -5.2 + k * 1.45, 1.42, 0]);
+    for (let k = 0; k < 6; k++) show.push(["pistol.glb", -4 + k * 1.6, 0.98, 1]);                     // inside the glass counter, lying down
+    const cont = {};
+    function gunInst(f) { return cont[f] || (cont[f] = BABYLON.SceneLoader.LoadAssetContainerAsync("models/guns/", f, scene)); }
     show.forEach(function (g) {
-      BABYLON.SceneLoader.ImportMeshAsync("", "models/guns/", g[0], scene).then(function (res) {
-        const hold = new BABYLON.TransformNode("gunShow", scene); hold.position.set(I.x + g[1], I.y + g[2], I.z + hd - 0.24); hold.rotation.y = Math.PI / 2; res.meshes[0].parent = hold;
-        res.meshes.forEach(function (m) { m.isPickable = false; });
+      gunInst(g[0]).then(function (c) {
+        const r = c.instantiateModelsToScene(function (n) { return n; }, false);
+        const hold = new BABYLON.TransformNode("gunShow", scene);
+        if (g[3]) { hold.position.set(I.x + g[1], I.y + g[2], I.z + hd - 2.6); hold.rotation.set(0, Math.PI / 2, Math.PI / 2); }
+        else { hold.position.set(I.x + g[1], I.y + g[2], I.z + hd - 0.24); hold.rotation.y = Math.PI / 2; }
+        r.rootNodes.forEach(function (n) { n.parent = hold; n.getChildMeshes && n.getChildMeshes().forEach(function (m) { m.isPickable = false; }); });
       }).catch(function () { /* */ });
     });
+    // side shelves with ammo boxes in many colours
+    const SL = {}; ["shelf", "a0", "a1", "a2", "a3"].forEach(function (k) { SL[k] = []; });
+    const SM = { shelf: pbr("gsShelf", new BABYLON.Color3(0.25, 0.25, 0.27), 0.5, 0.6), a0: pbr("gsAm0", new BABYLON.Color3(0.55, 0.12, 0.08), 0.6), a1: pbr("gsAm1", new BABYLON.Color3(0.12, 0.3, 0.14), 0.6), a2: pbr("gsAm2", new BABYLON.Color3(0.75, 0.6, 0.15), 0.5), a3: pbr("gsAm3", new BABYLON.Color3(0.1, 0.18, 0.4), 0.6) };
+    const sb = function (k, w, h, d, x, y, z) { return hotelBox(I, w, h, d, x, y, z, SL, k); };
+    for (let lv = 0; lv < 4; lv++) {
+      sb("shelf", 0.5, 0.05, I.d - 4, -hw + 0.4, 0.4 + lv * 0.55, 0.8); sb("shelf", 0.5, 0.05, I.d - 5, hw - 0.4, 0.4 + lv * 0.55, -0.6);
+      for (let k = 0; k < 10; k++) { sb("a" + ((k + lv) % 4), 0.3, 0.22, 0.4, -hw + 0.4, 0.54 + lv * 0.55, -2.6 + k * 0.62); if (k < 8) sb("a" + ((k + lv + 2) % 4), 0.3, 0.22, 0.4, hw - 0.4, 0.54 + lv * 0.55, -3.4 + k * 0.62); }
+    }
+    hotelMerge(SL, SM, null, 0);
+    intCol(I, -hw + 0.4, 0.8, 0.6, I.d - 4); intCol(I, hw - 0.4, -0.6, 0.6, I.d - 5);
+    // the shop keeper stands behind the counter (idle animation), like the gun shop man in GTA
+    BABYLON.SceneLoader.ImportMeshAsync("", "models/people/mx/", "boy1.glb", scene).then(function (res) {
+      res.animationGroups.forEach(function (ag) { ag.dispose(); });
+      const top = res.meshes[0], fit = new BABYLON.TransformNode("clerk", scene); top.parent = fit;
+      fit.computeWorldMatrix(true); const bb = top.getHierarchyBoundingVectors(true), k = 1.8 / Math.max(0.1, bb.max.y - bb.min.y);
+      fit.scaling.setAll(k); fit.position.set(I.x + 1.5, I.y - bb.min.y * k, I.z + hd - 1.4); fit.rotation.y = Math.PI;
+      res.meshes.forEach(function (m) { m.isPickable = false; const mt = m.material; if (mt && mt.getClassName && mt.getClassName() === "PBRMaterial") { mt.metallic = 0; if (mt.roughness < 0.45) mt.roughness = 0.7; } });
+      // a dark cap and a different shirt colour so he does not look like the player Aarav
+      res.meshes.forEach(function (m) { if (/Tops/.test(m.name) && m.material) { m.material = m.material.clone("clerkTop"); m.material.albedoColor = new BABYLON.Color3(0.25, 0.32, 0.2); } });
+      const byName = {}; res.transformNodes.forEach(function (n) { byName[n.name.replace(/^mixamorig\d*:/, "")] = n; });
+      BABYLON.SceneLoader.LoadAssetContainerAsync("models/anims/", "Idle.glb", scene).then(function (c) {
+        const src = c.animationGroups[0]; if (!src) return;
+        const g = new BABYLON.AnimationGroup("clerkIdle", scene);
+        src.targetedAnimations.forEach(function (ta) { if (ta.animation.targetProperty !== "rotationQuaternion") return; const b = byName[String(ta.target.name).replace(/^mixamorig\d*:/, "")]; if (b) g.addTargetedAnimation(ta.animation, b); });
+        g.normalize(src.from, src.to); g.start(true, 0.8);
+      }).catch(function () { /* */ });
+      INTS.gunstore.clerk = fit;
+    }).catch(function (e) { console.warn("clerk", e); });
   }
   // office tower lobby: marble floor, reception desk, lifts, sofas, plants, glass meeting room, big screen
   function buildOffice() {
@@ -5542,7 +5580,9 @@
   const crownM = pbr("towerCrown", new BABYLON.Color3(0.82, 0.82, 0.8), 0.6); usePh(crownM, "concrete_wall_008", 2, 1);
   const roofBoxM = pbr("roofBox", new BABYLON.Color3(0.6, 0.62, 0.64), 0.5, 0.5);
   const beaconM = pbr("beacon", new BABYLON.Color3(1, 0.1, 0.1), 0.3); beaconM.emissiveColor = new BABYLON.Color3(1, 0.15, 0.1);
-  const towerGroups = [[], [], [], []], extras = { lobby: [], crown: [], roofbox: [], beacon: [], dark: [], mull: [] };
+  const towerGroups = [[], [], [], []], extras = { lobby: [], crown: [], roofbox: [], beacon: [], dark: [], mull: [], core: [], slab: [], desk: [], doorLit: [] };
+  const glassTowers = params.get("glasstw") !== "0", TINTS = [[0.08, 0.16, 0.22], [0.07, 0.17, 0.13], [0.2, 0.14, 0.08], [0.16, 0.17, 0.19], [0.05, 0.15, 0.18], [0.12, 0.12, 0.14]];
+  const glassGroups = TINTS.map(function () { return []; }); let shaftTint = 0;
   const fu = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 6); };
   const roofUV = new BABYLON.Vector4(0, 0, 0.05, 0.05);
   const fu0 = function (a, b) { return new BABYLON.Vector4(0, 0, a / 12, b / 7); };
@@ -5551,7 +5591,18 @@
     // each face starts at a different place in the facade photo, so neighbouring towers never look copy-pasted
     const F = function (a2, b2) { const v = F0(a2, b2), ou = Math.floor(Math.random() * 7) * 0.37, ov = Math.floor(Math.random() * 5) * 0.29; return new BABYLON.Vector4(v.x + ou, v.y + ov, v.z + ou, v.w + ov); };
     const b = BABYLON.MeshBuilder.CreateBox("tw", { width: w, height: h, depth: d, faceUV: [F(w, h), F(w, h), F(d, h), F(d, h), roofUV, roofUV] }, scene);
-    b.position.set(x, y + h / 2, z); towerGroups[style].push(b);
+    b.position.set(x, y + h / 2, z);
+    // real glass towers: tinted see-through glass, and behind it the offices (lit ceilings, floors, desks, lift core)
+    if (glassTowers) {
+      glassGroups[shaftTint].push(b);
+      plainBox(extras.core, w * 0.34, h, d * 0.34, x, y, z);
+      for (let yy = y; yy < y + h - 1; yy += 3.6) {
+        plainBox(extras.slab, w - 0.5, 0.32, d - 0.5, x, yy + 3.25, z);                             // ceiling with light panels
+        if (Math.random() < 0.8) plainBox(extras.desk, w * 0.5, 0.8, 0.8, x + (Math.random() - 0.5) * w * 0.3, yy + 0.05, z + d * 0.33);
+        if (Math.random() < 0.8) plainBox(extras.desk, 0.8, 0.8, d * 0.5, x - w * 0.33, yy + 0.05, z + (Math.random() - 0.5) * d * 0.3);
+        if (Math.random() < 0.5) plainBox(extras.desk, w * 0.3, 1.6, 0.12, x + w * 0.2, yy + 0.05, z - d * 0.3);    // partition
+      }
+    } else towerGroups[style].push(b);
     // facade relief so towers are not flat boxes: floor ledges every storey, steel mullions on glass, deep fins on the finned style
     const kind = towerStyles[style].kind, FH = 3.6;
     for (let yy = y + FH; yy < y + h - 1; yy += FH) {
@@ -5572,6 +5623,7 @@
   function plainBox(list, w, h, d, x, y, z) { const b = BABYLON.MeshBuilder.CreateBox("tx", { width: w, height: h, depth: d }, scene); b.position.set(x, y + h / 2, z); list.push(b); return b; }
   W.towers.forEach(function (t, ti) {
     const g = (t.y || 0) + 0.15, LOB = 6;
+    shaftTint = (ti * 7 + t.style) % TINTS.length;
     plainBox(extras.crown, t.w + 0.6, 3.2, t.d + 0.6, t.x, g - 3, t.z);                       // base plinth (hides slopes)
     plainBox(extras.lobby, t.w - 1.6, LOB, t.d - 1.6, t.x, g, t.z);                            // glass lobby, set back
     plainBox(extras.crown, t.w + 0.4, 0.8, t.d + 0.4, t.x, g + LOB, t.z);                      // podium band
@@ -5591,8 +5643,14 @@
       const bc = BABYLON.MeshBuilder.CreateSphere("bcn", { diameter: 0.9, segments: 6 }, scene); bc.position.set(t.x, top + 15.8, t.z); extras.beacon.push(bc); }
     // entrance canopy on the side that faces the nearest street
     const fx = Math.abs(t.x - W.cityLines.reduce(function (a2, b2) { return Math.abs(b2 - t.x) < Math.abs(a2 - t.x) ? b2 : a2; })), fz = Math.abs(t.z - W.cityLines.reduce(function (a2, b2) { return Math.abs(b2 - t.z) < Math.abs(a2 - t.z) ? b2 : a2; }));
-    if (fx < fz) { const sx = Math.sign(W.cityLines.reduce(function (a2, b2) { return Math.abs(b2 - t.x) < Math.abs(a2 - t.x) ? b2 : a2; }) - t.x); plainBox(extras.dark, 3, 0.35, 8, t.x + sx * (t.w / 2 + 1.4), g + 3.6, t.z); }
-    else { const sz = Math.sign(W.cityLines.reduce(function (a2, b2) { return Math.abs(b2 - t.z) < Math.abs(a2 - t.z) ? b2 : a2; }) - t.z); plainBox(extras.dark, 8, 0.35, 3, t.x, g + 3.6, t.z + sz * (t.d / 2 + 1.4)); }
+    if (fx < fz) { const sx = Math.sign(W.cityLines.reduce(function (a2, b2) { return Math.abs(b2 - t.x) < Math.abs(a2 - t.x) ? b2 : a2; }) - t.x); plainBox(extras.dark, 3, 0.35, 8, t.x + sx * (t.w / 2 + 1.4), g + 3.6, t.z);
+      const fxp = t.x + sx * (t.w / 2 - 0.75);                                                     // glass entrance doors with a steel frame and a lit strip
+      plainBox(extras.mull, 0.3, 3.1, 0.2, fxp, g, t.z - 2.6); plainBox(extras.mull, 0.3, 3.1, 0.2, fxp, g, t.z + 2.6); plainBox(extras.mull, 0.3, 0.25, 5.4, fxp, g + 3.0, t.z); plainBox(extras.mull, 0.32, 3.0, 0.1, fxp, g, t.z);
+      plainBox(extras.doorLit, 0.1, 0.12, 6.5, t.x + sx * (t.w / 2 + 2.9), g + 3.5, t.z); }
+    else { const sz = Math.sign(W.cityLines.reduce(function (a2, b2) { return Math.abs(b2 - t.z) < Math.abs(a2 - t.z) ? b2 : a2; }) - t.z); plainBox(extras.dark, 8, 0.35, 3, t.x, g + 3.6, t.z + sz * (t.d / 2 + 1.4));
+      const fzp = t.z + sz * (t.d / 2 - 0.75);
+      plainBox(extras.mull, 0.2, 3.1, 0.3, t.x - 2.6, g, fzp); plainBox(extras.mull, 0.2, 3.1, 0.3, t.x + 2.6, g, fzp); plainBox(extras.mull, 5.4, 0.25, 0.3, t.x, g + 3.0, fzp); plainBox(extras.mull, 0.1, 3.0, 0.32, t.x, g, fzp);
+      plainBox(extras.doorLit, 6.5, 0.12, 0.1, t.x, g + 3.5, t.z + sz * (t.d / 2 + 2.9)); }
   });
   const towerMeshes = [];
   towerGroups.forEach(function (g, i) {
@@ -5601,6 +5659,23 @@
     m.material = towerMats[i]; m.receiveShadows = true; m.freezeWorldMatrix();
     towerMeshes.push(m);
   });
+  if (glassTowers) {
+    const slabT = new BABYLON.DynamicTexture("slabT", { width: 256, height: 64 }, scene, true); (function () { const c = slabT.getContext(); c.fillStyle = "#cfcac0"; c.fillRect(0, 0, 256, 64); c.fillStyle = "#fffbef"; for (let k = 0; k < 8; k++) c.fillRect(6 + k * 32, 22, 22, 20); slabT.update(); })();
+    slabT.wrapU = slabT.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; slabT.uScale = 6;
+    const slabM = pbr("towerSlab", new BABYLON.Color3(1, 1, 1), 0.8); slabM.albedoTexture = slabT; slabM.emissiveTexture = slabT; slabM.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35); slabM._dayEm = slabT; slabM._nightEm = slabT; nightMats.push(slabM);
+    const deskM = pbr("towerDesk", new BABYLON.Color3(0.32, 0.3, 0.28), 0.7), coreM = pbr("towerCore", new BABYLON.Color3(0.2, 0.2, 0.22), 0.8);
+    const litM = new BABYLON.StandardMaterial("doorLitM", scene); litM.emissiveColor = new BABYLON.Color3(1, 0.85, 0.55); litM.disableLighting = true;
+    [[extras.slab, slabM], [extras.desk, deskM], [extras.core, coreM], [extras.doorLit, litM]].forEach(function (o) {
+      if (!o[0].length) return; const m = BABYLON.Mesh.MergeMeshes(o[0], true, true); m.material = o[1]; m.receiveShadows = true; m.freezeWorldMatrix(); m.isPickable = false; towerMeshes.push(m);
+    });
+    glassGroups.forEach(function (g, i) {
+      if (!g.length) return;
+      const m = BABYLON.Mesh.MergeMeshes(g, true, true), c = TINTS[i];
+      const gm = new BABYLON.PBRMaterial("towerGlass" + i, scene); gm.albedoColor = new BABYLON.Color3(c[0], c[1], c[2]); gm.metallic = 0.9; gm.roughness = 0.05; gm.alpha = 0.42; gm.environmentIntensity = 1.15;
+      gm.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND; gm.backFaceCulling = true;
+      m.material = gm; m.receiveShadows = true; m.freezeWorldMatrix(); m.isPickable = false; m.alphaIndex = 10; towerMeshes.push(m);
+    });
+  }
   [[extras.lobby, lobbyM], [extras.crown, crownM], [extras.roofbox, roofBoxM], [extras.beacon, beaconM], [extras.dark, pbr("towerDark", new BABYLON.Color3(0.1, 0.1, 0.12), 0.4, 0.6)], [extras.mull, pbr("towerMull", new BABYLON.Color3(0.55, 0.57, 0.6), 0.28, 0.9)]].forEach(function (o) {
     if (!o[0].length) return; const m = BABYLON.Mesh.MergeMeshes(o[0], true, true); m.material = o[1]; m.receiveShadows = true; m.freezeWorldMatrix(); towerMeshes.push(m);
   });
@@ -8330,7 +8405,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (mode === "foot" && !seq && /^STEAL/.test(actBtn.textContent) && stealCand) { startSteal(stealCand); return; } if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && /^BANK/.test(actBtn.textContent)) { openBank(); return; } if (inInt() && /^GUNS/.test(actBtn.textContent)) { openShop(); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (mode === "foot" && !seq && /^STEAL/.test(actBtn.textContent) && stealCand) { startSteal(stealCand); return; } if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && /^BANK/.test(actBtn.textContent)) { openBank(); return; } if (inInt() && /^BUY/.test(actBtn.textContent)) { openShop(); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -8939,7 +9014,7 @@
       const I = inInt(); intClamp(I);
       const atDoor = pl.z < I.z - I.d / 2 + 2.2 && pl.x < I.x - I.w / 2 + 4;
       const bd = nearBed(), teller = I === INTS.bank && pl.z > I.z + I.d / 2 - 5.4, gunc = I === INTS.gunstore && pl.z > I.z + I.d / 2 - 3.8;
-      actBtn.style.display = atDoor || bd || teller || gunc ? "block" : "none"; actBtn.textContent = gunc && !atDoor ? "GUNS 🔫" : teller && !atDoor ? "BANK 🏦" : bd && !atDoor ? "SLEEP 😴" : "EXIT 🚪"; actBtn2.style.display = "none";
+      actBtn.style.display = atDoor || bd || teller || gunc ? "block" : "none"; actBtn.textContent = gunc && !atDoor ? "BUY 🔫" : teller && !atDoor ? "BANK 🏦" : bd && !atDoor ? "SLEEP 😴" : "EXIT 🚪"; actBtn2.style.display = "none";
     } else if (inPolice()) {
       policeClamp();
       const atDoor = pl.z < POL.z - POL.d / 2 + 3.5 && Math.abs(pl.x - POL.x) < 4;
@@ -10688,6 +10763,8 @@
     save.mods = save.mods || {}; save.mods.thar3 = Object.assign(save.mods.thar3 || { rim: null, tint: 0, low: 0 }, { paint: "#0b0b0d" });
     save.car = "thar3"; save.mod = save.mods.thar3; writeSave();
   }
+  // a link can start you straight in a chosen car: ?car=m4f&drive=1 (for testing the driving physics)
+  (function () { const uc = params.get("car"); const c = uc && CARS.find(function (x) { return x.id === uc; }); if (c) { if (save.cars.indexOf(uc) < 0) save.cars.push(uc); save.car = uc; save.mod = modsFor(c); } })();
   function applyCar(fromLoad) {
     const c = tempCar || CARS.find(function (x) { return x.id === save.car; }) || CARS[0];
     MAX_SPEED = 58 * c.speed; ACCEL = 10 * c.accel; GRIP = c.grip;
@@ -11800,6 +11877,7 @@
     const lp = document.getElementById("lpct"); if (lp) lp.textContent = "100%";
     const lf = document.getElementById("lfill"); if (lf) lf.style.width = "100%";
     showMenu();
+    if (params.get("drive")) setTimeout(function () { try { finishIntro(); } catch (e) { /* */ } try { hideMenu(); } catch (e) { /* */ } }, 300);
     // let the intro video finish (8 s) before the lobby appears
     const v = document.getElementById("introVid");
     const left = v && !v.ended && v.duration ? Math.max(0, (v.duration - v.currentTime) * 1000) : 0;
