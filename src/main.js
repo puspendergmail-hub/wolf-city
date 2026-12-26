@@ -174,7 +174,7 @@
     hemi.diffuse.set(0.62 + 0.38 * d, 0.66 + 0.34 * d, 0.85 + 0.15 * d);
     scene.environmentIntensity = 0.42 + 0.58 * d;
     if (scene.environmentTexture) scene.environmentTexture.level = 0.15 + 0.85 * d;
-    if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = 0.08 + 0.92 * d;
+    if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = (0.08 + 0.92 * d) * (1 - 0.5 * (typeof rainAmt === "number" ? rainAmt : 0));
     scene.fogColor.set(0.08 + 0.66 * d, 0.1 + 0.7 * d, 0.16 + 0.72 * d);
     scene.clearColor.set(0.04 + 0.61 * d, 0.06 + 0.7 * d, 0.12 + 0.78 * d, 1);
     const night = d < 0.35;
@@ -196,6 +196,78 @@
   // ---------- Weather: rain showers come and go (Settings: Auto / Clear / Rain) ----------
   let wetAmt = 0, wetShown = 0, wetTex = null;
   let wxT = 0, rainOn = false, rainAmt = 0, rainSys = null, wxClock = 120 + Math.random() * 240;
+  // ---------- storm and rain extras: the sound of rain (muffled drumming on the roof inside a car), lightning and thunder,
+  // splashes on the ground, a darker sky, rain slanting in the wind ----------
+  let stormOn = false, boltT = 6, flash = 0, splashSys = null;
+  const WXS = { rain: null };
+  function rainSound(amt) {
+    if (!audio) return;
+    try {
+      const ctx = audio.ctx;
+      if (!WXS.rain) {
+        const src = ctx.createBufferSource(); src.buffer = audio.nb; src.loop = true;
+        const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 500;
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7000;
+        const g = ctx.createGain(); g.gain.value = 0;
+        src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(audio.master || ctx.destination); src.start();
+        // drops drumming on the car roof (only heard inside)
+        const s2 = ctx.createBufferSource(); s2.buffer = audio.nb; s2.loop = true;
+        const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 900; bp.Q.value = 1.5;
+        const g2 = ctx.createGain(); g2.gain.value = 0; s2.connect(bp); bp.connect(g2); g2.connect(audio.master || ctx.destination); s2.start();
+        WXS.rain = { g: g, lp: lp, g2: g2 };
+      }
+      const inCar = mode === "car" && !tempCar, inside = (typeof inInt === "function" && inInt()) || (typeof hotelWhere === "function" && hotelWhere());
+      const t = ctx.currentTime, k = inside ? 0.12 : 1;
+      WXS.rain.g.gain.setTargetAtTime(amt * (inCar ? 0.1 : 0.32) * k * (stormOn ? 1.3 : 1), t, 0.4);
+      WXS.rain.lp.frequency.setTargetAtTime(inCar || inside ? 1400 : 7000, t, 0.2);
+      WXS.rain.g2.gain.setTargetAtTime(inCar ? amt * 0.22 * (0.8 + 0.2 * Math.sin(t * 13)) : 0, t, 0.2);
+    } catch (e) { /* */ }
+  }
+  function thunder(dist) {
+    if (!audio) return;
+    try {
+      const ctx = audio.ctx, t0 = ctx.currentTime + dist / 340 * 0.25;          // sound comes a moment after the flash
+      const src = ctx.createBufferSource(); src.buffer = audio.nb; src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(dist < 600 ? 900 : 300, t0); lp.frequency.exponentialRampToValueAtTime(90, t0 + 3.5);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, ctx.currentTime); g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(dist < 600 ? 1.1 : 0.55, t0 + 0.08); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.9); g.gain.linearRampToValueAtTime(0.4, t0 + 1.4); g.gain.exponentialRampToValueAtTime(0.001, t0 + 4.2);
+      src.connect(lp); lp.connect(g); g.connect(audio.master || ctx.destination); src.start(t0); src.stop(t0 + 4.4);
+    } catch (e) { /* */ }
+  }
+  function makeSplash() {
+    const t = new BABYLON.DynamicTexture("splashT", { width: 32, height: 32 }, scene, true), c = t.getContext();
+    c.clearRect(0, 0, 32, 32); c.strokeStyle = "rgba(220,230,245,0.9)"; c.lineWidth = 2; c.beginPath(); c.ellipse(16, 20, 11, 5, 0, 0, 6.283); c.stroke(); t.update(); t.hasAlpha = true;
+    const ps = new BABYLON.ParticleSystem("rainSplash", 900, scene);
+    ps.particleTexture = t; ps.emitter = new BABYLON.Vector3(0, 0, 0);
+    ps.minEmitBox = new BABYLON.Vector3(-14, 0, -14); ps.maxEmitBox = new BABYLON.Vector3(14, 0, 14);
+    ps.direction1 = ps.direction2 = new BABYLON.Vector3(0, 0.01, 0); ps.minEmitPower = ps.maxEmitPower = 0;
+    ps.minSize = 0.12; ps.maxSize = 0.28; ps.minLifeTime = 0.12; ps.maxLifeTime = 0.25; ps.gravity = BABYLON.Vector3.Zero();
+    ps.color1 = new BABYLON.Color4(0.85, 0.9, 1, 0.55); ps.color2 = new BABYLON.Color4(0.8, 0.85, 0.95, 0.4); ps.colorDead = new BABYLON.Color4(0.8, 0.85, 0.95, 0);
+    ps.billboardMode = BABYLON.ParticleSystem.BILLBOARDMODE_Y; ps.emitRate = 0; ps.start();
+    return ps;
+  }
+  function stormTick(dt) {
+    rainSound(rainAmt);
+    if (rainAmt > 0.05 && quality !== "low") {
+      if (!splashSys) splashSys = makeSplash();
+      const gy = W.groundH(camera.position.x, camera.position.z, camera.position.y);
+      splashSys.emitter.set(camera.position.x, gy + 0.06, camera.position.z);
+      splashSys.emitRate = Math.round(650 * rainAmt);
+    } else if (splashSys) splashSys.emitRate = 0;
+    if (rainSys) { const w = stormOn ? 9 : 3; rainSys.direction1.set(w - 2, -30, -1); rainSys.direction2.set(w + 2, -30, 1); }
+    // lightning
+    if (stormOn && rainAmt > 0.5) {
+      boltT -= dt;
+      if (boltT <= 0) { boltT = 5 + Math.random() * 14; flash = 1; thunder(200 + Math.random() * 1600); }
+    }
+    if (flash > 0) {
+      const k = flash > 0.75 ? 1 : flash > 0.55 ? 0.15 : flash > 0.4 ? 0.8 : flash * 0.6;   // flicker: bright, dark, bright, fade
+      hemi.intensity = (hemi._wxBase || (hemi._wxBase = hemi.intensity)) + k * 2.2;
+      if (window.WC_SKYBOX && window.WC_SKYBOX.material && window.WC_SKYBOX.material.reflectionTexture) window.WC_SKYBOX.material.reflectionTexture.level = Math.max(window.WC_SKYBOX.material.reflectionTexture.level, k * 1.2);
+      flash -= dt * 2.2;
+      if (flash <= 0) { hemi.intensity = hemi._wxBase; hemi._wxBase = 0; dnLast = -1; dnT = 0; }
+    }
+  }
   function makeRain() {
     const t = new BABYLON.DynamicTexture("rainT", { width: 8, height: 64 }, scene, true), c = t.getContext();
     const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, "rgba(200,210,230,0)"); g.addColorStop(1, "rgba(200,215,235,0.85)");
@@ -300,8 +372,8 @@
   }
   function updateWeather(dt) {
     const set = save.wx || "Auto", mo = new Date().getMonth(), winter = mo === 11 || mo <= 1;
-    if (set === "Auto") { wxClock -= dt; if (wxClock <= 0) { rainOn = !rainOn; wxClock = rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 300; } }
-    else rainOn = set === "Rain";
+    if (set === "Auto") { wxClock -= dt; if (wxClock <= 0) { rainOn = !rainOn; stormOn = rainOn && Math.random() < 0.35; wxClock = rainOn ? 90 + Math.random() * 120 : 240 + Math.random() * 300; } }
+    else { rainOn = set === "Rain" || set === "Storm"; stormOn = set === "Storm"; }
     snowOn = set === "Snow";   // snow only when chosen (Auto used to snow all winter: new players saw a dark, dotted screen)
     if (snowOn) rainOn = false;
     snowAmt += ((snowOn ? 1 : 0) - snowAmt) * Math.min(1, dt * 0.5);
@@ -318,6 +390,7 @@
     wetAmt = rainOn ? Math.min(1, wetAmt + dt / 25) : Math.max(0, wetAmt - dt / 180);
     if (Math.abs(wetAmt - wetShown) > 0.02 || (wetAmt === 0 && wetShown !== 0)) { wetShown = wetAmt; try { applyWet(wetAmt); } catch (e) { wetAmt = wetShown = 0; } }
     if (rainAmt > 0.02 && !rainSys) rainSys = makeRain();
+    try { stormTick(dt); } catch (e) { /* */ }
     if (rainSys) {
       rainSys.emitRate = Math.round(2400 * rainAmt);
       rainSys.emitter.set(camera.position.x, camera.position.y + 22, camera.position.z);
@@ -328,9 +401,9 @@
       sun.intensity = sunBase * (1 - 0.3 * snowAmt);
       scene.fogDensity = (scene._wxBaseFog || (scene._wxBaseFog = scene.fogDensity)) * (1 + 1.2 * snowAmt);
     } else if (rainAmt > 0.02) {
-      sun.intensity = sunBase * (1 - 0.65 * rainAmt);
+      sun.intensity = sunBase * (1 - 0.65 * rainAmt); dnLast = -1;
       scene.fogDensity = (scene._wxBaseFog || (scene._wxBaseFog = scene.fogDensity)) * (1 + 1.8 * rainAmt);
-    } else if (scene._wxBaseFog) { scene.fogDensity = scene._wxBaseFog; scene._wxBaseFog = 0; sun.intensity = sunBase; }
+    } else if (scene._wxBaseFog) { scene.fogDensity = scene._wxBaseFog; scene._wxBaseFog = 0; sun.intensity = sunBase; dnLast = -1; }
   }
   // ---------- Procedural textures ----------
   function noiseTex(name, size, base, variance, extra) {
@@ -7707,7 +7780,9 @@
       const top = res.meshes[0];
       top.parent = fit;
       person.computeWorldMatrix(true); fit.computeWorldMatrix(true);
-      res.animationGroups.forEach(function (g) { g.stop(); hero.groups[g.name] = g; });
+      res.animationGroups.forEach(function (g) { g.stop(); hero.groups[g.name] = g;
+        // smooth changes between idle, walk and run (no popping from one pose to the next)
+        try { g.targetedAnimations.forEach(function (ta) { ta.animation.enableBlending = true; ta.animation.blendingSpeed = 0.07; }); } catch (e) { /* */ } });
       // remember the rest pose (T-pose) of every bone, used to match the boy's body to this skeleton
       hero.rest = res.transformNodes.map(function (n) { return { n: n, q: n.rotationQuaternion ? n.rotationQuaternion.clone() : BABYLON.Quaternion.FromEulerVector(n.rotation), p: n.position.clone() }; });
       if (hero.groups.Idle) hero.groups.Idle.start(true);
@@ -9463,7 +9538,7 @@
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Sunset", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 4]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
     document.getElementById("setPh").onclick = function () { save.phys = (save.phys || "Real") === "Real" ? "Arcade" : "Real"; writeSave(); this.textContent = save.phys; toast(save.phys === "Real" ? "🏎 Real tyre physics" : "🎮 Arcade driving"); };
-    document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain", "Snow"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 4]; writeSave(); this.textContent = save.wx; wxT = 0; };
+    document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain", "Storm", "Snow"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 4]; writeSave(); this.textContent = save.wx; wxT = 0; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; if (radio.out) radio.out.gain.value = soundOn && radio.on >= 0 ? 0.22 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
     document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
   });

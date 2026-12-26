@@ -1,7 +1,16 @@
 [
 {
-"name": "a_lobby_wait",
-"js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();",
-"wait": 40000
+"name": "a_storm",
+"url": "?r=13",
+"js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.hideMenu&&D.hideMenu();D.save.wx='Storm';D.carNow('rs5w');D.respawn({x:-240,z:575,heading:0});setTimeout(function(){var s=D.st;window.WC_CAM=[s.x+5,s.y+1.6,s.z+6,s.x,s.y+0.8,s.z];},60000);",
+"wait": 110000,
+"probe": "JSON.stringify({wx:window.__wx&&window.__wx(),err:window.__errs||0})"
+},
+{
+"name": "b_soak",
+"url": "?r=14",
+"js": "var D=window.WC_DEBUG;D.hideMenu&&D.hideMenu();window.__log=[];setTimeout(function(){try{window.__log.push(D.mod({wheel:'g07',paint:'#0d2f7a',wsize:1.12}));window.__log.push(D.ign());}catch(e){window.__log.push('E1 '+e.message);}},30000);setTimeout(function(){try{window.__log.push(JSON.stringify(D.stealNear()));}catch(e){window.__log.push('E2 '+e.message);}},45000);setTimeout(function(){try{window.__log.push(D.intNow('bank'));}catch(e){window.__log.push('E3 '+e.message);}},60000);",
+"wait": 80000,
+"probe": "JSON.stringify(window.__log)"
 }
 ]
