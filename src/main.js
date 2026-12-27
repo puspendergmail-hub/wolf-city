@@ -4625,7 +4625,6 @@
       const add = function (x, z, ry) { if (spots.some(function (s) { return Math.hypot(s[0] - x, s[1] - z) < 40; })) return; spots.push([x, z, ry]); };
       // next to the home gate, the showroom, the mall and the shops / services on the map
       add(W.MANSION.x + 44, W.MANSION.z - 20, Math.PI / 2);
-      if (W.showroom) add(W.showroom.x + W.showroom.w / 2 + 4, W.showroom.z - 6, Math.PI / 2);
       if (W.mall) add(W.mall.x + W.mall.w / 2 + 4, W.mall.z + 10, Math.PI / 2);
       (W.markers || []).forEach(function (m) { if (spots.length >= 11) return; if (/gunshop|carshop|clothes|garage|repair|taxi|delivery|city/.test(m.kind || "")) add(m.x + 4.5, m.z + 2, 0); });
       spots.forEach(function (s) { const y = W.groundH(s[0], s[1]); atmMesh(s[0], y, s[1], s[2]); });
