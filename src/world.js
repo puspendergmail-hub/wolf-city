@@ -1702,6 +1702,8 @@
     }
     return h;
   };
+  // the stone court at home is 12 cm above the plot: stand on it, not in it
+  (function () { const g0 = W.groundH; W.groundH = function (x, z, yRef) { const h = g0(x, z, yRef), M = W.MANSION; if (M && Math.abs(x - M.x) < 39 && z > M.z - 34 && z < M.z - 4 && (yRef === undefined || yRef < h + 3)) return h + 0.12; return h; }; })();
 
   // ---------- Walk-in houses: pick the side that faces the nearest road, style, and wall colliders with a door ----------
   W.houses = [];

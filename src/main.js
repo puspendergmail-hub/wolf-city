@@ -40,7 +40,7 @@
   const QNAMES = ["low", "medium", "high", "ultra"];
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
   const MEMGB = (typeof navigator !== "undefined" && navigator.deviceMemory) || 4;   // Android reports the phone's RAM (rounded): small phones get a lighter game
-  const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 1.5 : 3, Math.max(1, window.devicePixelRatio || 1));
+  const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 1.25 : 3, Math.max(1, window.devicePixelRatio || 1));
   function levelFor(res) { return 1 / (DPR * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
@@ -7624,11 +7624,30 @@
   scene.onBeforeRenderObservable.add(function () { try { windowsTick(Math.min(0.1, engine.getDeltaTime() / 1000)); } catch (e) { /* */ } });
   (function () {
     const b = document.createElement("div"); b.id = "winBtn"; b.className = "btn mini"; b.textContent = "🪟";
-    b.style.cssText = "position:absolute;right:182px;bottom:190px;width:46px;height:46px;border-radius:50%;font-size:20px;display:flex;align-items:center;justify-content:center;touch-action:none";
+    b.style.cssText = "position:absolute;right:182px;bottom:244px;width:46px;height:46px;border-radius:50%;font-size:20px;display:none;align-items:center;justify-content:center;touch-action:none";
     const r = document.getElementById("right"); if (r) r.appendChild(b);
+    const t = document.createElement("div"); t.id = "carMenuBtn"; t.className = "btn mini"; t.textContent = "🚘";
+    t.style.cssText = "position:absolute;right:182px;bottom:190px;width:46px;height:46px;border-radius:50%;font-size:20px;display:flex;align-items:center;justify-content:center;touch-action:none";
+    if (r) r.appendChild(t);
+    let open = false;
+    t.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); e.stopPropagation(); open = !open;
+      ["winBtn", "litBtn", "wipBtn"].forEach(function (id, i) { const q = document.getElementById(id); if (!q) return; q.style.display = open ? "flex" : "none"; q.style.right = "182px"; q.style.bottom = (244 + i * 54) + "px"; });
+    });
     b.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); toggleWindows(); });
     window.addEventListener("keydown", function (e) { if ((e.key === "o" || e.key === "O") && mode === "car") toggleWindows(); });
   })();
+  // you can't walk through your car: push the player out of its body
+  scene.onBeforeRenderObservable.add(function () {
+    if (mode !== "foot" || !carDims) return;
+    const h = st.heading, c = Math.cos(h), s2 = Math.sin(h), dx = pl.x - st.x, dz = pl.z - st.z;
+    const lx = dx * c - dz * s2, lz = dx * s2 + dz * c, hx = (carDims.W || 1.9) / 2 + 0.3, hz = (carDims.L || 4.6) / 2 + 0.3;
+    if (Math.abs(lx) < hx && Math.abs(lz) < hz && pl.y < st.y + (carDims.H || 1.5)) {
+      let nx = lx, nz = lz;
+      if (hx - Math.abs(lx) < hz - Math.abs(lz)) nx = Math.sign(lx || 1) * hx; else nz = Math.sign(lz || 1) * hz;
+      pl.x = st.x + nx * c + nz * s2; pl.z = st.z - nx * s2 + nz * c;
+    }
+  });
   // ---------- speed blur (motion blur feel): the road and the sides streak when you go fast ----------
   let speedBlur = null, speedBlurAmt = 0;
   function setupSpeedBlur() {
@@ -7723,7 +7742,7 @@
     const r = document.getElementById("right");
     function mk(id, txt, right, fn) {
       const b = document.createElement("div"); b.id = id; b.className = "btn mini"; b.textContent = txt;
-      b.style.cssText = "position:absolute;right:" + right + "px;bottom:190px;width:46px;height:46px;border-radius:50%;font-size:20px;display:flex;align-items:center;justify-content:center;touch-action:none";
+      b.style.cssText = "position:absolute;right:" + right + "px;bottom:190px;width:46px;height:46px;border-radius:50%;font-size:20px;display:none;align-items:center;justify-content:center;touch-action:none";
       if (r) r.appendChild(b);
       b.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
       return b;
@@ -8109,10 +8128,10 @@
     const t0 = performance.now();
     const iv = setInterval(function () {
       stream();
-      const near = W.placements.filter(function (p) { return !p.proc && Math.hypot(p.x - st.x, p.z - st.z) < 170; });
+      const near = W.placements.filter(function (p) { return !p.proc && Math.hypot(p.x - st.x, p.z - st.z) < 110; });
       const left = near.filter(function (p) { return !p.inst; }).length;
       fade.textContent = "🏡 Loading Wolf City... " + Math.round(100 * (1 - left / Math.max(1, near.length))) + "%";
-      if (left === 0 || performance.now() - t0 > 8000) {
+      if (left === 0 || performance.now() - t0 > 5000) {
         clearInterval(iv); homeLoading = false;
         setTimeout(function () { fade.style.opacity = 0; if (done) done(); }, 600);   // a few frames for shaders before the screen opens
       }
@@ -8140,7 +8159,7 @@
       if (!p.inst && o.d < LOAD_DIST) {
         const c = getContainer(p.model);
         if (lobby) return;                     // lobby: only download and prepare, build them when you press PLAY (behind the loading screen)
-        if (c.state === "ready" && spawned < (homeLoading ? 60 : o.d < 120 ? 4 : mobile ? 1 : 3)) { spawnPlacement(p); spawned++; }   // a few at a time (nearest first) so the phone never freezes
+        if (c.state === "ready" && spawned < (homeLoading ? 8 : o.d < 120 ? 4 : mobile ? 1 : 3)) { spawnPlacement(p); spawned++; }   // a few at a time (nearest first) so the phone never freezes
       } else if (p.inst && o.d > UNLOAD_DIST) despawnPlacement(p);
     });
   }
@@ -9434,8 +9453,7 @@
       const slow = Math.hypot(st.vx, st.vz) < 4;
       actBtn.style.display = hero.ready && !mission && slow ? "block" : "none";
       actBtn.textContent = "EXIT 🚶";
-      actBtn2.style.display = hero.ready && !mission && slow ? "block" : "none";
-      actBtn2.textContent = pl.seat === "pass" ? "DRIVER SEAT 🚗" : "PASSENGER SEAT 💺";
+      actBtn2.style.display = "none"; pl.seat = "driver";   // you always sit behind the steering wheel
       if (hero.ready) limbs.gun.setEnabled(false);
       return;
     }
