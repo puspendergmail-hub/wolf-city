@@ -2798,7 +2798,7 @@
   function dispFree(c, node) {
     const k = libKeyFor(c); try { if (node && !node.isDisposed()) node.dispose(); } catch (e) { /* */ }
     dispRef[k] = Math.max(0, (dispRef[k] || 1) - 1);
-    if (!dispRef[k] && libCont[k]) { const pr = libCont[k]; delete libCont[k]; pr.then(function (ct) { setTimeout(function () { if (!libCont[k]) try { ct.dispose(); } catch (e) { /* */ } }, 50); }).catch(function () {}); }
+    if (!dispRef[k] && libCont[k]) { const pr = libCont[k]; setTimeout(function () { if (dispRef[k] || libCont[k] !== pr) return; delete libCont[k]; pr.then(function (ct) { try { ct.dispose(); } catch (e) { /* */ } }).catch(function () { /* */ }); }, 60000); if (false) pr.then(function (ct) { setTimeout(function () { if (!libCont[k]) try { ct.dispose(); } catch (e) { /* */ } }, 50); }).catch(function () {}); }
   }
   function loadFloor(X, k) {
     const d = X.d, list = X.fl[k], cap = quality === "low" ? 6 : quality === "medium" ? 9 : 12;
@@ -10355,8 +10355,8 @@
       "<div class='gbtns' id='gsBtns'></div><div class='gdrag' id='gsDrag'></div>";
     (document.body).appendChild(el);
     el.querySelector("#gsBack").onclick = closeGarageShop;
-    el.querySelectorAll("[data-cat]").forEach(function (b) { b.onclick = function () { gs.cat = b.dataset.cat; gsRender(); }; });
-    el.querySelectorAll("[data-sec]").forEach(function (b) { b.onclick = function () { const s2 = b.dataset.sec; if (s2 === "cars") return; closeGarageShop(); if (s2 === "clothes") openWardrobe(); else if (s2 === "guns") openShop(); else if (s2 === "estate") openEstate(); else openCrates(); }; });
+    el.querySelectorAll("[data-cat]").forEach(function (b) { const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } gs.cat = b.dataset.cat; gsRender(); const L = gsList(); if (L.length && L.indexOf(gs.sel) < 0) gsSelect(L[0]); }; b.addEventListener("pointerdown", go); });   // pointerdown: taps on phones always work
+    el.querySelectorAll("[data-sec]").forEach(function (b) { b.onpointerdown = function (e) { e.preventDefault(); e.stopPropagation(); const s2 = b.dataset.sec; if (s2 === "cars") return; closeGarageShop(); if (s2 === "clothes") openWardrobe(); else if (s2 === "guns") openShop(); else if (s2 === "estate") openEstate(); else openCrates(); }; });
     const dg = el.querySelector("#gsDrag");
     const down = function (x) { gs.drag = x; }, move = function (x) { if (gs.drag === null) return; gs.rot -= (x - gs.drag) * 0.012; gs.drag = x; }, up = function () { gs.drag = null; };
     dg.addEventListener("touchstart", function (e) { down(e.touches[0].clientX); }, { passive: true }); dg.addEventListener("touchmove", function (e) { move(e.touches[0].clientX); }, { passive: true }); dg.addEventListener("touchend", up);

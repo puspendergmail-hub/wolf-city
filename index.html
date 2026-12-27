@@ -206,6 +206,22 @@
   #gshop .gb { height: 42px; min-width: 130px; border: 0; border-radius: 6px; font: 900 16px sans-serif; padding: 0 14px; cursor: pointer; }
   #gshop .gb.yel { background: linear-gradient(#ffe46a, #f0b000); color: #111; } #gshop .gb.green { background: linear-gradient(#5fe07a, #22a043); color: #fff; } #gshop .gb.gray { background: #3a3f47; color: #ddd; }
   #gshop .gdrag { position: absolute; left: 260px; right: 9%; top: 30%; bottom: 14%; z-index: 1; }
+  /* phone held upright: money on top, then the filters, then the cars in a row you scroll sideways, the car in the middle, buttons at the bottom */
+  @media (orientation: portrait) {
+    #gshop { background: linear-gradient(180deg, rgba(6,8,12,.9) 0, rgba(6,8,12,.7) 30%, rgba(0,0,0,0) 46%), linear-gradient(0deg, rgba(0,0,0,.55), rgba(0,0,0,0) 30%); }
+    #gshop .gtop { right: 2%; }
+    #gshop .grail { top: 46px; left: 0; right: 0; bottom: auto; width: auto; height: 40px; flex-direction: row; padding: 0 6px; gap: 2px; overflow-x: auto; }
+    #gshop .grail span { height: 40px; width: 44px; flex: none; } #gshop .grail span.on { box-shadow: inset 0 -3px 0 #ffc21a; }
+    #gshop .gfilt { top: 86px; left: 0; right: 0; bottom: auto; width: auto; height: 36px; flex-direction: row; padding: 0 6px; gap: 2px; overflow-x: auto; }
+    #gshop .gfilt span { height: 36px; min-width: 52px; flex: none; } #gshop .gfilt span.on { box-shadow: inset 0 -3px 0 #ffc21a; }
+    #gshop .glist { left: 6px; right: 6px; top: 128px; bottom: auto; width: auto; height: 92px; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 0 4px; }
+    #gshop .gcard { width: 132px; height: 84px; }
+    #gshop .ginfo { left: 6px; right: 6px; top: auto; bottom: 64px; width: auto; }
+    #gshop .gpaint { right: 8px; top: 236px; }
+    #gshop .gbtns { left: 2.5%; right: 2.5%; justify-content: flex-end; }
+    #gshop .gdrag { left: 0; right: 60px; top: 226px; bottom: 170px; }
+    #gshop .gload { left: 50%; top: 42%; }
+  }
   #chapters { display: none; position: fixed; inset: 0; z-index: 6; color: #fff; background: rgba(8,10,14,.86); backdrop-filter: blur(6px); }
   .chtop { position: absolute; left: 3%; right: 3%; top: 3%; display: flex; align-items: center; gap: 16px; font-size: 16px; }
   .chtop .back { font-size: 30px; color: #ccc; }
@@ -507,10 +523,10 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=227"></script>
-<script src="src/world.js?v=227"></script>
-<script src="src/lang.js?v=227"></script>
-<script src="src/carphys.js?v=227"></script>
-<script src="src/main.js?v=227"></script>
+<script src="src/motegi.js?v=228"></script>
+<script src="src/world.js?v=228"></script>
+<script src="src/lang.js?v=228"></script>
+<script src="src/carphys.js?v=228"></script>
+<script src="src/main.js?v=228"></script>
 </body>
 </html>
