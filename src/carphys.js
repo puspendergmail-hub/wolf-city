@@ -36,6 +36,8 @@
     const fxF = Math.min(0.95, Math.abs(c.ax) * m * (c.ax > 0 ? (1 - (c.driveRear === undefined ? 1 : c.driveRear)) : 0.6) / (mu * Wf));
     let muR = mu * Math.sqrt(1 - fxR * fxR), muF = mu * Math.sqrt(1 - fxF * fxF);
     if (c.hand) muR *= 0.42;                                   // handbrake: rear tyres locked, they slide
+    // wheelspin: driven rear tyres spinning on the throttle lose side grip, so the tail steps out (power oversteer / drift)
+    if (c.spin > 0) muR *= Math.max(0.5, 1 - Math.min(1, c.spin / 14) * 0.5 * (c.driveRear === undefined ? 1 : c.driveRear));
     // geometric (low speed) turning, used below 3 m/s and blended up to 6 m/s
     const kin = u < 0 ? 1 : au < 3 ? 1 : au > 6 ? 0 : (6 - au) / 3;   // reversing: simple geometric steering
     const uu = Math.max(au, 0.5) * (u < 0 ? -1 : 1);
@@ -49,10 +51,18 @@
     let rdot = (a * Fyf * cs - b * Fyr) / Iz * sgn;
     // stability assist (like a gentle ESC): when the car rotates much faster than the steering asks for, it is
     // eased back, so a slide is a controllable drift and not a spin; off while the handbrake is held
-    if (!c.hand && p.assist && au > 4) {
+    const assist = p.assist * (c.drift > 0 ? 0.12 : 1);         // just after a handbrake flick, or while holding a slide on the throttle, the assist lets the car drift
+    if (!c.hand && assist && au > 4) {
       const rWant = Math.max(-mu * G / au, Math.min(mu * G / au, u / L * Math.tan(c.steer)));
       const ex = s.r - rWant;
-      if (Math.abs(ex) > 0.25) rdot -= (ex - Math.sign(ex) * 0.25) * p.assist;
+      if (Math.abs(ex) > 0.3) rdot -= (ex - Math.sign(ex) * 0.3) * assist;
+    }
+    // drift helper (arcade-friendly on touch buttons): holds the slide at a natural angle instead of spinning out,
+    // and stops the tail snapping back the other way (no tank-slappers)
+    if (c.drift > 0 && au > 5 && !kin) {
+      const beta = Math.atan2(s.v, au);
+      if (Math.abs(beta) > 0.5 && Math.sign(s.r) === -Math.sign(beta)) rdot -= Math.sign(s.r) * (Math.abs(beta) - 0.5) * 14;   // past ~30 deg: stop rotating further
+      if (Math.sign(s.r) === Math.sign(beta) && Math.abs(beta) < 0.35) rdot -= s.r * 4;                                          // tail coming back: let it settle, not whip over
     }
     if (kin > 0) {
       const rK = u / L * Math.tan(c.steer);

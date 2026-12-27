@@ -6535,7 +6535,7 @@
     const dead = st.hp <= 0;
 
     const target = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
-    const maxSteer = 0.6 / (1 + Math.abs(vF) * 0.04);
+    const maxSteer = Math.max(0.6 / (1 + Math.abs(vF) * 0.04), (st.driftT || 0) > 0 || Math.abs(vR) > 2 ? 0.5 : 0);
     const sWant = target * maxSteer, centring = Math.abs(sWant) < Math.abs(st.steer) - 0.01;
     const sRate = centring ? 6.5 : 4.2 / (1 + Math.abs(vF) * 0.012);
     st.steer += (sWant - st.steer) * Math.min(1, dt * sRate);
@@ -6600,7 +6600,11 @@
         const P2 = phys2Params(), ax = (vF - vF0) / Math.max(dt, 0.001);
         phys2.u = vF; phys2.v = vR; phys2.r = st.yawR || 0;
         P2.snow = !!snowApplied; P2.surf = SG.mu;
-        window.WCPhys.step(phys2, { steer: st.steer, ax: Math.max(-12, Math.min(8, ax)), hand: !!input.hand, driveRear: P2.drive, throttle: input.gas ? 1 : 0 }, P2, dt);
+        // drift window: open for a moment after a handbrake flick, and kept open while you hold the slide on the throttle
+        if (input.hand && Math.abs(vF) > 6) st.driftT = 1.1;
+        else if (Math.abs(vR) > 1.8 && input.gas && Math.abs(vF) > 6) st.driftT = Math.max(st.driftT || 0, 0.35);
+        st.driftT = Math.max(0, (st.driftT || 0) - dt);
+        window.WCPhys.step(phys2, { steer: st.steer, ax: Math.max(-12, Math.min(8, ax)), hand: !!input.hand, driveRear: P2.drive, throttle: input.gas ? 1 : 0, spin: st.spinX || 0, drift: st.driftT }, P2, dt);
         vF = phys2.u; vR = phys2.v; st.yawR = phys2.r;
         st.heading += st.yawR * dt;
       } else {
@@ -7778,10 +7782,30 @@
   let anisoT = -10;
 
   // ---------- Streaming (chunks + buildings) ----------
+  let homeLoading = false;
+  // PLAY: build everything around your home behind a short loading screen, so nothing pops in or stutters afterwards
+  function loadHomeArea(done) {
+    const fade = document.getElementById("fade");
+    homeLoading = true; streamingOn = true;
+    fade.textContent = "🏡 Loading Wolf City..."; fade.style.opacity = 1;
+    const t0 = performance.now();
+    const iv = setInterval(function () {
+      stream();
+      const near = W.placements.filter(function (p) { return !p.proc && Math.hypot(p.x - st.x, p.z - st.z) < LOAD_DIST; });
+      const left = near.filter(function (p) { return !p.inst; }).length;
+      fade.textContent = "🏡 Loading Wolf City... " + Math.round(100 * (1 - left / Math.max(1, near.length))) + "%";
+      if (left === 0 || performance.now() - t0 > 25000) {
+        clearInterval(iv); homeLoading = false;
+        setTimeout(function () { fade.style.opacity = 0; if (done) done(); }, 600);   // a few frames for shaders before the screen opens
+      }
+    }, 120);
+  }
   function stream() {
     const view = QUALITY[quality].view;
     const rp = mode === "ride" && ride && ride.m && ride.m.position ? ride.m.position : null;
-    const sx = mode === "car" ? st.x : rp ? rp.x : pl.x, sz = mode === "car" ? st.z : rp ? rp.z : pl.z;      // follow whoever you are (on foot the car may be far away)
+    let sx = mode === "car" ? st.x : rp ? rp.x : pl.x, sz = mode === "car" ? st.z : rp ? rp.z : pl.z;      // follow whoever you are (on foot the car may be far away)
+    const lobby = inMenu && !homeLoading;
+    if (lobby) { sx = W.MANSION.x; sz = W.MANSION.z; }   // while you are in the lobby, get your home area ready so PLAY starts with nothing missing
     chunks.forEach(function (c) {
       const d = Math.max(Math.abs(c.cx - sx), Math.abs(c.cz - sz)) - CH / 2;
       const on = d < view;
@@ -7796,7 +7820,8 @@
       if (p.proc) return;                     // houses are built with code
       if (!p.inst && o.d < LOAD_DIST) {
         const c = getContainer(p.model);
-        if (c.state === "ready" && spawned < (o.d < 120 ? 4 : mobile ? 1 : 3)) { spawnPlacement(p); spawned++; }   // a few at a time (nearest first) so the phone never freezes
+        if (lobby) return;                     // lobby: only download and prepare, build them when you press PLAY (behind the loading screen)
+        if (c.state === "ready" && spawned < (homeLoading ? 60 : o.d < 120 ? 4 : mobile ? 1 : 3)) { spawnPlacement(p); spawned++; }   // a few at a time (nearest first) so the phone never freezes
       } else if (p.inst && o.d > UNLOAD_DIST) despawnPlacement(p);
     });
   }
@@ -9546,11 +9571,8 @@
       const b = document.createElement("button"); b.textContent = btnText; if (disabled) { b.disabled = true; b.className = "gray"; }
       b.addEventListener("click", fn); r.appendChild(b); body.appendChild(r);
     }
-    const hc = document.createElement("div"); hc.innerHTML = "<b>🚚 Deliver my car</b>" + (mode === "foot" ? "" : "<br><small>(get out of the car first)</small>"); body.appendChild(hc);
-    [[5, 1000, "⚡ Premium · 5 second"], [30, 500, "Fast · 30 second"], [60, 100, "Normal · 1 minute"]].forEach(function (o) {
-      row(o[2], "", money(o[1]), function () { orderCar(o[0], o[1]); closeP(); }, mode !== "foot" || save.gold < o[1] || !!carDelivery);
-    });
-    const h = document.createElement("div"); h.innerHTML = "<br><b>🚕 Book a cab</b>"; body.appendChild(h);
+    // (no car delivery by phone: cars are bought at the showroom and kept at home)
+    const h = document.createElement("div"); h.innerHTML = "<b>🚕 Book a cab</b>"; body.appendChild(h);
     W.cabSpots.forEach(function (c) {
       const dist = Math.round(Math.hypot(c.x - me().x, c.z - me().z));
       row(c.name, dist + " m", money(c.price), function () { bookCab(c); closeP(); }, save.gold < c.price);
@@ -9609,7 +9631,6 @@
     setTimeout(function () {
       if (mode === "foot") {
         pl.x = c.x; pl.z = c.z; pl.y = W.groundH(c.x, c.z);
-        callCar();
       } else respawn({ x: c.x, z: c.z, heading: 0 });
       lastStream = -10;
       setTimeout(function () { fade.style.opacity = 0; toast("Arrived: " + c.name); }, 900);
@@ -10072,8 +10093,8 @@
   function goHome() {
     document.getElementById("playmode").style.display = "none";
     goFull(); hideMenu();
-    // start outside the showroom door on foot, your own car parked beside you
-    const X = SR.x + 6, Z = SR.z + 14;
+    // start at home: Wolf Hill Mansion, in the driveway, your own car parked beside you facing the gate
+    const X = W.MANSION.x + 18, Z = W.MANSION.z - 17;
     if (mode !== "car") setMode("car");
     pl.seat = "driver";
     respawn({ x: X, z: Z + 5, heading: Math.PI / 2 });
@@ -10082,7 +10103,7 @@
     // step out a moment later (stepping out in the same frame left the camera stuck at the lobby: black screen)
     setTimeout(function () { try { if (mode === "car") exitCar(); pl.x = X - 2; pl.z = Z - 3; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = Math.PI / 2; person.position.set(pl.x, pl.y, pl.z); lastStream = -10; } catch (e) { /* */ } }, 1500);
     lastStream = -10;
-    toast("🏙 Welcome to Wolf City");
+    loadHomeArea(function () { toast("🏡 Welcome home · Wolf Hill Mansion"); });
   }
   // the second car parked beside yours: walk to it and press DRIVE to swap (the other one stays parked there)
   let spare = null;

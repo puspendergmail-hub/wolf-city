@@ -1382,21 +1382,21 @@
   // ---------- Stunt park: ramps of many sizes ----------
   W.ramps = [];
   (function () {
-    const S = W.STUNT, y = S.h + 0.02;
-    const add = function (x, z, ang, len, w, h, curve) { W.ramps.push({ x: x, z: z, ang: ang, len: len, w: w, h: h, y: y, curve: !!curve }); };
-    add(-1300, -545, Math.PI / 2, 14, 8, 2.2);
-    add(-1260, -600, Math.PI / 2, 18, 9, 3.4, true);
-    add(-1240, -500, Math.PI / 2, 22, 10, 5, true);
-    add(-1150, -505, -Math.PI / 2, 12, 7, 1.6);
-    add(-1150, -585, -Math.PI / 2, 26, 12, 7, true);   // mega ramp
-    add(-1200, -560, 0, 10, 6, 1.4);
-    add(-1200, -540, Math.PI, 10, 6, 1.4);             // two ramps facing each other (gap jump)
-    // a few ramps on roads elsewhere
-    add(-160, -1010, Math.PI / 2, 12, 8, 2);
-    add(1760, 360, 0, 16, 9, 3.2, true); add(1700, 470, Math.PI, 20, 10, 4.5, true);    // airport apron
-    add(560, -1000, Math.PI / 2, 14, 8, 2.6, true);                                    // beach road
+    // ramps sit on the ground where they start (they used to float in the air at the stunt park height)
+    const add = function (x, z, ang, len, w, h, curve) { W.ramps.push({ x: x, z: z, ang: ang, len: len, w: w, h: h, y: 0, curve: !!curve }); };
+    // stunt park (inside its flat desert yard)
+    add(-1300, -845, Math.PI / 2, 14, 8, 2.2);
+    add(-1260, -900, Math.PI / 2, 18, 9, 3.4, true);
+    add(-1240, -800, Math.PI / 2, 22, 10, 5, true);
+    add(-1150, -805, -Math.PI / 2, 12, 7, 1.6);
+    add(-1150, -885, -Math.PI / 2, 26, 12, 7, true);   // mega ramp
+    add(-1200, -860, 0, 10, 6, 1.4);
+    add(-1200, -840, Math.PI, 10, 6, 1.4);             // two ramps facing each other (gap jump)
+    // airport apron and the beach road
+    add(1760, 360, 0, 16, 9, 3.2, true); add(1700, 470, Math.PI, 20, 10, 4.5, true);
+    add(560, -1000, Math.PI / 2, 14, 8, 2.6, true);
   })();
-  W.ramps.forEach(function (R) { R.y = Math.max(R.y, gridH(R.x, R.z) + 0.02); });
+  W.ramps.forEach(function (R) { R.y = gridH(R.x, R.z) + 0.02; });
 
   // ---------- Marina (boat club) on the river, boats on the river and the lake ----------
   W.boats = [];
