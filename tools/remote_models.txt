@@ -60,3 +60,10 @@ cars/bolerom.glb
 cars/civic.glb
 cars/octavia.glb
 cars/cybt.glb
+cars/rb22.glb
+cars/dtm.glb
+cars/bolide.glb
+cars/civictr.glb
+cars/superbc.glb
+cars/carnival.glb
+cars/jetta.glb
