@@ -39,7 +39,7 @@
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
-  const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 2 : 3, Math.max(1, window.devicePixelRatio || 1));
+  const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 1.5 : 3, Math.max(1, window.devicePixelRatio || 1));
   function levelFor(res) { return 1 / (DPR * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
@@ -5855,7 +5855,7 @@
         bk.mesh = near;
         if (shadowGen && QUALITY[quality].shadows >= 2048 && bk.type !== 3) shadowGen.addShadowCaster(near, false);
       }).catch(function (e) { console.warn("trees", e); });
-    }); }, 20000);
+    }); }, 6000);
   })();
 
   // ---------- Street lamps (breakable) ----------
@@ -6506,7 +6506,7 @@
   }
   const phys2 = { u: 0, v: 0, r: 0 };
   let phys2P = null, phys2Key = "";
-  function usePhys2() { return !!window.WCPhys && (save.phys || "Real") === "Real" && !isBike() && !tempCar; }
+  function usePhys2() { return !!window.WCPhys && !isBike() && !tempCar; }
   function phys2Params() {
     const c = curCarDef() || {}, k = (carDims ? carDims.L + "|" + carDims.H : "") + "|" + GRIP + "|" + (c.id || "");
     if (k !== phys2Key || !phys2P) {
@@ -7601,12 +7601,12 @@
     if (pipeline) { pipeline.dispose(); pipeline = null; }
     pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
     pipeline.fxaaEnabled = q.fxaa;
-    if (q.msaa && engine.webGLVersion >= 2) { try { pipeline.samples = q.msaa; pipeline.fxaaEnabled = false; } catch (e) { /* no MSAA */ } }
+    if (q.msaa && !mobile && engine.webGLVersion >= 2) { try { pipeline.samples = q.msaa; pipeline.fxaaEnabled = false; } catch (e) { /* no MSAA */ } }
     pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.8; pipeline.bloomWeight = 0.3; pipeline.bloomKernel = 64;
     pipeline.imageProcessingEnabled = true;
     pipeline.imageProcessing.toneMappingEnabled = true;
     pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-    pipeline.imageProcessing.exposure = 1.1; pipeline.imageProcessing.contrast = 1.26;
+    pipeline.imageProcessing.exposure = 0.95; pipeline.imageProcessing.contrast = 1.3;
     {
       const curves = new BABYLON.ColorCurves();
       curves.globalSaturation = q.fx ? 22 : 14; curves.highlightsHue = 38; curves.highlightsDensity = q.fx ? 22 : 14; curves.shadowsHue = 215; curves.shadowsDensity = q.fx ? 14 : 8;
@@ -8078,7 +8078,7 @@
       (limbs.gunParts[g[0]] || []).forEach(function (m) { m.isVisible = false; m.setEnabled(false); });
       limbs.gunParts[g[0]] = ms;
     }).catch(function (e) { console.warn("gun model failed", e); });
-  }, 15000 + gi * 1500); });
+  }, 4000 + gi * 1200); });
   let gunKick = 0, scoped = false, pumpT = 0;
   // drive slowly into a Repair & Customs garage: the repair menu opens
   let rsCool = 0;
@@ -10080,7 +10080,6 @@
     info("⚙️ Settings", "<div class='row'><span>Graphics</span><button id='setQ'>" + quality + "</button></div>" +
       "<div class='row'><span>Sound</span><button id='setS'>" + (soundOn ? "ON" : "OFF") + "</button></div>" +
       "<div class='row'><span>Time of day</span><button id='setT'>" + (save.dn || "Auto") + "</button></div>" +
-      "<div class='row'><span>Driving physics</span><button id='setPh'>" + (save.phys || "Real") + "</button></div>" +
       "<div class='row'><span>Weather</span><button id='setW'>" + (save.wx || "Auto") + "</button></div>" +
       "<div class='row'><span>Steering</span><button id='setC'>" + save.steer + "</button></div>" +
       "<div class='row'><span>Language</span><button id='setL'>" + ((window.WC_LANG && WC_LANG.get() === "hi") ? "हिंदी" : "English") + "</button></div>" +
@@ -10089,7 +10088,6 @@
     document.getElementById("setC").onclick = function () { const L = ["Buttons", "Wheel", "Tilt"]; save.steer = L[(L.indexOf(save.steer) + 1) % 3]; writeSave(); applySteerMode(); this.textContent = save.steer; if (save.steer === "Tilt") toast("📱 Turn the phone like a steering wheel"); };
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Sunset", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 4]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
-    document.getElementById("setPh").onclick = function () { save.phys = (save.phys || "Real") === "Real" ? "Arcade" : "Real"; writeSave(); this.textContent = save.phys; toast(save.phys === "Real" ? "🏎 Real tyre physics" : "🎮 Arcade driving"); };
     document.getElementById("setW").onclick = function () { const L = ["Auto", "Clear", "Rain", "Storm", "Snow"]; save.wx = L[(L.indexOf(save.wx || "Auto") + 1) % 4]; writeSave(); this.textContent = save.wx; wxT = 0; };
     document.getElementById("setS").onclick = function () { soundOn = !soundOn; if (audio) audio.master.gain.value = soundOn ? 0.5 : 0; if (radio.out) radio.out.gain.value = soundOn && radio.on >= 0 ? 0.22 : 0; this.textContent = soundOn ? "ON" : "OFF"; };
     document.getElementById("setR").onclick = function () { if (confirm("All progress will be deleted. Are you sure?")) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* */ } location.reload(); } };
@@ -12005,8 +12003,7 @@
     streamingOn = true; lastStream = -10;
     if (firstRunQ) setTimeout(function () { try { localStorage.setItem("wc_first", "1"); } catch (e) { /* */ } quality = firstRunQ; firstRunQ = null; applyQuality();
       // the phone could not keep up: go back to medium so the game never feels stuck
-      setTimeout(function () { if (engine.getFps() < 22 && quality !== "medium") { quality = "medium"; applyQuality(); toast("Graphics set to Medium for smooth play"); } }, 12000);
-    }, 25000);
+    }, 1500);
   });
   setTimeout(function () { streamingOn = true; lastStream = -10; }, 30000);
 
