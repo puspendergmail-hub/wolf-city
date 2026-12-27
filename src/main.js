@@ -1578,6 +1578,7 @@
       for (let r = 0; r < 16; r++) for (let k = 0; k < 16; k++) { const x = k * 32 + (r % 2) * 16, y2 = r * 32; ctx.fillStyle = "rgba(" + (110 + Math.random() * 60 | 0) + "," + (100 + Math.random() * 50 | 0) + "," + (90 + Math.random() * 40 | 0) + ",0.9)"; ctx.beginPath(); ctx.ellipse(x + 15, y2 + 15, 13, 12, 0, 0, 7); ctx.fill(); }
     });
     M.stone.albedoTexture.uScale = 20; M.stone.albedoTexture.vScale = 18;
+    try { usePh(M.stone, "rectangular_paving", 13, 5, 0.6); M.stone.roughness = 0.8; } catch (e) { /* */ }   // real stone paving photo instead of the noise pattern
     M.deck.albedoTexture = noiseTex("msDeckT", 256, [168, 120, 78], 10, function (ctx, s2) { for (let k = 0; k < 16; k++) { ctx.fillStyle = "rgba(60,30,10,0.35)"; ctx.fillRect(0, k * 16, s2, 2); } });
     M.deck.albedoTexture.uScale = 4; M.deck.albedoTexture.vScale = 4;
     M.water.alpha = 0.85;
@@ -4493,7 +4494,7 @@
       N.fit.position.x = N.x; N.fit.position.z = N.z; N.fit.position.y = (N.o.y !== undefined ? N.o.y : W.groundH(N.x, N.z)) + N.off;
     }
   });
-  setTimeout(function () { window.WC_DEBUG.npcs = function () { return NPCS.length + " people, " + NPCS.filter(function (n) { return n.on; }).length + " near"; }; }, 3000);
+  (function hook() { if (!window.WC_DEBUG || !window.WC_DEBUG.intNow) { setTimeout(hook, 1000); return; } window.WC_DEBUG.npcs = function () { return NPCS.length + " people, " + NPCS.filter(function (n) { return n.on; }).length + " near"; }; })();
 
   // ---------- Army, carrier, fighter jets, airport security and pilots, shop workers ----------
   setTimeout(function () {
@@ -4669,6 +4670,7 @@
     };
     try { usePh(M.floor, "marble_01", 6, 5); usePh(M.wall, "beige_wall_001", 6, 2); } catch (e) { /* */ }
     M.light.emissiveColor = new BABYLON.Color3(1, 0.96, 0.88); M.light.disableLighting = true;
+    M.wall.emissiveColor = new BABYLON.Color3(0.28, 0.26, 0.23); M.floor.emissiveColor = new BABYLON.Color3(0.12, 0.12, 0.11); M.ceil.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.34); M.wood.emissiveColor = new BABYLON.Color3(0.06, 0.035, 0.02);   // a bright, well-lit hall
     const L = {}; Object.keys(M).forEach(function (k) { L[k] = []; });
     const b = function (k, w, h, d, x, y, z) { return hotelBox(I, w, h, d, x, y, z, L, k); };
     const hw = I.w / 2, hd = I.d / 2, H = I.h;
@@ -12167,7 +12169,7 @@
         let a = h - P.node.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); P.node.rotation.y += a * Math.min(1, dt * 5);
       });
     });
-    setTimeout(function () { window.WC_DEBUG.patrol = function () { return PATROL.map(function (p) { return p.key + "@" + Math.round(p.x) + "," + Math.round(p.z) + (p.node ? "" : "(loading)"); }); }; }, 3000);
+    (function hook() { if (!window.WC_DEBUG || !window.WC_DEBUG.intNow) { setTimeout(hook, 1000); return; } window.WC_DEBUG.patrol = function () { return PATROL.map(function (p) { return p.key + "@" + Math.round(p.x) + "," + Math.round(p.z) + (p.node ? "" : "(loading)"); }); }; })();
   })();
   function addWanted(n, why) {
     if (inMenu || mission) return;
