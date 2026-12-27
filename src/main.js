@@ -156,6 +156,7 @@
   const lampLight = new BABYLON.PointLight("lampLight", new BABYLON.Vector3(0, -100, 0), scene);
   lampLight.diffuse = new BABYLON.Color3(1, 0.86, 0.62); lampLight.specular = new BABYLON.Color3(0.5, 0.42, 0.3); lampLight.range = 70; lampLight.intensity = 0;
   const headLight = new BABYLON.SpotLight("headLight", new BABYLON.Vector3(0, 1, 0), new BABYLON.Vector3(0, -0.15, 1), 1.0, 2, scene);
+  var LIGHTS = { mode: "auto", shown: false };
   headLight.intensity = 0; headLight.range = 70; headLight.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
   function updateDayNight(dt) {
     gameHour = (gameHour + dt / 150) % 24;   // a full day takes an hour of play (daylight lasts about 25 minutes)
@@ -195,7 +196,9 @@
       dnNight = night;
       try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.06 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
     }
-    headLight.intensity = night && mode !== "foot" ? 3.2 : 0;
+    const hlOn = mode !== "foot" && (LIGHTS.mode === "on" || (LIGHTS.mode === "auto" && night));
+    headLight.intensity = hlOn ? (night ? 3.2 : 1.6) : 0;
+    if (hlOn !== LIGHTS.shown) { LIGHTS.shown = hlOn; try { carLampGlow(hlOn); } catch (e) { /* */ } }
     if (night && W.lamps && W.lamps.length) {
       const cx = camera.position.x, cz = camera.position.z; let best = null, bd = 1e9;
       for (let i = 0; i < W.lamps.length; i++) { const l = W.lamps[i], dd = (l.x - cx) * (l.x - cx) + (l.z - cz) * (l.z - cz); if (dd < bd) { bd = dd; best = l; } }
@@ -6316,6 +6319,7 @@
         holder.computeWorldMatrix(true);
         const sz2 = bb2.max.subtract(bb2.min);
         carDims = { W: Math.min(sz2.x, sz2.z) || 1.9, H: sz2.y || 1.45, L: Math.max(sz2.x, sz2.z) || len, rhd: RHD_FILES.indexOf(file) >= 0 };
+        try { WIP.dirty = true; LIGHTS.shown = null; } catch (e) { /* */ }
       }
       fit();
       // merged models: front direction checked by hand (1 = front at +z, -1 = front at -z)
@@ -6531,8 +6535,10 @@
     const dead = st.hp <= 0;
 
     const target = input.axisOn ? input.axis : (input.left ? -1 : 0) + (input.right ? 1 : 0);
-    const maxSteer = 0.6 / (1 + Math.abs(vF) * 0.035);
-    st.steer += (target * maxSteer - st.steer) * Math.min(1, dt * 7);
+    const maxSteer = 0.6 / (1 + Math.abs(vF) * 0.04);
+    const sWant = target * maxSteer, centring = Math.abs(sWant) < Math.abs(st.steer) - 0.01;
+    const sRate = centring ? 6.5 : 4.2 / (1 + Math.abs(vF) * 0.012);
+    st.steer += (sWant - st.steer) * Math.min(1, dt * sRate);
 
     if (!st.air) {
       const vF0 = vF;
@@ -6541,7 +6547,7 @@
       // 6-speed gearbox: strong pull in low gears, a short torque cut on each upshift (with an exhaust pop)
       const vAbs = Math.max(0, vF), GT = GEAR_TOP;
       if (!st.gear) st.gear = 1;
-      if (st.gear < 6 && vAbs > GT[st.gear - 1] * MAX_SPEED * 0.97 && input.gas) { st.gear++; st.shiftT = 0.16; if (isBike()) backfire(0.35); else exhaustPop(); }
+      if (st.gear < 6 && vAbs > GT[st.gear - 1] * MAX_SPEED * 0.97 && input.gas) { st.gear++; st.shiftT = 0.16; backfire(isBike() ? 0.35 : 0.3 + Math.random() * 0.2); }
       else if (st.gear > 1 && vAbs < GT[st.gear - 2] * MAX_SPEED * 0.78) st.gear--;
       const glo = st.gear > 1 ? GT[st.gear - 2] * MAX_SPEED * 0.6 : 0, ghi = GT[st.gear - 1] * MAX_SPEED;
       st.rpm = Math.max(0.12, Math.min(1, (vAbs - glo) / Math.max(1, ghi - glo)));
@@ -6585,9 +6591,9 @@
         else if (!dead) vF = Math.max(-14, vF - 6 * dt);
       }
       if (input.hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
-      vF -= (0.0014 * vF * Math.abs(vF) + 0.9 * Math.sign(vF)) * dt;
+      vF -= (0.0011 * vF * Math.abs(vF) + (Math.abs(vF) > 0.5 ? 0.3 : 0.9) * Math.sign(vF)) * dt;   // air drag + tyre rolling resistance
       // engine braking: lifting off in gear slows the car like a real one (more in low gears)
-      if (!input.gas && !st.cruiseGas && engineOn && vF > 3 && !input.brake) vF -= (0.6 + 1.4 * (1 - (st.gear || 1) / 6)) * dt;
+      if (!input.gas && !st.cruiseGas && engineOn && vF > 3 && !input.brake) vF -= (0.35 + 1.0 * (1 - (st.gear || 1) / 6)) * dt;
       if (!input.gas && !input.rev && Math.abs(vF) < 0.3) vF = 0;
       if (usePhys2()) {
         // real tyre physics (src/carphys.js): slip angles, weight transfer, friction circle, turning inertia
@@ -6691,9 +6697,9 @@
     blob.visibility = st.air ? 0.4 : 1;
 
     // suspension: the body rolls out in turns, squats when you accelerate, dives when you brake, rocks back and settles, and feels the road
-    const lat = vF * vF / WB * Math.tan(st.steer), dts = Math.min(dt, 0.05);
+    const lat = (usePhys2() && st.yawR !== undefined ? vF * st.yawR : vF * vF / WB * Math.tan(st.steer)), dts = Math.min(dt, 0.05);
     const aLong = (vF - (susp.pv === undefined ? vF : susp.pv)) / Math.max(dts, 0.001); susp.pv = vF;
-    const tRoll = Math.max(-0.075, Math.min(0.075, -lat * 0.0032)), tPitch = Math.max(-0.05, Math.min(0.06, -aLong * 0.0042));
+    const tRoll = Math.max(-0.07, Math.min(0.07, -lat * 0.0065)), tPitch = Math.max(-0.045, Math.min(0.055, -aLong * 0.005));
     susp.vr += ((tRoll - susp.r) * 55 - susp.vr * 7.5) * dts; susp.r += susp.vr * dts;
     susp.vp += ((tPitch - susp.p) * 65 - susp.vp * 8) * dts; susp.p += susp.vp * dts;
     const spd = Math.abs(vF), rough = st.air ? 0 : Math.min(1, spd / 25) * (0.004 + (Math.abs(g - (susp.lastG === undefined ? g : susp.lastG)) > 0.03 ? 0.02 : 0));
@@ -7299,6 +7305,89 @@
     const r = document.getElementById("right"); if (r) r.appendChild(b);
     b.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); toggleWindows(); });
     window.addEventListener("keydown", function (e) { if ((e.key === "o" || e.key === "O") && mode === "car") toggleWindows(); });
+  })();
+  // ---------- headlights (AUTO / ON / OFF) and windscreen wipers (OFF / ON / FAST) ----------
+  function carLampGlow(on) {
+    const ms = carBody.getChildMeshes(false);
+    ms.forEach(function (m) {
+      const mt = m.material; if (!mt || !/head|front.?l|lamp|light_f|hl_|drl|beam/i.test((mt.name || "") + " " + (m.name || ""))) return;
+      if (/tail|rear|brake|back|interior|inside/i.test((mt.name || "") + " " + (m.name || ""))) return;
+      if (mt._hlEm === undefined) mt._hlEm = mt.emissiveColor ? mt.emissiveColor.clone() : null;
+      if (mt.emissiveColor) { if (on) mt.emissiveColor.set(1.4, 1.35, 1.2); else if (mt._hlEm) mt.emissiveColor.copyFrom(mt._hlEm); }
+    });
+  }
+  function lightsBtnText() { return LIGHTS.mode === "on" ? "💡" : LIGHTS.mode === "off" ? "🌑" : "🅰"; }
+  function toggleLights() {
+    LIGHTS.mode = LIGHTS.mode === "auto" ? "on" : LIGHTS.mode === "on" ? "off" : "auto";
+    const b = document.getElementById("litBtn"); if (b) { b.textContent = lightsBtnText(); b.style.boxShadow = LIGHTS.mode === "on" ? "0 0 12px #ffe58a" : ""; }
+    toast(LIGHTS.mode === "on" ? "💡 Headlights ON" : LIGHTS.mode === "off" ? "Headlights OFF" : "Headlights AUTO (on at night)");
+    try { clickSound && clickSound(); } catch (e) { /* */ }
+  }
+  const WIP = { mode: 0, ph: 0, car: null, root: null, arms: [] };
+  function wiperMount() {
+    // find where the bonnet meets the windscreen: drop rays down the middle of the car from the nose backwards
+    carBody.computeWorldMatrix(true);
+    const M = carBody.getWorldMatrix(), set = new Set(carBody.getChildMeshes(false).filter(function (m) { return m.isEnabled() && m.isVisible && m.getTotalVertices() > 0; }));
+    const L = carDims.L || 4.6, H = carDims.H || 1.45; let prev = null, found = null, hood = null;
+    for (let z = L * 0.5; z > -L * 0.15; z -= 0.05) {
+      const o = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0, H + 1.5, z), M);
+      const r = new BABYLON.Ray(o, new BABYLON.Vector3(0, -1, 0), H + 3);
+      const hit = scene.pickWithRay(r, function (m) { return set.has(m); });
+      if (!hit || !hit.hit) { prev = null; continue; }
+      const inv = M.clone().invert(), lp = BABYLON.Vector3.TransformCoordinates(hit.pickedPoint, inv);
+      if (prev) {
+        const slope = (lp.y - prev.y) / 0.05;
+        if (hood === null && slope < 0.35) hood = prev.y;
+        if (hood !== null && slope > 0.6 && lp.y > hood + 0.03) { found = { z: prev.z - 0.02, y: prev.y + 0.015, a: Math.atan(Math.min(2.5, slope)) }; break; }
+      }
+      prev = { y: lp.y, z: z };
+    }
+    if (!found || found.y < H * 0.4 || found.y > H * 0.95) found = { z: L * 0.17, y: H * 0.66, a: 0.55 };
+    const a = Math.max(0.35, Math.min(1.1, found.a));
+    const root = new BABYLON.TransformNode("wipers", scene); root.parent = carBody; root.position.set(0, found.y, found.z); root.rotation.x = a;
+    const mat = new BABYLON.PBRMaterial("wiperM", scene); mat.albedoColor = new BABYLON.Color3(0.03, 0.03, 0.035); mat.metallic = 0.2; mat.roughness = 0.6;
+    const W = carDims.W || 1.9, len = Math.min(0.72, W * 0.37), rhd = !!carDims.rhd;
+    const piv = rhd ? [-W * 0.3, W * 0.06] : [-W * 0.06, W * 0.3];   // the blades rest along the bottom and sweep up across the glass
+    WIP.arms = piv.map(function (x, i) {
+      const pv = new BABYLON.TransformNode("wpPiv" + i, scene); pv.parent = root; pv.position.set(x, 0.01, 0);
+      const dir = rhd ? 1 : -1;   // rest pointing towards the middle of the car
+      const arm = BABYLON.MeshBuilder.CreateBox("wpArm" + i, { width: len, height: 0.012, depth: 0.014 }, scene); arm.parent = pv; arm.position.x = dir * len / 2; arm.material = mat;
+      const blade = BABYLON.MeshBuilder.CreateBox("wpBlade" + i, { width: len * 0.92, height: 0.022, depth: 0.018 }, scene); blade.parent = pv; blade.position.set(dir * len * 0.52, 0.014, 0); blade.material = mat;
+      [arm, blade].forEach(function (m) { m.isPickable = false; });
+      return { pv: pv, dir: dir };
+    });
+    WIP.root = root; WIP.car = carBody.getChildMeshes(false).length + "|" + L;
+  }
+  function wipersTick(dt) {
+    const inCar = mode === "car" && !isBike() && !(tempCar && tempCar.kind);
+    if (WIP.dirty && inCar) { WIP.dirty = false; if (WIP.root) { try { WIP.root.dispose(false, true); } catch (e) { /* */ } WIP.root = null; WIP.arms = []; } if (WIP.mode) { try { wiperMount(); } catch (e) { /* */ } } }
+    if (!inCar || !WIP.mode) { WIP.ph = WIP.ph > 0 && WIP.ph < Math.PI * 2 && WIP.root ? WIP.ph + dt * 5 : 0; if (WIP.ph >= Math.PI * 2) WIP.ph = 0; }
+    else WIP.ph = (WIP.ph + dt * (WIP.mode === 2 ? 8 : 4.6)) % (Math.PI * 2);
+    if (!WIP.root) return;
+    const sweep = (1 - Math.cos(WIP.ph)) / 2 * 1.75;   // 0 at rest, ~100 degrees at the top of the stroke
+    WIP.arms.forEach(function (A) { A.pv.rotation.y = -A.dir * sweep; });
+  }
+  function toggleWipers() {
+    if (mode !== "car" || isBike()) return;
+    WIP.mode = (WIP.mode + 1) % 3;
+    if (WIP.mode && !WIP.root) { try { wiperMount(); } catch (e) { console.warn("wipers", e); } }
+    const b = document.getElementById("wipBtn"); if (b) b.style.boxShadow = WIP.mode ? "0 0 12px #8fd3ff" : "";
+    toast(WIP.mode === 1 ? "Wipers ON" : WIP.mode === 2 ? "Wipers FAST" : "Wipers OFF");
+  }
+  scene.onBeforeRenderObservable.add(function () { try { wipersTick(Math.min(0.1, engine.getDeltaTime() / 1000)); } catch (e) { /* */ } });
+  (function () {
+    const r = document.getElementById("right");
+    function mk(id, txt, right, fn) {
+      const b = document.createElement("div"); b.id = id; b.className = "btn mini"; b.textContent = txt;
+      b.style.cssText = "position:absolute;right:" + right + "px;bottom:190px;width:46px;height:46px;border-radius:50%;font-size:20px;display:flex;align-items:center;justify-content:center;touch-action:none";
+      if (r) r.appendChild(b);
+      b.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); fn(); });
+      return b;
+    }
+    mk("litBtn", lightsBtnText(), 234, toggleLights);
+    const w = mk("wipBtn", "", 286, toggleWipers);
+    w.innerHTML = "<svg width='26' height='22' viewBox='0 0 26 22'><path d='M2 20 A12 12 0 0 1 24 20' fill='none' stroke='#fff' stroke-width='2'/><line x1='13' y1='20' x2='5' y2='7' stroke='#fff' stroke-width='2.4' stroke-linecap='round'/><circle cx='13' cy='20' r='2' fill='#fff'/></svg>";
+    window.addEventListener("keydown", function (e) { if (mode !== "car") return; if (e.key === "l" || e.key === "L") toggleLights(); if (e.key === "k" || e.key === "K") toggleWipers(); });
   })();
   const head = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, roll: 0, pv: 0 };
   function headMotion(dt) {
@@ -8521,35 +8610,65 @@
       c.connect(cf); cf.connect(cg); cg.connect(audio.master || ctx.destination); c.start(t0); c.stop(t0 + 0.05);
     } catch (e) { /* no sound */ }
   }
+  const IGN_SWEEP = 1.0;   // seconds of dash wake-up + needle sweep before the starter turns
   function startIgnition() {
-    ign = { t: 0, caught: false, crank: 0.75 + Math.random() * 0.35 };
-    setTimeout(function () { starterSound(ign ? ign.crank : 0.8); }, 380);
+    ign = { t: 0, caught: false, crank: 0.6 + Math.random() * 0.3 };
+    dashPower(true);
+    setTimeout(function () { starterSound(ign ? ign.crank : 0.8); }, (0.38 + IGN_SWEEP) * 1000);
     toast(tempCar && tempCar.stolen ? "🔧 Hot-wiring..." : "🔑 Turning the key...");
   }
   function ignitionTick(dt) {
     if (!ign) { ignReach = Math.max(0, ignReach - dt * 3); return; }
-    ign.t += dt; const T = ign.t, catchT = 0.38 + ign.crank;
+    ign.t += dt; const T = ign.t, catchT = 0.38 + IGN_SWEEP + ign.crank;
     ignReach = T < 0.35 ? T / 0.35 : T < catchT + 0.15 ? 1 : Math.max(0, 1 - (T - catchT - 0.15) / 0.35);
-    if (T > 0.38 && !ign.caught) st.rpm = 0.12 + 0.08 * Math.abs(Math.sin(T * 24));                 // needle twitches while cranking
+    // dash self-test: the needles sweep all the way up and come back down, like a real car when you switch on
+    if (T > 0.38 && T < 0.38 + IGN_SWEEP) { const u = (T - 0.38) / IGN_SWEEP; gaugeSweep(u < 0.5 ? Math.sin(u * Math.PI) : Math.sin(u * Math.PI)); }
+    else if (T >= 0.38 + IGN_SWEEP && !ign.caught) { gaugeSweep(-1); st.rpm = 0.12 + 0.08 * Math.abs(Math.sin(T * 24)); }   // needle twitches while cranking
     if (!ign.caught && T > catchT) {
       ign.caught = true; engineOn = true; camShake = Math.max(camShake, 0.3);
       try { exhaustPop(0.7); setTimeout(function () { exhaustPop(0.4); }, 90); } catch (er) { /* */ }
-      st.revRpm = 0.75;                                                                                  // first rev as it fires up
+      st.revRpm = 1;                                                                                     // the revs flare right up as it fires, then drop to idle
       toast("🔥 Engine started");
     }
     if (T > catchT + 0.6) ign = null;
   }
+  // dashboard power: dark and off until you switch on; then it lights up
+  function dashPower(on) { const d = document.getElementById("dash"); if (d) { d.classList.toggle("off", !on); d.classList.toggle("lit", !!on); } }
+  let sweepV = -1;
+  function gaugeSweep(v) { sweepV = v; const g = document.getElementById("gauge"); if (v >= 0 && g) { g.style.setProperty("--sp", (v * 270) + "deg"); const rb = document.getElementById("rpmbar"); if (rb) rb.style.width = (v * 100) + "%"; const se = document.getElementById("speed"); if (se) se.textContent = Math.round(v * 240); } }
+  // the key appears in the driver's hand while he reaches for the ignition
+  let keyMesh = null;
+  function keyTick() {
+    const want = ign && ignReach > 0.3 && hero.ready && hero.bones && hero.bones.RightHand && mode === "car" && !(tempCar && tempCar.kind);
+    if (!want) { if (keyMesh) keyMesh.setEnabled(false); return; }
+    if (!keyMesh) {
+      keyMesh = new BABYLON.TransformNode("carKey", scene);
+      const km = new BABYLON.PBRMaterial("keyM", scene); km.albedoColor = new BABYLON.Color3(0.08, 0.08, 0.09); km.metallic = 0.3; km.roughness = 0.4;
+      const bm = new BABYLON.PBRMaterial("keyB", scene); bm.albedoColor = new BABYLON.Color3(0.8, 0.8, 0.82); bm.metallic = 1; bm.roughness = 0.25;
+      const fob = BABYLON.MeshBuilder.CreateBox("keyFob", { width: 0.035, height: 0.015, depth: 0.06 }, scene); fob.material = km; fob.parent = keyMesh;
+      const bl = BABYLON.MeshBuilder.CreateBox("keyBlade", { width: 0.01, height: 0.004, depth: 0.05 }, scene); bl.material = bm; bl.parent = keyMesh; bl.position.z = 0.05;
+      const btn = BABYLON.MeshBuilder.CreateCylinder("keyBtn", { diameter: 0.012, height: 0.004 }, scene); btn.material = bm; btn.parent = keyMesh; btn.position.set(0, 0.009, -0.01);
+      keyMesh.getChildMeshes().forEach(function (m) { m.isPickable = false; });
+    }
+    keyMesh.setEnabled(true);
+    const hb = hero.bones.RightHand; hb.computeWorldMatrix(true);
+    const p = hb.getAbsolutePosition(), h = st.heading;
+    keyMesh.position.set(p.x + Math.sin(h) * 0.06, p.y - 0.02, p.z + Math.cos(h) * 0.06);
+    keyMesh.rotation.set(0, h, 0);
+  }
+  scene.onBeforeRenderObservable.add(function () { try { keyTick(); } catch (e) { /* */ } });
   function showStart(on) {
     if (!startBtn) {
       startBtn = document.createElement("div"); startBtn.id = "startBtn";
-      startBtn.style.cssText = "position:absolute;left:50%;bottom:118px;transform:translateX(-50%);width:92px;height:92px;border-radius:50%;z-index:6;display:none;align-items:center;justify-content:center;text-align:center;" +
+      startBtn.style.cssText = "position:absolute;left:50%;bottom:126px;transform:translateX(-50%);width:70px;height:70px;border-radius:50%;z-index:6;display:none;align-items:center;justify-content:center;text-align:center;" +
         "background:radial-gradient(circle at 50% 40%,#e23b3b,#8e0f0f 70%);border:4px solid #c9ccd2;box-shadow:0 0 0 3px #222,0 0 18px rgba(255,60,60,.7);color:#fff;font:900 13px/1.1 sans-serif;letter-spacing:.5px;user-select:none;touch-action:manipulation";
-      startBtn.innerHTML = "ENGINE<br>START<br><small style='font-size:9px;opacity:.8'>STOP</small>";
+      startBtn.innerHTML = "<span style='font-size:18px'>⏻</span><br><span style='font-size:10px'>START</span>";
       const go = function (e) { if (e) { e.preventDefault(); e.stopPropagation(); } if (engineOn || ign) return; showStart(false); startIgnition(); };
       startBtn.addEventListener("touchend", go, { passive: false }); startBtn.addEventListener("click", go);
       (document.getElementById("wrap") || document.body).appendChild(startBtn);
     }
     startBtn.style.display = on ? "flex" : "none";
+    if (on && !engineOn && !ign) dashPower(false);
   }
   function setMode(m) {
     const was = mode;
@@ -9591,8 +9710,11 @@
     if (hudT < 0.2) return;
     hudT = 0;
     const kmh = Math.round(Math.hypot(st.vx, st.vz) * 3.6);
-    speedEl.textContent = kmh;
-    const g = document.getElementById("gauge"); if (g) g.style.setProperty("--sp", Math.min(270, kmh / 240 * 270) + "deg");
+    if (sweepV < 0) {
+      speedEl.textContent = kmh;
+      const g = document.getElementById("gauge"); if (g) g.style.setProperty("--sp", Math.min(270, kmh / 240 * 270) + "deg");
+      const rb = document.getElementById("rpmbar"); if (rb) rb.style.width = (!engineOn ? 0 : Math.round(Math.max(st.revRpm || 0, st.rpm || 0.12) * 100)) + "%";
+    }
     const gr = document.getElementById("gear"); if (gr) gr.textContent = st.vF < -0.5 ? "R" : (kmh < 2 ? "N" : "D" + (st.gear || 1));
     checkLevel();
     infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · " + (infoEl.dataset.car || "code car")) + (loadingNow ? " · buildings load..." : "");
@@ -12087,6 +12209,8 @@
     if (!pts) { autoP = null; input.axisOn = false; input.axis = 0; input.gas = false; input.brake = false; return; }
     autoP = { pts: pts, vmax: vmax || 40, loop: !!loop, i: i0 || 0 };
   };
+  window.WC_DEBUG.wip = function () { toggleWipers(); return { mode: WIP.mode, root: !!WIP.root, pos: WIP.root ? [WIP.root.position.y, WIP.root.position.z, WIP.root.rotation.x].map(function (v) { return +v.toFixed(2); }) : null, dims: carDims }; };
+  window.WC_DEBUG.lit = function () { toggleLights(); return LIGHTS; };
   window.WC_DEBUG.state = function () { return { mode: mode, menu: inMenu, intro: !!intro, x: st.x, z: st.z, v: st.vF, wanted: wanted, cops: cops.length }; };
   // fixed time steps for filming (the normal loop pauses while window.WC_REC is set)
   window.WC_DEBUG.step = function (n, fdt) { for (let k = 0; k < (n || 1); k++) tick(fdt || 1 / 30); };

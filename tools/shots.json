@@ -1,8 +1,20 @@
 [
  {
-  "name": "01_play",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
-  "wait": 60000,
-  "probe": "window.WC_DEBUG.camInfo()"
+  "name": "01_chase_wipers",
+  "js": "var D=window.WC_DEBUG;D.goHome();setTimeout(function(){D.carNow('m4f');},3000);setTimeout(function(){window.__r=D.wip();D.lit();D.setCam(0);},40000);",
+  "wait": 75000,
+  "probe": "JSON.stringify(window.__r)"
+ },
+ {
+  "name": "02_pov_wipers",
+  "js": "window.WC_DEBUG.setCam(3);",
+  "wait": 20000,
+  "probe": "JSON.stringify(window.WC_DEBUG.state())"
+ },
+ {
+  "name": "03_ignition",
+  "js": "var D=window.WC_DEBUG;D.setCam(0);D.ign();",
+  "wait": 900,
+  "probe": "document.getElementById('dash').className+' '+document.getElementById('rpmbar').style.width"
  }
 ]

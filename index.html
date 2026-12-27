@@ -374,6 +374,12 @@ body.footUI #footpad{display:block!important}
 #footpad #jump{right:10px;bottom:16px;width:76px;height:76px}
 body.footUI #phonebtn{left:auto!important;right:12px!important;top:60px!important;width:60px!important;height:66px!important;border-radius:14px!important;border:3px solid #40d8ff!important;background:linear-gradient(180deg,#1e4f9a,#0c2752)!important;box-shadow:0 0 12px rgba(64,216,255,.6)}
 body.footUI #cbtn{position:fixed;right:16px;top:138px;width:54px;height:54px}
+#rpm{width:104px;height:6px;margin:5px auto 0;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden;border:1px solid rgba(255,255,255,.35)}
+#rpmbar{height:100%;width:0;background:linear-gradient(90deg,#3ad1ff,#ffd24a 65%,#ff3b3b 88%);transition:width .12s linear}
+#dash.off #gauge,#dash.off #rpm{opacity:.28;filter:grayscale(1) brightness(.6)}
+#dash.lit #gauge{box-shadow:0 0 14px rgba(80,200,255,.55),inset 0 0 10px rgba(80,200,255,.25);transition:box-shadow .4s}
+#dash.lit #gauge #speed{text-shadow:0 0 8px rgba(120,220,255,.9)}
+body.bikeUI #litBtn,body.inmenu #litBtn,body.bikeUI #wipBtn,body.inmenu #wipBtn{display:none!important}
 </style>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });</script>
 </head>
@@ -391,7 +397,7 @@ body.footUI #cbtn{position:fixed;right:16px;top:138px;width:54px;height:54px}
 </div>
 <div class="ui" id="toast"></div>
 <div class="ui" id="buy"><b id="buyname"></b><span id="buytext"></span><br><button id="buybtn">BUY</button></div>
-<div class="ui" id="dash"><div id="gauge"><div id="speed">0</div><small>km/h</small><b id="gear">N</b></div><div id="hp"><div id="hpbar"></div></div><div id="fuel"><div id="fuelbar"></div><span id="fuelic">⛽</span></div></div>
+<div class="ui" id="dash"><div id="gauge"><div id="speed">0</div><small>km/h</small><b id="gear">N</b></div><div id="rpm"><div id="rpmbar"></div></div><div id="hp"><div id="hpbar"></div></div><div id="fuel"><div id="fuelbar"></div><span id="fuelic">⛽</span></div></div>
 <div class="ui" id="combo"></div>
 
 <div class="pad" id="left">
@@ -523,10 +529,10 @@ window.addEventListener("unhandledrejection", function (e) { var r = e.reason; w
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
 <script crossorigin="anonymous" src="https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js"></script>
-<script src="src/motegi.js?v=230"></script>
-<script src="src/world.js?v=230"></script>
-<script src="src/lang.js?v=230"></script>
-<script src="src/carphys.js?v=230"></script>
-<script src="src/main.js?v=230"></script>
+<script src="src/motegi.js?v=231"></script>
+<script src="src/world.js?v=231"></script>
+<script src="src/lang.js?v=231"></script>
+<script src="src/carphys.js?v=231"></script>
+<script src="src/main.js?v=231"></script>
 </body>
 </html>
