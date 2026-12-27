@@ -7364,6 +7364,7 @@
     if (!inCar || !WIP.mode) { WIP.ph = WIP.ph > 0 && WIP.ph < Math.PI * 2 && WIP.root ? WIP.ph + dt * 5 : 0; if (WIP.ph >= Math.PI * 2) WIP.ph = 0; }
     else WIP.ph = (WIP.ph + dt * (WIP.mode === 2 ? 8 : 4.6)) % (Math.PI * 2);
     if (!WIP.root) return;
+    if (WIP.hold !== undefined) WIP.ph = WIP.hold;
     const sweep = (1 - Math.cos(WIP.ph)) / 2 * 1.75;   // 0 at rest, ~100 degrees at the top of the stroke
     WIP.arms.forEach(function (A) { A.pv.rotation.y = -A.dir * sweep; });
   }
@@ -7702,7 +7703,7 @@
       pipeline.imageProcessing.colorCurvesEnabled = true; pipeline.imageProcessing.colorCurves = curves;
     }
     pipeline.imageProcessing.vignetteEnabled = q.fx; pipeline.imageProcessing.vignetteWeight = 1.6;
-    pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = 0.1;
+    pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = mobile ? 0.28 : 0.15;
     setWater(!!q.fx);
     if (flare) flare.isEnabled = !!q.fx;
     if (glow) { glow.dispose(); glow = null; }
@@ -12210,6 +12211,7 @@
     autoP = { pts: pts, vmax: vmax || 40, loop: !!loop, i: i0 || 0 };
   };
   window.WC_DEBUG.wip = function () { toggleWipers(); return { mode: WIP.mode, root: !!WIP.root, pos: WIP.root ? [WIP.root.position.y, WIP.root.position.z, WIP.root.rotation.x].map(function (v) { return +v.toFixed(2); }) : null, dims: carDims }; };
+  window.WC_DEBUG.wipHold = function (v) { WIP.hold = v; return v; };
   window.WC_DEBUG.lit = function () { toggleLights(); return LIGHTS; };
   window.WC_DEBUG.state = function () { return { mode: mode, menu: inMenu, intro: !!intro, x: st.x, z: st.z, v: st.vF, wanted: wanted, cops: cops.length }; };
   // fixed time steps for filming (the normal loop pauses while window.WC_REC is set)
