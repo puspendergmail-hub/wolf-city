@@ -1,0 +1,4 @@
+CLIP a_start ok in 1042s {"mode":"car","menu":false,"intro":false,"x":-166,"z":-464.2380828617517,"v":11.562139495271623,"wanted":0,"cops":0}
+CLIP b_drift ok in 1904s {"mode":"car","menu":false,"intro":false,"x":-151.7040872532572,"z":-320.3313241551351,"v":-7.40357454602476,"wanted":0,"cops":0}
+CLIP c_bump ok in 1161s {"mode":"car","menu":false,"intro":false,"x":-165.98688171659904,"z":-277.1847168466262,"v":38.181887220632085,"wanted":0,"cops":0}
+CLIP d_jump ok in 1082s {"mode":"car","menu":false,"intro":false,"x":17.739426112003592,"z":-1010.0011671221463,"v":58.88466296322528,"wanted":0,"cops":0}
