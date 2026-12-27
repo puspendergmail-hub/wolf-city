@@ -112,6 +112,8 @@
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
   scene.fogColor = new BABYLON.Color3(0.7, 0.78, 0.88);
   scene.skipPointerMovePicking = true;
+  // taps on the buttons must never make the 3D scene search thousands of objects (that made every tap lag): the game uses no 3D tapping
+  scene.skipPointerDownPicking = true; scene.skipPointerUpPicking = true; scene.constantlyUpdateMeshUnderPointer = false;
   scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData(
     "https://assets.babylonjs.com/environments/environmentSpecular.env", scene);
 
@@ -8014,9 +8016,9 @@
     if (shadowGen) { shadowGen.dispose(); shadowGen = null; }
     scene.autoClear = false;
     if (q.shadows) {
-      shadowGen = new BABYLON.ShadowGenerator(q.shadows, sun);
+      shadowGen = new BABYLON.ShadowGenerator(mobile ? Math.min(1024, q.shadows) : q.shadows, sun);   // the shadow area is only 28 m around you: 1024 looks the same on a phone screen
       shadowGen.usePercentageCloserFiltering = true;
-      shadowGen.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
+      shadowGen.filteringQuality = mobile ? BABYLON.ShadowGenerator.QUALITY_MEDIUM : BABYLON.ShadowGenerator.QUALITY_HIGH;
       shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
       sun.autoUpdateExtends = false;
       sun.orthoLeft = -14; sun.orthoRight = 14; sun.orthoTop = 14; sun.orthoBottom = -14;
