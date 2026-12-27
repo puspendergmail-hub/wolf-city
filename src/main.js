@@ -55,6 +55,11 @@
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
   const engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: false });
+  // if the phone runs out of graphics memory, restart lighter instead of hanging on a frozen screen
+  engine.onContextLostObservable.add(function () {
+    try { localStorage.setItem("wc_quality", "medium"); } catch (e) { /* */ }
+    setTimeout(function () { location.reload(); }, 2500);
+  });
   // reverse depth: far more depth precision, removes the flickering (z-fighting) of far roads and buildings
   try { if (engine.webGLVersion >= 2 && params.get("rd") !== "0") engine.useReverseDepthBuffer = true; } catch (e) { /* old phones */ }
   const scene = new BABYLON.Scene(engine);
@@ -99,7 +104,7 @@
   const libCont = {};
   let carReadyResolve = null;
   const carReadyP = new Promise(function (r) { carReadyResolve = r; });
-  setTimeout(function () { carReadyResolve(); }, 30000);
+  setTimeout(function () { carReadyResolve(); }, 12000);
   const libQueue = []; let libActive = 0;
   scene.clearColor = new BABYLON.Color4(0.65, 0.76, 0.9, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
@@ -122,7 +127,7 @@
     try {
       const box = BABYLON.MeshBuilder.CreateBox("skyPhoto", { size: 2800 }, scene);
       const sm = new BABYLON.StandardMaterial("skyPhotoM", scene); sm.backFaceCulling = false; sm.disableLighting = true;
-      const big = quality === "high" || quality === "ultra";
+      const big = quality === "ultra";
       const st = new BABYLON.Texture("models/sky/" + (big ? "day4k.jpg" : "day2k.jpg"), scene, true, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE);
       st.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; st.gammaSpace = true;
       scene.onBeforeRenderObservable.add(function () { st.uOffset = (st.uOffset + scene.getEngine().getDeltaTime() * 0.0000012) % 1; });   // clouds drift slowly with the wind
@@ -7623,7 +7628,7 @@
     }
     // volumetric light: sun rays through the air and between the towers (High and Ultra)
     if (godRays) { try { godRays.dispose(camera); } catch (e) { /* */ } godRays = null; }
-    if (q.fx && BABYLON.VolumetricLightScatteringPostProcess) {
+    if (quality === "ultra" && BABYLON.VolumetricLightScatteringPostProcess) {
       try {
         godRays = new BABYLON.VolumetricLightScatteringPostProcess("godRays", quality === "ultra" ? 0.5 : 0.3, camera, null, quality === "ultra" ? 90 : 55, BABYLON.Texture.BILINEAR_SAMPLINGMODE, engine, false, scene);
         godRays.mesh.scaling.setAll(140); godRays.mesh.material.diffuseTexture = null;
@@ -11996,7 +12001,10 @@
   loadCar().then(function () {
     applyQuality();
     streamingOn = true; lastStream = -10;
-    if (firstRunQ) setTimeout(function () { try { localStorage.setItem("wc_first", "1"); } catch (e) { /* */ } quality = firstRunQ; firstRunQ = null; applyQuality(); }, 25000);
+    if (firstRunQ) setTimeout(function () { try { localStorage.setItem("wc_first", "1"); } catch (e) { /* */ } quality = firstRunQ; firstRunQ = null; applyQuality();
+      // the phone could not keep up: go back to medium so the game never feels stuck
+      setTimeout(function () { if (engine.getFps() < 22 && quality !== "medium") { quality = "medium"; applyQuality(); toast("Graphics set to Medium for smooth play"); } }, 12000);
+    }, 25000);
   });
   setTimeout(function () { streamingOn = true; lastStream = -10; }, 30000);
 
