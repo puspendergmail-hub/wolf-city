@@ -971,7 +971,7 @@
     { id: "gov", name: "GOVERNMENT HQ", x: 0, z: 128, w: 96, d: 36, h: 16, face: 2, dome: true, col: "#f1ead6" },
     { id: "hall", name: "CITY HALL", x: -98, z: 22, w: 64, d: 34, h: 13, face: 1, dome: false, col: "#efe6d0" },
     { id: "police", name: "POLICE HQ", x: 98, z: 22, w: 64, d: 34, h: 13, face: 3, dome: false, col: "#d9e2ec", police: true },
-    { id: "court", name: "COURTHOUSE", x: 92, z: -112, w: 62, d: 40, h: 14, face: 3, dome: false, col: "#e7dcc6" },
+    { id: "court", name: "HIGH COURT", x: 92, z: -112, w: 62, d: 40, h: 22, face: 3, dome: false, col: "#e7dcc6" },
     { id: "treasury", name: "TREASURY", x: -92, z: -112, w: 62, d: 40, h: 12, face: 1, dome: false, col: "#e9e4da" }
   ];
   W.civic.forEach(function (c) {

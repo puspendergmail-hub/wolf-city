@@ -137,7 +137,7 @@
       setTimeout(function () { try { if (waterFancy) waterFancy.addToRenderList(box); } catch (e) { /* */ } }, 0);
     } catch (e) { /* keep the old sky */ }
     try {
-      const hdr = new BABYLON.HDRCubeTexture("https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr", scene, 512, false, true, false, true, function () {
+      const hdr = new BABYLON.HDRCubeTexture("models/sky/kloofendal_1k.hdr", scene, 512, false, true, false, true, function () {
         scene.environmentTexture = hdr; scene.fogColor = new BABYLON.Color3(0.74, 0.8, 0.88);
       }, function () { /* keep the default light */ });
     } catch (e) { /* */ }
@@ -457,11 +457,11 @@
   // real photo textures from Poly Haven (CC0, free to use)
   const PHRES = QUALITY[quality].res >= 0.85 ? "2k" : "1k";     // sharper ground, road and wall textures on High / Ultra
   function ph(id, u, v, bump) {
-    const base = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/" + PHRES + "/" + id + "/" + id;
-    const t = new BABYLON.Texture(base + "_diff_" + PHRES + ".jpg", scene);
+    const base = "models/tex/ph/" + id;       // shipped with the game (was downloaded from the internet every time: slow start)
+    const t = new BABYLON.Texture(base + "_diff_1k.jpg", scene);
     t.uScale = u || 1; t.vScale = v || 1; t.anisotropicFilteringLevel = 8;
     if (bump) {
-      const n = new BABYLON.Texture(base + "_nor_gl_" + PHRES + ".jpg", scene);
+      const n = new BABYLON.Texture(base + "_nor_gl_1k.jpg", scene);
       n.uScale = t.uScale; n.vScale = t.vScale; n.level = bump;
       t._wcBump = n;
     }
@@ -470,7 +470,7 @@
   function usePh(mat, id, u, v, bump, rough) {
     const t = ph(id, u, v, bump);
     if (rough) {
-      const r = new BABYLON.Texture("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/" + PHRES + "/" + id + "/" + id + "_rough_" + PHRES + ".jpg", scene);
+      const r = new BABYLON.Texture("models/tex/ph/" + id + "_rough_1k.jpg", scene);
       r.uScale = t.uScale; r.vScale = t.vScale;
       mat.metallicTexture = r; mat.useRoughnessFromMetallicTextureGreen = true; mat.useMetallnessFromMetallicTextureBlue = false;
       mat.useRoughnessFromMetallicTextureAlpha = false; mat.metallic = 0; mat.roughness = 1;
@@ -541,7 +541,7 @@
           terrainMat.diffuseTexture1 = g;
         } catch (e) { /* keep the original */ }
       };
-      img.src = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/" + PHRES + "/aerial_grass_rock/aerial_grass_rock_diff_" + PHRES + ".jpg";
+      img.src = "models/tex/ph/aerial_grass_rock_diff_1k.jpg";
     })();
     if (QUALITY[quality].res >= 0.6) { terrainMat.bumpTexture1 = t1._wcBump; terrainMat.bumpTexture2 = t2._wcBump; terrainMat.bumpTexture3 = t3._wcBump; }
     terrainMat.specularColor = new BABYLON.Color3(0.03, 0.03, 0.03);
@@ -1217,8 +1217,9 @@
       for (let k = 0; k < n; k++) bx("white", -along / 2 + 4 + k * (along - 8) / (n - 1), deep / 2 - 1.5, 1.3, c.h - 1, 1.3, 1.2 + (c.h - 1) / 2);   // colonnade
       bx("white", 0, deep / 2 - 1.5, along - 2, 1.4, 2.6, 1.2 + c.h - 0.3);                // entablature
       for (let k = 0; k < 4; k++) bx("white", 0, deep / 2 + 1.5 + k * 1.2, along * 0.45, 0.3 * (4 - k), 1.2, 0.15 * (4 - k));   // steps
-      for (let r = 0; r < 2; r++) for (let k = 0; k < n - 1; k++) {                         // windows on the sides and back
-        bx("dark", -along / 2 + 6 + k * (along - 12) / Math.max(1, n - 2), -deep / 2 + 2.9, 2.2, 2.6, 0.2, 4 + r * (c.h / 2));
+      const floors = Math.max(2, Math.floor(c.h / 4.4));
+      for (let r = 0; r < floors; r++) for (let k = 0; k < n - 1; k++) {                    // windows on the sides and back, one row per floor
+        bx("dark", -along / 2 + 6 + k * (along - 12) / Math.max(1, n - 2), -deep / 2 + 2.9, 2.2, 2.6, 0.2, 3 + r * (c.h / floors));
       }
       if (c.dome) {
         const q = P2(0, -3);
@@ -4381,6 +4382,7 @@
     for (let x = -6; x <= 6; x += 3) for (let z = -3; z <= 4; z += 3.5) b("light", 1.8, 0.04, 0.35, x, H - 0.05, z);
     hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 3, I.z), 25);
     (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
+    spawnNPC({ file: "models/people/mx/girl1.glb", x: I.x - I.w / 2 + 2.6, y: I.y, z: I.z - 2.5, ry: 0, top: "#c0392b", h: 1.66 });   // cashier at the till
   }
   // walk-in bank hall: marble floor and columns, teller windows behind glass, queue posts, waiting sofas, the vault door
   function buildBank() {
@@ -4422,8 +4424,313 @@
     hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 3.6, I.z), 30);
     (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
     intCol(I, 0, hd - 3.2, I.w - 3, 0.8); [-6, -2, 2, 6].forEach(function (x) { intCol(I, x, -2.5, 0.7, 0.7); });
+    try { bankExtras(I); } catch (e) { console.warn("bank extras", e); }
     [-1, 1].forEach(function (sd) { intCol(I, sd * (hw - 2.2), -hd + 2.9, 2.6, 1.1); }); intCol(I, -hw + 2.2, 2, 1.8, 0.9); intCol(I, 0, 1.2, 9, 0.2);
   }
+  // ---------- People who live and work in the city: rigged characters with idle / walk animations ----------
+  const NPCC = {}, ANIMC = {}, NPCS = [], NPCMAT = {};
+  function npcCont(file) { if (!NPCC[file]) { const i = file.lastIndexOf("/"); NPCC[file] = BABYLON.SceneLoader.LoadAssetContainerAsync(file.slice(0, i + 1), file.slice(i + 1), scene); } return NPCC[file]; }
+  function npcAnim(name) { if (!ANIMC[name]) ANIMC[name] = BABYLON.SceneLoader.LoadAssetContainerAsync("models/anims/", name + ".glb", scene); return ANIMC[name]; }
+  function npcColorMat(base, hex) {
+    const k = base.name + hex; if (NPCMAT[k]) return NPCMAT[k];
+    const m = base.clone("npcM" + hex); m.albedoTexture = null; m.albedoColor = BABYLON.Color3.FromHexString(hex); if (m.metallic !== undefined) { m.metallic = 0; m.roughness = 0.75; }
+    return (NPCMAT[k] = m);
+  }
+  // o: { file, x, y, z, ry, h, top, bottom, anim ("Idle"), path [[x,z],...], speed, look }
+  function spawnNPC(o) {
+    return npcCont(o.file || "models/people/mx/boy1.glb").then(function (c) {
+      const inst = c.instantiateModelsToScene(function (n) { return n; }, false, { doNotInstantiate: true });
+      inst.animationGroups.forEach(function (g) { g.dispose(); });
+      const root = inst.rootNodes[0], fit = new BABYLON.TransformNode("npc", scene); root.parent = fit;
+      fit.computeWorldMatrix(true);
+      const bb = root.getHierarchyBoundingVectors(true), k = (o.h || 1.78) / Math.max(0.1, bb.max.y - bb.min.y);
+      const gy = o.y !== undefined ? o.y : W.groundH(o.x, o.z);
+      fit.scaling.setAll(k); fit.position.set(o.x, gy - bb.min.y * k, o.z); fit.rotation.y = o.ry || 0;
+      const off = -bb.min.y * k;
+      root.getChildMeshes(false).forEach(function (m) {
+        m.isPickable = false; m.alwaysSelectAsActiveMesh = false;
+        const mt = m.material; if (!mt) return;
+        if (mt.getClassName && mt.getClassName() === "PBRMaterial") { mt.metallic = 0; if (mt.roughness < 0.45) mt.roughness = 0.7; }
+        if (o.top && /Tops|Shirt|Jacket|Body_Top/i.test(m.name)) m.material = npcColorMat(mt, o.top);
+        if (o.bottom && /Bottoms|Pants|Trousers|Legs/i.test(m.name)) m.material = npcColorMat(mt, o.bottom);
+      });
+      const byName = {};
+      root.getChildTransformNodes(false).forEach(function (n) { byName[n.name.replace(/^mixamorig\d*:/, "")] = n; });
+      const N = { o: o, fit: fit, off: off, ag: {}, cur: null, seg: 0, on: true, x: o.x, z: o.z };
+      NPCS.push(N);
+      const want = o.path ? ["Walk", "Idle"] : [o.anim || "Idle"];
+      Promise.all(want.map(npcAnim)).then(function (cs) {
+        cs.forEach(function (ac, i) {
+          const src = ac.animationGroups[0]; if (!src) return;
+          const g = new BABYLON.AnimationGroup("npc" + want[i], scene);
+          src.targetedAnimations.forEach(function (ta) { if (ta.animation.targetProperty !== "rotationQuaternion") return; const b = byName[String(ta.target.name).replace(/^mixamorig\d*:/, "")]; if (b) g.addTargetedAnimation(ta.animation, b); });
+          g.normalize(src.from, src.to); N.ag[want[i]] = g;
+        });
+        const first = N.ag[want[0]]; if (first) { first.start(true, o.path ? (o.speed || 1.3) / 1.4 : 0.75 + Math.random() * 0.2, first.from + Math.random() * (first.to - first.from)); N.cur = want[0]; }
+      }).catch(function () { /* */ });
+      return N;
+    }).catch(function (e) { console.warn("npc", e); });
+  }
+  // walkers follow their path; people far away from you are switched off (they are tiny at that distance anyway)
+  let npcT = 0;
+  scene.onBeforeRenderObservable.add(function () {
+    if (!NPCS.length) return;
+    const dt = Math.min(0.1, engine.getDeltaTime() / 1000); npcT += dt;
+    const px = me().x, pz = me().z, py = mode === "foot" ? pl.y : st.y;
+    const check = npcT > 0.5; if (check) npcT = 0;
+    for (let i = 0; i < NPCS.length; i++) {
+      const N = NPCS[i];
+      if (check) {
+        const far = Math.hypot(N.x - px, N.z - pz) > 320 || Math.abs((N.o.y !== undefined ? N.o.y : py) - py) > 60;
+        if (far === N.on) { N.on = !far; N.fit.setEnabled(N.on); Object.keys(N.ag).forEach(function (k) { const g = N.ag[k]; if (k === N.cur) { if (N.on) g.play(true); else g.pause(); } }); }
+      }
+      if (!N.on || !N.o.path) continue;
+      const P = N.o.path, tgt = P[(N.seg + 1) % P.length];
+      const dx = tgt[0] - N.x, dz = tgt[1] - N.z, d = Math.hypot(dx, dz), sp = N.o.speed || 1.3;
+      if (d < 0.4) { N.seg = (N.seg + 1) % P.length; continue; }
+      N.x += dx / d * sp * dt; N.z += dz / d * sp * dt;
+      const want = Math.atan2(dx, dz); let a = want - N.fit.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); N.fit.rotation.y += a * Math.min(1, dt * 6);
+      N.fit.position.x = N.x; N.fit.position.z = N.z; N.fit.position.y = (N.o.y !== undefined ? N.o.y : W.groundH(N.x, N.z)) + N.off;
+    }
+  });
+  window.WC_DEBUG = window.WC_DEBUG || {}; window.WC_DEBUG.npcs = function () { return NPCS.length + " people, " + NPCS.filter(function (n) { return n.on; }).length + " near"; };
+
+  // ---------- Army, carrier, fighter jets, airport security and pilots, shop workers ----------
+  setTimeout(function () {
+    try {
+      const A = W.ARMY, SOL = "models/char/soldier.glb", ay = function (x, z) { return W.groundH(x, z); };
+      // soldiers marching up and down the base walks, patrolling the compound, the hangars and the runway edge
+      (A.walks || []).forEach(function (w, i) {
+        for (let k = 0; k < 3; k++) { const z0 = w[1] + 60 + k * 170; spawnNPC({ file: SOL, x: w[0], z: z0, path: [[w[0], z0], [w[2], Math.min(w[3], z0 + 150)]], speed: 1.5 + k * 0.1 }); }
+      });
+      const C = A.compound; if (C) spawnNPC({ file: SOL, x: C.x - C.w / 2 - 4, z: C.z - C.d / 2 - 4, path: [[C.x - C.w / 2 - 4, C.z - C.d / 2 - 4], [C.x + C.w / 2 + 4, C.z - C.d / 2 - 4], [C.x + C.w / 2 + 4, C.z + C.d / 2 + 4], [C.x - C.w / 2 - 4, C.z + C.d / 2 + 4]], speed: 1.4 });
+      (A.hangarsM || []).forEach(function (h) { spawnNPC({ file: SOL, x: h[0] - 30, z: h[1] - 30, path: [[h[0] - 30, h[1] - 30], [h[0] - 30, h[1] + 30]], speed: 1.3 }); spawnNPC({ file: SOL, x: h[0] - 34, z: h[1], ry: Math.PI / 2 }); });
+      if (A.hq) { spawnNPC({ file: SOL, x: A.hq.x - 6, z: A.hq.z - A.hq.d / 2 - 3, ry: Math.PI }); spawnNPC({ file: SOL, x: A.hq.x + 6, z: A.hq.z - A.hq.d / 2 - 3, ry: Math.PI }); }
+      if (A.runway) spawnNPC({ file: SOL, x: A.runway.x - A.runway.w / 2 - 6, z: A.runway.z - 200, path: [[A.runway.x - A.runway.w / 2 - 6, A.runway.z - 200], [A.runway.x - A.runway.w / 2 - 6, A.runway.z + 200]], speed: 1.6 });
+      // fighter jets circling over the base (one high, one lower and the other way round)
+      const JETS = [];
+      [["f16", 620, 260, 0.17], ["kf21", 450, 190, -0.21]].forEach(function (j, i) {
+        libSpawn(j[0], null, "now").then(function (o) { o.node.getChildMeshes(false).forEach(function (m) { m.isPickable = false; }); JETS.push({ n: o.node, r: j[1], h: j[2], w: j[3], a: i * Math.PI }); }).catch(function () { /* */ });
+      });
+      const cx = (A.x0 + A.x1) / 2, cz = (A.z0 + A.z1) / 2;
+      scene.onBeforeRenderObservable.add(function () {
+        const dt = Math.min(0.1, engine.getDeltaTime() / 1000);
+        JETS.forEach(function (J) {
+          J.a += J.w * dt;
+          const x = cx + Math.sin(J.a) * J.r, z = cz + Math.cos(J.a) * J.r;
+          J.n.position.set(x, J.h + Math.sin(J.a * 2) * 12, z);
+          J.n.rotation.y = J.a + (J.w > 0 ? Math.PI / 2 : -Math.PI / 2);
+          J.n.rotation.z = J.w > 0 ? -0.55 : 0.55;          // banked into the turn
+        });
+      });
+      // aircraft carrier: crew on the flight deck
+      setTimeout(function () {
+        const deck = function (x, z) { const r = new BABYLON.Ray(new BABYLON.Vector3(x, 160, z), new BABYLON.Vector3(0, -1, 0), 200); const h = scene.pickWithRay(r, function (m) { return m.isEnabled() && m.isVisible && m.name.indexOf("npc") < 0 && m.getTotalVertices() > 0; }); return h && h.hit ? h.pickedPoint.y : null; };
+        const cxC = 300, czC = -1760, ys = deck(cxC - 60, czC), y2 = deck(cxC + 60, czC);
+        const y = ys !== null && y2 !== null ? Math.min(ys, y2) : null;
+        if (y === null || y < W.WATER + 4) return;
+        [[-90, -12], [-40, 14], [10, -10], [60, 12], [110, -8]].forEach(function (p, i) {
+          if (i % 2) spawnNPC({ file: SOL, x: cxC + p[0], y: y, z: czC + p[1], ry: Math.PI / 2 * (i % 4) });
+          else spawnNPC({ file: SOL, x: cxC + p[0], y: y, z: czC + p[1], path: [[cxC + p[0], czC + p[1]], [cxC + p[0] + 40, czC + p[1]]], speed: 1.4 });
+        });
+      }, 15000);
+      // airport: security at the terminal doors, pilots and ground crew walking out to the planes
+      (W.terminals || []).forEach(function (T) {
+        const xw = T.x - T.w / 2 - 3, xe = T.x + T.w / 2 + 4;
+        T.doorsW.forEach(function (d, i) { if (i === 1) return; const z = (d[0] + d[1]) / 2; spawnNPC({ file: i ? "models/people/mx/girl1.glb" : "models/people/mx/boy1.glb", x: xw, z: z - 3, ry: -Math.PI / 2, top: "#1b2436", bottom: "#0e0e10", h: i ? 1.68 : 1.78 }); });   // security
+        T.doorsE.forEach(function (d, i) {
+          const z = (d[0] + d[1]) / 2;
+          if (i !== 1) spawnNPC({ file: i ? "models/people/mx/girl1.glb" : "models/people/mx/boy2.glb", x: xe, z: z, path: [[xe, z], [xe + 40, z + 4]], speed: 1.2, top: "#f4f4f4", bottom: "#1a2238", h: i ? 1.68 : 1.78 });   // pilots walking to their planes
+          else spawnNPC({ file: "models/people/mx/boy1.glb", x: xe + 55, z: z + 12, path: [[xe + 55, z + 12], [xe + 55, z - 12]], speed: 1.0, top: "#ff7a1a", bottom: "#24282e" });   // ground crew in hi-vis
+        });
+      });
+      // the gun shop has its man already; police officers outside the Police HQ walk the steps
+      const pol = (W.civic || []).find(function (c) { return c.police; });
+      if (pol && pol.front) spawnNPC({ file: "models/people/mx/boy2.glb", x: pol.front[0] - 6, z: pol.front[1], path: [[pol.front[0] - 6, pol.front[1]], [pol.front[0] + 6, pol.front[1]]], speed: 1.1, top: "#1c2c55", bottom: "#141a2a" });
+    } catch (e) { console.warn("army/air people", e); }
+  }, 6000);
+  // ---------- Bank account: open an account at the desk, add money at the teller, check the balance, ATMs ----------
+  function acctNo() { return "WNB " + (1000 + Math.floor(Math.random() * 9000)) + " " + (1000 + Math.floor(Math.random() * 9000)); }
+  function bankTx(kind, amt) { save.acct.tx = (save.acct.tx || []); save.acct.tx.unshift({ k: kind, a: amt, t: Date.now() }); save.acct.tx.length = Math.min(save.acct.tx.length, 12); }
+  function needAcct() { if (save.acct) return false; toast("🏦 Open a bank account first: Account Opening desk, inside the Wolf National Bank"); return true; }
+  function openAccountDesk() {
+    if (!save.acct) {
+      info("📝 Account Opening", "<div class='row'><span><b>Wolf National Bank · Savings Account</b><br><small>Free account · your money is safe from police fines · 2% interest a day · use it at every ATM in the city</small></span></div>" +
+        "<div class='row'><span>Name on the account</span><span><b>" + (save.name || "Wolf Citizen") + "</b></span></div>" +
+        "<div class='row'><span>Opening deposit (optional)</span><span><button data-o='0'>None</button> <button data-o='1000'>1,000</button> <button data-o='10000'>10,000</button></span></div>");
+      document.getElementById("minfoB").querySelectorAll("[data-o]").forEach(function (b) {
+        b.onclick = function () {
+          const dep = Math.min(save.gold, +b.dataset.o);
+          save.acct = { no: acctNo(), name: save.name || "Wolf Citizen", since: Date.now(), tx: [] };
+          save.bank = (save.bank || 0) + dep; save.gold -= dep; if (dep) bankTx("Opening deposit", dep);
+          writeSave(); toast("✅ Account opened: " + save.acct.no); openAccountDesk();
+        };
+      });
+      return;
+    }
+    const A = save.acct;
+    info("📝 Your Account", "<div class='row'><span>Account number</span><span><b>" + A.no + "</b></span></div>" +
+      "<div class='row'><span>Name</span><span>" + A.name + "</span></div>" +
+      "<div class='row'><span>Customer since</span><span>" + new Date(A.since).toLocaleDateString() + "</span></div>" +
+      "<div class='row'><span><b>Balance</b></span><span><b>" + money(save.bank || 0) + "</b></span></div>" +
+      "<div class='row'><span><small>Add money at the teller windows, check your statement at the balance screen, take cash at any ATM 🏧</small></span></div>");
+  }
+  function openBalanceKiosk() {
+    if (needAcct()) return;
+    const rows = (save.acct.tx || []).slice(0, 8).map(function (t) { return "<div class='row'><span>" + t.k + "<br><small>" + new Date(t.t).toLocaleString() + "</small></span><span>" + (t.a > 0 ? "+" : "") + t.a.toLocaleString() + "</span></div>"; }).join("");
+    info("📊 Check Your Balance", "<div class='row'><span><b>" + save.acct.no + "</b></span><span><b>" + money(save.bank || 0) + "</b></span></div>" + "<div class='row'><span><small>Cash in your pocket</small></span><span>" + money(save.gold) + "</span></div>" + (rows || "<div class='row'><span><small>No transactions yet</small></span></div>"));
+  }
+  function openATM() {
+    if (needAcct()) return;
+    const draw = function () {
+      info("🏧 ATM · Wolf National Bank", "<div class='row'><span><b>Account balance</b><br><small>" + save.acct.no + "</small></span><span><b>" + money(save.bank || 0) + "</b></span></div>" +
+        "<div class='row'><span>Cash</span><span>" + money(save.gold) + "</span></div>" +
+        "<div class='row'><span>Withdraw cash</span><span><button data-w='1000'>1,000</button> <button data-w='5000'>5,000</button> <button data-w='20000'>20,000</button></span></div>" +
+        "<div class='row'><span>Deposit cash</span><span><button data-d='1000'>1,000</button> <button data-d='10000'>10,000</button> <button data-d='all'>ALL</button></span></div>");
+      const box = document.getElementById("minfoB");
+      box.querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { const n = Math.min(save.bank || 0, +b.dataset.w); if (n <= 0) { toast("Not enough money in the account"); return; } save.bank -= n; save.gold += n; bankTx("ATM withdrawal", -n); writeSave(); updateMoneyUI(); draw(); }; });
+      box.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { const n = b.dataset.d === "all" ? save.gold : Math.min(save.gold, +b.dataset.d); if (n <= 0) { toast("No cash to deposit"); return; } save.gold -= n; save.bank = (save.bank || 0) + n; bankTx("ATM deposit", n); writeSave(); updateMoneyUI(); draw(); }; });
+    };
+    draw();
+  }
+  // ATM machines: one inside the bank hall and ten around the city (shops, showroom, mall, home, airport...)
+  const ATMS = [];
+  function atmMesh(x, y, z, ry) {
+    if (!atmMesh.M) {
+      const body = pbr("atmBody", new BABYLON.Color3(0.13, 0.15, 0.18), 0.35, 0.6);
+      const trim = pbr("atmTrim", new BABYLON.Color3(0.75, 0.6, 0.25), 0.3, 1);
+      const scr = new BABYLON.StandardMaterial("atmScr", scene); scr.emissiveColor = new BABYLON.Color3(0.2, 0.55, 0.95); scr.disableLighting = true;
+      const st2 = new BABYLON.DynamicTexture("atmSignT", { width: 256, height: 96 }, scene, true); const c2 = st2.getContext(); c2.fillStyle = "#0b3d22"; c2.fillRect(0, 0, 256, 96); c2.fillStyle = "#ffffff"; c2.font = "bold 64px Arial"; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText("ATM", 128, 50); st2.update();
+      const sg = new BABYLON.StandardMaterial("atmSign", scene); sg.emissiveTexture = st2; sg.diffuseTexture = st2; sg.disableLighting = true;
+      atmMesh.M = { body: body, trim: trim, scr: scr, sg: sg };
+    }
+    const M = atmMesh.M, n = new BABYLON.TransformNode("atm", scene);
+    const box = function (w, h, d, px, py, pz, m) { const b = BABYLON.MeshBuilder.CreateBox("atmP", { width: w, height: h, depth: d }, scene); b.parent = n; b.position.set(px, py, pz); b.material = m; b.isPickable = false; return b; };
+    box(0.9, 1.75, 0.65, 0, 0.875, 0, M.body); box(0.92, 0.06, 0.67, 0, 1.78, 0, M.trim);
+    const s = box(0.5, 0.36, 0.02, 0, 1.32, 0.33, M.scr); s.rotation.x = -0.25;
+    box(0.36, 0.05, 0.2, 0, 1.02, 0.38, M.trim);   // keypad shelf
+    box(0.9, 0.3, 0.04, 0, 2.05, 0.2, M.sg);       // ATM sign
+    n.position.set(x, y, z); n.rotation.y = ry || 0;
+    ATMS.push({ x: x + Math.sin(ry || 0) * 1.0, z: z + Math.cos(ry || 0) * 1.0, y: y });
+    W.addCollider({ x: x, z: z, hw: 0.5, hd: 0.4, kind: "building" });
+    return n;
+  }
+  function nearATM() { const p = me(), y = mode === "foot" ? pl.y : st.y; for (let i = 0; i < ATMS.length; i++) { const a = ATMS[i]; if (Math.hypot(a.x - p.x, a.z - p.z) < 1.8 && Math.abs(a.y - y) < 2.5) return a; } return null; }
+  setTimeout(function () {
+    try {
+      const spots = [];
+      const add = function (x, z, ry) { if (spots.some(function (s) { return Math.hypot(s[0] - x, s[1] - z) < 40; })) return; spots.push([x, z, ry]); };
+      // next to the home gate, the showroom, the mall and the shops / services on the map
+      add(W.MANSION.x + 44, W.MANSION.z - 20, Math.PI / 2);
+      if (W.showroom) add(W.showroom.x + W.showroom.w / 2 + 4, W.showroom.z - 6, Math.PI / 2);
+      if (W.mall) add(W.mall.x + W.mall.w / 2 + 4, W.mall.z + 10, Math.PI / 2);
+      (W.markers || []).forEach(function (m) { if (spots.length >= 11) return; if (/gunshop|carshop|clothes|garage|repair|taxi|delivery|city/.test(m.kind || "")) add(m.x + 4.5, m.z + 2, 0); });
+      spots.forEach(function (s) { const y = W.groundH(s[0], s[1]); atmMesh(s[0], y, s[1], s[2]); });
+    } catch (e) { console.warn("atms", e); }
+  }, 2500);
+
+  // inside the bank: account desk (left), balance screen (right), ATM by the door, staff at work
+  function bankExtras(I) {
+    const hw = I.w / 2, hd = I.d / 2;
+    atmMesh(I.x - hw + 0.5, I.y, I.z - 3, Math.PI / 2);
+    // balance screen kiosk on the right
+    const ks = pbr("bkKiosk", new BABYLON.Color3(0.12, 0.13, 0.15), 0.3, 0.5), kscr = new BABYLON.StandardMaterial("bkKscr", scene); kscr.emissiveColor = new BABYLON.Color3(0.25, 0.8, 0.5); kscr.disableLighting = true;
+    const k1 = BABYLON.MeshBuilder.CreateBox("bkK", { width: 0.7, height: 1.4, depth: 0.5 }, scene); k1.position.set(I.x + hw - 2.2, I.y + 0.7, I.z + 2); k1.material = ks;
+    const k2 = BABYLON.MeshBuilder.CreatePlane("bkKs", { width: 0.5, height: 0.6 }, scene); k2.position.set(I.x + hw - 2.2, I.y + 1.2, I.z + 1.74); k2.rotation.y = Math.PI; k2.material = kscr; k2.rotation.x = -0.2;
+    intCol(I, hw - 2.2, 2, 0.7, 0.5);
+    // small signs over the desks
+    const sign = function (txt, x, y, z, ry, bg) {
+      const t = new BABYLON.DynamicTexture("bkS" + txt, { width: 512, height: 96 }, scene, true), c = t.getContext();
+      c.fillStyle = bg || "#0e2a1f"; c.fillRect(0, 0, 512, 96); c.fillStyle = "#f0d27a"; c.font = "bold 46px Georgia"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, 256, 50); t.update();
+      const m = new BABYLON.StandardMaterial("bkSm" + txt, scene); m.emissiveTexture = t; m.diffuseTexture = t; m.disableLighting = true;
+      const p = BABYLON.MeshBuilder.CreatePlane("bkSp", { width: 2.4, height: 0.45 }, scene); p.position.set(x, y, z); p.rotation.y = ry; p.material = m; return p;
+    };
+    sign("ACCOUNT OPENING", I.x - hw + 0.15, I.y + 2.6, I.z + 2, -Math.PI / 2);
+    sign("CHECK BALANCE", I.x + hw - 0.15, I.y + 2.6, I.z + 2, Math.PI / 2);
+    sign("ADD BALANCE · TELLERS", I.x, I.y + 3.05, I.z + hd - 3.5, 0);
+    // staff: account officer at the desk, two tellers, a guard by the door, two customers walking the hall
+    spawnNPC({ file: "models/people/mx/girl1.glb", x: I.x - hw + 2.2, y: I.y, z: I.z + 2.9, ry: Math.PI, top: "#f2f2f2", h: 1.68 });
+    spawnNPC({ file: "models/people/mx/boy2.glb", x: I.x - 4.2, y: I.y, z: I.z + hd - 2.4, ry: Math.PI, top: "#1d2b4a" });
+    spawnNPC({ file: "models/people/mx/girl1.glb", x: I.x + 1.4, y: I.y, z: I.z + hd - 2.4, ry: Math.PI, top: "#1d2b4a", h: 1.66 });
+    spawnNPC({ file: "models/people/mx/boy1.glb", x: I.x - hw + 4.5, y: I.y, z: I.z - hd + 1.2, ry: 0, top: "#222831", bottom: "#111111" });
+    spawnNPC({ file: "models/people/mx/boy2.glb", y: I.y, x: I.x - 3, z: I.z - 4.5, path: [[I.x - 3, I.z - 4.5], [I.x + 5, I.z - 4.5], [I.x + 5, I.z + 0.2], [I.x - 3, I.z + 0.2]], speed: 1.0, top: "#7a4b2a" });
+  }
+
+  // ---------- High Court: 5-storey courthouse, courtroom with judge's bench, advocates' chamber, officers' room ----------
+  INTS.court = { x: 1700, y: 500, z: -900, w: 30, d: 24, h: 6, built: false, name: "⚖️ High Court of Wolf City" };
+  function buildCourt() {
+    const I = INTS.court; if (I.built) return; I.built = true;
+    const M = {
+      floor: pbr("ctFloor", new BABYLON.Color3(1, 1, 1), 0.12), wall: pbr("ctWall", new BABYLON.Color3(0.9, 0.87, 0.8), 0.75), ceil: pbr("ctCeil", new BABYLON.Color3(0.95, 0.95, 0.94), 0.9),
+      wood: pbr("ctWood", new BABYLON.Color3(0.3, 0.17, 0.09), 0.38), dark: pbr("ctDark", new BABYLON.Color3(0.07, 0.07, 0.08), 0.4), green: pbr("ctGreen", new BABYLON.Color3(0.12, 0.3, 0.18), 0.8),
+      red: pbr("ctRed", new BABYLON.Color3(0.45, 0.06, 0.06), 0.85), gold: pbr("ctGold", new BABYLON.Color3(0.85, 0.68, 0.3), 0.3, 1), book: pbr("ctBook", new BABYLON.Color3(0.4, 0.22, 0.12), 0.8),
+      light: new BABYLON.StandardMaterial("ctLight", scene)
+    };
+    try { usePh(M.floor, "marble_01", 6, 5); usePh(M.wall, "beige_wall_001", 6, 2); } catch (e) { /* */ }
+    M.light.emissiveColor = new BABYLON.Color3(1, 0.96, 0.88); M.light.disableLighting = true;
+    const L = {}; Object.keys(M).forEach(function (k) { L[k] = []; });
+    const b = function (k, w, h, d, x, y, z) { return hotelBox(I, w, h, d, x, y, z, L, k); };
+    const hw = I.w / 2, hd = I.d / 2, H = I.h;
+    b("floor", I.w, 0.2, I.d, 0, -0.1, 0); b("ceil", I.w, 0.2, I.d, 0, H, 0);
+    b("wall", I.w, H, 0.2, 0, H / 2, -hd); b("wall", I.w, H, 0.2, 0, H / 2, hd); b("wall", 0.2, H, I.d, -hw, H / 2, 0); b("wall", 0.2, H, I.d, hw, H / 2, 0);
+    // lobby strip at the front; wall with a wide opening into the courtroom
+    b("wall", 11, H, 0.25, -hw + 5.5 + 9, H / 2, -6); b("wall", 9, H, 0.25, hw - 4.5, H / 2, -6);   // opening from x -0.5..1.5 (local)
+    // left wing: Advocates' Chamber (front) and Officers' Room (back), doors facing the courtroom
+    b("wall", 0.25, H, 18, -6, H / 2, 3); b("wall", 9, H, 0.25, -10.5, H / 2, 3);
+    // carve doorways by leaving gaps: (wall pieces drawn whole for simplicity, doors marked by frames)
+    b("gold", 0.12, 2.4, 1.6, -6, 1.2, -2); b("gold", 0.12, 2.4, 1.6, -6, 1.2, 8);
+    // courtroom: raised judge's bench at the back, emblem, witness box, counsel tables, railing, public benches
+    b("wood", 8, 0.5, 4, 4.5, 0.25, 10); b("wood", 7, 1.5, 0.6, 4.5, 1.25, 8.4); b("dark", 7.2, 0.06, 0.8, 4.5, 2.03, 8.5);
+    b("red", 1.0, 1.4, 0.8, 4.5, 1.2, 10.6); b("red", 1.0, 1.2, 0.8, 2.2, 1.1, 10.6); b("red", 1.0, 1.2, 0.8, 6.8, 1.1, 10.6);   // high-backed chairs
+    b("wood", 2.4, 1.1, 2.2, 10.5, 0.55, 7.5); b("wood", 2.2, 0.1, 2.0, 10.5, 1.12, 7.5);                                        // witness box
+    b("wood", 2.4, 1.0, 1.6, 12.4, 0.5, 5); b("wood", 2.4, 1.0, 1.6, 12.4, 0.5, 2.5);                                             // jury / clerk desks
+    b("wood", 4.5, 0.08, 1.4, 1, 0.8, 4); b("wood", 0.1, 0.8, 1.2, -1.1, 0.4, 4); b("wood", 0.1, 0.8, 1.2, 3.1, 0.4, 4);          // prosecution table
+    b("wood", 4.5, 0.08, 1.4, 8, 0.8, 4); b("wood", 0.1, 0.8, 1.2, 5.9, 0.4, 4); b("wood", 0.1, 0.8, 1.2, 10.1, 0.4, 4);          // defence table
+    for (let k = 0; k < 6; k++) { b("leather" in M ? "red" : "red", 0.6, 0.9, 0.6, -0.5 + k * 1.6 + (k > 2 ? 1.6 : 0), 0.45, 5.2); }
+    b("wood", 20, 1.0, 0.15, 4.5, 0.5, 1.6); b("gold", 20, 0.08, 0.2, 4.5, 1.02, 1.6);                                            // bar railing
+    for (let r = 0; r < 4; r++) { b("wood", 7, 0.45, 0.6, 0.5, 0.45, -1 - r * 1.2); b("wood", 7, 0.7, 0.12, 0.5, 0.8, -1.3 - r * 1.2); b("wood", 7, 0.45, 0.6, 9.5, 0.45, -1 - r * 1.2); b("wood", 7, 0.7, 0.12, 9.5, 0.8, -1.3 - r * 1.2); }
+    // advocates' chamber: bookshelves and desks; officers' room: desks and filing cabinets
+    for (let k = 0; k < 3; k++) { b("book", 2.6, 2.6, 0.45, -13.5 + k * 2.7 + 0.2, 1.3, -5.6 + 0.0); }
+    b("wood", 2.4, 0.75, 1.1, -11.5, 0.38, -1); b("wood", 2.4, 0.75, 1.1, -8.4, 0.38, 1);
+    b("wood", 2.4, 0.75, 1.1, -11.5, 0.38, 6.5); b("wood", 2.4, 0.75, 1.1, -8.4, 0.38, 9.5);
+    for (let k = 0; k < 4; k++) b("dark", 0.9, 1.6, 0.6, -14.3, 0.8, 4.5 + k * 1.0);
+    // lobby: security desk and a scanner arch at the entrance
+    b("wood", 3, 1.1, 0.9, -7, 0.55, -9.5); b("dark", 0.2, 2.4, 0.2, -11, 1.2, -9); b("dark", 0.2, 2.4, 0.2, -9.6, 1.2, -9); b("dark", 1.6, 0.25, 0.25, -10.3, 2.4, -9);
+    // lights
+    [[4.5, 4], [4.5, -2], [-10.5, -1.5], [-10.5, 7.5], [5, -9]].forEach(function (p) { b("light", 2.2, 0.08, 2.2, p[0], H - 0.1, p[1]); });
+    hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 4.6, I.z), 40);
+    // signs
+    const sign = function (txt, x, y, z, ry, w) {
+      const t = new BABYLON.DynamicTexture("ctS" + txt, { width: 1024, height: 128 }, scene, true), c = t.getContext();
+      c.fillStyle = "#2b2114"; c.fillRect(0, 0, 1024, 128); c.fillStyle = "#f1d48a"; c.font = "bold 64px Georgia"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, 512, 66); t.update();
+      const m = new BABYLON.StandardMaterial("ctSm" + txt, scene); m.emissiveTexture = t; m.diffuseTexture = t; m.disableLighting = true;
+      const p = BABYLON.MeshBuilder.CreatePlane("ctSp", { width: w || 6, height: (w || 6) / 8 }, scene); p.position.set(I.x + x, I.y + y, I.z + z); p.rotation.y = ry; p.material = m;
+    };
+    sign("⚖  HIGH COURT OF WOLF CITY  ⚖", 4.5, 4.4, hd - 0.15, 0, 12);
+    sign("ADVOCATES' CHAMBER", -6.2, 3.0, -2, -Math.PI / 2, 4.5);
+    sign("OFFICERS' ROOM", -6.2, 3.0, 8, -Math.PI / 2, 4.5);
+    sign("COURT ROOM 1", 0.5, 3.6, -6.2, Math.PI, 5);
+    sign("SECURITY CHECK", -8.5, 3.2, -11.8, Math.PI, 4.5);
+    (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
+    // walls and furniture you can't walk through
+    intCol(I, -hw + 5.5 + 9 - 2.0, -6, 7, 0.3); intCol(I, hw - 4.5, -6, 9, 0.3);
+    intCol(I, -6, -6 + 2.6, 0.3, 4.4); intCol(I, -6, 3.2, 0.3, 7.2); intCol(I, -6, 10.8, 0.3, 2.4); intCol(I, -10.5, 3, 9, 0.3);
+    intCol(I, 4.5, 9.6, 8, 4.4); intCol(I, 10.5, 7.5, 2.4, 2.2); intCol(I, 4.5, 1.6, 20, 0.3); intCol(I, 1, 4, 4.5, 1.4); intCol(I, 8, 4, 4.5, 1.4);
+    // the people of the court
+    const P = function (o) { o.y = I.y; o.x += I.x; o.z += I.z; if (o.path) o.path = o.path.map(function (q) { return [q[0] + I.x, q[1] + I.z]; }); return spawnNPC(o); };
+    P({ file: "models/people/mx/boy2.glb", x: 4.5, z: 10.4, ry: Math.PI, top: "#0d0d0f", bottom: "#0d0d0f" });   // judge
+    P({ file: "models/people/mx/boy1.glb", x: 1, z: 4.9, ry: Math.PI, top: "#111214", bottom: "#202226" });      // public prosecutor
+    P({ file: "models/people/mx/girl1.glb", x: 8, z: 4.9, ry: Math.PI, top: "#111214", h: 1.68 });               // defence advocate
+    P({ file: "models/people/mx/boy2.glb", x: 10.5, z: 7.5, ry: -Math.PI / 2, top: "#6b5a44" });                 // witness
+    P({ file: "models/people/mx/boy1.glb", x: 12.4, z: 3.8, ry: -Math.PI / 2, top: "#c8b27a", bottom: "#3b3324" });   // court officer
+    P({ file: "models/people/mx/boy1.glb", x: -11.5, z: -0.2, ry: Math.PI, top: "#111214" });                    // advocates in their chamber
+    P({ file: "models/people/mx/girl1.glb", x: -8.4, z: 1.8, ry: Math.PI, top: "#111214", h: 1.66 });
+    P({ file: "models/people/mx/boy2.glb", x: -11.5, z: 7.3, ry: Math.PI, top: "#c8b27a", bottom: "#3b3324" }); // officers in their room
+    P({ file: "models/people/mx/boy1.glb", x: -8.4, z: 10.3, ry: Math.PI, top: "#c8b27a", bottom: "#3b3324" });
+    P({ file: "models/people/mx/boy2.glb", x: -7, z: -8.8, ry: Math.PI, top: "#1c2333", bottom: "#111111" });   // security at the entrance
+    P({ file: "models/people/mx/boy1.glb", x: 2, z: -9, path: [[2, -9], [12, -9], [12, -7.2], [2, -7.2]], speed: 1.1, top: "#3a4a5a" });   // people in the lobby
+  }
+  function nearCourt() { const c = (W.civic || []).find(function (q) { return q.id === "court"; }); if (!c || !c.front || mode !== "foot") return false; return Math.hypot(pl.x - c.front[0], pl.z - c.front[1]) < 9 && Math.abs(pl.y - W.groundH(c.front[0], c.front[1])) < 4; }
   // small gun store: brick walls, pegboard racks with the real guns on show, glass display counter, target posters
   function buildGunStore() {
     const I = INTS.gunstore; if (I.built) return; I.built = true;
@@ -4534,6 +4841,8 @@
     hotelMerge(L, M, new BABYLON.Vector3(I.x, I.y + 4, I.z), 30);
     (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
     intCol(I, 0, hd - 4, 6, 1); intCol(I, -hw + 7, -0.5, 0.2, 8); intCol(I, -hw + 3.5, 3.5, 7, 0.2);
+    spawnNPC({ file: "models/people/mx/boy1.glb", x: I.x, y: I.y, z: I.z + I.d / 2 - 3.1, ry: Math.PI, top: "#2c3e50" });   // receptionist
+    spawnNPC({ file: "models/people/mx/girl1.glb", x: I.x - 6, y: I.y, z: I.z - 3, path: [[I.x - 6, I.z - 3], [I.x + 6, I.z - 3]], speed: 1.0, top: "#34495e", h: 1.68 });
   }
   function inInt() { for (const k in INTS) { const I = INTS[k]; if (I.built && Math.abs(pl.x - I.x) < I.w / 2 + 1 && Math.abs(pl.z - I.z) < I.d / 2 + 1 && Math.abs(pl.y - I.y) < 4) return I; } return null; }
   // any other building you stand right next to (not towers, hotel, police, bank or houses: they have their own)
@@ -4627,7 +4936,7 @@
   function intGo(kind) {
     const fade = doorFade(true);
     setTimeout(function () {
-      if (kind) { const I = INTS[kind]; if (kind === "apt") buildApt(); else if (kind === "bank") buildBank(); else if (kind === "gunstore") buildGunStore(); else if (kind === "office") buildOffice(); else buildShop(); pl.x = I.x - I.w / 2 + 2; pl.z = I.z - I.d / 2 + 1.2; pl.y = I.y; pl.heading = footYaw = 0; }
+      if (kind) { const I = INTS[kind]; if (kind === "apt") buildApt(); else if (kind === "court") buildCourt(); else if (kind === "bank") buildBank(); else if (kind === "gunstore") buildGunStore(); else if (kind === "office") buildOffice(); else buildShop(); pl.x = I.x - I.w / 2 + 2; pl.z = I.z - I.d / 2 + 1.2; pl.y = I.y; pl.heading = footYaw = 0; }
       else { const q = intFrom; pl.x = q.x; pl.z = q.z; pl.y = W.groundH(q.x, q.z); }
       pl.vy = 0; camYaw = 0; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
       setTimeout(function () { doorFade(false); }, 120);
@@ -8617,7 +8926,7 @@
 
   const actBtn = document.getElementById("actbtn");
   const actBtn2 = document.getElementById("actbtn2");
-  actBtn.addEventListener("click", function () { if (mode === "foot" && !seq && /^STEAL/.test(actBtn.textContent) && stealCand) { startSteal(stealCand); return; } if (mode === "foot" && !seq && /^DRIVE (R-Five|M-Four)/.test(actBtn.textContent) && nearSpare()) { takeSpare(); return; } if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && /^BANK/.test(actBtn.textContent)) { openBank(); return; } if (inInt() && /^BUY/.test(actBtn.textContent)) { openShop(); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
+  actBtn.addEventListener("click", function () { if (mode === "foot" && !seq && /^STEAL/.test(actBtn.textContent) && stealCand) { startSteal(stealCand); return; } if (mode === "foot" && !seq && /^DRIVE (R-Five|M-Four)/.test(actBtn.textContent) && nearSpare()) { takeSpare(); return; } if (jail) { if (save.gold < jail.bail) { toast("Not enough gold for bail. Wait it out."); return; } save.gold -= jail.bail; writeSave(); releaseJail(); return; } if (inPolice()) { policeGo(false); return; } if (inInt() && /^ACCOUNT/.test(actBtn.textContent)) { openAccountDesk(); return; } if (inInt() && /^BALANCE/.test(actBtn.textContent)) { openBalanceKiosk(); return; } if (inInt() && /^ATM/.test(actBtn.textContent)) { openATM(); return; } if (inInt() && /^(BANK|ADD BALANCE)/.test(actBtn.textContent)) { if (needAcct()) return; openBank(); return; } if (inInt() && /^BUY/.test(actBtn.textContent)) { openShop(); return; } if (inInt() && !nearBed()) { intGo(null); return; } if (mode === "car" || mode === "ride") startExit(); else if (nearBed()) { sleepNow(); } else if (hotelWhere()) { const t = actBtn.textContent; if (/LIFT|लिफ़्ट/.test(t)) openLift(); else hotelGo("street"); } else if (inMall()) { mallLeave(); } else if (inCabin()) { if (nearCabinDoor()) cabinLeave(); else cabinSit(); } else startEnter("driver"); });
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
@@ -8627,6 +8936,8 @@
     const nb = nearBorrow(); if (nb) { if (!airOwned(nb.key)) { buyAircraft(nb); return; } takeVehicle(nb); return; }
     if (nearMallDoor()) { mallEnter(); return; }
     if (!hotelWhere() && nearHotelDoor()) { hotelFrom = { x: pl.x, z: pl.z }; curB = null; hotelGo("lobby"); return; }
+    if (nearATM()) { openATM(); return; }
+    if (nearCourt()) { intFrom = { x: pl.x, z: pl.z }; intGo("court"); return; }
     if (nearBank()) { if (inInt() === INTS.bank) { openBank(); return; } intFrom = { x: pl.x, z: pl.z }; intGo("bank"); return; }
     const cg = nearCasinoGame(); if (cg) { openCasinoGame(cg); return; }
     const lf = nearLift(); if (lf) { openLift(lf); return; }
@@ -9258,7 +9569,8 @@
       const I = inInt(); intClamp(I);
       const atDoor = pl.z < I.z - I.d / 2 + 2.2 && pl.x < I.x - I.w / 2 + 4;
       const bd = nearBed(), teller = I === INTS.bank && pl.z > I.z + I.d / 2 - 5.4, gunc = I === INTS.gunstore && pl.z > I.z + I.d / 2 - 3.8;
-      actBtn.style.display = atDoor || bd || teller || gunc ? "block" : "none"; actBtn.textContent = gunc && !atDoor ? "BUY 🔫" : teller && !atDoor ? "BANK 🏦" : bd && !atDoor ? "SLEEP 😴" : "EXIT 🚪"; actBtn2.style.display = "none";
+      const bk = I === INTS.bank ? (Math.hypot(pl.x - (I.x - I.w / 2 + 2.2), pl.z - (I.z + 2)) < 2.4 ? "ACCOUNT 📝" : Math.hypot(pl.x - (I.x + I.w / 2 - 2.2), pl.z - (I.z + 1.6)) < 2.0 ? "BALANCE 📊" : nearATM() ? "ATM 🏧" : null) : null;
+      actBtn.style.display = atDoor || bd || teller || gunc || bk ? "block" : "none"; actBtn.textContent = bk && !atDoor ? bk : gunc && !atDoor ? "BUY 🔫" : teller && !atDoor ? "ADD BALANCE 💰" : bd && !atDoor ? "SLEEP 😴" : "EXIT 🚪"; actBtn2.style.display = "none";
     } else if (inPolice()) {
       policeClamp();
       const atDoor = pl.z < POL.z - POL.d / 2 + 3.5 && Math.abs(pl.x - POL.x) < 4;
@@ -9287,6 +9599,8 @@
       if (nmall) { actBtn2.style.display = "block"; actBtn2.textContent = "MALL 🛍"; }
       else if (!nb && !np && nearHotelDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "HOTEL 🏨"; }
       else if (!nb && !np && nearBank()) { actBtn2.style.display = "block"; actBtn2.textContent = "BANK 🏦"; }
+      else if (!nb && !np && nearATM()) { actBtn2.style.display = "block"; actBtn2.textContent = "ATM 🏧"; }
+      else if (!nb && !np && nearCourt()) { actBtn2.style.display = "block"; actBtn2.textContent = "HIGH COURT ⚖️"; }
       else if (!nb && !np && nearLift()) { actBtn2.style.display = "block"; actBtn2.textContent = "LIFT 🛗"; }
       else if (!nb && !np && nearCasinoGame()) { const cg = nearCasinoGame(); actBtn2.style.display = "block"; actBtn2.textContent = cg.kind === "slots" ? "PLAY 🎰" : cg.kind === "roulette" ? "ROULETTE 🎡" : "CARDS 🃏"; }
       else if (!nb && !np && nearPoliceDoor()) { actBtn2.style.display = "block"; actBtn2.textContent = "POLICE 👮"; }
@@ -9603,8 +9917,8 @@
         "<div class='row'><span>Deposit</span><span><button data-d='1000'>1,000</button> <button data-d='10000'>10,000</button> <button data-d='all'>ALL</button></span></div>" +
         "<div class='row'><span>Withdraw</span><span><button data-w='1000'>1,000</button> <button data-w='10000'>10,000</button> <button data-w='all'>ALL</button></span></div>");
       const box = document.getElementById("minfoB");
-      box.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { const n = b.dataset.d === "all" ? save.gold : Math.min(save.gold, +b.dataset.d); if (n <= 0) { toast("No cash to deposit"); return; } save.gold -= n; save.bank += n; writeSave(); updateMoneyUI(); draw(); }; });
-      box.querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { const n = b.dataset.w === "all" ? save.bank : Math.min(save.bank, +b.dataset.w); if (n <= 0) { toast("Nothing in the bank"); return; } save.bank -= n; save.gold += n; writeSave(); updateMoneyUI(); draw(); }; });
+      box.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { const n = b.dataset.d === "all" ? save.gold : Math.min(save.gold, +b.dataset.d); if (n <= 0) { toast("No cash to deposit"); return; } save.gold -= n; save.bank += n; if (save.acct) bankTx("Teller deposit", n); writeSave(); updateMoneyUI(); draw(); }; });
+      box.querySelectorAll("[data-w]").forEach(function (b) { b.onclick = function () { const n = b.dataset.w === "all" ? save.bank : Math.min(save.bank, +b.dataset.w); if (n <= 0) { toast("Nothing in the bank"); return; } save.bank -= n; save.gold += n; if (save.acct) bankTx("Teller withdrawal", -n); writeSave(); updateMoneyUI(); draw(); }; });
     };
     draw();
   }
@@ -11809,13 +12123,49 @@
     const b = BABYLON.MeshBuilder.CreateBox("sb", { width: 0.45, height: 0.15, depth: 0.3 }, scene); b.material = sirenB; b.parent = inst; b.position.set(0.3, 1.62, -0.25);
     const cop = { m: inst, x: x, z: z, h: Math.atan2(p.x - x, p.z - z), v: 0, hp: 100, stuck: 0, lights: [r, b] };
     cops.push(cop);
-    const COPM = ["police", "charger", "tahoe", "mustangpd", "police"];
+    // who comes after you depends on the stars: 1 bike, 2 normal patrol car, 3 faster interceptor, 4 the strongest cars, 5 the army
+    const TIER = { 1: ["harley"], 2: ["police", "cvPolice"], 3: ["charger", "tahoe"], 4: ["mustangpd", "gblack"], 5: ["tiger", "bmp3", "armytruck"] };
+    const COPM = TIER[Math.max(1, Math.min(5, wanted))];
+    cop.tier = wanted;
     libSpawn(COPM[(Math.random() * COPM.length) | 0], inst).then(function (o) {
       cop.vis = o; inst.isVisible = false;
       inst.computeWorldMatrix(true); const bb = o.node.getHierarchyBoundingVectors(true), top = bb.max.y - inst.position.y + 0.08;
       r.position.y = top; b.position.y = top;
     }).catch(function () {});
   }
+  // ---------- 10 police cars on patrol around the city (different cars, from the normal patrol car to the strongest) ----------
+  const PATROL = [];
+  (function () {
+    const L = W.cityLines, KEYS = ["police", "cvPolice", "charger", "tahoe", "mustangpd", "gblack", "police", "charger", "harley", "tahoe"];
+    setTimeout(function () {
+      KEYS.forEach(function (k, i) {
+        const ix = i % L.length, iz = (i * 3 + 1) % L.length;
+        const P = { key: k, ix: ix, iz: iz, x: L[ix], z: L[iz], dir: i % 4, v: k === "harley" ? 12 : 10.5, node: null, y: 0 };
+        PATROL.push(P);
+        libSpawn(k, null, "now").then(function (o) { P.node = o.node; o.node.getChildMeshes(false).forEach(function (m) { m.isPickable = false; }); }).catch(function () { /* */ });
+      });
+    }, 4000);
+    const DX = [0, 1, 0, -1], DZ = [1, 0, -1, 0];
+    scene.onBeforeRenderObservable.add(function () {
+      if (!PATROL.length || inMenu) return;
+      const dt = Math.min(0.1, engine.getDeltaTime() / 1000), Lc = W.cityLines;
+      PATROL.forEach(function (P) {
+        if (!P.node) return;
+        // drive towards the next crossing; there pick a new direction (never straight back)
+        const nx = P.ix + DX[P.dir], nz = P.iz + DZ[P.dir];
+        if (nx < 0 || nx >= Lc.length || nz < 0 || nz >= Lc.length) { P.dir = (P.dir + 1 + (Math.random() < 0.5 ? 0 : 2)) % 4; return; }
+        const tx = Lc[nx], tz = Lc[nz], dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz);
+        if (d < 0.6) { P.ix = nx; P.iz = nz; const opts = [P.dir, (P.dir + 1) % 4, (P.dir + 3) % 4]; P.dir = opts[(Math.random() * 3) | 0]; return; }
+        const sp = P.v * (d < 18 ? 0.55 : 1);
+        P.x += dx / d * Math.min(d, sp * dt); P.z += dz / d * Math.min(d, sp * dt);
+        const h = Math.atan2(DX[P.dir], DZ[P.dir]);
+        const lx = P.x + Math.cos(h) * 3.2, lz = P.z - Math.sin(h) * 3.2;     // keep to the right-hand lane
+        P.node.position.set(lx, W.groundH(lx, lz) + 0.02, lz);
+        let a = h - P.node.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); P.node.rotation.y += a * Math.min(1, dt * 5);
+      });
+    });
+    window.WC_DEBUG = window.WC_DEBUG || {}; window.WC_DEBUG.patrol = function () { return PATROL.map(function (p) { return p.key + "@" + Math.round(p.x) + "," + Math.round(p.z) + (p.node ? "" : "(loading)"); }); };
+  })();
   function addWanted(n, why) {
     if (inMenu || mission) return;
     const before = wanted;
@@ -11832,7 +12182,7 @@
     starsEl.textContent = wanted ? "★".repeat(wanted) + "☆".repeat(5 - wanted) : "";
     starsEl.className = "ui" + (wanted && cops.some(function (c) { return Math.hypot(c.x - me().x, c.z - me().z) < 120; }) ? " flash" : "");
     if (!wanted) return;
-    const want = Math.min(4, wanted);
+    const want = wanted >= 5 ? 6 : Math.min(4, wanted);
     if (cops.length < want && Math.random() < dt) addCop();
     const p = me();
     let nearest = 1e9;
@@ -11850,7 +12200,7 @@
         const want2 = Math.atan2(tx - c.x, tz - c.z);
         let dh = ((want2 - c.h + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
         c.h += dh * Math.min(1, dt * 2.6);
-        const top = MAX_SPEED * (0.75 + wanted * 0.06);
+        const top = MAX_SPEED * ([0, 0.7, 0.8, 0.9, 1.05, 0.85][c.tier || wanted] || 0.8);   // bikes are quick in town, 4-star cars are the fastest, army vehicles are heavy
         const tgt = d < 7 ? Math.max(0, d - 4) : top;
         c.v += Math.max(-15 * dt, Math.min(9 * dt, tgt - c.v));
       }
@@ -11934,7 +12284,7 @@
       return R("k8", "skill", "Wolf Raceway", "race", { x: T[0][0], z: T[0][1], heading: Math.atan2(T[1][0] - T[0][0], T[1][1] - T[0][1]) }, cps, 170, 2500); })(),
     R("k9", "skill", "Drag Race", "time", { x: W.runway.x, z: W.runway.z - 380, heading: 0 }, [[W.runway.x, W.runway.z - 180], [W.runway.x, W.runway.z + 20], [W.runway.x, W.runway.z + 220]], 16, 900),
     // crime: police chases, bank job, army breakout (Wolf City style)
-    Object.assign(R("c1", "crime", "Bank Job", "time", { x: 860, z: 290, heading: 0 }, [[918, 335], [860, 345], [860, 150], [545, 150], [545, -300], [820, -420], [900, -600]], 210, 3000),
+    Object.assign(R("c1", "crime", "Bank Robbery", "time", { x: 860, z: 290, heading: 0 }, [[918, 335], [860, 345], [860, 150], [545, 150], [545, -300], [820, -420], [900, -600]], 210, 3000),
       { hold: { cp: 0, sec: 6, text: "Loading the cash" }, after: 3, lose: true }),
     Object.assign(R("c2", "crime", "Getaway", "time", { x: SR.x, z: SR.z, heading: Math.PI / 2 }, [[-170, 170], [-545, 290], [-750, 360], [-900, 300]], 150, 1500), { wanted: 2, lose: true }),
     Object.assign(R("c3", "crime", "Hot Delivery", "time", { x: 3, z: 500, heading: 0 }, [[0, 680], [-280, 750], [270, 860], [-280, 970], [230, 1060], [150, 1150]], 140, 1800), { wanted: 1 }),

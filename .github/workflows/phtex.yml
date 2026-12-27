@@ -1,0 +1,26 @@
+name: ph-textures
+# copy the Poly Haven (CC0) ground / road / wall textures into the game (1k), so they load from the app itself, not from the internet
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tex:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p models/tex/ph
+          for id in aerial_grass_rock asphalt_02 beige_wall_001 brick_wall_02 brown_mud_leaves_01 coast_sand_01 concrete_floor_02 concrete_pavement_02 concrete_tile_facade concrete_wall_008 corrugated_iron herringbone_parquet laminate_floor_02 marble_01 rectangular_paving rock_06; do
+            for k in diff nor_gl rough; do
+              f="${id}_${k}_1k.jpg"
+              curl -sSL --retry 3 -o "models/tex/ph/$f" "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/${id}/${f}" || true
+              file "models/tex/ph/$f" | grep -q JPEG || rm -f "models/tex/ph/$f"
+            done
+          done
+          curl -sSL --retry 3 -o models/sky/kloofendal_1k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr
+          ls -la models/sky/kloofendal_1k.hdr
+          ls -la models/tex/ph | head -60; du -sh models/tex/ph
+          git config user.name "Wolf Studio" && git config user.email "puspendergurjar88@gmail.com"
+          git pull -q --rebase || true
+          git add models/tex/ph models/sky/kloofendal_1k.hdr && git commit -qm "Poly Haven textures (CC0, 1k) inside the game" && git push
