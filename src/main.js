@@ -6568,7 +6568,7 @@
     carModel.meshes.forEach(function (m) { const i = shadowCasters.indexOf(m); if (i >= 0) shadowCasters.splice(i, 1); if (shadowGen) shadowGen.removeShadowCaster(m, false); });
     if (carModel.interior) carModel.interior.dispose(false, true);
     if (carModel.cockpit) { carModel.cockpit.hands.forEach(function (H) { H.fore.dispose(); H.upper.dispose(); }); carModel.cockpit.root.dispose(false, false); }
-    carMeshes.length = 0; parts.length = 0; looseParts.length = 0; originals.clear();
+    carMeshes.length = 0; parts.length = 0; looseParts.length = 0; originals.clear(); st.hp = 100;   // a fresh car is a healthy car
     Object.keys(carMats).forEach(function (k) { delete carMats[k]; });
     carModel = null;
   }
@@ -7244,7 +7244,9 @@
     }
   }
 
-  function damage(v) { st.hp = 100; }        // cars do not break in Wolf City
+  // crashes wear the car down: dents and loose parts, then smoke from the bonnet below 60%, thick smoke and half power below 30%.
+  // It never fully dies (stops at 12%), a repair at the garage / repair shop makes it new again.
+  function damage(v) { if (!(v > 0) || flight.on || isBike() && v < 3) return; st.hp = Math.max(12, (st.hp === undefined ? 100 : st.hp) - v); }
   let lastHit = 0;
   function hit(impact, normal, point) {
     const now = performance.now();
