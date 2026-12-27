@@ -2801,7 +2801,7 @@
     if (!dispRef[k] && libCont[k]) { const pr = libCont[k]; setTimeout(function () { if (dispRef[k] || libCont[k] !== pr) return; delete libCont[k]; pr.then(function (ct) { try { ct.dispose(); } catch (e) { /* */ } }).catch(function () { /* */ }); }, 60000); if (false) pr.then(function (ct) { setTimeout(function () { if (!libCont[k]) try { ct.dispose(); } catch (e) { /* */ } }, 50); }).catch(function () {}); }
   }
   function loadFloor(X, k) {
-    const d = X.d, list = X.fl[k], cap = quality === "low" ? 6 : quality === "medium" ? 9 : 12;
+    const d = X.d, list = X.fl[k], cap = quality === "low" ? 4 : quality === "medium" ? 6 : 8;
     let n = 0;
     d.pods.forEach(function (p, j) {
       if (p.k !== k || n >= cap) return; const c = carDefById(p.car); if (!c) return; n++;
@@ -2812,7 +2812,7 @@
           if (slot.gone) { dispFree(c, o.node); return; }
           slot.node = o.node; o.node.position.set(p.x, p.y + (d.id === "trucks" ? 0.15 : 0.3), p.z); o.node.rotation.y = p.rot + (d.id === "trucks" ? 0 : j * 0.7); o.node._pod = d.id !== "trucks"; X.cars.push(o.node);
         }).catch(function () {});
-      }, 300 + 400 * n);
+      }, 300 + 1200 * n);
     });
   }
   function freeFloor(X, k) {
@@ -2829,7 +2829,7 @@
       X.cars = X.cars || []; X.fl = X.fl || {}; X.flT = X.flT || {};
       const dist = dx + dz, inB = P.x > d.bb.x0 && P.x < d.bb.x1 && P.z > d.bb.z0 && P.z < d.bb.z1, fk = inB ? Math.max(0, Math.min(d.floors - 1, Math.round((P.y - d.G) / d.FH))) : 0;
       for (let k = 0; k < d.floors; k++) {
-        const want = (k === 0 && dist < 160) || (k === fk && inB) || (k === 1 && dist < 120 && (quality === "high" || quality === "ultra"));
+        const want = (k === 0 && (dist < 45 || inB)) || (k === fk && inB);   // load the display cars only when you walk up to / into the building (they made the game freeze near it)
         if (want) { X.flT[k] = 0; if (!X.fl[k]) { X.fl[k] = []; loadFloor(X, k); } }
         else if (X.fl[k]) { X.flT[k] = (X.flT[k] || 0) + dt; if (X.flT[k] > (k === 0 ? 4 : 10) && (k > 0 || dist > 320)) { freeFloor(X, k); } }
       }
@@ -9751,8 +9751,10 @@
     audio.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
     if (audio.o3) { audio.o3.frequency.setTargetAtTime(f * 2, t, 0.05); audio.g3.gain.setTargetAtTime(E.h3 * (0.4 + rpm * 0.6), t, 0.08); }
     audio.lp.frequency.setTargetAtTime(E.lp0 + rpm * E.lpr, t, 0.05);
-    audio.eg.gain.setTargetAtTime(st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? (st.revIn ? 0.16 : 0.11) : 0.06) * E.vol, t, 0.1);
-    audio.sg.gain.setTargetAtTime(!st.air && (Math.abs(st.vR || 0) > 4 || (st.revIn && (st.revRpm || 0) > 0.3)) ? (st.revIn ? 0.16 : 0.12) : 0, t, 0.05);
+    const carSnd = mode === "car" && !inMenu && !(typeof gs !== "undefined" && gs.open);   // the engine is heard only while you are in the car (no hum on foot, in the lobby or in the shop)
+    if (!carSnd && audio.g3) audio.g3.gain.setTargetAtTime(0, t, 0.08);
+    audio.eg.gain.setTargetAtTime(!carSnd || st.hp <= 0 || st.sink || !engineOn ? 0 : (input.gas ? (st.revIn ? 0.16 : 0.11) : 0.06) * E.vol, t, 0.1);
+    audio.sg.gain.setTargetAtTime(carSnd && !st.air && (Math.abs(st.vR || 0) > 4 || (st.revIn && (st.revRpm || 0) > 0.3)) ? (st.revIn ? 0.16 : 0.12) : 0, t, 0.05);
   }
   function footstep(sp) {
     if (!audio || !soundOn) return;
