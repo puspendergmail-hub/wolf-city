@@ -19,7 +19,7 @@
   const params = new URLSearchParams(location.search);
   // ?hud=0 hides the buttons and texts (clean footage for videos)
   if (params.get("hud") === "0" && typeof document !== "undefined" && document.createElement) {
-    const hs = document.createElement("style");
+    const hs = document.createElement("style"); hs.id = "hudHide";
     hs.textContent = "#money,#gold,#dia,#info,#mini,#topbtns,#toast,#dash,#left,#right,#footpad,#cross,#ammo,#job,#zone,#stars,#combo,#phonebtn,#radiobtn,#radiotag,#skipbtn,#wpn,#jump,#fire,#actbtn,#pausebtn,#mission,#count{display:none!important}";
     if (document.head && document.head.appendChild) document.head.appendChild(hs);
   }

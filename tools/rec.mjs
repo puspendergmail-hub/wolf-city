@@ -24,6 +24,7 @@ for (const c of clips) {
       window.WC_DEBUG.respawn({ x: c.car[0], z: c.car[1], heading: c.car[2] || 0 });
       window.WC_CAM = c.cam || null; window.WC_DEBUG.stream();
     }, c);
+    await page.evaluate((h) => { const e = document.getElementById('hudHide'); if (e) e.disabled = !!h; }, !!c.hud);
     if (c.js) await page.evaluate(c.js);
     await page.waitForTimeout(c.warm || 12000);
     await page.evaluate((c) => { try { window.WC_DEBUG.hideMenu(); } catch (e) {} window.WC_DEBUG.respawn({ x: c.car[0], z: c.car[1], heading: c.car[2] || 0 }); }, c);
@@ -36,6 +37,7 @@ for (const c of clips) {
       if (Date.now() - T_START > 125 * 60000) { log.push("time budget reached at " + c.name + " frame " + f); break; }
       const sv = await page.evaluate(([c, f]) => {
         if (c.inp) c.inp.forEach(function (q) { if (q[0] === f) Object.assign(window.WC_DEBUG.input, q[1]); });
+        if (c.ev) c.ev.forEach(function (q) { if (q[0] === f) { try { (0, eval)(q[1]); } catch (e) { console.warn('ev', e.message); } } });
         if (c.cam && c.cam2) { const t = f / Math.max(1, c.frames - 1), k = t * t * (3 - 2 * t); window.WC_CAM = c.cam.map((v, i) => v + (c.cam2[i] - v) * k); }
         if (c.orbit) { const o = c.orbit, a = o[4] + f * o[5]; window.WC_CAM = [o[0] + Math.sin(a) * o[3], o[2], o[1] + Math.cos(a) * o[3], o[0], o[6], o[1]]; }
         window.WC_DEBUG.step(1, 1 / 30);

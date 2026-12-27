@@ -1,6 +1,7 @@
 [
  {
-  "name": "a_pov",
+  "name": "a_start",
+  "hud": true,
   "car": [
    -166,
    -470,
@@ -8,7 +9,42 @@
   ],
   "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(3);})()",
   "warm": 40000,
-  "auto": "window.__showStart(false); window.WC_DEBUG.setCam(3)",
+  "auto": "window.WC_DEBUG.setCam(3); window.__showStart(true);",
+  "ev": [
+   [
+    2,
+    "document.getElementById('dash').classList.add('off'); document.getElementById('dash').classList.remove('lit')"
+   ],
+   [
+    8,
+    "window.WC_DEBUG.ign()"
+   ],
+   [
+    20,
+    "window.__showStart(false)"
+   ]
+  ],
+  "inp": [
+   [
+    95,
+    {
+     "gas": true
+    }
+   ]
+  ],
+  "frames": 125
+ },
+ {
+  "name": "b_drift",
+  "car": [
+   -166,
+   -560,
+   0
+  ],
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(0);})()",
+  "warm": 15000,
+  "auto": "window.__showStart(false); window.WC_DEBUG.setCam(0); Object.assign(window.WC_DEBUG.input,{gas:true});",
+  "pre": 75,
   "inp": [
    [
     0,
@@ -17,43 +53,71 @@
     }
    ],
    [
-    110,
+    10,
     {
+     "right": true,
+     "hand": true
+    }
+   ],
+   [
+    22,
+    {
+     "hand": false
+    }
+   ],
+   [
+    45,
+    {
+     "right": false,
      "left": true
     }
    ],
    [
-    125,
+    75,
     {
      "left": false
     }
    ],
    [
-    150,
+    95,
     {
+     "left": true,
+     "hand": true
+    }
+   ],
+   [
+    105,
+    {
+     "hand": false
+    }
+   ],
+   [
+    128,
+    {
+     "left": false,
      "right": true
     }
    ],
    [
-    160,
+    150,
     {
      "right": false
     }
    ]
   ],
-  "pre": 20,
-  "frames": 210
+  "frames": 170
  },
  {
-  "name": "b_chase",
+  "name": "c_bump",
   "car": [
    -166,
-   -470,
+   -372,
    0
   ],
-  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(0);})()",
+  "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(3);})()",
   "warm": 15000,
-  "auto": "window.__showStart(false); window.WC_DEBUG.setCam(0)",
+  "auto": "window.__showStart(false); window.WC_DEBUG.setCam(3); Object.assign(window.WC_DEBUG.input,{gas:true});",
+  "pre": 20,
   "inp": [
    [
     0,
@@ -62,27 +126,28 @@
     }
    ]
   ],
-  "pre": 40,
-  "frames": 150
+  "frames": 110
  },
  {
-  "name": "c_orbit",
+  "name": "d_jump",
   "car": [
-   -166,
-   -430,
-   0
+   -300,
+   -1010,
+   1.5708
   ],
   "js": "(function(){const D=window.WC_DEBUG; D.save.dn='Sunset'; D.save.wx='Clear'; D.carNow('m4f'); D.mod({paint:'#1b2a6b'}); window.__showStart(false); D.setCam(0);})()",
   "warm": 15000,
-  "orbit": [
-   -166,
-   -430,
-   2.2,
-   7.5,
-   0.6,
-   0.012,
-   0.7
+  "auto": "window.__showStart(false); window.WC_DEBUG.setCam(0); Object.assign(window.WC_DEBUG.input,{gas:true,nitro:true});",
+  "pre": 80,
+  "inp": [
+   [
+    0,
+    {
+     "gas": true,
+     "nitro": true
+    }
+   ]
   ],
-  "frames": 150
+  "frames": 140
  }
 ]
