@@ -39,25 +39,27 @@
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
+  const MEMGB = (typeof navigator !== "undefined" && navigator.deviceMemory) || 4;   // Android reports the phone's RAM (rounded): small phones get a lighter game
   const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 1.5 : 3, Math.max(1, window.devicePixelRatio || 1));
   function levelFor(res) { return 1 / (DPR * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   // safe start: pick the quality from the phone's memory (Ultra only by choice in Settings); phones that were forced to Ultra before are reset once
   const mem = navigator.deviceMemory || 4, mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "");
-  const safeQ = !mobile ? "high" : mem <= 3 ? "medium" : "high";   // never start on Low (it can still be chosen in Settings)
-  try { if (!localStorage.getItem("wc_qsafe")) { localStorage.setItem("wc_qsafe", "1"); if (!params.get("q")) { quality = null; localStorage.removeItem("wc_quality"); } } } catch (e) { /* no storage */ }
+  const safeQ = !mobile ? "high" : mem <= 2 ? "low" : mem <= 4 ? "medium" : "high";   // 2 GB phones start on Low, 3-4 GB on Medium, bigger phones on High
+  try { if (!localStorage.getItem("wc_qsafe2")) { localStorage.setItem("wc_qsafe2", "1"); if (!params.get("q")) { quality = null; localStorage.removeItem("wc_quality"); } } } catch (e) { /* no storage */ }
   if (!QUALITY[quality]) quality = safeQ;
   // the very first opening loads light (medium) so the game starts fast; the full quality switches on once you are playing
   let firstRunQ = null;
-  try { if (!params.get("q") && !localStorage.getItem("wc_first") && QNAMES.indexOf(quality) > 1) { firstRunQ = quality; quality = "medium"; } } catch (e) { /* no storage */ }
+  try { if (!params.get("q") && !localStorage.getItem("wc_first") && QNAMES.indexOf(quality) > 1 && mem > 4) { firstRunQ = quality; quality = "medium"; } } catch (e) { /* no storage */ }
 
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
   const engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: false });
   // if the phone runs out of graphics memory, restart lighter instead of hanging on a frozen screen
   engine.onContextLostObservable.add(function () {
-    try { localStorage.setItem("wc_quality", "medium"); } catch (e) { /* */ }
+    // step down one level each time (High -> Medium -> Low) so it can never loop back to the start again and again
+    try { const q0 = localStorage.getItem("wc_quality") || quality; localStorage.setItem("wc_quality", q0 === "ultra" || q0 === "high" ? "medium" : "low"); } catch (e) { /* */ }
     setTimeout(function () { location.reload(); }, 2500);
   });
   // reverse depth: far more depth precision, removes the flickering (z-fighting) of far roads and buildings
@@ -497,32 +499,9 @@
   const useSplat = !!BABYLON.TerrainMaterial;
   if (useSplat) {
     terrainMat = new BABYLON.TerrainMaterial("terrain", scene);
-    const MIX = 1024;
-    const mix = new BABYLON.DynamicTexture("mix", { width: MIX, height: MIX }, scene, false);
-    const mctx0 = mix.getContext();
-    const img = mctx0.createImageData(MIX, MIX);
-    for (let py = 0; py < MIX; py++) {
-      for (let px = 0; px < MIX; px++) {
-        const x = -W.HALF + (px + 0.5) / MIX * W.SIZE, z = W.HALF - (py + 0.5) / MIX * W.SIZE;
-        const h = W.terrainH(x, z);
-        const e = 4;
-        const slope = Math.hypot(W.terrainH(x + e, z) - W.terrainH(x - e, z), W.terrainH(x, z + e) - W.terrainH(x, z - e)) / (2 * e);
-        let sand = Math.max(W.desertF(x, z), 1 - W.sstep(W.WATER + 1, W.WATER + (z < -850 ? 5 : 2.5), h));
-        let rock = Math.min(1, W.sstep(0.4, 0.8, slope) + W.sstep(160, 230, h));
-        rock *= 1 - sand * 0.7;
-        // natural variation: dry soil patches and stony spots in the grass (large soft noise)
-        const nz = 0.5 + 0.25 * Math.sin(x * 0.0061 + Math.sin(z * 0.0043) * 2.1) + 0.25 * Math.sin(z * 0.0057 + Math.sin(x * 0.0071) * 1.7);
-        const soil = Math.max(0, nz - 0.62) * 1.1 * (1 - rock) * (W.cityH(x, z) > 0 || (Math.abs(x) < 620 && Math.abs(z) < 620) ? 0 : 1);
-        sand = Math.min(1, sand + soil * 0.55);
-        rock = Math.min(1, rock + Math.max(0, 0.18 - Math.abs(nz - 0.35)) * 0.6);
-        let grass = Math.max(0, 1 - sand - rock);
-        const sum = grass + rock + sand || 1;
-        const i = (py * MIX + px) * 4;
-        img.data[i] = grass / sum * 255; img.data[i + 1] = rock / sum * 255; img.data[i + 2] = sand / sum * 255; img.data[i + 3] = 255;
-      }
-    }
-    mctx0.putImageData(img, 0, 0);
-    mix.update(true);
+    // the grass / rock / sand map is made ahead of time (tools: mix.js) and shipped as a picture: no heavy work while the game opens
+    const mix = new BABYLON.Texture("models/tex/terrain_mix.png", scene, false, true);
+    mix.wrapU = mix.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
     terrainMat.mixTexture = mix;
     const rep = W.SIZE / 14;
     const t1 = ph("aerial_grass_rock", rep, rep, 1), t2 = ph("rock_06", rep / 1.5, rep / 1.5, 1), t3 = ph("coast_sand_01", rep, rep, 1);
@@ -618,11 +597,21 @@
   }
   for (let cj = 0; cj < CHN; cj++) {
     for (let ci = 0; ci < CHN; ci++) {
-      const m = chunkMesh(ci, cj, 1);
       const far = chunkMesh(ci, cj, 5);
-      m.addLODLevel(480, far);
-      chunks.push({ cx: -W.HALF + (ci + 0.5) * CH, cz: -W.HALF + (cj + 0.5) * CH, meshes: [], terrain: m });
+      chunks.push({ cx: -W.HALF + (ci + 0.5) * CH, cz: -W.HALF + (cj + 0.5) * CH, meshes: [], terrain: far, far: far, ci: ci, cj: cj, hi: null });
     }
+  }
+  // detailed ground (25x more points) only for the chunks around you, one per frame so the phone never stalls
+  function terrainDetailTick(px, pz) {
+    let best = null, bd = 1e9;
+    for (let k = 0; k < chunks.length; k++) {
+      const c = chunks[k]; if (c.hi) continue;
+      const d = Math.hypot(c.cx - px, c.cz - pz); if (d < 650 && d < bd) { bd = d; best = c; }
+    }
+    if (!best) return;
+    const m = chunkMesh(best.ci, best.cj, 1);
+    m.addLODLevel(480, best.far);
+    best.hi = m; best.terrain = m;
   }
   function chunkAt(m) { const c = m.getBoundingInfo().boundingBox.centerWorld; return chunkOf(c.x, c.z); }   // merged meshes sit at 0,0: use their real centre
   function chunkOf(x, z) {
@@ -4497,9 +4486,20 @@
   (function hook() { if (!window.WC_DEBUG || !window.WC_DEBUG.intNow) { setTimeout(hook, 1000); return; } window.WC_DEBUG.npcs = function () { return NPCS.length + " people, " + NPCS.filter(function (n) { return n.on; }).length + " near"; }; })();
 
   // ---------- Army, carrier, fighter jets, airport security and pilots, shop workers ----------
+  // each group is loaded in the background only when you come near its area (keeps the start light on small phones)
+  const ZONES = [];
+  function zone(x, z, r, fn) { ZONES.push({ x: x, z: z, r: r, fn: fn, done: false }); }
+  setInterval(function () {
+    try {
+      if (inMenu || !ZONES.length) return;
+      const p = me();
+      ZONES.forEach(function (Z) { if (!Z.done && Math.hypot(p.x - Z.x, p.z - Z.z) < Z.r) { Z.done = true; try { Z.fn(); } catch (e) { console.warn("zone", e); } } });
+    } catch (e) { /* the game is still loading */ }
+  }, 1000);
   setTimeout(function () {
     try {
       const A = W.ARMY, SOL = "models/char/soldier.glb", ay = function (x, z) { return W.groundH(x, z); };
+      zone((A.x0 + A.x1) / 2, (A.z0 + A.z1) / 2, 950, function () {
       // soldiers marching up and down the base walks, patrolling the compound, the hangars and the runway edge
       (A.walks || []).forEach(function (w, i) {
         for (let k = 0; k < 3; k++) { const z0 = w[1] + 60 + k * 170; spawnNPC({ file: SOL, x: w[0], z: z0, path: [[w[0], z0], [w[2], Math.min(w[3], z0 + 150)]], speed: 1.5 + k * 0.1 }); }
@@ -4524,8 +4524,9 @@
           J.n.rotation.z = J.w > 0 ? -0.55 : 0.55;          // banked into the turn
         });
       });
+      });   // end of the army zone
       // aircraft carrier: crew on the flight deck
-      setTimeout(function () {
+      zone(300, -1760, 700, function () { setTimeout(function () {
         const deck = function (x, z) { const r = new BABYLON.Ray(new BABYLON.Vector3(x, 160, z), new BABYLON.Vector3(0, -1, 0), 200); const h = scene.pickWithRay(r, function (m) { return m.isEnabled() && m.isVisible && m.name.indexOf("npc") < 0 && m.getTotalVertices() > 0; }); return h && h.hit ? h.pickedPoint.y : null; };
         const cxC = 300, czC = -1760, ys = deck(cxC - 60, czC), y2 = deck(cxC + 60, czC);
         const y = ys !== null && y2 !== null ? Math.min(ys, y2) : null;
@@ -4534,9 +4535,9 @@
           if (i % 2) spawnNPC({ file: SOL, x: cxC + p[0], y: y, z: czC + p[1], ry: Math.PI / 2 * (i % 4) });
           else spawnNPC({ file: SOL, x: cxC + p[0], y: y, z: czC + p[1], path: [[cxC + p[0], czC + p[1]], [cxC + p[0] + 40, czC + p[1]]], speed: 1.4 });
         });
-      }, 15000);
+      }, 3000); });
       // airport: security at the terminal doors, pilots and ground crew walking out to the planes
-      (W.terminals || []).forEach(function (T) {
+      (W.terminals || []).forEach(function (T) { zone(T.x, T.z, 650, function () {
         const xw = T.x - T.w / 2 - 3, xe = T.x + T.w / 2 + 4;
         T.doorsW.forEach(function (d, i) { if (i === 1) return; const z = (d[0] + d[1]) / 2; spawnNPC({ file: i ? "models/people/mx/girl1.glb" : "models/people/mx/boy1.glb", x: xw, z: z - 3, ry: -Math.PI / 2, top: "#1b2436", bottom: "#0e0e10", h: i ? 1.68 : 1.78 }); });   // security
         T.doorsE.forEach(function (d, i) {
@@ -4544,10 +4545,10 @@
           if (i !== 1) spawnNPC({ file: i ? "models/people/mx/girl1.glb" : "models/people/mx/boy2.glb", x: xe, z: z, path: [[xe, z], [xe + 40, z + 4]], speed: 1.2, top: "#f4f4f4", bottom: "#1a2238", h: i ? 1.68 : 1.78 });   // pilots walking to their planes
           else spawnNPC({ file: "models/people/mx/boy1.glb", x: xe + 55, z: z + 12, path: [[xe + 55, z + 12], [xe + 55, z - 12]], speed: 1.0, top: "#ff7a1a", bottom: "#24282e" });   // ground crew in hi-vis
         });
-      });
+      }); });
       // the gun shop has its man already; police officers outside the Police HQ walk the steps
       const pol = (W.civic || []).find(function (c) { return c.police; });
-      if (pol && pol.front) spawnNPC({ file: "models/people/mx/boy2.glb", x: pol.front[0] - 6, z: pol.front[1], path: [[pol.front[0] - 6, pol.front[1]], [pol.front[0] + 6, pol.front[1]]], speed: 1.1, top: "#1c2c55", bottom: "#141a2a" });
+      if (pol && pol.front) zone(pol.front[0], pol.front[1], 450, function () { spawnNPC({ file: "models/people/mx/boy2.glb", x: pol.front[0] - 6, z: pol.front[1], path: [[pol.front[0] - 6, pol.front[1]], [pol.front[0] + 6, pol.front[1]]], speed: 1.1, top: "#1c2c55", bottom: "#141a2a" }); });
     } catch (e) { console.warn("army/air people", e); }
   }, 6000);
   // ---------- Bank account: open an account at the desk, add money at the teller, check the balance, ATMs ----------
@@ -6270,7 +6271,7 @@
   })();
 
   // ---------- Buildings from GLB models (streamed by distance) ----------
-  const LOAD_DIST = mobile ? 420 : 520, UNLOAD_DIST = mobile ? 600 : 720;
+  const LOAD_DIST = mobile ? (MEMGB <= 4 ? 330 : 420) : 520, UNLOAD_DIST = LOAD_DIST + 180;   // smaller phones keep less of the city in memory
   const containers = {};
   W.placements.forEach(function (p) { p.inst = null; });
   // load building models one at a time (nearest first) so the phone is not overloaded
@@ -8107,10 +8108,10 @@
     const t0 = performance.now();
     const iv = setInterval(function () {
       stream();
-      const near = W.placements.filter(function (p) { return !p.proc && Math.hypot(p.x - st.x, p.z - st.z) < LOAD_DIST; });
+      const near = W.placements.filter(function (p) { return !p.proc && Math.hypot(p.x - st.x, p.z - st.z) < 170; });
       const left = near.filter(function (p) { return !p.inst; }).length;
       fade.textContent = "🏡 Loading Wolf City... " + Math.round(100 * (1 - left / Math.max(1, near.length))) + "%";
-      if (left === 0 || performance.now() - t0 > 25000) {
+      if (left === 0 || performance.now() - t0 > 8000) {
         clearInterval(iv); homeLoading = false;
         setTimeout(function () { fade.style.opacity = 0; if (done) done(); }, 600);   // a few frames for shaders before the screen opens
       }
@@ -8122,6 +8123,7 @@
     let sx = mode === "car" ? st.x : rp ? rp.x : pl.x, sz = mode === "car" ? st.z : rp ? rp.z : pl.z;      // follow whoever you are (on foot the car may be far away)
     const lobby = inMenu && !homeLoading;
     if (lobby) { sx = W.MANSION.x; sz = W.MANSION.z; }   // while you are in the lobby, get your home area ready so PLAY starts with nothing missing
+    try { terrainDetailTick(sx, sz); } catch (e) { /* */ }
     chunks.forEach(function (c) {
       const d = Math.max(Math.abs(c.cx - sx), Math.abs(c.cz - sz)) - CH / 2;
       const on = d < view;
@@ -12144,14 +12146,15 @@
   const PATROL = [];
   (function () {
     const L = W.cityLines, KEYS = ["police", "cvPolice", "charger", "tahoe", "mustangpd", "gblack", "police", "charger", "harley", "tahoe"];
-    setTimeout(function () {
+    (function wait() { if (inMenu) { setTimeout(wait, 2000); return; } setTimeout(start, 15000); })();
+    function start() {
       KEYS.forEach(function (k, i) {
         const ix = i % L.length, iz = (i * 3 + 1) % L.length;
         const P = { key: k, ix: ix, iz: iz, x: L[ix], z: L[iz], dir: i % 4, v: k === "harley" ? 12 : 10.5, node: null, y: 0 };
         PATROL.push(P);
-        libSpawn(k, null, "now").then(function (o) { P.node = o.node; o.node.getChildMeshes(false).forEach(function (m) { m.isPickable = false; }); }).catch(function () { /* */ });
+        setTimeout(function () { libSpawn(k, null, "now").then(function (o) { P.node = o.node; o.node.getChildMeshes(false).forEach(function (m) { m.isPickable = false; }); }).catch(function () { /* */ }); }, i * 3000);
       });
-    }, 4000);
+    }
     const DX = [0, 1, 0, -1], DZ = [1, 0, -1, 0];
     scene.onBeforeRenderObservable.add(function () {
       if (!PATROL.length || inMenu) return;
@@ -12513,6 +12516,7 @@
   let started = false;
   function hideLoading() {
     if (started) return; started = true;
+    window.WC_READY_MS = Math.round(performance.now());
     const lp = document.getElementById("lpct"); if (lp) lp.textContent = "100%";
     const lf = document.getElementById("lfill"); if (lf) lf.style.width = "100%";
     showMenu();

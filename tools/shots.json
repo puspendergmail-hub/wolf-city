@@ -1,13 +1,14 @@
 [
  {
-  "name": "01_crash",
-  "car": [
-   -166,
-   -470,
-   0
-  ],
-  "js": "var D=window.WC_DEBUG; Object.assign(D.input,{gas:true,nitro:true}); setTimeout(function(){Object.assign(D.input,{gas:false,nitro:false});},25000);",
+  "name": "01_lobby",
+  "js": "",
+  "wait": 20000,
+  "probe": "'ready ms '+window.WC_READY_MS"
+ },
+ {
+  "name": "02_home",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
   "wait": 60000,
-  "probe": "JSON.stringify(window.WC_DEBUG.state())+' hp '+document.getElementById('hpbar').style.width"
+  "probe": "JSON.stringify(window.WC_DEBUG.state())"
  }
 ]
