@@ -6725,9 +6725,10 @@
 
     if (carModel && carModel.brakeMats && carModel.brakeMats.length) {
       const br = (input.brake || (input.rev && vF > 0.5) || input.hand) && !dead;
-      if (br !== carModel.braking) {
-        carModel.braking = br;
-        carModel.brakeMats.forEach(function (b) { if (b.m.emissiveColor) b.m.emissiveColor = br ? new BABYLON.Color3(1, 0.05, 0.03) : b.e0.clone(); if (b.m.emissiveIntensity !== undefined) b.m.emissiveIntensity = br ? 2.2 : 1; });
+      const tl = !!LIGHTS.shown, key = (br ? 2 : 0) + (tl ? 1 : 0);
+      if (key !== carModel.braking) {
+        carModel.braking = key;
+        carModel.brakeMats.forEach(function (b) { if (b.m.emissiveColor) b.m.emissiveColor = br ? new BABYLON.Color3(1, 0.05, 0.03) : tl ? new BABYLON.Color3(0.45, 0.02, 0.015) : b.e0.clone(); if (b.m.emissiveIntensity !== undefined) b.m.emissiveIntensity = br ? 2.2 : tl ? 1.3 : 1; });
       }
     }
     if (carModel && carModel.steerWheels) carModel.steerWheels.forEach(function (s1) { s1.m.rotationQuaternion = s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, -st.steer * 3.8)); });
@@ -7306,6 +7307,26 @@
     b.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); toggleWindows(); });
     window.addEventListener("keydown", function (e) { if ((e.key === "o" || e.key === "O") && mode === "car") toggleWindows(); });
   })();
+  // ---------- speed blur (motion blur feel): the road and the sides streak when you go fast ----------
+  let speedBlur = null, speedBlurAmt = 0;
+  function setupSpeedBlur() {
+    if (speedBlur) { try { speedBlur.dispose(camera); } catch (e) { /* */ } speedBlur = null; }
+    if (!QUALITY[quality].fx) return;
+    BABYLON.Effect.ShadersStore.wcSpeedBlurFragmentShader = [
+      "precision mediump float; varying vec2 vUV; uniform sampler2D textureSampler; uniform float amt;",
+      "void main(){ vec2 c=vec2(0.5,0.55); vec2 d=vUV-c; float r=length(d); float k=amt*smoothstep(0.12,0.75,r);",
+      " vec4 col=texture2D(textureSampler,vUV); if(k<0.001){gl_FragColor=col;return;}",
+      " vec4 acc=col; for(int i=1;i<8;i++){ acc+=texture2D(textureSampler,vUV-d*k*float(i)*0.018); } gl_FragColor=acc/8.0; }"].join("\n");
+    speedBlur = new BABYLON.PostProcess("speedBlur", "wcSpeedBlur", ["amt"], null, 1.0, camera);
+    speedBlur.onApply = function (e) { e.setFloat("amt", speedBlurAmt); };
+  }
+  scene.onBeforeRenderObservable.add(function () {
+    if (!speedBlur) return;
+    const kmh = mode === "car" ? Math.abs(st.vF || 0) * 3.6 : 0;
+    const want = Math.max(0, Math.min(1, (kmh - 70) / 150)) * (input.nitro ? 1.4 : 1);
+    speedBlurAmt += (want - speedBlurAmt) * 0.08;
+    speedBlur.enabled = speedBlurAmt > 0.01;
+  });
   // ---------- headlights (AUTO / ON / OFF) and windscreen wipers (OFF / ON / FAST) ----------
   function carLampGlow(on) {
     const ms = carBody.getChildMeshes(false);
@@ -7688,8 +7709,10 @@
         sun.orthoLeft = -70; sun.orthoRight = 70; sun.orthoTop = 70; sun.orthoBottom = -70;
       }
     }
+    if (speedBlur) { try { speedBlur.dispose(camera); } catch (e) { /* */ } speedBlur = null; }
     if (pipeline) { pipeline.dispose(); pipeline = null; }
     pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
+    try { setupSpeedBlur(); } catch (e) { console.warn("speed blur", e); }
     pipeline.fxaaEnabled = q.fxaa;
     if (q.msaa && !mobile && engine.webGLVersion >= 2) { try { pipeline.samples = q.msaa; pipeline.fxaaEnabled = false; } catch (e) { /* no MSAA */ } }
     pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.8; pipeline.bloomWeight = 0.3; pipeline.bloomKernel = 64;

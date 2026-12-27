@@ -55,3 +55,8 @@ cars/batur.glb
 cars/contgt.glb
 cars/gladi20.glb
 cars/bgt3.glb
+cars/coach.glb
+cars/bolerom.glb
+cars/civic.glb
+cars/octavia.glb
+cars/cybt.glb
