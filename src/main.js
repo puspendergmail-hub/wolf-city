@@ -5956,7 +5956,7 @@
   })();
 
   // ---------- Buildings from GLB models (streamed by distance) ----------
-  const LOAD_DIST = 520, UNLOAD_DIST = 720;
+  const LOAD_DIST = mobile ? 420 : 520, UNLOAD_DIST = mobile ? 600 : 720;
   const containers = {};
   W.placements.forEach(function (p) { p.inst = null; });
   // load building models one at a time (nearest first) so the phone is not overloaded
@@ -7773,7 +7773,7 @@
       if (p.proc) return;                     // houses are built with code
       if (!p.inst && o.d < LOAD_DIST) {
         const c = getContainer(p.model);
-        if (c.state === "ready" && spawned < 25) { spawnPlacement(p); spawned++; }
+        if (c.state === "ready" && spawned < (o.d < 120 ? 4 : mobile ? 1 : 3)) { spawnPlacement(p); spawned++; }   // a few at a time (nearest first) so the phone never freezes
       } else if (p.inst && o.d > UNLOAD_DIST) despawnPlacement(p);
     });
   }
@@ -8277,7 +8277,7 @@
     }).catch(function (e) { console.warn("character failed", e); });
   })();
   scene.onAfterAnimationsObservable.add(function () {
-    if (boy.copy) { try { boy.copy(); } catch (e) { boy.on = false; console.warn("boy copy", e); } }
+    if (boy.copy) { try { boy.copy(); } catch (e) { boy.err = (boy.err || 0) + 1; if (boy.err < 4) console.warn("boy copy", e); } }   // one bad frame must not freeze the body for good
     try { applySit(); } catch (e) { console.warn("sit", e); }
     try { applyAim(); } catch (e) { console.warn("aim", e); }
   });
@@ -8482,6 +8482,8 @@
   function heroAnim(name, ratio) {
     if (!hero.ready || !hero.groups[name]) return;
     const g = hero.groups[name];
+    if (hero.cur === name && !g.isPlaying && !ONCE[name]) hero.cur = null;   // something stopped it: start it again (otherwise the body freezes with its arms straight out)
+    if (!g._wcBlend) { g._wcBlend = 1; try { g.enableBlending = true; g.blendingSpeed = ONCE[name] ? 0.15 : 0.08; } catch (e) { /* */ } }
     if (hero.cur !== name) { Object.keys(hero.groups).forEach(function (k) { if (k !== name) hero.groups[k].stop(); }); g.start(!ONCE[name], ratio || 1); hero.cur = name; }
     else g.speedRatio = ratio || 1;
   }
@@ -8736,7 +8738,7 @@
   // (the animations are never stopped for it, so walking and running always come back)
   function sitPose(h, driver) {
     if (!hero.bones) return;
-    if (hero.cur !== "Idle") heroAnim("Idle", 1);
+    heroAnim("Idle", 1);
     hero.sitReq = { h: h, driver: driver };
   }
   function applySit() {
@@ -9074,12 +9076,12 @@
     const mx = downNow ? 0 : stick.x, mz = downNow ? 0 : stick.y;
     const amt = Math.min(1, Math.hypot(mx, mz));
     const run = amt > 0.85 || (input.run && amt > 0.1);
-    const speed = amt < 0.1 ? 0 : (run ? 6.5 * Math.max(amt, 0.85) : 2.8 * amt);
+    const speed = amt < 0.1 ? 0 : (run ? 6.2 * Math.max(amt, 0.85) : 1.9 + 1.0 * amt);
     let vx = 0, vz = 0;
     if (speed > 0) {
       const a = yaw + Math.atan2(mx, mz);
       vx = Math.sin(a) * speed; vz = Math.cos(a) * speed;
-      if (!firing) pl.heading = turnTo(pl.heading, a, dt * 10);
+      if (!firing) pl.heading = turnTo(pl.heading, a, dt * (run ? 6 : 8));
     }
     if (firing && weapon) pl.heading = turnTo(pl.heading, yaw, dt * 20);
     // body has weight: speeds up and slows down smoothly (GTA style), knock-backs push the body
@@ -9172,7 +9174,8 @@
     if (hero.ready) {
       if (punchT > 0 && hero.groups.Punch) heroAnim("Punch", 1.6);
       else if (pl.air && hero.groups.Jump && !weapon) heroAnim("Jump", 1.3);
-      else heroAnim(pl.air ? "Idle" : speed > 4 ? "Run" : speed > 0.3 ? "Walk" : "Idle", speed > 4 ? Math.min(1.4, speed / 5.5) : speed > 0.3 ? Math.max(0.7, speed / 2.2) : 1);
+      else { const aSp = Math.hypot(pl.mvx || 0, pl.mvz || 0);   // the real body speed, so the feet match the ground (no sliding / snapping)
+        heroAnim(pl.air ? "Idle" : aSp > 3.6 ? "Run" : aSp > 0.35 ? "Walk" : "Idle", aSp > 3.6 ? Math.max(0.85, Math.min(1.25, aSp / 5.6)) : aSp > 0.35 ? Math.max(0.6, Math.min(1.15, aSp / 1.9)) : 1); }
       const g2 = limbs.gun;
       if (weapon) {
         const hp = hero.hand ? hero.hand.getAbsolutePosition() : new BABYLON.Vector3(pl.x + Math.cos(pl.heading) * 0.3, pl.y + 1.3, pl.z - Math.sin(pl.heading) * 0.3);
@@ -10982,6 +10985,11 @@
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 18000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Fast and sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
+  // TESTING: enough gold and diamonds to buy every car (topped up once per test build)
+  (function () {
+    let g = 0, d = 0; CARS.forEach(function (c) { if (c.cur === "dia") d += c.price || 0; else g += c.price || 0; });
+    if (save.testFill !== 2) { save.testFill = 2; save.gold = Math.max(save.gold || 0, Math.ceil(g * 1.3)); save.dia = Math.max(save.dia || 0, Math.ceil(d * 1.3)); writeSave(); }
+  })();
   if (save.car === "rangerrs") save.car = "rangergt";
   // every player starts with a home (the one-floor Wolf Hill Mansion) and a black Thar in its garage
   save.cars = save.cars || ["thar3"];
@@ -12134,7 +12142,7 @@
   let dynT = 0, dynN = 0, dynSum = 0;
   function dynamicResolution(dt) {
     if (clock < 4) return;
-    const base = levelFor(QUALITY[quality].res), worst = levelFor(0.75);     // keep the picture sharp: never below 75% resolution
+    const base = levelFor(QUALITY[quality].res), worst = levelFor(mobile ? 0.62 : 0.75);     // keep the picture sharp: never below ~62-75% resolution
     if (dynScale === null) dynScale = base;
     dynT += dt; dynN++; dynSum += engine.getFps();
     if (dynT < 1.5) return;
@@ -12146,15 +12154,15 @@
   }
   function autoQuality(dt) {
     dynamicResolution(dt);
-    if (dynScale !== null && dynScale < levelFor(0.5) * 0.98) return;   // only drop quality if lower resolution was not enough
-    // if the phone is slow, lower the quality automatically (twice at most)
-    if (autoDone >= 2 || clock < 6) return;
+    // first try a lower resolution; only if that is already at its lowest and the game still crawls, step the effects down
+    if (dynScale !== null && dynScale < levelFor(mobile ? 0.62 : 0.75) * 0.98) { fpsT = 0; fpsN = 0; fpsSum = 0; return; }
+    if (autoDone >= 2 || clock < 20) return;
     fpsT += dt; fpsN++; fpsSum += engine.getFps();
-    if (fpsT < 4) return;
+    if (fpsT < 6) return;
     const avg = fpsSum / fpsN;
     fpsT = 0; fpsN = 0; fpsSum = 0;
     const qi = QNAMES.indexOf(quality);
-    if (avg < 24 && qi > QNAMES.indexOf("high")) {      // never drop below High on its own (Low comes later as a setting)
+    if ((avg < 24 && qi > QNAMES.indexOf("high")) || (avg < 16 && qi > QNAMES.indexOf("medium"))) {   // Ultra->High when a bit slow; High->Medium only when the phone really crawls
       quality = QNAMES[qi - 1]; autoDone++;
       applyQuality();
       toast("For smooth play, quality set to: " + quality);
@@ -12248,7 +12256,7 @@
     updatePolice(dt);
     updateSiren();
     updateSound();
-    if (clock - lastStream > 0.5) { lastStream = clock; stream(); }
+    if (clock - lastStream > 0.25) { lastStream = clock; stream(); }
     updateSun();
     updateShells(dt); updateMags(dt); if (pumpT > 0) pumpT -= dt;
     jailTick(dt);
