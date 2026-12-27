@@ -1,31 +1,31 @@
 [
  {
-  "name": "01_home",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
-  "wait": 90000,
-  "probe": "JSON.stringify(window.WC_DEBUG.state())+' | '+document.getElementById('fade').style.opacity+' | '+window.WC_DEBUG.npcs()+' | '+JSON.stringify(window.WC_DEBUG.patrol())"
- },
- {
-  "name": "02_bank",
-  "js": "window.WC_DEBUG.intNow('bank');",
-  "wait": 45000,
-  "probe": "window.WC_DEBUG.npcs()"
- },
- {
-  "name": "03_court",
-  "js": "window.WC_DEBUG.intNow('court');",
-  "wait": 45000,
-  "probe": "window.WC_DEBUG.npcs()"
- },
- {
-  "name": "04_army",
+  "name": "01_army",
   "car": [
    1100,
    700,
    0
   ],
   "js": "window.WC_DEBUG.setCam(0);",
-  "wait": 60000,
+  "wait": 70000,
+  "probe": "window.WC_DEBUG.npcs()+' | '+JSON.stringify(window.WC_DEBUG.patrol())"
+ },
+ {
+  "name": "02_home",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
+  "wait": 80000,
+  "probe": "JSON.stringify(window.WC_DEBUG.state())+' | fade '+document.getElementById('fade').style.opacity+' | '+window.WC_DEBUG.npcs()"
+ },
+ {
+  "name": "03_court",
+  "js": "window.WC_DEBUG.intNow('court');",
+  "wait": 40000,
+  "probe": "window.WC_DEBUG.npcs()"
+ },
+ {
+  "name": "04_bank",
+  "js": "window.WC_DEBUG.intNow('bank');",
+  "wait": 40000,
   "probe": "window.WC_DEBUG.npcs()"
  }
 ]

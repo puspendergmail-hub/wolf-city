@@ -4493,7 +4493,7 @@
       N.fit.position.x = N.x; N.fit.position.z = N.z; N.fit.position.y = (N.o.y !== undefined ? N.o.y : W.groundH(N.x, N.z)) + N.off;
     }
   });
-  window.WC_DEBUG = window.WC_DEBUG || {}; window.WC_DEBUG.npcs = function () { return NPCS.length + " people, " + NPCS.filter(function (n) { return n.on; }).length + " near"; };
+  setTimeout(function () { window.WC_DEBUG.npcs = function () { return NPCS.length + " people, " + NPCS.filter(function (n) { return n.on; }).length + " near"; }; }, 3000);
 
   // ---------- Army, carrier, fighter jets, airport security and pilots, shop workers ----------
   setTimeout(function () {
@@ -4609,7 +4609,8 @@
     box(0.9, 1.75, 0.65, 0, 0.875, 0, M.body); box(0.92, 0.06, 0.67, 0, 1.78, 0, M.trim);
     const s = box(0.5, 0.36, 0.02, 0, 1.32, 0.33, M.scr); s.rotation.x = -0.25;
     box(0.36, 0.05, 0.2, 0, 1.02, 0.38, M.trim);   // keypad shelf
-    box(0.9, 0.3, 0.04, 0, 2.05, 0.2, M.sg);       // ATM sign
+    const sgP = BABYLON.MeshBuilder.CreatePlane("atmSg", { width: 0.9, height: 0.3 }, scene); sgP.parent = n; sgP.position.set(0, 2.05, 0.24); sgP.rotation.y = Math.PI; sgP.material = M.sg; sgP.isPickable = false;   // ATM sign (reads the right way round)
+    box(0.92, 0.32, 0.03, 0, 2.05, 0.21, M.body);
     n.position.set(x, y, z); n.rotation.y = ry || 0;
     ATMS.push({ x: x + Math.sin(ry || 0) * 1.0, z: z + Math.cos(ry || 0) * 1.0, y: y });
     W.addCollider({ x: x, z: z, hw: 0.5, hd: 0.4, kind: "building" });
@@ -4674,11 +4675,13 @@
     b("floor", I.w, 0.2, I.d, 0, -0.1, 0); b("ceil", I.w, 0.2, I.d, 0, H, 0);
     b("wall", I.w, H, 0.2, 0, H / 2, -hd); b("wall", I.w, H, 0.2, 0, H / 2, hd); b("wall", 0.2, H, I.d, -hw, H / 2, 0); b("wall", 0.2, H, I.d, hw, H / 2, 0);
     // lobby strip at the front; wall with a wide opening into the courtroom
-    b("wall", 11, H, 0.25, -hw + 5.5 + 9, H / 2, -6); b("wall", 9, H, 0.25, hw - 4.5, H / 2, -6);   // opening from x -0.5..1.5 (local)
+    b("wall", 14, H, 0.25, -8, H / 2, -6); b("wall", 13, H, 0.25, 8.5, H / 2, -6); b("wall", 3, H - 2.8, 0.25, 0.5, 2.8 + (H - 2.8) / 2, -6);   // 3 m wide doorway into the courtroom (x -1..2)
     // left wing: Advocates' Chamber (front) and Officers' Room (back), doors facing the courtroom
-    b("wall", 0.25, H, 18, -6, H / 2, 3); b("wall", 9, H, 0.25, -10.5, H / 2, 3);
-    // carve doorways by leaving gaps: (wall pieces drawn whole for simplicity, doors marked by frames)
-    b("gold", 0.12, 2.4, 1.6, -6, 1.2, -2); b("gold", 0.12, 2.4, 1.6, -6, 1.2, 8);
+    // wing wall with two real doorways (advocates z -3..-1, officers z 7..9)
+    b("wall", 0.25, H, 3, -6, H / 2, -4.5); b("wall", 0.25, H, 8, -6, H / 2, 3); b("wall", 0.25, H, 3, -6, H / 2, 10.5);
+    b("wall", 0.25, H - 2.5, 2, -6, 2.5 + (H - 2.5) / 2, -2); b("wall", 0.25, H - 2.5, 2, -6, 2.5 + (H - 2.5) / 2, 8);
+    b("wall", 9, H, 0.25, -10.5, H / 2, 3);
+    b("gold", 0.3, 0.12, 2.2, -6, 2.5, -2); b("gold", 0.3, 0.12, 2.2, -6, 2.5, 8);
     // courtroom: raised judge's bench at the back, emblem, witness box, counsel tables, railing, public benches
     b("wood", 8, 0.5, 4, 4.5, 0.25, 10); b("wood", 7, 1.5, 0.6, 4.5, 1.25, 8.4); b("dark", 7.2, 0.06, 0.8, 4.5, 2.03, 8.5);
     b("red", 1.0, 1.4, 0.8, 4.5, 1.2, 10.6); b("red", 1.0, 1.2, 0.8, 2.2, 1.1, 10.6); b("red", 1.0, 1.2, 0.8, 6.8, 1.1, 10.6);   // high-backed chairs
@@ -4713,8 +4716,8 @@
     sign("SECURITY CHECK", -8.5, 3.2, -11.8, Math.PI, 4.5);
     (W.basements = W.basements || []).push({ x0: I.x - hw, x1: I.x + hw, z0: I.z - hd, z1: I.z + hd, y0: I.y, top: I.y });
     // walls and furniture you can't walk through
-    intCol(I, -hw + 5.5 + 9 - 2.0, -6, 7, 0.3); intCol(I, hw - 4.5, -6, 9, 0.3);
-    intCol(I, -6, -6 + 2.6, 0.3, 4.4); intCol(I, -6, 3.2, 0.3, 7.2); intCol(I, -6, 10.8, 0.3, 2.4); intCol(I, -10.5, 3, 9, 0.3);
+    intCol(I, -8, -6, 14, 0.3); intCol(I, 8.5, -6, 13, 0.3);
+    intCol(I, -6, -4.5, 0.3, 3); intCol(I, -6, 3, 0.3, 8); intCol(I, -6, 10.5, 0.3, 3); intCol(I, -10.5, 3, 9, 0.3);
     intCol(I, 4.5, 9.6, 8, 4.4); intCol(I, 10.5, 7.5, 2.4, 2.2); intCol(I, 4.5, 1.6, 20, 0.3); intCol(I, 1, 4, 4.5, 1.4); intCol(I, 8, 4, 4.5, 1.4);
     // the people of the court
     const P = function (o) { o.y = I.y; o.x += I.x; o.z += I.z; if (o.path) o.path = o.path.map(function (q) { return [q[0] + I.x, q[1] + I.z]; }); return spawnNPC(o); };
@@ -12164,7 +12167,7 @@
         let a = h - P.node.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); P.node.rotation.y += a * Math.min(1, dt * 5);
       });
     });
-    window.WC_DEBUG = window.WC_DEBUG || {}; window.WC_DEBUG.patrol = function () { return PATROL.map(function (p) { return p.key + "@" + Math.round(p.x) + "," + Math.round(p.z) + (p.node ? "" : "(loading)"); }); };
+    setTimeout(function () { window.WC_DEBUG.patrol = function () { return PATROL.map(function (p) { return p.key + "@" + Math.round(p.x) + "," + Math.round(p.z) + (p.node ? "" : "(loading)"); }); }; }, 3000);
   })();
   function addWanted(n, why) {
     if (inMenu || mission) return;
