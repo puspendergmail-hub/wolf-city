@@ -1,9 +1,14 @@
 [
  {
   "name": "01_chase_wipers",
-  "js": "var D=window.WC_DEBUG;D.goHome();setTimeout(function(){D.carNow('m4f');},3000);setTimeout(function(){window.__r=D.wip();D.lit();D.setCam(0);},40000);",
+  "car": [
+   -2,
+   -300,
+   0
+  ],
+  "js": "var D=window.WC_DEBUG;D.carNow('m4f');setTimeout(function(){window.__r=D.wip();D.lit();D.setCam(0);},40000);",
   "wait": 75000,
-  "probe": "JSON.stringify(window.__r)"
+  "probe": "JSON.stringify(window.__r)+JSON.stringify(window.WC_DEBUG.state())"
  },
  {
   "name": "02_pov_wipers",
