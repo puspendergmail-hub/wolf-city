@@ -16,6 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm i playwright@1.47.2 && npx playwright install --with-deps chromium
+      - name: fonts like an Android phone (Arial and sans-serif are drawn with Roboto there)
+        run: |
+          sudo apt-get install -y fonts-roboto >/dev/null 2>&1 || true
+          mkdir -p ~/.config/fontconfig
+          printf '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>%s</fontconfig>' "$(for f in Arial 'Arial Black' sans-serif system-ui; do printf '<match target="pattern"><test name="family"><string>%s</string></test><edit name="family" mode="assign" binding="strong"><string>Roboto</string></edit></match>' "$f"; done)" > ~/.config/fontconfig/fonts.conf
+          fc-cache -f >/dev/null; fc-match Arial; fc-match "Arial Black:bold"; fc-match sans-serif
       - run: (python3 -m http.server 8080 >/dev/null 2>&1 &) && sleep 2 && node tools/shots.mjs
         timeout-minutes: 150
         continue-on-error: true

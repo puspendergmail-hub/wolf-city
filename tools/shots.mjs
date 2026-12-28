@@ -1,20 +1,40 @@
 // Takes screenshots of the game on a GitHub runner (software WebGL) so the look can be checked.
 import { chromium } from "playwright";
 import fs from "fs";
-const shots = JSON.parse(fs.readFileSync("tools/shots.json", "utf8"));
+const cfg = JSON.parse(fs.readFileSync("tools/shots.json", "utf8"));
+const shots = Array.isArray(cfg) ? cfg : cfg.shots, START = Array.isArray(cfg) ? "" : (cfg.start || "");   // START: e.g. "?noktx&nobake" for the before-comparison
 fs.mkdirSync("out", { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const log = [];
 page.on("console", (m) => log.push(m.type() + ": " + m.text()));
 page.on("pageerror", (e) => log.push("PAGEERROR: " + e.message));
-await page.goto("http://localhost:8080/index.html", { timeout: 180000 });
+await page.goto("http://localhost:8080/index.html" + START, { timeout: 180000 });
 await page.waitForFunction(() => window.WC_DEBUG, null, { timeout: 900000 });
 await page.waitForTimeout(10000);
 await page.screenshot({ path: "out/00_lobby.jpg", type: "jpeg", quality: 85, timeout: 180000 }).catch(function (e) { console.log("lobby shot", e.message); });
 await page.evaluate(() => { try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
 for (const s of shots) {
   try {
+    if (s.dump) {   // save the canvas textures (for the KTX2 copies) into out/baked/
+      fs.mkdirSync("out/baked", { recursive: true });
+      let meta = []; try { meta = JSON.parse(fs.readFileSync("out/baked/meta.json", "utf8")); } catch (e) { /* */ }
+      const have = new Set(meta.map((m) => m.key));
+      for (let from = 0; ; from += 8) {
+        const r = await page.evaluate(([f, n]) => window.WC_DEBUG.bakeDump(f, n), [from, 8]);
+        for (const it of r.items) {
+          if (!it.key || have.has(it.key)) continue; have.add(it.key);
+          const id = "b" + String(meta.length).padStart(4, "0");
+          if (it.ok && it.png) fs.writeFileSync("out/baked/" + id + ".png", Buffer.from(it.png.split(",")[1], "base64"));
+          delete it.png; it.id = id; meta.push(it);
+        }
+        if (from + 8 >= r.total) break;
+      }
+      fs.writeFileSync("out/baked/meta.json", JSON.stringify(meta, null, 1));
+      log.push("DUMP " + s.name + ": " + meta.length + " textures, " + meta.filter((m) => m.ok).length + " can be baked");
+      fs.writeFileSync("out/console.txt", log.join("\n"));
+      continue;
+    }
     if (s.page) {   // a separate test page (e.g. the KTX2 side-by-side viewer)
       await page.goto("http://localhost:8080/" + s.page, { timeout: 180000 });
       await page.waitForTimeout(s.wait || 30000);

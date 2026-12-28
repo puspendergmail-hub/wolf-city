@@ -77,12 +77,64 @@
   //  ?noktx in the address turns this off (for comparisons).
   const KTX_ON = (function () { try { return !!BABYLON.KhronosTextureContainer2 && typeof WebAssembly === "object" && typeof Worker !== "undefined" && !/noktx/.test(location.search); } catch (e) { return false; } })();
   window.WC_KTXFALLBACK = [];
-  // light bookkeeping on canvas-drawn textures (signs, boards, glass): how often each is redrawn, and which words it shows
+  // ---- Canvas-drawn textures (signs, boards, glass, parking lots) ----
+  // They are drawn by code when the game starts and would stay uncompressed in graphics memory.
+  // Most are drawn once and never change: for those, a KTX2 copy made ahead of time (models/tex/baked) replaces the
+  // GPU copy once it has loaded. The canvas is still there: if the game ever redraws one, the live canvas comes back.
+  // Only textures whose words and colours match the saved copy are swapped; anything else just stays as it was.
+  //  ?nobake in the address turns this off (for comparisons).
+  const BAKE = { on: !/nobake/.test(location.search), map: null, pending: [], swapped: 0, back: 0, miss: 0 };
+  window.WC_BAKE = BAKE;
+  function bakeKey(dt) {
+    const cv = dt.getContext().canvas, sz = dt.getSize();
+    let avg = "";
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 4; const x = c.getContext("2d"); x.drawImage(cv, 0, 0, 4, 4);
+      const d = x.getImageData(0, 0, 4, 4).data; let r = 0, g = 0, b = 0, a = 0;
+      for (let i = 0; i < 64; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; a += d[i + 3]; }
+      avg = [r, g, b, a].map(function (v) { return Math.round(v / 16 / 32); }).join(",");
+    } catch (e) { return null; }
+    return dt.name + "|" + sz.width + "x" + sz.height + "|" + (cv._wcTxt || "") + "|" + avg;
+  }
+  function bakeTry(dt) {
+    if (!BAKE.on || dt._wcBake) return;
+    if (!BAKE.map) { BAKE.pending.push(dt); return; }
+    const key = bakeKey(dt), e = key && BAKE.map[key];
+    if (!e) { BAKE.miss++; return; }
+    dt._wcBake = "loading";
+    const kt = new BABYLON.Texture("models/tex/baked/" + e.f, scene, !e.m, false, dt.samplingMode, function () {
+      try {
+        if (dt._wcBake !== "loading" || (dt._wcN || 0) > 1 || !kt._texture) { kt.dispose(); return; }
+        const it = kt._texture, old = dt._texture; kt._texture = null;
+        const i = scene.textures.indexOf(kt); if (i >= 0) scene.textures.splice(i, 1);
+        it._gammaSpace = null;
+        dt._texture = it; dt._wcBake = "ktx2"; BAKE.swapped++;
+        try { engine.updateTextureSamplingMode(dt.samplingMode, it); } catch (e2) { /* */ }
+        if (old) old.dispose();
+        scene.materials.forEach(function (m) { if (m.getActiveTextures && m.getActiveTextures().indexOf(dt) >= 0) m.markAsDirty(BABYLON.Material.TextureDirtyFlag); });
+      } catch (e3) { dt._wcBake = "failed"; }
+    }, function () { dt._wcBake = "failed"; });
+  }
   try {
     const DTp = BABYLON.DynamicTexture.prototype, upd0 = DTp.update;
-    DTp.update = function () { this._wcN = (this._wcN || 0) + 1; return upd0.apply(this, arguments); };
+    DTp.update = function (invertY) {
+      this._wcN = (this._wcN || 0) + 1; this._wcInv = invertY === undefined ? true : !!invertY;
+      if (this._wcBake === "ktx2") {   // the game redraws it: bring the live canvas back
+        try { const sz = this.getSize(); this._texture.dispose(); this._texture = engine.createDynamicTexture(sz.width, sz.height, !this.noMipmap, this.samplingMode); BAKE.back++; } catch (e) { /* */ }
+      }
+      if (this._wcBake) this._wcBake = "live";
+      const r = upd0.apply(this, arguments);
+      if (this._wcN === 1) bakeTry(this);
+      return r;
+    };
     const C2 = CanvasRenderingContext2D.prototype, ft0 = C2.fillText;
-    C2.fillText = function (txt) { try { const cv = this.canvas; if (cv && (cv._wcTxt || "").length < 160) cv._wcTxt = (cv._wcTxt || "") + String(txt).slice(0, 40) + "|"; } catch (e) { /* */ } return ft0.apply(this, arguments); };
+    C2.fillText = function (txt) {
+      try { const cv = this.canvas; if (cv) { if ((cv._wcTxt || "").length < 160) cv._wcTxt = (cv._wcTxt || "") + String(txt).slice(0, 40) + "|"; (cv._wcFont = cv._wcFont || {})[this.font.replace(/^.*?\d+px\s*/, "")] = 1; } } catch (e) { /* */ }
+      return ft0.apply(this, arguments);
+    };
+    if (BAKE.on) fetch("models/tex/baked/index.json").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (j) {
+      BAKE.map = j || {}; const p = BAKE.pending; BAKE.pending = []; p.forEach(function (dt) { if ((dt._wcN || 0) === 1 && !dt.isDisposed) bakeTry(dt); });
+    });
   } catch (e) { /* */ }
   function wcTex(url, sc, noMip, invertY, sampling) {
     if (!KTX_ON) return new BABYLON.Texture(url, sc, noMip, invertY, sampling);
@@ -12689,14 +12741,31 @@
     autoP = { pts: pts, vmax: vmax || 40, loop: !!loop, i: i0 || 0 };
   };
   window.WC_DEBUG.texMem = function () {
-    let raw = 0, comp = 0, nC = 0, nR = 0, fmts = {};
+    // every GPU texture counted once (many Babylon textures share one), split by where it comes from
+    let raw = 0, comp = 0, nC = 0, nR = 0, fmts = {}; const seen = new Set(), by = {};
     scene.textures.forEach(function (t) {
-      const it = t.getInternalTexture && t.getInternalTexture(); if (!it || !it.width) return;
-      const px = it.width * it.height * (it.isCube ? 6 : 1) * (it.generateMipMaps || t.noMipmap === false ? 1.33 : 1.33);
+      const it = t.getInternalTexture && t.getInternalTexture(); if (!it || !it.width || seen.has(it)) return; seen.add(it);
+      const px = it.width * it.height * (it.isCube ? 6 : 1) * 1.33;
       const f = it.format, isC = f > 1000;   // GPU-compressed formats use GL enums (ASTC 0x93B0.., ETC2 0x9274.., BC7 0x8E8C); plain ones are small Babylon codes
-      if (isC) { const bpp = (f >= 0x9274 && f <= 0x9275) || f === 0x8D64 ? 0.5 : 1; comp += px * bpp; nC++; fmts['0x' + f.toString(16)] = (fmts['0x' + f.toString(16)] || 0) + 1; } else { raw += px * 4; nR++; }
+      const cls = t.getClassName(), u = it.url || "";
+      const src = cls === "DynamicTexture" ? (t._wcBake === "ktx2" ? "canvasBaked" : "canvas") : /models\/tex|models\/sky/.test(u) ? "files" : cls === "Texture" && (/^data:|^blob:/.test(u) || !u) ? "glb" : cls;
+      let mb;
+      if (isC) { const bpp = (f >= 0x9274 && f <= 0x9275) || f === 0x8D64 ? 0.5 : 1; mb = px * bpp; comp += mb; nC++; fmts['0x' + f.toString(16)] = (fmts['0x' + f.toString(16)] || 0) + 1; } else { mb = px * (it.type === 1 ? 16 : it.type === 2 ? 8 : 4); raw += mb; nR++; }
+      const k = src + (isC ? "-ktx" : "-plain"); by[k] = (by[k] || 0) + mb / 1048576;
     });
-    return { compressedTextures: nC, compressedMB: Math.round(comp / 1048576), plainTextures: nR, plainMB: Math.round(raw / 1048576), formats: fmts, cap: window.WC_TEXCAP };
+    Object.keys(by).forEach(function (k) { by[k] = Math.round(by[k]); });
+    return { compressedTextures: nC, compressedMB: Math.round(comp / 1048576), plainTextures: nR, plainMB: Math.round(raw / 1048576), totalMB: Math.round((comp + raw) / 1048576), by: by, formats: fmts, cap: window.WC_TEXCAP, ktxFallback: (window.WC_KTXFALLBACK || []).length, bake: { swapped: BAKE.swapped, back: BAKE.back, miss: BAKE.miss } };
+  };
+  // for making the KTX2 copies: every canvas texture that was drawn once, with plain-Latin words in Arial / sans-serif fonts
+  window.WC_DEBUG.bakeDump = function (from, n) {
+    const out = [], okFont = /^(['"]?(Arial|Arial Black|sans-serif|system-ui)['"]?\s*,?\s*)+$/i;
+    const list = scene.textures.filter(function (t) { return t.getClassName() === "DynamicTexture" && t.getInternalTexture() && (t._wcN || 0) === 1; });
+    list.slice(from || 0, (from || 0) + (n || 20)).forEach(function (t) {
+      const cv = t.getContext().canvas, fonts = Object.keys(cv._wcFont || {}), txt = cv._wcTxt || "";
+      const ok = /^[\x20-\xff]*$/.test(txt) && fonts.every(function (f) { return okFont.test(f.trim()); });
+      out.push({ key: bakeKey(t), name: t.name, inv: t._wcInv !== false, mips: !t.noMipmap, alpha: !!t.hasAlpha, text: txt, fonts: fonts, ok: ok, png: ok ? cv.toDataURL("image/png") : "" });
+    });
+    return { total: list.length, items: out };
   };
   window.WC_DEBUG.dynList = function () {
     const out = [];

@@ -1,0 +1,33 @@
+name: bake
+# Makes KTX2 copies of the canvas-drawn textures saved by the screenshot run (screens branch, baked/).
+on:
+  push:
+    branches: [perf-optimize]
+    paths: ["tools/bake_go.txt"]
+permissions:
+  contents: write
+concurrency: { group: bake, cancel-in-progress: false }
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          for v in 4.4.2 4.4.1 4.4.0; do curl -sfSL -o ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v$v/KTX-Software-$v-Linux-x86_64.deb && break; done
+          sudo apt-get install -y ./ktx.deb >/dev/null
+          pip install pillow numpy >/dev/null 2>&1 || true
+      - name: get the saved canvases
+        run: |
+          git fetch -q origin screens
+          mkdir -p baked_in && git archive origin/screens baked | tar -x -C baked_in --strip-components=1
+          ls baked_in | wc -l
+      - run: python3 tools/bake.py
+      - name: commit
+        run: |
+          git config user.name "Wolf Studio Bot" && git config user.email "bot@users.noreply.github.com"
+          git rm -rq --cached models/tex/baked 2>/dev/null || true
+          git add -A models/tex/baked bake_report.txt
+          git commit -qm "KTX2 copies of the canvas-drawn textures" || echo nothing
+          git pull -q --rebase && git push -q origin HEAD:${GITHUB_REF_NAME}
