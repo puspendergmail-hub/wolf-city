@@ -1,16 +1,11 @@
 {
  "start": "",
- "watchPct": 1,
  "shots": [
-  {
-   "name": "p0",
-   "wait": 5000,
-   "probe": "JSON.stringify(window.__pct)"
-  },
   {
    "name": "h0",
    "js": "window.WC_DEBUG.goHome();",
-   "wait": 40000
+   "wait": 40000,
+   "probe": "JSON.stringify({open:String((document.getElementById('loadReport')||{style:{display:'not-created'}}).style.display), panels:[].slice.call(document.querySelectorAll('.panel')).filter(function(p){return getComputedStyle(p).display!=='none'}).map(function(p){return p.id})})"
   },
   {
    "name": "h2_holdclick",
