@@ -113,15 +113,10 @@
   const BAKE = { on: !/nobake/.test(location.search), map: null, pending: [], swapped: 0, back: 0, miss: 0 };
   window.WC_BAKE = BAKE;
   function bakeKey(dt) {
+    // which texture this is: its name, size, the words drawn on it and the first colours it was painted with.
+    // (The earlier version read the canvas pixels back from the graphics chip; that stalled loading badly.)
     const cv = dt.getContext().canvas, sz = dt.getSize();
-    let avg = "";
-    try {
-      const c = document.createElement("canvas"); c.width = c.height = 4; const x = c.getContext("2d"); x.drawImage(cv, 0, 0, 4, 4);
-      const d = x.getImageData(0, 0, 4, 4).data; let r = 0, g = 0, b = 0, a = 0;
-      for (let i = 0; i < 64; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; a += d[i + 3]; }
-      avg = [r, g, b, a].map(function (v) { return Math.round(v / 16 / 32); }).join(",");
-    } catch (e) { return null; }
-    return dt.name + "|" + sz.width + "x" + sz.height + "|" + (cv._wcTxt || "") + "|" + avg;
+    return dt.name + "|" + sz.width + "x" + sz.height + "|" + (cv._wcTxt || "") + "|" + (cv._wcSty || []).join(";");
   }
   function bakeTry(dt) {
     if (!BAKE.on || dt._wcBake) return;
@@ -155,6 +150,8 @@
       return r;
     };
     const C2 = CanvasRenderingContext2D.prototype, ft0 = C2.fillText;
+    const fsd = Object.getOwnPropertyDescriptor(C2, "fillStyle");
+    if (fsd && fsd.set) Object.defineProperty(C2, "fillStyle", { configurable: true, enumerable: fsd.enumerable, get: fsd.get, set: function (v) { try { const cv = this.canvas; if (cv && !(cv._wcSty && cv._wcSty.length >= 2)) (cv._wcSty = cv._wcSty || []).push(String(v).slice(0, 40)); } catch (e) { /* */ } fsd.set.call(this, v); } });
     C2.fillText = function (txt) {
       try { const cv = this.canvas; if (cv) { if ((cv._wcTxt || "").length < 160) cv._wcTxt = (cv._wcTxt || "") + String(txt).slice(0, 40) + "|"; (cv._wcFont = cv._wcFont || {})[this.font.replace(/^.*?\d+px\s*/, "")] = 1; } } catch (e) { /* */ }
       return ft0.apply(this, arguments);
