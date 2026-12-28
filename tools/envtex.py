@@ -53,6 +53,7 @@ rep = []
 for f in files:
     k = kind(f); out = os.path.splitext(f)[0] + ".ktx2"
     im = Image.open(f).convert("RGB"); w, h = im.size
+    if k != "sky": im = im.transpose(Image.FLIP_TOP_BOTTOM)   # the game loads these with invertY: store them the way they end up on the GPU
     im.save("/tmp/in.png")
     srgb = k in ("colour", "sky"); mips = k != "sky"
     mode = "uastc" if k in ("normal", "data", "sky") else "etc1s"

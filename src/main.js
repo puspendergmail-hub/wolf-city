@@ -138,11 +138,13 @@
   } catch (e) { /* */ }
   function wcTex(url, sc, noMip, invertY, sampling) {
     if (!KTX_ON) return new BABYLON.Texture(url, sc, noMip, invertY, sampling);
+    // the .ktx2 copies are stored already turned the way the JPG/PNG ends up on the GPU, so they load with invertY = false
+    const inv = invertY === undefined ? true : !!invertY;
     let t = null, done = false;
     const k = url.replace(/\.(jpg|png)$/i, ".ktx2");
-    t = new BABYLON.Texture(k, sc, noMip, invertY, sampling, null, function () {
+    t = new BABYLON.Texture(k, sc, noMip, false, sampling, null, function () {
       if (done) return; done = true; window.WC_KTXFALLBACK.push(url);
-      try { t.updateURL(url); } catch (e) { /* */ }
+      try { t._invertY = inv; t.updateURL(url); } catch (e) { /* */ }
     });
     return t;
   }
@@ -12767,6 +12769,7 @@
     });
     return { total: list.length, items: out };
   };
+  window.WC_DEBUG.tp = function (x, z, h) { if (mode !== "car") setMode("car"); pl.seat = "driver"; respawn({ x: x, z: z, heading: h || 0 }); applyCar(); lastStream = -10; return "ok"; };
   window.WC_DEBUG.dynList = function () {
     const out = [];
     scene.textures.forEach(function (t) {

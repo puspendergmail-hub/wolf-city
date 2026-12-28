@@ -1,5 +1,5 @@
 {
- "start": "?noktx&nobake",
+ "start": "",
  "shots": [
   {
    "name": "s1_home",
@@ -8,44 +8,39 @@
    "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
   },
   {
-   "name": "s2_city",
-   "car": [
-    -166,
-    -470,
-    0
-   ],
-   "js": "window.WC_DEBUG.setCam(0);",
+   "name": "s2_downtown",
+   "js": "window.WC_DEBUG.tp(60,60,0);",
    "wait": 60000,
    "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
   },
   {
-   "name": "s3_airport",
-   "car": [
-    1700,
-    -200,
-    0
-   ],
+   "name": "s3_road",
+   "js": "window.WC_DEBUG.tp(-166,-470,0);",
    "wait": 60000,
    "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
   },
   {
-   "name": "s4_army",
-   "car": [
-    1150,
-    700,
-    0
-   ],
+   "name": "s4_hyper",
+   "js": "window.WC_DEBUG.tp(1183,190,0);",
    "wait": 60000,
    "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
   },
   {
-   "name": "s5_station",
-   "car": [
-    1100,
-    430,
-    0
-   ],
-   "wait": 50000,
+   "name": "s5_trucks",
+   "js": "window.WC_DEBUG.tp(545,-25,1.57);",
+   "wait": 60000,
+   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+  },
+  {
+   "name": "s6_airport",
+   "js": "window.WC_DEBUG.tp(1500,0,1.57);",
+   "wait": 60000,
+   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+  },
+  {
+   "name": "s7_army",
+   "js": "window.WC_DEBUG.tp(1100,600,0);",
+   "wait": 60000,
    "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
   },
   {
