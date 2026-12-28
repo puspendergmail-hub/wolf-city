@@ -1,0 +1,51 @@
+name: ktx2
+# Converts GLB textures to KTX2 (Basis Universal) so they stay compressed in the phone's graphics memory.
+#  - base colour / emissive / occlusion / metal-rough: ETC1S at the highest quality (small files)
+#  - normal maps: UASTC + zstd (normals break up badly in ETC1S)
+# mode=pilot converts only the listed files into ktx2_pilot/ for checking; mode=all converts every shipped GLB in place.
+on:
+  workflow_dispatch:
+    inputs:
+      mode: { description: "pilot or all", default: "pilot" }
+      files: { description: "models/ paths for the pilot (space separated)", default: "cars/def130.glb cars/m4f.glb veh/charger_pd.glb city/office_b2.glb people/mx/boy1.glb trees/fir.glb" }
+permissions:
+  contents: write
+concurrency: { group: ktx2, cancel-in-progress: false }
+jobs:
+  ktx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          curl -sSL -o ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v4.3.2/KTX-Software-4.3.2-Linux-x86_64.deb
+          sudo apt-get install -y ./ktx.deb >/dev/null
+          toktx --version
+          npm i -g @gltf-transform/cli@4 >/dev/null 2>&1
+          gltf-transform --version
+      - name: Babylon KTX2 decoder files (so the app decodes offline)
+        run: |
+          mkdir -p lib/ktx2
+          for f in babylon.ktx2Decoder.js msc_basis_transcoder.js msc_basis_transcoder.wasm uastc_astc.wasm uastc_bc7.wasm uastc_rgba8_srgb_v2.wasm uastc_rgba8_unorm_v2.wasm uastc_r8_unorm.wasm uastc_rg8_unorm.wasm zstddec.wasm; do
+            curl -sSL --retry 3 -o lib/ktx2/$f https://cdn.babylonjs.com/v9.40.0/$f || curl -sSL --retry 3 -o lib/ktx2/$f https://cdn.babylonjs.com/$f
+          done
+          ls -la lib/ktx2
+      - name: convert
+        run: |
+          conv() {   # $1 in  $2 out
+            gltf-transform uastc "$1" /tmp/a.glb --slots "normalTexture" --level 2 --rdo 1 --zstd 18 >/dev/null 2>&1 || cp "$1" /tmp/a.glb
+            gltf-transform etc1s /tmp/a.glb "$2" --quality 255 --verbose >/dev/null 2>&1 || cp /tmp/a.glb "$2"
+          }
+          if [ "${{ inputs.mode }}" = "all" ]; then
+            find models -name "*.glb" | while read f; do rel=${f#models/}; grep -qx "$rel" tools/remote_models.txt && continue; s0=$(stat -c%s "$f"); conv "$f" /tmp/o.glb && mv /tmp/o.glb "$f"; echo "$rel $s0 $(stat -c%s "$f")" >> ktx2_report.txt; done
+          else
+            mkdir -p ktx2_pilot
+            for rel in ${{ inputs.files }}; do conv "models/$rel" "ktx2_pilot/$(echo $rel | tr / _)"; echo "$rel $(stat -c%s models/$rel) $(stat -c%s ktx2_pilot/$(echo $rel | tr / _))" >> ktx2_report.txt; done
+          fi
+          cat ktx2_report.txt
+      - name: commit
+        run: |
+          git config user.name "Wolf Studio" && git config user.email "puspendergurjar88@gmail.com"
+          git add -A lib/ktx2 ktx2_report.txt models ktx2_pilot 2>/dev/null || true
+          git commit -qm "KTX2 textures (${{ inputs.mode }})" && git push origin HEAD:${GITHUB_REF_NAME}
