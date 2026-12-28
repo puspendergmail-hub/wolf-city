@@ -17,6 +17,8 @@
   }
   await stage("Engine start...");
   const params = new URLSearchParams(location.search);
+  const OPT = !params.has("perfold");   // Step 3 optimizations; ?perfold in the address turns them all off (for before/after measurements)
+  window.WC_OPT = OPT;
   // ?hud=0 hides the buttons and texts (clean footage for videos)
   if (params.get("hud") === "0" && typeof document !== "undefined" && document.createElement) {
     const hs = document.createElement("style"); hs.id = "hudHide";
@@ -6397,9 +6399,62 @@
     }).catch(function (e) { c.state = "error"; console.warn("model failed", c.name, e); })
       .then(function () { loadingNow = false; lastStream = -10; pumpQueue(); });
   }
+  // Buildings and other static city models: the first time a model is placed, its parts are merged once per material
+  // into a hidden template; every placement then shows GPU instances of that template. Same look (same meshes, materials,
+  // shadows), but all copies of one model share a handful of draw calls instead of one per part, and their positions are
+  // frozen (they never move). Models with animation, bones, morphs, mirrored parts or multi-materials keep the old path.
+  function makeTpl(c) {
+    let res = null, fitNode = null;
+    try {
+      res = c.container.instantiateModelsToScene(function (n) { return "tpl_" + n; }, false, { doNotInstantiate: true });
+      if (res.skeletons.length || res.animationGroups.length) throw "anim";
+      const root = res.rootNodes[0];
+      fitNode = new BABYLON.TransformNode("tplFit", scene); root.parent = fitNode;
+      if (!c.fit) {
+        fitNode.computeWorldMatrix(true);
+        const bb = root.getHierarchyBoundingVectors(true), size = bb.max.subtract(bb.min);
+        const sc = W.MODELS[c.name].F / Math.max(size.x, size.z, 0.001), center = bb.min.add(bb.max).scale(0.5);
+        c.fit = { s: sc, ox: -center.x * sc, oy: -bb.min.y * sc, oz: -center.z * sc };
+      }
+      fitNode.scaling.setAll(c.fit.s); fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz); fitNode.computeWorldMatrix(true);
+      const hideRe = W.MODELS[c.name].hide, groups = {}, order = [];
+      root.getChildMeshes(false).forEach(function (m) {
+        if (!(m instanceof BABYLON.Mesh) || !m.getTotalVertices()) return;
+        if (hideRe && (hideRe.test(m.name) || (m.material && hideRe.test(m.material.name)))) return;
+        if (m.morphTargetManager || m.skeleton || !m.material || m.material.getClassName() === "MultiMaterial" || m.subMeshes.length > 1) throw "complex";
+        m.computeWorldMatrix(true); if (m.getWorldMatrix().determinant() < 0) throw "mirrored";
+        const k = m.material.uniqueId + "|" + m.getVerticesDataKinds().slice().sort().join(",");
+        if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m);
+      });
+      if (!order.length) throw "empty";
+      const out = order.map(function (k) {
+        const g = groups[k];
+        const mm = BABYLON.Mesh.MergeMeshes(g, true, true, undefined, false, false);   // bakes each part's full world transform
+        if (!mm) throw "merge";
+        mm.name = "tpl_" + c.name; mm.isVisible = false; mm.isPickable = false; mm.receiveShadows = true; mm.doNotSyncBoundingInfo = true;
+        mm.computeWorldMatrix(true); mm.freezeWorldMatrix();
+        return mm;
+      });
+      fitNode.dispose(false, false);   // the rest of the copy (empty nodes); the merged meshes were taken out of it
+      return out;
+    } catch (e) {
+      try { if (fitNode) fitNode.dispose(false, false); else if (res) res.rootNodes.forEach(function (n) { n.dispose(false, false); }); } catch (e2) { /* */ }
+      return false;
+    }
+  }
   function spawnPlacement(p) {
     const c = getContainer(p.model);
     if (c.state !== "ready") return;
+    if (OPT && c.tpl === undefined) c.tpl = makeTpl(c);
+    if (OPT && c.tpl) {
+      const holder = new BABYLON.TransformNode("bld", scene);
+      holder.position.set(p.x, p.y, p.z); holder.rotation.y = p.rot * Math.PI / 2; holder.computeWorldMatrix(true);
+      const meshes = c.tpl.map(function (t) { const i = t.createInstance("bi_" + p.model); i.parent = holder; i.isPickable = false; i.computeWorldMatrix(true); i.freezeWorldMatrix(); return i; });
+      holder.freezeWorldMatrix();
+      p.inst = { holder: holder, meshes: meshes };
+      if (shadowGen && QUALITY[quality].shadows >= 2048) meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
+      return;
+    }
     const res = c.container.instantiateModelsToScene(function (n) { return n; }, false);
     const root = res.rootNodes[0];
     const holder = new BABYLON.TransformNode("bld", scene);
@@ -8237,6 +8292,8 @@
       }
     }, 120);
   }
+  let streamList = null;
+  function byD(a, b) { return a.d - b.d; }
   function stream() {
     const view = QUALITY[quality].view;
     const rp = mode === "ride" && ride && ride.m && ride.m.position ? ride.m.position : null;
@@ -8250,8 +8307,11 @@
       if (c.on !== on) { c.on = on; c.meshes.forEach(function (m) { m.setEnabled(on); }); }
     });
     if (!streamingOn) return;
-    const list = W.placements.map(function (p) { return { p: p, d: Math.hypot(p.x - sx, p.z - sz) }; });
-    list.sort(function (a, b) { return a.d - b.d; });
+    // one list kept between calls (it was rebuilt 4 times a second for every placement: garbage-collection pauses)
+    if (!streamList || streamList.length !== W.placements.length) streamList = W.placements.map(function (p) { return { p: p, d: 0 }; });
+    const list = streamList;
+    for (let i = 0; i < list.length; i++) { const q = list[i].p; list[i].d = Math.hypot(q.x - sx, q.z - sz); }
+    list.sort(byD);
     let spawned = 0;
     list.forEach(function (o) {
       const p = o.p;
@@ -11722,10 +11782,13 @@
       if (w.stop && Math.abs(w.cx) < W.CITY_R && Math.abs(w.cz) < W.CITY_R && redFor(w.axis) && d < 25) target = d < 1.5 ? 0 : Math.min(target, d * 0.6);
       // keep distance to cars ahead (other traffic and the player)
       const fx = Math.sin(t.h), fz = Math.cos(t.h);
-      const others = traffic.concat([{ x: st.x, z: st.z }, mode === "foot" ? { x: pl.x, z: pl.z } : null]);
-      for (let k = 0; k < others.length; k++) {
-        const o = others[k]; if (!o || o === t) continue;
-        const ox = o.x - t.x, oz = o.z - t.z;
+      // every other traffic car, your car, and you on foot (no new arrays each frame: they made garbage-collection pauses)
+      const nT = traffic.length, nAll = nT + (mode === "foot" ? 2 : 1);
+      for (let k = 0; k < nAll; k++) {
+        let qx, qz;
+        if (k < nT) { const o = traffic[k]; if (o === t) continue; qx = o.x; qz = o.z; } else if (k === nT) { qx = st.x; qz = st.z; } else { qx = pl.x; qz = pl.z; }
+        const ox = qx - t.x, oz = qz - t.z;
+        if (ox > 14.2 || ox < -14.2 || oz > 14.2 || oz < -14.2) continue;   // farther than 14.2 m can never count
         const ahead = ox * fx + oz * fz, side = Math.abs(ox * fz - oz * fx);
         if (ahead > 0 && ahead < 14 && side < 2.2) target = Math.min(target, Math.max(0, (ahead - 6) * 0.9));
       }
@@ -12808,7 +12871,7 @@
   PROF.frame = function () {
     const n = performance.now(); PROF.t.render = (PROF.t.render || 0) + n - PROF.last;
     if (PROF.prev) PROF.ft.push(n - PROF.prev); PROF.prev = n; PROF.frames++;
-    PROF.dc += INSTR.e.drawCallsCounter.current; PROF.am += scene.getActiveMeshes().length;
+    try { PROF.dc += INSTR.s.drawCallsCounter.current; } catch (e) { /* */ } PROF.am += scene.getActiveMeshes().length;
     try { const h = performance.memory.usedJSHeapSize; if (h > PROF.heapMax) PROF.heapMax = h; } catch (e) { /* */ }
   };
   window.WC_DEBUG.audit = function () {
@@ -12918,7 +12981,7 @@
     // models all the time, so start the clock ourselves (otherwise the characters stand frozen)
     if (!scene._animationTimeLast) scene._animationTimeLast = (BABYLON.PrecisionDate ? BABYLON.PrecisionDate.Now : performance.now());
     scene.render();
-    if (PROF.on) PROF.frame(); 
+    if (PROF.on) { try { PROF.frame(); } catch (e) { /* */ } }
   }
   window.addEventListener("resize", function () { engine.resize(); });
 })();

@@ -5,53 +5,43 @@
    "name": "p1_home",
    "js": "window.WC_DEBUG.goHome();",
    "wait": 70000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
-  },
-  {
-   "name": "a1_home",
-   "wait": 1000,
-   "probe": "JSON.stringify(window.WC_DEBUG.audit())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit();r.audit={meshes:a.meshes,enabled:a.enabled,active:a.active,instanced:a.instanced,frozenWorld:a.frozenWorld,casters:a.shadowCasters,top:a.top.slice(0,8)};return JSON.stringify(r)})"
   },
   {
    "name": "p2_downtown",
    "js": "window.WC_DEBUG.tp(60,60,0);",
    "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
-  },
-  {
-   "name": "a2_downtown",
-   "wait": 1000,
-   "probe": "JSON.stringify(window.WC_DEBUG.audit())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit();r.audit={meshes:a.meshes,enabled:a.enabled,active:a.active,instanced:a.instanced,frozenWorld:a.frozenWorld,casters:a.shadowCasters,top:a.top.slice(0,8)};return JSON.stringify(r)})"
   },
   {
    "name": "p3_road",
    "js": "window.WC_DEBUG.tp(-166,-470,0);",
    "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit();r.audit={meshes:a.meshes,enabled:a.enabled,active:a.active,instanced:a.instanced,frozenWorld:a.frozenWorld,casters:a.shadowCasters,top:a.top.slice(0,8)};return JSON.stringify(r)})"
   },
   {
    "name": "p4_hyper",
    "js": "window.WC_DEBUG.tp(1183,190,0);",
    "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit();r.audit={meshes:a.meshes,enabled:a.enabled,active:a.active,instanced:a.instanced,frozenWorld:a.frozenWorld,casters:a.shadowCasters,top:a.top.slice(0,8)};return JSON.stringify(r)})"
   },
   {
    "name": "p5_airport",
    "js": "window.WC_DEBUG.tp(1500,0,1.57);",
    "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit();r.audit={meshes:a.meshes,enabled:a.enabled,active:a.active,instanced:a.instanced,frozenWorld:a.frozenWorld,casters:a.shadowCasters,top:a.top.slice(0,8)};return JSON.stringify(r)})"
   },
   {
    "name": "p6_army",
    "js": "window.WC_DEBUG.tp(1100,600,0);",
    "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit();r.audit={meshes:a.meshes,enabled:a.enabled,active:a.active,instanced:a.instanced,frozenWorld:a.frozenWorld,casters:a.shadowCasters,top:a.top.slice(0,8)};return JSON.stringify(r)})"
   },
   {
    "name": "p7_bank",
    "js": "window.WC_DEBUG.intNow('bank');",
    "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit();r.audit={meshes:a.meshes,enabled:a.enabled,active:a.active,instanced:a.instanced,frozenWorld:a.frozenWorld,casters:a.shadowCasters,top:a.top.slice(0,8)};return JSON.stringify(r)})"
   }
  ]
 }
