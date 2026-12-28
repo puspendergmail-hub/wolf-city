@@ -6399,6 +6399,24 @@
     }).catch(function (e) { c.state = "error"; console.warn("model failed", c.name, e); })
       .then(function () { loadingNow = false; lastStream = -10; pumpQueue(); });
   }
+  // Glass from glTF models that uses "transmission" makes Babylon draw the whole scene a second time every frame
+  // (an "opaque scene" picture that the glass bends). The same glass is shown as see-through (alpha) glass instead:
+  // it looks the same on thin car and shop windows, and that extra full-scene pass is gone.
+  function glassSweep() {
+    if (!OPT) return;
+    let left = 0;
+    scene.materials.forEach(function (m) {
+      const ss = m.subSurface; if (!ss || !ss.isRefractionEnabled) return;
+      if (m._wcGlass) { left++; return; }
+      const f = typeof ss.refractionIntensity === "number" ? ss.refractionIntensity : 1;
+      m._wcGlass = 1; ss.isRefractionEnabled = false; ss.refractionTexture = null;
+      m.alpha = Math.min(m.alpha, Math.max(0.18, 1 - 0.78 * f));
+      m.transparencyMode = BABYLON.PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    });
+    const h = scene._transmissionHelper;
+    if (h && !left) { try { h.dispose(); } catch (e) { /* */ } scene._transmissionHelper = undefined; }
+  }
+  if (OPT) setInterval(function () { try { glassSweep(); } catch (e) { /* */ } }, 1500);
   // Buildings and other static city models: the first time a model is placed, its parts are merged once per material
   // into a hidden template; every placement then shows GPU instances of that template. Same look (same meshes, materials,
   // shadows), but all copies of one model share a handful of draw calls instead of one per part, and their positions are
@@ -6416,29 +6434,35 @@
         const sc = W.MODELS[c.name].F / Math.max(size.x, size.z, 0.001), center = bb.min.add(bb.max).scale(0.5);
         c.fit = { s: sc, ox: -center.x * sc, oy: -bb.min.y * sc, oz: -center.z * sc };
       }
-      fitNode.scaling.setAll(c.fit.s); fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz); fitNode.computeWorldMatrix(true);
+      // glTF roots flip the model (scale z = -1). The parts are merged without that flip, and the flip is put back as a
+      // parent node of the template and of every copy, so faces, culling and shadows stay exactly as before.
+      const rt = { p: root.position.clone(), q: root.rotationQuaternion ? root.rotationQuaternion.clone() : BABYLON.Quaternion.FromEulerVector(root.rotation), s: root.scaling.clone() };
+      root.parent = null; root.position.setAll(0); root.rotationQuaternion = null; root.rotation.setAll(0); root.scaling.setAll(1); root.computeWorldMatrix(true);
       const hideRe = W.MODELS[c.name].hide, groups = {}, order = [];
       root.getChildMeshes(false).forEach(function (m) {
         if (!(m instanceof BABYLON.Mesh) || !m.getTotalVertices()) return;
         if (hideRe && (hideRe.test(m.name) || (m.material && hideRe.test(m.material.name)))) return;
         if (m.morphTargetManager || m.skeleton || !m.material || m.material.getClassName() === "MultiMaterial" || m.subMeshes.length > 1) throw "complex";
-        m.computeWorldMatrix(true); if (m.getWorldMatrix().determinant() < 0) throw "mirrored";
+        m.computeWorldMatrix(true); if (m.getWorldMatrix().determinant() < 0) throw "mirrored part";
         const k = m.material.uniqueId + "|" + m.getVerticesDataKinds().slice().sort().join(",");
         if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m);
       });
       if (!order.length) throw "empty";
+      const mir = new BABYLON.TransformNode("tplMir_" + c.name, scene);
+      mir.parent = fitNode; mir.position.copyFrom(rt.p); mir.rotationQuaternion = rt.q; mir.scaling.copyFrom(rt.s);
+      fitNode.scaling.setAll(c.fit.s); fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz);
       const out = order.map(function (k) {
-        const g = groups[k];
-        const mm = BABYLON.Mesh.MergeMeshes(g, true, true, undefined, false, false);   // bakes each part's full world transform
+        const mm = BABYLON.Mesh.MergeMeshes(groups[k], true, true, undefined, false, false);   // bakes each part's transform inside the model
         if (!mm) throw "merge";
-        mm.name = "tpl_" + c.name; mm.isVisible = false; mm.isPickable = false; mm.receiveShadows = true; mm.doNotSyncBoundingInfo = true;
-        mm.computeWorldMatrix(true); mm.freezeWorldMatrix();
+        mm.name = "tpl_" + c.name; mm.parent = mir; mm.isVisible = false; mm.isPickable = false; mm.receiveShadows = true;
         return mm;
       });
-      fitNode.dispose(false, false);   // the rest of the copy (empty nodes); the merged meshes were taken out of it
+      root.dispose(false, false);   // what is left of the copy: empty nodes
+      fitNode.computeWorldMatrix(true); mir.computeWorldMatrix(true); out.forEach(function (m) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); });
+      c.tplRoot = rt;
       return out;
     } catch (e) {
-      try { if (fitNode) fitNode.dispose(false, false); else if (res) res.rootNodes.forEach(function (n) { n.dispose(false, false); }); } catch (e2) { /* */ }
+      try { if (res) res.rootNodes.forEach(function (n) { n.dispose(false, false); }); if (fitNode) fitNode.dispose(false, false); } catch (e2) { /* */ }
       c.tplWhy = String(e && e.message || e).slice(0, 40);
       return false;
     }
@@ -6448,10 +6472,13 @@
     if (c.state !== "ready") return;
     if (OPT && c.tpl === undefined) c.tpl = makeTpl(c);
     if (OPT && c.tpl) {
-      const holder = new BABYLON.TransformNode("bld", scene);
-      holder.position.set(p.x, p.y, p.z); holder.rotation.y = p.rot * Math.PI / 2; holder.computeWorldMatrix(true);
-      const meshes = c.tpl.map(function (t) { const i = t.createInstance("bi_" + p.model); i.parent = holder; i.isPickable = false; i.computeWorldMatrix(true); i.freezeWorldMatrix(); return i; });
-      holder.freezeWorldMatrix();
+      const holder = new BABYLON.TransformNode("bld", scene), fit = new BABYLON.TransformNode("fit", scene), mir = new BABYLON.TransformNode("mir", scene), rt = c.tplRoot;
+      fit.parent = holder; mir.parent = fit;
+      holder.position.set(p.x, p.y, p.z); holder.rotation.y = p.rot * Math.PI / 2;
+      fit.scaling.setAll(c.fit.s); fit.position.set(c.fit.ox, c.fit.oy, c.fit.oz);
+      mir.position.copyFrom(rt.p); mir.rotationQuaternion = rt.q.clone(); mir.scaling.copyFrom(rt.s);
+      [holder, fit, mir].forEach(function (n) { n.computeWorldMatrix(true); n.freezeWorldMatrix(); });
+      const meshes = c.tpl.map(function (t) { const i = t.createInstance("bi_" + p.model); i.parent = mir; i.isPickable = false; i.computeWorldMatrix(true); i.freezeWorldMatrix(); return i; });
       p.inst = { holder: holder, meshes: meshes };
       if (shadowGen && QUALITY[quality].shadows >= 2048) meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); });
       return;
