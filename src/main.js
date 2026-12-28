@@ -6484,53 +6484,63 @@
   }
   function tplFail(J, e) {
     const c = J.c;
-    try { if (J.res && J.root && !J.root.isDisposed()) J.root.dispose(false, false); else if (J.res) J.res.rootNodes.forEach(function (n) { n.dispose(false, false); }); if (J.fitNode) J.fitNode.dispose(false, false); } catch (e2) { /* */ }
+    try { if (J.fitNode) J.fitNode.dispose(false, false); J.list = null; } catch (e2) { /* */ }
     c.tplWhy = String(e && e.message || e).slice(0, 40); c.tpl = false; lastStream = -10;
   }
   function tplStep(J) {
+    // works straight from the loaded file's own meshes (no full copy of the model is made first: that copy was the
+    // longest single step). Each part's vertices are copied and moved into place relative to the model root.
     const c = J.c; J.steps++;
     if (J.k === 0) {
-      const res = J.res = c.container.instantiateModelsToScene(function (n) { return "tpl_" + n; }, false, { doNotInstantiate: true });
-      if (res.skeletons.length || res.animationGroups.length) throw "anim";
-      const root = J.root = res.rootNodes[0];
-      const fitNode = J.fitNode = new BABYLON.TransformNode("tplFit", scene); root.parent = fitNode;
-      root.getChildMeshes(false).forEach(function (m) { m.setEnabled(false); });   // not drawn while being prepared
+      const cont = c.container;
+      if (cont.skeletons.length || cont.animationGroups.length) throw "anim";
+      const root = cont.rootNodes[0]; if (!root) throw "empty";
+      root.computeWorldMatrix(true);
       if (!c.fit) {
-        fitNode.computeWorldMatrix(true);
         const bb = root.getHierarchyBoundingVectors(true), size = bb.max.subtract(bb.min);
         const sc = W.MODELS[c.name].F / Math.max(size.x, size.z, 0.001), center = bb.min.add(bb.max).scale(0.5);
         c.fit = { s: sc, ox: -center.x * sc, oy: -bb.min.y * sc, oz: -center.z * sc };
       }
-      // glTF roots flip the model (scale z = -1). The parts are merged without that flip, and the flip is put back as a
+      // glTF roots flip the model (scale z = -1). Parts are merged without that flip, and the flip is put back as a
       // parent node of the template and of every copy, so faces, culling and shadows stay exactly as before.
       J.rt = { p: root.position.clone(), q: root.rotationQuaternion ? root.rotationQuaternion.clone() : BABYLON.Quaternion.FromEulerVector(root.rotation), s: root.scaling.clone() };
-      root.parent = null; root.position.setAll(0); root.rotationQuaternion = null; root.rotation.setAll(0); root.scaling.setAll(1); root.computeWorldMatrix(true);
+      J.rootInv = root.getWorldMatrix().clone().invert();
       const hideRe = W.MODELS[c.name].hide, groups = J.groups = {}, order = J.order = [];
+      J.list = [];
       root.getChildMeshes(false).forEach(function (m) {
         if (!(m instanceof BABYLON.Mesh) || !m.getTotalVertices()) return;
         if (hideRe && (hideRe.test(m.name) || (m.material && hideRe.test(m.material.name)))) return;
         if (m.morphTargetManager || m.skeleton || !m.material || m.material.getClassName() === "MultiMaterial" || m.subMeshes.length > 1) throw "complex";
-        m.computeWorldMatrix(true); if (m.getWorldMatrix().determinant() < 0) throw "mirrored part";
+        const rel = m.computeWorldMatrix(true).multiply(J.rootInv); if (rel.determinant() < 0) throw "mirrored part";
         const k = m.material.uniqueId + "|" + m.getVerticesDataKinds().slice().sort().join(",");
-        if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m);
+        if (!groups[k]) { groups[k] = { mat: m.material, vds: [] }; order.push(k); }
+        J.list.push({ m: m, rel: rel, g: groups[k] });
       });
       if (!order.length) throw "empty";
+      const fitNode = J.fitNode = new BABYLON.TransformNode("tplFit", scene);
       const mir = J.mir = new BABYLON.TransformNode("tplMir_" + c.name, scene);
-      mir.parent = J.fitNode; mir.position.copyFrom(J.rt.p); mir.rotationQuaternion = J.rt.q; mir.scaling.copyFrom(J.rt.s);
-      J.fitNode.scaling.setAll(c.fit.s); J.fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz);
-      J.k = 1; return false;
+      mir.parent = fitNode; mir.position.copyFrom(J.rt.p); mir.rotationQuaternion = J.rt.q; mir.scaling.copyFrom(J.rt.s);
+      fitNode.scaling.setAll(c.fit.s); fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz);
+      J.i = 0; J.k = 1; return false;
     }
-    if (J.k <= J.order.length) {
-      const g = J.groups[J.order[J.k - 1]];
-      const mm = BABYLON.Mesh.MergeMeshes(g, true, true, undefined, false, false);   // bakes each part's transform inside the model
-      if (!mm) throw "merge";
-      mm.name = "tpl_" + c.name; mm.parent = J.mir; mm.isVisible = false; mm.isPickable = false; mm.receiveShadows = true; mm.setEnabled(true);
-      J.out.push(mm); J.k++;
+    if (J.k === 1) {   // copy and place up to 6 parts per step
+      for (let n = 0; n < 6 && J.i < J.list.length; n++, J.i++) {
+        const e = J.list[J.i], vd = BABYLON.VertexData.ExtractFromMesh(e.m, true, true);
+        vd.transform(e.rel); e.g.vds.push(vd);
+      }
+      if (J.i >= J.list.length) { J.k = 2; J.gi = 0; }
       return false;
     }
-    J.root.dispose(false, false);   // what is left of the copy: empty nodes and hidden parts
+    if (J.gi < J.order.length) {   // one merged mesh per material per step
+      const g = J.groups[J.order[J.gi]], base = g.vds[0];
+      if (g.vds.length > 1) base.merge(g.vds.slice(1), true);
+      const mm = new BABYLON.Mesh("tpl_" + c.name, scene); base.applyToMesh(mm); mm.material = g.mat;
+      mm.parent = J.mir; mm.isVisible = false; mm.isPickable = false; mm.receiveShadows = true;
+      g.vds = null; J.out.push(mm); J.gi++;
+      return false;
+    }
     J.fitNode.computeWorldMatrix(true); J.mir.computeWorldMatrix(true); J.out.forEach(function (m) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); });
-    c.tplRoot = J.rt; c.tpl = J.out; c.tplMs = Math.round(performance.now() - J.t0); c.tplSteps = J.steps; lastStream = -10;
+    J.list = null; c.tplRoot = J.rt; c.tpl = J.out; c.tplMs = Math.round(performance.now() - J.t0); c.tplSteps = J.steps; lastStream = -10;
     return true;
   }
   // a few ms of template work per frame; much more behind the loading screens, where nothing is being played
