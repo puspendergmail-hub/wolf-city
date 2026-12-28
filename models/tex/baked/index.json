@@ -1,837 +1,837 @@
 {
-"grassGreen|512x512||2,3,1,8": {
+"grassGreen|512x512||rgb(140,205,105);rgba(60,110,40,0.18)": {
 "f": "b0000.ktx2",
 "m": 1
 },
-"saleT|256x128|PLOT|FOR SALE||1,4,1,8": {
+"saleT|256x128|PLOT|FOR SALE||#1a7a2a;#fff": {
 "f": "b0001.ktx2",
 "m": 0
 },
-"lotTex|256x256||2,2,2,8": {
+"lotTex|256x256||#e8e8e8": {
 "f": "b0002.ktx2",
 "m": 1
 },
-"stripeTex|128x128||4,3,1,8": {
+"stripeTex|128x128||#151515": {
 "f": "b0003.ktx2",
 "m": 1
 },
-"rampTex|256x256||3,3,3,8": {
+"rampTex|256x256||#e8b020;rgba(255,255,255,0.5)": {
 "f": "b0004.ktx2",
 "m": 1
 },
-"trainTex|256x256||5,4,4,8": {
+"trainTex|256x256||#c0262b;#1d2732": {
 "f": "b0005.ktx2",
 "m": 1
 },
-"rwTex|512x512||2,2,2,8": {
+"rwTex|512x512||#eeeeee": {
 "f": "b0006.ktx2",
 "m": 1
 },
-"rw2Tex|512x512||2,2,2,8": {
+"rw2Tex|512x512||#eeeeee": {
 "f": "b0007.ktx2",
 "m": 1
 },
-"tFloorT|256x256||7,7,7,8": {
+"tFloorT|256x256||": {
 "f": "b0008.ktx2",
 "m": 1
 },
-"shopT0|512x96|CAFE||1,1,1,8": {
+"shopT0|512x96|CAFE||#111;#ffd54f": {
 "f": "b0009.ktx2",
 "m": 1
 },
-"shopT1|512x96|DUTY FREE||1,1,1,8": {
+"shopT1|512x96|DUTY FREE||#111;#ffd54f": {
 "f": "b0010.ktx2",
 "m": 1
 },
-"shopT2|512x96|BOOKS||2,2,1,8": {
+"shopT2|512x96|BOOKS||#111;#ffd54f": {
 "f": "b0011.ktx2",
 "m": 1
 },
-"shopT3|512x96|FOOD COURT||2,2,1,8": {
+"shopT3|512x96|FOOD COURT||#111;#ffd54f": {
 "f": "b0012.ktx2",
 "m": 1
 },
-"termSign|2048x160|WOLF CITY AIRPORT - TERMINAL 1||0,2,3,8": {
+"termSign|2048x160|WOLF CITY AIRPORT - TERMINAL 1||#0d3b66;#fff": {
 "f": "b0014.ktx2",
 "m": 1
 },
-"termSign|2048x160|WOLF CITY AIRPORT - TERMINAL 2||0,2,3,8": {
+"termSign|2048x160|WOLF CITY AIRPORT - TERMINAL 2||#0d3b66;#fff": {
 "f": "b0015.ktx2",
 "m": 1
 },
-"helipadT|256x256|H||3,3,2,8": {
+"helipadT|256x256|H||#333;#ffd54f": {
 "f": "b0016.ktx2",
 "m": 1
 },
-"bkMoneyT|64x64|$||2,4,2,8": {
+"bkMoneyT|64x64|$||#e8f0d0;#2e5a26": {
 "f": "b0022.ktx2",
 "m": 1
 },
-"bkSignBANK PARKING|1024x160|BANK PARKING|CASH VANS ONLY - SECURITY||1,2,2,8": {
+"bkSignBANK PARKING|1024x160|BANK PARKING|CASH VANS ONLY - SECURITY||#0d2b4a;#ffd54f": {
 "f": "b0023.ktx2",
 "m": 1
 },
-"bkSignWOLF CENTRAL BANK|1024x160|WOLF CENTRAL BANK||2,3,2,8": {
+"bkSignWOLF CENTRAL BANK|1024x160|WOLF CENTRAL BANK||#0d2b4a;#ffd54f": {
 "f": "b0024.ktx2",
 "m": 1
 },
-"afbRwTex|512x512||1,1,2,8": {
+"afbRwTex|512x512||#eeeeee": {
 "f": "b0025.ktx2",
 "m": 1
 },
-"afbNum1|256x128|01L||0,0,0,0": {
+"afbNum1|256x128|01L||#eeeeee": {
 "f": "b0026.ktx2",
 "m": 1
 },
-"afbNum2|256x128|02R||0,0,0,0": {
+"afbNum2|256x128|02R||#eeeeee": {
 "f": "b0027.ktx2",
 "m": 1
 },
-"afbNum3|256x128|03L||0,0,0,0": {
+"afbNum3|256x128|03L||#eeeeee": {
 "f": "b0028.ktx2",
 "m": 1
 },
-"afbNum4|256x128|04R||0,0,0,0": {
+"afbNum4|256x128|04R||#eeeeee": {
 "f": "b0029.ktx2",
 "m": 1
 },
-"afbNum5|256x128|05L||0,0,0,0": {
+"afbNum5|256x128|05L||#eeeeee": {
 "f": "b0030.ktx2",
 "m": 1
 },
-"afbSignT|1024x160|WOLF AIR FORCE BASE||3,3,2,8": {
+"afbSignT|1024x160|WOLF AIR FORCE BASE||#26331f;#f0e6c8": {
 "f": "b0031.ktx2",
 "m": 1
 },
-"farmFieldT0|256x256||5,4,2,8": {
+"farmFieldT0|256x256||rgba(120,96,40,0.55)": {
 "f": "b0032.ktx2",
 "m": 1
 },
-"farmFieldT1|256x256||5,5,1,8": {
+"farmFieldT1|256x256||rgba(80,110,30,0.6)": {
 "f": "b0033.ktx2",
 "m": 1
 },
-"farmFieldT2|256x256||2,3,1,8": {
+"farmFieldT2|256x256||rgba(60,45,30,0.6)": {
 "f": "b0034.ktx2",
 "m": 1
 },
-"farmFieldT3|256x256||3,3,2,8": {
+"farmFieldT3|256x256||rgba(80,60,40,0.75)": {
 "f": "b0035.ktx2",
 "m": 1
 },
-"farmFieldT4|256x256||3,2,1,8": {
+"farmFieldT4|256x256||rgba(70,50,32,0.8)": {
 "f": "b0036.ktx2",
 "m": 1
 },
-"farmCropT0|256x256||6,6,6,8": {
+"farmCropT0|256x256||rgba(0,0,0,0.28);rgba(255,255,240,0.3)": {
 "f": "b0037.ktx2",
 "m": 1
 },
-"farmCropT1|256x256||6,6,6,8": {
+"farmCropT1|256x256||rgba(255,255,240,0.3);rgba(0,0,0,0.28)": {
 "f": "b0038.ktx2",
 "m": 1
 },
-"farmCropT2|256x256||6,6,6,8": {
+"farmCropT2|256x256||rgba(255,255,240,0.3);rgba(0,0,0,0.28)": {
 "f": "b0039.ktx2",
 "m": 1
 },
-"prSign|1024x128|WOLF STATE PRISON||2,2,2,8": {
+"prSign|1024x128|WOLF STATE PRISON||#1c1f24;#e8e4d8": {
 "f": "b0040.ktx2",
 "m": 1
 },
-"msCobbleT|512x512||4,4,4,8": {
+"msCobbleT|512x512||rgba(121,105,93,0.9);rgba(139,142,123,0.9)": {
 "f": "b0041.ktx2",
 "m": 1
 },
-"msDeckT|256x256||5,3,2,8": {
+"msDeckT|256x256||rgba(60,30,10,0.35);rgba(60,30,10,0.35)": {
 "f": "b0042.ktx2",
 "m": 1
 },
-"msDoorT|256x256||5,6,6,8": {
+"msDoorT|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0043.ktx2",
 "m": 1
 },
-"palmFrondT|512x1024||2,2,1,3": {
+"palmFrondT|512x1024||[object CanvasGradient];[object CanvasGradient]": {
 "f": "b0044.ktx2",
 "m": 1
 },
-"palmBarkT|128x128||3,3,2,8": {
+"palmBarkT|128x128||rgba(60,48,36,0.55);rgba(170,150,120,0.35)": {
 "f": "b0045.ktx2",
 "m": 1
 },
-"esTileT|256x256||7,6,6,8": {
+"esTileT|256x256||rgba(120,110,100,0.5)": {
 "f": "b0046.ktx2",
 "m": 1
 },
-"esDeckT|256x256||5,3,2,8": {
+"esDeckT|256x256||rgba(60,30,10,0.35);rgba(60,30,10,0.35)": {
 "f": "b0047.ktx2",
 "m": 1
 },
-"esBathTT|256x256||4,4,4,8": {
+"esBathTT|256x256||rgba(40,40,45,0.6)": {
 "f": "b0048.ktx2",
 "m": 1
 },
-"esArtT0|256x256||6,6,6,8": {
+"esArtT0|256x256||#f1faee;#1d3557": {
 "f": "b0049.ktx2",
 "m": 1
 },
-"esArtT1|256x256||6,6,4,8": {
+"esArtT1|256x256||#fefae0;#283618": {
 "f": "b0050.ktx2",
 "m": 1
 },
-"esBooksT|256x256||4,3,3,8": {
+"esBooksT|256x256||#7b2d26;#1b4965": {
 "f": "b0051.ktx2",
 "m": 1
 },
-"esPadT|256x256||6,5,3,8": {
+"esPadT|256x256||#2b2c2e;#fff": {
 "f": "b0052.ktx2",
 "m": 1
 },
-"esHedgeT|256x256||2,3,1,8": {
+"esHedgeT|256x256||rgba(53,135,23,0.9);rgba(33,111,27,0.9)": {
 "f": "b0053.ktx2",
 "m": 1
 },
-"esPoolTT|256x256||1,4,6,8": {
+"esPoolTT|256x256||rgba(52,155,180,1);rgba(30,171,203,1)": {
 "f": "b0054.ktx2",
 "m": 1
 },
-"esWallST|256x256||6,5,5,8": {
+"esWallST|256x256||rgba(110,95,75,0.55)": {
 "f": "b0055.ktx2",
 "m": 1
 },
-"esDoorTcrest|256x256||5,6,6,8": {
+"esDoorTcrest|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0056.ktx2",
 "m": 1
 },
-"esDoorTocean|256x256||5,6,6,8": {
+"esDoorTocean|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0057.ktx2",
 "m": 1
 },
-"esDoorTlake|256x256||5,6,6,8": {
+"esDoorTlake|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0058.ktx2",
 "m": 1
 },
-"esDoorTskyline|256x256||5,6,6,8": {
+"esDoorTskyline|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0059.ktx2",
 "m": 1
 },
-"esDoorTdesert|256x256||5,6,6,8": {
+"esDoorTdesert|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0060.ktx2",
 "m": 1
 },
-"esDoorTcoast|256x256||5,6,6,8": {
+"esDoorTcoast|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0061.ktx2",
 "m": 1
 },
-"esDoorTheights|256x256||5,6,6,8": {
+"esDoorTheights|256x256||rgba(0,0,0,0.25);rgba(0,0,0,0.25)": {
 "f": "b0062.ktx2",
 "m": 1
 },
-"caTowerGlass|1024x1024||5,5,5,8": {
+"caTowerGlass|1024x1024||[object CanvasGradient];rgba(255,255,255,0.07)": {
 "f": "b0063.ktx2",
 "m": 1
 },
-"caCarpetT|256x256||4,1,2,8": {
+"caCarpetT|256x256||rgba(150,40,70,0.8);rgba(150,40,70,0.8)": {
 "f": "b0064.ktx2",
 "m": 1
 },
-"caFeltT|256x256||2,3,2,8": {
+"caFeltT|256x256||rgba(20,20,20,0.85);rgba(170,20,20,0.85)": {
 "f": "b0065.ktx2",
 "m": 1
 },
-"armyRwTex|512x512||1,2,2,8": {
+"armyRwTex|512x512||#eeeeee": {
 "f": "b0067.ktx2",
 "m": 1
 },
-"chainTex|128x128||6,6,6,8": {
+"chainTex|128x128||": {
 "f": "b0068.ktx2",
 "m": 1
 },
-"armySignTex|1024x192|WOLF ARMY BASE|RESTRICTED AREA - NO ENTRY||1,2,1,8": {
+"armySignTex|1024x192|WOLF ARMY BASE|RESTRICTED AREA - NO ENTRY||#2d3a24;#e8d9a0": {
 "f": "b0069.ktx2",
 "m": 1
 },
-"hwySignARMY BASE600|512x192|ARMY BASE|ARMY HIGHWAY  >>||1,3,2,8": {
+"hwySignARMY BASE600|512x192|ARMY BASE|ARMY HIGHWAY  >>||#0b6b3a;#fff": {
 "f": "b0070.ktx2",
 "m": 1
 },
-"hwySignARMY BASE880|512x192|ARMY BASE|2 KM  ^||1,3,2,8": {
+"hwySignARMY BASE880|512x192|ARMY BASE|2 KM  ^||#0b6b3a;#fff": {
 "f": "b0071.ktx2",
 "m": 1
 },
-"hwySignCITY CENTRE1080|512x192|CITY CENTRE|<<  RING ROAD||1,4,3,8": {
+"hwySignCITY CENTRE1080|512x192|CITY CENTRE|<<  RING ROAD||#0b6b3a;#fff": {
 "f": "b0072.ktx2",
 "m": 1
 },
-"mlSignTWOLF MALL|1024x171|WOLF MALL||1,1,1,8": {
+"mlSignTWOLF MALL|1024x171|WOLF MALL||#0d1117;#e8c47a": {
 "f": "b0073.ktx2",
 "m": 1
 },
-"mlSignTP  MALL & CASINO PARKING|1024x143|P  MALL & CASINO PARKING||3,4,6,8": {
+"mlSignTP  MALL & CASINO PARKING|1024x143|P  MALL & CASINO PARKING||#1546a0;#ffffff": {
 "f": "b0074.ktx2",
 "m": 1
 },
-"mlSignTP  ROOF PARKING|1024x179|P  ROOF PARKING||1,3,5,8": {
+"mlSignTP  ROOF PARKING|1024x179|P  ROOF PARKING||#1546a0;#ffffff": {
 "f": "b0075.ktx2",
 "m": 1
 },
-"dlHazT|256x32||1,1,1,8": {
+"dlHazT|256x32||#111;#ffc400": {
 "f": "b0076.ktx2",
 "m": 1
 },
-"dlParkT_hyper|1024x414|SALE|SALE|SALE||2,2,2,8": {
+"dlParkT_hyper|1024x414|SALE|SALE|SALE||#3a3b3d;rgba(59,59,61,0.5)": {
 "f": "b0081.ktx2",
 "m": 1
 },
-"dlSignTnhyper|1024x108|WOLF HYPERCARS||1,1,1,8": {
+"dlSignTnhyper|1024x108|WOLF HYPERCARS||#0b0b0d;#ff3b2a": {
 "f": "b0082.ktx2",
 "m": 1
 },
-"dlSignTphyper|1024x673|HYPERCARS|SUPERCARS \u00b7 HYPERCARS \u00b7 RACE||1,1,1,8": {
+"dlSignTphyper|1024x673|HYPERCARS|SUPERCARS \u00b7 HYPERCARS \u00b7 RACE||#0b0b0d;#ff3b2a": {
 "f": "b0083.ktx2",
 "m": 1
 },
-"dlParkT_autohaus|1024x351|SALE|SALE|SALE||2,2,2,8": {
+"dlParkT_autohaus|1024x351|SALE|SALE|SALE||#3a3b3d;rgba(48,48,50,0.5)": {
 "f": "b0086.ktx2",
 "m": 1
 },
-"dlSignTnautohaus|1024x116|WOLF AUTOHAUS||7,7,7,8": {
+"dlSignTnautohaus|1024x116|WOLF AUTOHAUS||#ffffff;#1c6fe0": {
 "f": "b0087.ktx2",
 "m": 1
 },
-"dlSignTpautohaus|1024x673|AUTOHAUS|M-PERFORMANCE \u00b7 SEDANS \u00b7 COUPES \u00b7 EV||8,8,8,8": {
+"dlSignTpautohaus|1024x673|AUTOHAUS|M-PERFORMANCE \u00b7 SEDANS \u00b7 COUPES \u00b7 EV||#ffffff;#1c6fe0": {
 "f": "b0088.ktx2",
 "m": 1
 },
-"dlParkT_bharat|1024x351|SALE|SALE|SALE||2,2,2,8": {
+"dlParkT_bharat|1024x351|SALE|SALE|SALE||#3a3b3d;rgba(47,47,49,0.5)": {
 "f": "b0091.ktx2",
 "m": 1
 },
-"dlSignTnbharat|1024x84|WOLF BHARAT MOTORS||2,2,2,8": {
+"dlSignTnbharat|1024x84|WOLF BHARAT MOTORS||#13213a;#ffffff": {
 "f": "b0092.ktx2",
 "m": 1
 },
-"dlSignTpbharat|1024x673|BHARAT MOTORS|SUV \u00b7 HATCH \u00b7 SEDAN \u00b7 4x4||2,2,2,8": {
+"dlSignTpbharat|1024x673|BHARAT MOTORS|SUV \u00b7 HATCH \u00b7 SEDAN \u00b7 4x4||#13213a;#ffffff": {
 "f": "b0093.ktx2",
 "m": 1
 },
-"dlParkT_suv|1024x364|SALE|SALE|SALE||2,2,2,8": {
+"dlParkT_suv|1024x364|SALE|SALE|SALE||#3a3b3d;rgba(59,59,61,0.5)": {
 "f": "b0096.ktx2",
 "m": 1
 },
-"dlSignTnsuv|1024x101|WOLF SUV CENTRE||1,2,1,8": {
+"dlSignTnsuv|1024x101|WOLF SUV CENTRE||#101410;#ffffff": {
 "f": "b0097.ktx2",
 "m": 1
 },
-"dlSignTpsuv|1024x673|SUV CENTRE|LUXURY SUV \u00b7 OFF-ROAD \u00b7 PICKUP||1,1,1,8": {
+"dlSignTpsuv|1024x673|SUV CENTRE|LUXURY SUV \u00b7 OFF-ROAD \u00b7 PICKUP||#101410;#ffffff": {
 "f": "b0098.ktx2",
 "m": 1
 },
-"dlParkT_trucks|1024x4628|SALE|SALE|SALE||2,2,2,8": {
+"dlParkT_trucks|1024x4628|SALE|SALE|SALE||#3a3b3d;rgba(41,41,43,0.5)": {
 "f": "b0099.ktx2",
 "m": 1
 },
-"dlSignTntrucks|1024x80|WOLF TRUCKS & BUSES||1,1,1,8": {
+"dlSignTntrucks|1024x80|WOLF TRUCKS & BUSES||#161616;#ffffff": {
 "f": "b0100.ktx2",
 "m": 1
 },
-"dlSignTptrucks|1024x673|TRUCKS & BUSES|BUSES \u00b7 TRUCKS \u00b7 SERVICE VEHICLES||2,2,1,8": {
+"dlSignTptrucks|1024x673|TRUCKS & BUSES|BUSES \u00b7 TRUCKS \u00b7 SERVICE VEHICLES||#161616;#ffffff": {
 "f": "b0101.ktx2",
 "m": 1
 },
-"fuelFascia|1024x128|WOLF FUEL||7,3,2,8": {
+"fuelFascia|1024x128|WOLF FUEL||#c01414;#f6b512": {
 "f": "b0102.ktx2",
 "m": 1
 },
-"martSign|512x96|24/7 WOLF MART||1,1,1,8": {
+"martSign|512x96|24/7 WOLF MART||#1a1a1a;#f6b512": {
 "f": "b0104.ktx2",
 "m": 1
 },
-"rwSignTex|1024x160|WOLF RACEWAY||6,1,1,8": {
+"rwSignTex|1024x160|WOLF RACEWAY||#b5121b;#ffffff": {
 "f": "b0106.ktx2",
 "m": 1
 },
-"emblemT|256x256|W||4,3,1,6": {
+"emblemT|256x256|W||#d9a520;#151515": {
 "f": "b0107.ktx2",
 "m": 1
 },
-"fallTex|256x256||6,7,7,8": {
+"fallTex|256x256||rgba(255,255,255,0.6090980061257432);rgba(255,255,255,0.302843855904903)": {
 "f": "b0108.ktx2",
 "m": 1
 },
-"signT|1024x256|WOLF CITY||1,1,0,1": {
+"signT|1024x256|WOLF CITY||[object CanvasGradient]": {
 "f": "b0109.ktx2",
 "m": 1
 },
-"awnT_#c0392b|128x128||7,5,4,8": {
+"awnT_#c0392b|128x128||#c0392b;rgba(0,0,0,.25)": {
 "f": "b0110.ktx2",
 "m": 1
 },
-"shopT0|512x96|WOLF MART||6,3,3,8": {
+"shopT0|512x96|WOLF MART||#151515;#c0392b": {
 "f": "b0111.ktx2",
 "m": 1
 },
-"awnT_#2471a3|128x128||4,6,6,8": {
+"awnT_#2471a3|128x128||#2471a3;rgba(0,0,0,.25)": {
 "f": "b0112.ktx2",
 "m": 1
 },
-"shopT1|512x96|CHAI POINT||1,4,5,8": {
+"shopT1|512x96|CHAI POINT||#151515;#2471a3": {
 "f": "b0113.ktx2",
 "m": 1
 },
-"awnT_#27ae60|128x128||4,6,5,8": {
+"awnT_#27ae60|128x128||#27ae60;rgba(0,0,0,.25)": {
 "f": "b0114.ktx2",
 "m": 1
 },
-"shopT2|512x96|MOBILE ZONE||2,6,4,8": {
+"shopT2|512x96|MOBILE ZONE||#151515;#27ae60": {
 "f": "b0115.ktx2",
 "m": 1
 },
-"awnT_#d68910|128x128||7,6,4,8": {
+"awnT_#d68910|128x128||#d68910;rgba(0,0,0,.25)": {
 "f": "b0116.ktx2",
 "m": 1
 },
-"shopT3|512x96|CLOTHING STORE||7,5,2,8": {
+"shopT3|512x96|CLOTHING STORE||#151515;#d68910": {
 "f": "b0117.ktx2",
 "m": 1
 },
-"awnT_#8e44ad|128x128||6,5,6,8": {
+"awnT_#8e44ad|128x128||#8e44ad;rgba(0,0,0,.25)": {
 "f": "b0118.ktx2",
 "m": 1
 },
-"shopT4|512x96|MEDICAL||5,3,6,8": {
+"shopT4|512x96|MEDICAL||#151515;#8e44ad": {
 "f": "b0119.ktx2",
 "m": 1
 },
-"awnT_#16a085|128x128||4,6,6,8": {
+"awnT_#16a085|128x128||#16a085;rgba(0,0,0,.25)": {
 "f": "b0120.ktx2",
 "m": 1
 },
-"shopT5|512x96|PIZZA HUB||2,5,5,8": {
+"shopT5|512x96|PIZZA HUB||#151515;#16a085": {
 "f": "b0121.ktx2",
 "m": 1
 },
-"awnT_#b03a2e|128x128||7,5,4,8": {
+"awnT_#b03a2e|128x128||#b03a2e;rgba(0,0,0,.25)": {
 "f": "b0122.ktx2",
 "m": 1
 },
-"shopT6|512x96|JEWELLERS||6,2,2,8": {
+"shopT6|512x96|JEWELLERS||#151515;#b03a2e": {
 "f": "b0123.ktx2",
 "m": 1
 },
-"awnT_#ca6f1e|128x128||7,5,4,8": {
+"awnT_#ca6f1e|128x128||#ca6f1e;rgba(0,0,0,.25)": {
 "f": "b0124.ktx2",
 "m": 1
 },
-"shopT7|512x96|SWEETS||6,4,1,8": {
+"shopT7|512x96|SWEETS||#151515;#ca6f1e": {
 "f": "b0125.ktx2",
 "m": 1
 },
-"shopT8|512x96|HARDWARE||6,3,3,8": {
+"shopT8|512x96|HARDWARE||#151515;#c0392b": {
 "f": "b0126.ktx2",
 "m": 1
 },
-"shopT9|512x96|BAKERY||2,4,6,8": {
+"shopT9|512x96|BAKERY||#151515;#2471a3": {
 "f": "b0127.ktx2",
 "m": 1
 },
-"shopT10|512x96|SALON||2,6,4,8": {
+"shopT10|512x96|SALON||#151515;#27ae60": {
 "f": "b0128.ktx2",
 "m": 1
 },
-"shopT11|512x96|BOOK STORE||7,5,2,8": {
+"shopT11|512x96|BOOK STORE||#151515;#d68910": {
 "f": "b0129.ktx2",
 "m": 1
 },
-"shopT12|512x96|WOLF MART||5,3,6,8": {
+"shopT12|512x96|WOLF MART||#151515;#8e44ad": {
 "f": "b0130.ktx2",
 "m": 1
 },
-"shopT13|512x96|CHAI POINT||1,5,4,8": {
+"shopT13|512x96|CHAI POINT||#151515;#16a085": {
 "f": "b0131.ktx2",
 "m": 1
 },
-"shopT14|512x96|MOBILE ZONE||6,3,3,8": {
+"shopT14|512x96|MOBILE ZONE||#151515;#b03a2e": {
 "f": "b0132.ktx2",
 "m": 1
 },
-"shopT15|512x96|CLOTHING STORE||7,5,3,8": {
+"shopT15|512x96|CLOTHING STORE||#151515;#ca6f1e": {
 "f": "b0133.ktx2",
 "m": 1
 },
-"shopT16|512x96|MEDICAL||6,3,2,8": {
+"shopT16|512x96|MEDICAL||#151515;#c0392b": {
 "f": "b0134.ktx2",
 "m": 1
 },
-"shopT17|512x96|PIZZA HUB||2,4,6,8": {
+"shopT17|512x96|PIZZA HUB||#151515;#2471a3": {
 "f": "b0135.ktx2",
 "m": 1
 },
-"shopT18|512x96|JEWELLERS||2,6,4,8": {
+"shopT18|512x96|JEWELLERS||#151515;#27ae60": {
 "f": "b0136.ktx2",
 "m": 1
 },
-"shopT19|512x96|SWEETS||7,5,1,8": {
+"shopT19|512x96|SWEETS||#151515;#d68910": {
 "f": "b0137.ktx2",
 "m": 1
 },
-"shopT20|512x96|HARDWARE||5,3,6,8": {
+"shopT20|512x96|HARDWARE||#151515;#8e44ad": {
 "f": "b0138.ktx2",
 "m": 1
 },
-"shopT21|512x96|BAKERY||2,5,5,8": {
+"shopT21|512x96|BAKERY||#151515;#16a085": {
 "f": "b0139.ktx2",
 "m": 1
 },
-"shopT22|512x96|SALON||6,3,2,8": {
+"shopT22|512x96|SALON||#151515;#b03a2e": {
 "f": "b0140.ktx2",
 "m": 1
 },
-"shopT23|512x96|BOOK STORE||7,4,2,8": {
+"shopT23|512x96|BOOK STORE||#151515;#ca6f1e": {
 "f": "b0141.ktx2",
 "m": 1
 },
-"shopT24|512x96|WOLF MART||6,3,3,8": {
+"shopT24|512x96|WOLF MART||#151515;#c0392b": {
 "f": "b0142.ktx2",
 "m": 1
 },
-"shopT25|512x96|CHAI POINT||1,4,5,8": {
+"shopT25|512x96|CHAI POINT||#151515;#2471a3": {
 "f": "b0143.ktx2",
 "m": 1
 },
-"shopT26|512x96|MOBILE ZONE||2,6,4,8": {
+"shopT26|512x96|MOBILE ZONE||#151515;#27ae60": {
 "f": "b0144.ktx2",
 "m": 1
 },
-"shopT27|512x96|CLOTHING STORE||7,5,2,8": {
+"shopT27|512x96|CLOTHING STORE||#151515;#d68910": {
 "f": "b0145.ktx2",
 "m": 1
 },
-"shopT28|512x96|MEDICAL||5,3,6,8": {
+"shopT28|512x96|MEDICAL||#151515;#8e44ad": {
 "f": "b0146.ktx2",
 "m": 1
 },
-"shopT29|512x96|PIZZA HUB||2,5,5,8": {
+"shopT29|512x96|PIZZA HUB||#151515;#16a085": {
 "f": "b0147.ktx2",
 "m": 1
 },
-"shopT30|512x96|JEWELLERS||6,2,2,8": {
+"shopT30|512x96|JEWELLERS||#151515;#b03a2e": {
 "f": "b0148.ktx2",
 "m": 1
 },
-"shopT31|512x96|SWEETS||6,4,1,8": {
+"shopT31|512x96|SWEETS||#151515;#ca6f1e": {
 "f": "b0149.ktx2",
 "m": 1
 },
-"shopT32|512x96|HARDWARE||6,3,3,8": {
+"shopT32|512x96|HARDWARE||#151515;#c0392b": {
 "f": "b0150.ktx2",
 "m": 1
 },
-"shopT33|512x96|BAKERY||2,4,6,8": {
+"shopT33|512x96|BAKERY||#151515;#2471a3": {
 "f": "b0151.ktx2",
 "m": 1
 },
-"shopT34|512x96|SALON||2,6,4,8": {
+"shopT34|512x96|SALON||#151515;#27ae60": {
 "f": "b0152.ktx2",
 "m": 1
 },
-"shopT35|512x96|BOOK STORE||7,5,2,8": {
+"shopT35|512x96|BOOK STORE||#151515;#d68910": {
 "f": "b0153.ktx2",
 "m": 1
 },
-"stainedT|128x128||1,2,4,8": {
+"stainedT|128x128||#1e5fbf;#c0262b": {
 "f": "b0154.ktx2",
 "m": 1
 },
-"clockT|128x128||8,7,7,8": {
+"clockT|128x128||": {
 "f": "b0155.ktx2",
 "m": 1
 },
-"hWoodFloorT|256x256||4,3,2,8": {
+"hWoodFloorT|256x256||rgba(0,0,0,0.0887621588561345);rgba(0,0,0,.35)": {
 "f": "b0156.ktx2",
 "m": 1
 },
-"hRoofTileT|256x256||4,2,1,8": {
+"hRoofTileT|256x256||rgba(0,0,0,0.26754283375501264);rgba(0,0,0,0.18854233011474775)": {
 "f": "b0157.ktx2",
 "m": 1
 },
-"hShingleT|256x256||2,2,2,8": {
+"hShingleT|256x256||rgba(0,0,0,0.22782622160120797);rgba(0,0,0,0.11508513403165771)": {
 "f": "b0158.ktx2",
 "m": 1
 },
-"hSidingT|256x256||7,6,6,8": {
+"hSidingT|256x256||rgba(0,0,0,.18);rgba(0,0,0,.18)": {
 "f": "b0159.ktx2",
 "m": 1
 },
-"hGarageDoorT|256x256||7,7,6,8": {
+"hGarageDoorT|256x256||rgba(0,0,0,.2);rgba(0,0,0,.2)": {
 "f": "b0160.ktx2",
 "m": 1
 },
-"panelT_#d9d2c1|256x256||5,5,5,8": {
+"panelT_#d9d2c1|256x256||#d9d2c1;rgba(0,0,0,0.10)": {
 "f": "b0161.ktx2",
 "m": 1
 },
-"panelT_#c9d3d9|256x256||5,5,5,8": {
+"panelT_#c9d3d9|256x256||#c9d3d9;rgba(0,0,0,0.10)": {
 "f": "b0162.ktx2",
 "m": 1
 },
-"panelT_#e2d6bf|256x256||5,5,5,8": {
+"panelT_#e2d6bf|256x256||#e2d6bf;rgba(0,0,0,0.10)": {
 "f": "b0163.ktx2",
 "m": 1
 },
-"panelT_#cfc9bd|256x256||5,5,5,8": {
+"panelT_#cfc9bd|256x256||#cfc9bd;rgba(0,0,0,0.10)": {
 "f": "b0164.ktx2",
 "m": 1
 },
-"panelT_#d6c3b0|256x256||6,6,5,8": {
+"panelT_#d6c3b0|256x256||#d6c3b0;rgba(0,0,0,0.10)": {
 "f": "b0165.ktx2",
 "m": 1
 },
-"kioskT0|256x64|GAZETA||1,1,1,8": {
+"kioskT0|256x64|GAZETA||#111;#ffd23a": {
 "f": "b0166.ktx2",
 "m": 1
 },
-"kioskT1|256x64|SHAWARMA||3,3,1,8": {
+"kioskT1|256x64|SHAWARMA||#111;#ffd23a": {
 "f": "b0167.ktx2",
 "m": 1
 },
-"kioskT2|256x64|CHAI||1,1,1,8": {
+"kioskT2|256x64|CHAI||#111;#ffd23a": {
 "f": "b0168.ktx2",
 "m": 1
 },
-"kioskT3|256x64|MOBILE||2,2,1,8": {
+"kioskT3|256x64|MOBILE||#111;#ffd23a": {
 "f": "b0169.ktx2",
 "m": 1
 },
-"mBallastT|256x256||3,3,3,8": {
+"mBallastT|256x256||#3e2e22": {
 "f": "b0170.ktx2",
 "m": 1
 },
-"ballastT|256x256||3,3,2,8": {
+"ballastT|256x256||#4a3626": {
 "f": "b0172.ktx2",
 "m": 1
 },
-"stationTex|512x256||4,2,2,8": {
+"stationTex|512x256||#a4543a;rgba(0,0,0,0.11283733252113246)": {
 "f": "b0173.ktx2",
 "m": 1
 },
-"stClockT|128x128||8,8,7,8": {
+"stClockT|128x128||": {
 "f": "b0174.ktx2",
 "m": 1
 },
-"stSign|1024x128|WOLF CITY JUNCTION||6,5,1,8": {
+"stSign|1024x128|WOLF CITY JUNCTION||#f4c430;#111": {
 "f": "b0175.ktx2",
 "m": 1
 },
-"coachT|256x256||5,1,1,8": {
+"coachT|256x256||#f0e0c0;#222": {
 "f": "b0176.ktx2",
 "m": 1
 },
-"amTrainT|256x256||6,6,6,8": {
+"amTrainT|256x256||#1565c0;#1b2430": {
 "f": "b0180.ktx2",
 "m": 1
 },
-"ringSlT|128x128||3,2,2,8": {
+"ringSlT|128x128||rgba(0,0,0,0)": {
 "f": "b0181.ktx2",
 "m": 1
 },
-"rmTrainT|256x256||6,6,6,8": {
+"rmTrainT|256x256||#c62828;#1b2430": {
 "f": "b0190.ktx2",
 "m": 1
 },
-"marWoodT|256x256||4,3,2,8": {
+"marWoodT|256x256||rgba(60,35,15,0.45);rgba(60,35,15,0.45)": {
 "f": "b0191.ktx2",
 "m": 1
 },
-"marSignT|512x128|WOLF MARINA||2,3,4,8": {
+"marSignT|512x128|WOLF MARINA||#0d3b66;#fff": {
 "f": "b0192.ktx2",
 "m": 1
 },
-"evBayT|256x512|EV||1,4,3,8": {
+"evBayT|256x512|EV||#1f8f52;#fff": {
 "f": "b0193.ktx2",
 "m": 1
 },
-"tlArmT|256x16||7,4,4,8": {
+"tlArmT|256x16||#d01010;#ffffff": {
 "f": "b0195.ktx2",
 "m": 1
 },
-"tlSignT0|1024x128|TOLL PLAZA - AIRPORT||1,3,2,8": {
+"tlSignT0|1024x128|TOLL PLAZA - AIRPORT||#0b4d2c;#fff": {
 "f": "b0196.ktx2",
 "m": 1
 },
-"tlSignT1|1024x128|TOLL PLAZA - AIRPORT||1,3,2,8": {
+"tlSignT1|1024x128|TOLL PLAZA - AIRPORT||#0b4d2c;#fff": {
 "f": "b0197.ktx2",
 "m": 1
 },
-"tlSignT2|1024x128|TOLL PLAZA - ARMY BASE||2,3,2,8": {
+"tlSignT2|1024x128|TOLL PLAZA - ARMY BASE||#0b4d2c;#fff": {
 "f": "b0198.ktx2",
 "m": 1
 },
-"tlSignT3|1024x128|TOLL PLAZA - DOCKYARD||2,3,3,8": {
+"tlSignT3|1024x128|TOLL PLAZA - DOCKYARD||#0b4d2c;#fff": {
 "f": "b0199.ktx2",
 "m": 1
 },
-"srSign|1024x160|WOLF MOTORS||0,1,1,8": {
+"srSign|1024x160|WOLF MOTORS||#0d0f12;#ffffff": {
 "f": "b0200.ktx2",
 "m": 1
 },
-"gsSign|512x128|WOLF ARMS||1,1,1,8": {
+"gsSign|512x128|WOLF ARMS||#1a1a1a;#ffdd55": {
 "f": "b0201.ktx2",
 "m": 1
 },
-"bumpTex|128x128||4,3,0,8": {
+"bumpTex|128x128||#e0b000": {
 "f": "b0202.ktx2",
 "m": 1
 },
-"barTex|128x128||7,4,4,8": {
+"barTex|128x128||#d02020": {
 "f": "b0203.ktx2",
 "m": 1
 },
-"towerGlassDay|1024x1024||5,5,5,8": {
+"towerGlassDay|1024x1024||[object CanvasGradient];rgba(214,218,220,0.82)": {
 "f": "b0204.ktx2",
 "m": 1
 },
-"towerGlassNight|1024x1024||1,1,1,8": {
+"towerGlassNight|1024x1024||[object CanvasGradient];rgba(60,64,70,0.9)": {
 "f": "b0205.ktx2",
 "m": 1
 },
-"towerTex1|256x256||6,6,5,8": {
+"towerTex1|256x256||#cfc6b4;#b8ae9a": {
 "f": "b0206.ktx2",
 "m": 1
 },
-"towerNight1|256x256||0,0,0,8": {
+"towerNight1|256x256||#000;#ffc46b": {
 "f": "b0207.ktx2",
 "m": 1
 },
-"towerTex2|256x256||2,2,3,8": {
+"towerTex2|256x256||#46566a;#36414d": {
 "f": "b0208.ktx2",
 "m": 1
 },
-"towerNight2|256x256||0,0,0,8": {
+"towerNight2|256x256||#000;#cfe6ff": {
 "f": "b0209.ktx2",
 "m": 1
 },
-"towerTex3|256x256||4,2,2,8": {
+"towerTex3|256x256||#8f4a36;#7a3d2c": {
 "f": "b0210.ktx2",
 "m": 1
 },
-"towerNight3|256x256||0,0,0,8": {
+"towerNight3|256x256||#000;#fff1c8": {
 "f": "b0211.ktx2",
 "m": 1
 },
-"slabT|256x64||6,6,6,8": {
+"slabT|256x64||#cfcac0;#fffbef": {
 "f": "b0212.ktx2",
 "m": 1
 },
-"glassGrid0|256x256||1,1,2,5": {
+"glassGrid0|256x256||rgba(20,41,56,0.6);rgba(150,156,162,1)": {
 "f": "b0213.ktx2",
 "m": 1
 },
-"glassGrid2|256x256||2,1,1,5": {
+"glassGrid2|256x256||rgba(51,36,20,0.6);rgba(150,156,162,1)": {
 "f": "b0214.ktx2",
 "m": 1
 },
-"glassGrid3|256x256||1,1,2,5": {
+"glassGrid3|256x256||rgba(41,43,48,0.6);rgba(150,156,162,1)": {
 "f": "b0215.ktx2",
 "m": 1
 },
-"glassGrid4|256x256||0,1,1,5": {
+"glassGrid4|256x256||rgba(13,38,46,0.6);rgba(150,156,162,1)": {
 "f": "b0216.ktx2",
 "m": 1
 },
-"glassGrid5|256x256||1,1,1,5": {
+"glassGrid5|256x256||rgba(31,31,36,0.6);rgba(150,156,162,1)": {
 "f": "b0217.ktx2",
 "m": 1
 },
-"leafTex|256x256||1,2,1,3": {
+"leafTex|256x256||rgba(49,100,31,1);rgba(60,108,36,1)": {
 "f": "b0218.ktx2",
 "m": 1
 },
-"pineTex|256x256||1,1,1,2": {
+"pineTex|256x256||": {
 "f": "b0219.ktx2",
 "m": 1
 },
-"glowT|128x128||6,5,3,2": {
+"glowT|128x128||[object CanvasGradient]": {
 "f": "b0220.ktx2",
 "m": 1
 },
-"blobTex|64x128||0,0,0,2": {
+"blobTex|64x128||[object CanvasGradient]": {
 "f": "b0227.ktx2",
 "m": 0
 },
-"smokeTex|64x64||6,6,6,2": {
+"smokeTex|64x64||[object CanvasGradient]": {
 "f": "b0228.ktx2",
 "m": 0
 },
-"atmSignT|256x96|ATM||1,3,2,8": {
+"gunWoodT|128x128||rgba(50,22,8,0.22325315809764845);rgba(50,22,8,0.3915656788396049)": {
 "f": "b0229.ktx2",
 "m": 1
 },
-"gunWoodT|128x128||4,2,1,8": {
+"flashT|128x128||[object CanvasGradient]": {
 "f": "b0230.ktx2",
 "m": 1
 },
-"flashT|128x128||2,1,1,2": {
+"tgt|128x128||#ffffff;#d22": {
 "f": "b0231.ktx2",
-"m": 1
-},
-"tgt|128x128||6,4,4,6": {
-"f": "b0232.ktx2",
 "m": 0
 },
-"modTyreT|128x128||1,1,1,8": {
+"modTyreT|128x128||rgba(0,0,0,0.6);rgba(0,0,0,0.6)": {
+"f": "b0232.ktx2",
+"m": 1
+},
+"atmSignT|256x96|ATM||#0b3d22;#ffffff": {
 "f": "b0233.ktx2",
 "m": 1
 },
-"lobbyLogoT|1024x1024|WOLF|CITY||1,1,1,8": {
+"lobbyLogoT|1024x1024|WOLF|CITY||[object CanvasGradient];rgba(54,54,58,0.35)": {
 "f": "b0234.ktx2",
 "m": 1
 },
-"gsSignT2|1024x128|CORNER GUN STORE||2,1,1,8": {
+"gsSignT2|1024x128|CORNER GUN STORE||#151515;#e33a2c": {
 "f": "b0239.ktx2",
 "m": 1
 },
-"gsPosterT|256x256||3,3,3,8": {
+"gsPosterT|256x256||#f2efe6;#202020": {
 "f": "b0240.ktx2",
 "m": 1
 },
-"spFloorT|256x256||7,7,7,8": {
+"spFloorT|256x256||rgba(90,90,90,0.35)": {
 "f": "b0241.ktx2",
 "m": 1
 },
-"spFridgeT|256x256||6,5,5,8": {
+"spFridgeT|256x256||#cfe8f5;#9aa": {
 "f": "b0242.ktx2",
 "m": 1
 },
-"spSignT|512x96|WOLF MART||6,3,3,8": {
+"spSignT|512x96|WOLF MART||#c0392b;#fff": {
 "f": "b0243.ktx2",
 "m": 1
 },
-"ofSignT|1024x160|WOLF TOWER||2,2,2,8": {
+"ofSignT|1024x160|WOLF TOWER||#1b1f24;#e7e9ec": {
 "f": "b0244.ktx2",
 "m": 1
 },
-"ofScreenT|512x288|WELCOME|Wolf City Business Centre||1,3,4,8": {
+"ofScreenT|512x288|WELCOME|Wolf City Business Centre||[object CanvasGradient];#fff": {
 "f": "b0245.ktx2",
 "m": 1
 },
-"apFloorT|512x512||4,3,2,8": {
+"apFloorT|512x512||rgba(0,0,0,0.05380040444949675);rgba(40,20,5,0.35)": {
 "f": "b0246.ktx2",
 "m": 1
 },
-"apRugT|128x128||5,5,4,8": {
+"apRugT|128x128||": {
 "f": "b0247.ktx2",
 "m": 1
 },
-"apSkyT|256x256||5,5,6,8": {
+"apSkyT|256x256||[object CanvasGradient];#8a96a6": {
 "f": "b0248.ktx2",
 "m": 1
 },
-"apTvT|256x192||3,4,5,8": {
+"apTvT|256x192||[object CanvasGradient];rgba(20,30,40,0.55)": {
 "f": "b0249.ktx2",
 "m": 1
 },
-"apArtT|256x192||5,3,3,8": {
+"apArtT|256x192||[object CanvasGradient];rgba(20,30,40,0.55)": {
 "f": "b0250.ktx2",
 "m": 1
 }
