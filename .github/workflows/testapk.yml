@@ -1,0 +1,111 @@
+name: test-apk
+# Builds "Wolf City TEST": a separate test app (package com.wolfstudio.wolfcity.test) from one fixed commit of perf-optimize.
+#  - installs next to the Play Store game (different package) and keeps its own saves
+#  - debug signing only (no upload key, no secrets); nothing is sent to Google Play
+#  - the APK goes to the GitHub release "test-apk"
+# Started by a push to perf-optimize that changes tools/testapk_go.txt (line 1 = the full commit SHA to build).
+on:
+  push:
+    branches: [perf-optimize]
+    paths: ["tools/testapk_go.txt"]
+permissions:
+  contents: write
+concurrency: { group: testapk, cancel-in-progress: false }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: ctl, sparse-checkout: tools/testapk_go.txt, sparse-checkout-cone-mode: false }
+      - name: Which commit
+        run: |
+          SHA=$(head -1 ctl/tools/testapk_go.txt | tr -d ' \r\n')
+          echo "SHA=$SHA" >> $GITHUB_ENV
+          echo "Building commit $SHA"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ env.SHA }}", path: game }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: "Checks before building (any failure stops the build)"
+        working-directory: game
+        run: |
+          set -e
+          fail() { echo "CHECK FAILED: $1"; exit 1; }
+          H=$(git rev-parse HEAD); echo "commit: $H"; [ "$H" = "$SHA" ] || fail "commit is $H, expected $SHA"
+          git fetch -q --depth=300 origin perf-optimize && git merge-base --is-ancestor "$H" FETCH_HEAD || fail "commit is not on perf-optimize"
+          echo "OK commit is on perf-optimize"
+          for k in "function tplStep" "function tplTick" "function bakeKey" "_wcSty" "visibilitychange" "libFails" "function mergeFast" "function wcTex" "function glassSweep"; do grep -q "$k" src/main.js || fail "step code missing: $k"; echo "OK code: $k"; done
+          n=$(ls lib/ktx2 | wc -l); [ "$n" -eq 10 ] || fail "KTX2 decoder files: $n (expected 10)"
+          for f in lib/ktx2/*; do [ $(stat -c%s "$f") -gt 1000 ] || fail "decoder file too small: $f"; done
+          echo "OK KTX2 decoder: $n files"
+          nb=$(ls models/tex/baked/*.ktx2 | wc -l); ni=$(python3 -c "import json;print(len(json.load(open('models/tex/baked/index.json'))))")
+          [ "$nb" -eq 209 ] && [ "$ni" -eq 209 ] || fail "baked board/sign textures: files $nb, index $ni (expected 209)"
+          echo "OK board/sign KTX2: $nb files, index $ni"
+          ne=$(find models/tex models/sky -name "*.ktx2" -not -path "*/baked/*" | wc -l); [ "$ne" -ge 66 ] || fail "environment KTX2: $ne (expected 66)"
+          echo "OK environment KTX2: $ne"
+          ng=$(find models -name "*.glb" | wc -l); echo "GLB models in repo: $ng"; [ "$ng" -ge 290 ] || fail "too few GLB models: $ng"
+          echo "remote (online) cars: $(grep -c . tools/remote_models.txt)"
+      - name: Web bundle (Babylon.js and the KTX2 decoder included so the game starts offline)
+        working-directory: game
+        run: |
+          set -e
+          mkdir -p app/www/lib
+          cp -r index.html src models assets icons manifest.json app/www/
+          cp -r lib/ktx2 app/www/lib/
+          cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 babylonjs@9.40.0 babylonjs-loaders@9.40.0 babylonjs-materials@9.40.0 >/dev/null
+          cp node_modules/babylonjs/babylon.js www/lib/
+          cp node_modules/babylonjs-loaders/babylonjs.loaders.min.js www/lib/
+          cp node_modules/babylonjs-materials/babylonjs.materials.min.js www/lib/
+          sed -i 's#https://cdn.babylonjs.com/v9.40.0/babylon.js#lib/babylon.js#; s#https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js#lib/babylonjs.loaders.min.js#; s#https://cdn.babylonjs.com/v9.40.0/materialsLibrary/babylonjs.materials.min.js#lib/babylonjs.materials.min.js#' www/index.html
+          grep -q 'src="lib/babylon.js"' www/index.html || { echo "CHECK FAILED: Babylon not local"; exit 1; }
+          # the newest cars stay online (same as the Play Store app)
+          R=""; while read f; do [ -n "$f" ] && rm -f "www/models/$f" && R="$R\"$f\":1,"; done < ../tools/remote_models.txt
+          sed -i "s#<script src=\"src/motegi.js#<script>window.WC_REMOTE={${R%,}};</script>\n<script src=\"src/motegi.js#" www/index.html
+          grep -c "WC_REMOTE" www/index.html
+          npx cap init "Wolf City TEST" com.wolfstudio.wolfcity.test --web-dir www
+          npx cap add android
+          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          for n in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p android/app/src/main/res/mipmap-$n; cp ../store/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher.png; cp ../store/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_round.png; done
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          npx cap sync android
+          cd android
+          sed -i -E 's/compileSdkVersion = [0-9]+/compileSdkVersion = 36/; s/targetSdkVersion = [0-9]+/targetSdkVersion = 36/' variables.gradle
+          sed -i -E "s/versionName \"[^\"]*\"/versionName \"test-${SHA:0:7}\"/" app/build.gradle
+          grep -n "applicationId\|versionName" app/build.gradle
+          grep -q 'applicationId "com.wolfstudio.wolfcity.test"' app/build.gradle || { echo "CHECK FAILED: package name"; exit 1; }
+          du -sh app/src/main/assets
+      - name: Build (debug signing only)
+        working-directory: game/app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          ls -la app/build/outputs/apk/debug/
+      - name: Checks on the finished APK
+        working-directory: game/app/android
+        run: |
+          set -e
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | tail -1)
+          $AAPT dump badging $APK | head -3
+          $AAPT dump badging $APK | grep -q "package: name='com.wolfstudio.wolfcity.test'" || { echo "CHECK FAILED: package name in APK"; exit 1; }
+          unzip -l $APK > /tmp/list.txt
+          for p in assets/public/index.html assets/public/src/main.js assets/public/lib/babylon.js assets/public/lib/ktx2/msc_basis_transcoder.wasm assets/public/models/tex/baked/index.json; do grep -q " $p$" /tmp/list.txt || { echo "CHECK FAILED: missing $p"; exit 1; }; echo "OK in APK: $p"; done
+          echo "GLB in APK: $(grep -c '\.glb$' /tmp/list.txt)   KTX2 in APK: $(grep -c '\.ktx2$' /tmp/list.txt)"
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          $APKSIGNER verify --print-certs $APK | head -3
+          cp $APK $GITHUB_WORKSPACE/WolfCity-TEST.apk
+          ls -l $GITHUB_WORKSPACE/WolfCity-TEST.apk
+          sha256sum $GITHUB_WORKSPACE/WolfCity-TEST.apk
+      - name: Release "test-apk" (GitHub only)
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        working-directory: game
+        run: |
+          gh release delete test-apk -y --cleanup-tag || true
+          gh release create test-apk $GITHUB_WORKSPACE/WolfCity-TEST.apk --target "$SHA" --prerelease --latest=false \
+            --title "Wolf City TEST (perf-optimize ${SHA:0:7})" \
+            --notes "TEST app only. Package com.wolfstudio.wolfcity.test - installs next to the Play Store game, own saves. Debug signed. Built from perf-optimize commit $SHA. Not for Google Play."
