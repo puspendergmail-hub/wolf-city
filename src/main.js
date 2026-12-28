@@ -10,6 +10,28 @@
   // loading timeline (for measurements): every stage with its time since the page started
   const LOADLOG = window.WC_LOADLOG = [];
   const LOADREP = window.WC_LOADREP = { taps: 0, errors: [], ctxLost: [], ctxRestored: 0 };   // for the Load Report screen
+  try { LOADREP.prev = JSON.parse(localStorage.getItem("wc_loadrep") || "null"); } catch (e) { LOADREP.prev = null; }
+  function repErr(t) { if (LOADREP.errors.length < 40) LOADREP.errors.push([Math.round(performance.now()), String(t).slice(0, 160)]); }
+  function repSave(why) {   // a short summary kept on the phone, so the next start can show what happened (e.g. before a restart)
+    try { localStorage.setItem("wc_loadrep", JSON.stringify({ why: why, at: new Date().toISOString(), stages: LOADLOG.slice(-6), errors: LOADREP.errors.slice(-8), ctxLost: LOADREP.ctxLost })); } catch (e) { /* */ }
+  }
+  // the Load Report can also be opened from the loading screen (hold it 2 s), even if loading never finishes
+  (function () {
+    const el = document.getElementById("loading"); if (!el) return; let tm = null;
+    const early = function () {
+      if (window.WC_SHOWREP) { window.WC_SHOWREP(); return; }
+      let o = document.getElementById("loadReportEarly"); if (!o) { o = document.createElement("pre"); o.id = "loadReportEarly"; o.style.cssText = "position:fixed;inset:0;z-index:100001;margin:0;padding:12px;background:rgba(8,10,14,.96);color:#e8ecf2;font:11px/1.45 monospace;white-space:pre-wrap;overflow:auto"; o.onclick = function () { o.remove(); }; document.body.appendChild(o); }
+      o.textContent = "WOLF CITY - LOAD REPORT (still loading; tap to close)\n\n" + LOADLOG.map(function (x) { return (x[1] / 1000).toFixed(1).padStart(7) + " s  " + x[0]; }).join("\n") +
+        "\n\nERRORS: " + (LOADREP.errors.length ? LOADREP.errors.map(function (e) { return (e[0] / 1000).toFixed(1) + " s " + e[1]; }).join("\n") : "none") +
+        "\nfailed files: " + (REQ.fail.join(" | ") || "none") + "\nfiles requested: " + REQ.n +
+        (LOADREP.prev ? "\n\nPREVIOUS START (" + LOADREP.prev.at + "): " + LOADREP.prev.why : "");
+    };
+    el.addEventListener("touchstart", function () { clearTimeout(tm); tm = setTimeout(early, 2000); }, { passive: true });
+    el.addEventListener("mousedown", function () { clearTimeout(tm); tm = setTimeout(early, 2000); });
+    ["touchend", "touchcancel", "mouseup", "mouseleave"].forEach(function (k) { el.addEventListener(k, function () { clearTimeout(tm); }); });
+  })();
+  window.addEventListener("error", function (e) { repErr((e.message || "error") + (e.filename ? " @" + String(e.filename).split("/").pop() + ":" + e.lineno : "")); });
+  window.addEventListener("unhandledrejection", function (e) { const r = e.reason; repErr("promise: " + (r && (r.message || r)) ); });
   function lmark(k) { LOADLOG.push([k, Math.round(performance.now())]); }
   // every file request the game makes, counted by address (to find files fetched twice, and failures)
   const REQ = window.WC_REQ = { n: 0, by: {}, fail: [] };
@@ -183,6 +205,8 @@
     window.WC_TEXCAP = caps.maxTextureSize;
   } catch (e) { /* */ }
   // if the phone runs out of graphics memory, restart lighter instead of hanging on a frozen screen
+  engine.onContextLostObservable.add(function () { LOADREP.ctxLost.push(Math.round(performance.now())); repSave("graphics memory lost (WebGL context lost)"); });
+  engine.onContextRestoredObservable.add(function () { LOADREP.ctxRestored++; });
   engine.onContextLostObservable.add(function () {
     // step down one level each time (High -> Medium -> Low) so it can never loop back to the start again and again
     try { const q0 = localStorage.getItem("wc_quality") || quality; localStorage.setItem("wc_quality", q0 === "ultra" || q0 === "high" ? "medium" : "low"); } catch (e) { /* */ }
@@ -8432,7 +8456,7 @@
       const left = near.filter(function (p) { return !p.inst; }).length;
       fade.textContent = "🏡 Loading Wolf City... " + Math.round(100 * (1 - left / Math.max(1, near.length))) + "%";
       if (left === 0 || performance.now() - t0 > 5000) {
-        clearInterval(iv); homeLoading = false; lmark("home area ready (" + left + " left)");
+        clearInterval(iv); homeLoading = false; lmark("home area ready (" + left + " left)"); repSave("home ready");
         setTimeout(function () { fade.style.opacity = 0; if (done) done(); }, 600);   // a few frames for shaders before the screen opens
       }
     }, 120);
@@ -12866,7 +12890,7 @@
   let started = false;
   function hideLoading() {
     if (started) return; started = true;
-    window.WC_READY_MS = Math.round(performance.now()); lmark("lobby ready");
+    window.WC_READY_MS = Math.round(performance.now()); lmark("lobby ready"); repSave("lobby ready");
     const lp = document.getElementById("lpct"); if (lp) lp.textContent = "100%";
     const lf = document.getElementById("lfill"); if (lf) lf.style.width = "100%";
     showMenu();
@@ -13085,6 +13109,64 @@
     return { heapMB: heap, meshes: scene.meshes.length, materials: scene.materials.length, textures: scene.textures.length, geometries: scene.geometries.length, nodes: scene.transformNodes.length, skeletons: scene.skeletons.length, animGroups: scene.animationGroups.length,
       particles: scene.particleSystems.length, texGPU_MB: tm.totalMB, texCache: engine.getLoadedTexturesCache().length, beforeRenderObs: scene.onBeforeRenderObservable.observers.length, intervals: window.WC_TIMERS ? window.WC_TIMERS.n : -1 };
   };
+  // ---- Load Report (hidden): hold the ⚙ settings button, or the loading percentage, for 2 seconds ----
+  function loadReportText() {
+    const L = [], f = function (n) { return (n / 1000).toFixed(1) + " s"; };
+    let gl = null, gpu = "?"; try { gl = engine._gl; const ext = gl.getExtension("WEBGL_debug_renderer_info"); gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (e) { /* */ }
+    const caps = engine.getCaps();
+    L.push("WOLF CITY - LOAD REPORT   " + new Date().toLocaleString());
+    L.push("Device: RAM " + (navigator.deviceMemory || "?") + " GB, CPU cores " + (navigator.hardwareConcurrency || "?") + ", quality " + quality + ", screen " + innerWidth + "x" + innerHeight + " @" + (devicePixelRatio || 1));
+    L.push("GPU: " + gpu + " | WebGL " + engine.webGLVersion + " | ASTC " + !!caps.astc + " ETC2 " + !!caps.etc2 + " BPTC " + !!caps.bptc + " S3TC " + !!caps.s3tc + " | max texture " + caps.maxTextureSize);
+    L.push("Browser: " + navigator.userAgent.replace(/^Mozilla\/5.0 /, "").slice(0, 120));
+    L.push(""); L.push("LOADING (time since the app started)");
+    const per = {}; LOADLOG.forEach(function (x, i) { const b = i + 1 < LOADLOG.length ? LOADLOG[i + 1][1] : null; let n = 0, ms = 0, mx = 0; (window.WC_LONG || []).forEach(function (q) { if (q[0] >= x[1] && (b === null || q[0] < b)) { n++; ms += q[1]; mx = Math.max(mx, q[1]); } });
+      L.push("  " + f(x[1]).padStart(8) + "  " + x[0] + (b !== null ? "   (" + f(b - x[1]) + (n ? ", blocked " + f(ms) + ", longest " + f(mx) : "") + ")" : "")); });
+    L.push("  PLAY taps ignored while loading: " + LOADREP.taps);
+    L.push(""); L.push("ERRORS (" + LOADREP.errors.length + ")");
+    if (!LOADREP.errors.length) L.push("  none"); LOADREP.errors.slice(-15).forEach(function (e) { L.push("  " + f(e[0]) + "  " + e[1]); });
+    L.push("  failed file requests: " + (REQ.fail.length ? REQ.fail.slice(0, 8).join(" | ") : "none"));
+    L.push("  graphics memory lost (WebGL context lost): " + (LOADREP.ctxLost.length ? LOADREP.ctxLost.map(f).join(", ") : "no") + ", restored " + LOADREP.ctxRestored);
+    L.push(""); L.push("MEMORY");
+    let heap = "n/a"; try { if (performance.memory) heap = Math.round(performance.memory.usedJSHeapSize / 1048576) + " MB used of " + Math.round(performance.memory.jsHeapSizeLimit / 1048576) + " MB"; } catch (e) { /* */ }
+    L.push("  JS heap: " + heap);
+    try { const t = window.WC_DEBUG.texMem(); L.push("  textures on GPU (estimate): " + t.totalMB + " MB  (compressed " + t.compressedMB + ", plain " + t.plainMB + ")"); L.push("    by source: " + JSON.stringify(t.by)); } catch (e) { /* */ }
+    L.push("  scene: meshes " + scene.meshes.length + ", materials " + scene.materials.length + ", textures " + scene.textures.length + ", FPS " + Math.round(engine.getFps()));
+    L.push(""); L.push("KTX2 / TEXTURES");
+    const fb = window.WC_KTXFALLBACK || []; L.push("  KTX2 files that fell back to the original JPG/PNG: " + fb.length + (fb.length ? "  " + fb.slice(0, 6).join(", ") : ""));
+    L.push("  board/sign copies: swapped " + BAKE.swapped + ", redrawn live " + BAKE.back + ", not matched " + BAKE.miss + (BAKE.on ? "" : " (off)"));
+    L.push("  building templates: done " + TPLSTAT.done + ", waiting " + TPLQ.length + ", longest step " + TPLSTAT.maxStep + " ms, longest lobby frame " + TPLSTAT.lobbyMaxFrame + " ms");
+    L.push("  files requested: " + REQ.n + " (" + Object.keys(REQ.by).length + " different)");
+    if (LOADREP.prev) { const P = LOADREP.prev; L.push(""); L.push("LAST SAVED FROM THE PREVIOUS START (" + P.at + "): " + P.why); (P.stages || []).forEach(function (x) { L.push("  " + f(x[1]).padStart(8) + "  " + x[0]); }); (P.errors || []).forEach(function (e) { L.push("  error " + f(e[0]) + " " + e[1]); }); if (P.ctxLost && P.ctxLost.length) L.push("  graphics memory lost at " + P.ctxLost.map(f).join(", ")); }
+    return L.join("\n");
+  }
+  function showLoadReport() {
+    let o = document.getElementById("loadReport");
+    if (!o) {
+      o = document.createElement("div"); o.id = "loadReport";
+      o.style.cssText = "position:fixed;inset:0;z-index:100000;background:rgba(8,10,14,.96);color:#e8ecf2;display:flex;flex-direction:column;font:11px/1.45 monospace;padding:10px;box-sizing:border-box";
+      o.innerHTML = "<div style='display:flex;gap:8px;margin-bottom:8px'><b style='flex:1;font:700 14px sans-serif'>Load Report</b>" +
+        "<button id='lrRef' style='font:700 13px sans-serif;padding:6px 12px'>Refresh</button><button id='lrCopy' style='font:700 13px sans-serif;padding:6px 12px'>Copy</button><button id='lrClose' style='font:700 13px sans-serif;padding:6px 12px'>Close</button></div>" +
+        "<pre id='lrText' style='flex:1;overflow:auto;margin:0;white-space:pre-wrap;-webkit-user-select:text;user-select:text'></pre>";
+      document.body.appendChild(o);
+      const stop = function (e) { e.stopPropagation(); };
+      ["touchstart", "touchend", "mousedown", "click", "pointerdown"].forEach(function (k) { o.addEventListener(k, stop); });
+      o.querySelector("#lrClose").onclick = function () { o.style.display = "none"; };
+      o.querySelector("#lrRef").onclick = function () { o.querySelector("#lrText").textContent = loadReportText(); };
+      o.querySelector("#lrCopy").onclick = function () { const t = o.querySelector("#lrText").textContent; try { navigator.clipboard.writeText(t).then(function () { toast("Copied"); }, function () { toast("Select the text to copy"); }); } catch (e) { /* */ } };
+    }
+    o.querySelector("#lrText").textContent = loadReportText(); o.style.display = "flex";
+  }
+  window.WC_DEBUG.loadReport = function () { showLoadReport(); return loadReportText(); };
+  window.WC_SHOWREP = showLoadReport;
+  function holdToOpen(el) {
+    if (!el || el._wcHold) return; el._wcHold = 1; let tm = null;
+    const down = function () { clearTimeout(tm); tm = setTimeout(function () { tm = null; el._wcHeld = Date.now(); showLoadReport(); }, 2000); };
+    const up = function (e) { clearTimeout(tm); tm = null; if (el._wcHeld && Date.now() - el._wcHeld < 800 && e) { e.preventDefault(); e.stopPropagation(); } };
+    el.addEventListener("touchstart", down, { passive: true }); el.addEventListener("mousedown", down);
+    el.addEventListener("touchend", up, true); el.addEventListener("mouseup", up, true); el.addEventListener("touchcancel", up); el.addEventListener("mouseleave", up);
+    el.addEventListener("click", function (e) { if (el._wcHeld && Date.now() - el._wcHeld < 1500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  }
+  ["m_settings", "rbtn"].forEach(function (id) { holdToOpen(document.getElementById(id)); });
   window.WC_DEBUG.perf = function (sec) {
     return new Promise(function (ok) {
       if (!INSTR) { INSTR = { s: new BABYLON.SceneInstrumentation(scene), e: new BABYLON.EngineInstrumentation(engine) }; INSTR.s.captureActiveMeshesEvaluationTime = true; INSTR.s.captureRenderTargetsRenderTime = true; INSTR.s.captureRenderTime = true; INSTR.s.captureFrameTime = true; }
