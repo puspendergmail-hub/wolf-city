@@ -854,7 +854,29 @@
   [cityRoadMat, ruralRoadMat, crossMat, dirtRoadMat, mudMat].forEach(function (m) { m.zOffset = -2; });
 
   // shapes that follow the ground: a strip along a line, and a rectangle laid on the land
+  // Loading: the road surfaces and lane markings are thousands of small strips that are merged into a few meshes.
+  // Building each strip as its own Babylon mesh (with its own GPU buffers) only to throw it away again made this the
+  // slowest part of loading. With OPT the strips stay plain vertex data and are merged directly (same geometry, same order).
   function stripMesh(name, x0, z0, x1, z1, w, yfn, vRep) {
+    const vd = stripVD(x0, z0, x1, z1, w, yfn, vRep);
+    if (LITE.on) { vd._wcLite = name; return vd; }
+    const m = new BABYLON.Mesh(name, scene); vd.applyToMesh(m); return m;
+  }
+  const LITE = { on: false };
+  function liteGround(name, w, h, x, y, z, ry) {   // a flat rectangle placed and turned like MeshBuilder.CreateGround + position/rotation
+    if (!LITE.on) { const m = BABYLON.MeshBuilder.CreateGround(name, { width: w, height: h }, scene); m.position.set(x, y, z); if (ry) m.rotation.y = ry; return m; }
+    const vd = BABYLON.VertexData.CreateGround({ width: w, height: h, subdivisions: 1 });
+    vd.transform(BABYLON.Matrix.RotationY(ry || 0).multiply(BABYLON.Matrix.Translation(x, y, z))); vd._wcLite = name; return vd;
+  }
+  function mergeFast(list) {   // like Mesh.MergeMeshes(list, true, true) for a list that may hold plain vertex data
+    if (!list.length) return null;
+    if (!list.every(function (q) { return q instanceof BABYLON.VertexData; })) {
+      return BABYLON.Mesh.MergeMeshes(list.map(function (q) { if (!(q instanceof BABYLON.VertexData)) return q; const m = new BABYLON.Mesh(q._wcLite || "lite", scene); q.applyToMesh(m); return m; }), true, true);
+    }
+    const base = list[0]; if (list.length > 1) base.merge(list.slice(1), true);
+    const m = new BABYLON.Mesh((base._wcLite || "lite") + "_merged", scene); base.applyToMesh(m); return m;
+  }
+  function stripVD(x0, z0, x1, z1, w, yfn, vRep) {
     const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(len / 6));
     const dx = (x1 - x0) / len, dz = (z1 - z0) / len, nx = dz * w / 2, nz = -dx * w / 2;
     const pos = [], uv = [], idx = [];
@@ -864,10 +886,9 @@
       uv.push(0, d / (vRep || 6), 1, d / (vRep || 6));
       if (k) { const o = (k - 1) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
     }
-    const m = new BABYLON.Mesh(name, scene);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.uvs = uv; vd.indices = idx;
-    const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm; vd.applyToMesh(m);
-    return m;
+    const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
+    return vd;
   }
   function drapeRect(name, cx, cz, w, d, yfn, uvTile) {
     const nx = Math.max(1, Math.ceil(w / 6)), nz = Math.max(1, Math.ceil(d / 6));
@@ -884,6 +905,7 @@
   }
   const cityY = function (off) { return function (x, z) { return W.cityH(x, z) + off; }; };
   // city roads: strips that follow the city levels + plain crossings
+  LITE.on = OPT;
   const cityRoadMeshes = [];
   const BL = W.BLVD, carC = BL.med / 2 + BL.carW / 2;
   W.cityLines.forEach(function (v) {
@@ -891,7 +913,7 @@
     else cityRoadMeshes.push(stripMesh("rv", v, -W.RING, v, W.RING, W.ROAD_W, cityY(0.04)));
     cityRoadMeshes.push(stripMesh("rh", -W.RING, v, W.RING, v, W.ROAD_W, cityY(0.045)));
   });
-  const cityRoads = BABYLON.Mesh.MergeMeshes(cityRoadMeshes, true, true);
+  const cityRoads = mergeFast(cityRoadMeshes);
   cityRoads.material = cityRoadMat; cityRoads.receiveShadows = true;
   // lane markings (separate thin strips so the asphalt texture stays real)
   const yellowMat = pbr("yellowLine", new BABYLON.Color3(0.85, 0.65, 0.12), 0.6);
@@ -924,26 +946,22 @@
     for (let i = 0; i < rd.pts.length - 2; i += 3) {
       const a = rd.pts[i], b = rd.pts[i + 1];
       const ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
-      const m = BABYLON.MeshBuilder.CreateGround("dash", { width: 0.16, height: 3.2 }, scene);
-      m.position.set(a[0], rd.h[i] + 0.16, a[1]); m.rotation.y = ang;
+      const m = liteGround("dash", 0.16, 3.2, a[0], rd.h[i] + 0.16, a[1], ang);
       (rd.highway || rd.lanes4 ? yl : wl).push(m);
       if (rd.lanes4) [-6, 6].forEach(function (o) {
-        const d2 = BABYLON.MeshBuilder.CreateGround("dash", { width: 0.16, height: 3.2 }, scene);
-        d2.position.set(a[0] + Math.cos(ang) * o, rd.h[i] + 0.16, a[1] - Math.sin(ang) * o); d2.rotation.y = ang; wl.push(d2);
+        wl.push(liteGround("dash", 0.16, 3.2, a[0] + Math.cos(ang) * o, rd.h[i] + 0.16, a[1] - Math.sin(ang) * o, ang));
       });
     }
   });
-  const ylAll = BABYLON.Mesh.MergeMeshes(yl, true, true); ylAll.material = yellowMat; ylAll.freezeWorldMatrix();
-  const wlAll = BABYLON.Mesh.MergeMeshes(wl, true, true); wlAll.material = whiteMat; wlAll.freezeWorldMatrix();
+  const ylAll = mergeFast(yl); ylAll.material = yellowMat; ylAll.freezeWorldMatrix();
+  const wlAll = mergeFast(wl); wlAll.material = whiteMat; wlAll.freezeWorldMatrix();
   const crossings = [];
   W.cityLines.forEach(function (x) {
     W.cityLines.forEach(function (z) {
-      const c = BABYLON.MeshBuilder.CreateGround("x", { width: W.hxOf(x) * 2, height: W.ROAD_W }, scene);
-      c.position.set(x, W.cityH(x, z) + 0.05, z);
-      crossings.push(c);
+      crossings.push(liteGround("x", W.hxOf(x) * 2, W.ROAD_W, x, W.cityH(x, z) + 0.05, z, 0));
     });
   });
-  const crossAll = BABYLON.Mesh.MergeMeshes(crossings, true, true);
+  const crossAll = mergeFast(crossings);
   crossAll.material = crossMat; crossAll.receiveShadows = true;
 
   // rural roads: ribbons following the terrain, split into pieces for culling
@@ -962,8 +980,9 @@
           ep.push(cx - nx * 0.09, h, cz - nz * 0.09, cx + nx * 0.09, h, cz + nz * 0.09);
           if (i > start) { const k = (i - start) * 2; ei.push(k - 2, k - 1, k, k - 1, k + 1, k); }
         }
-        const em = new BABYLON.Mesh("edge", scene), evd = new BABYLON.VertexData(); evd.positions = ep; evd.indices = ei;
-        const en = []; BABYLON.VertexData.ComputeNormals(ep, ei, en); evd.normals = en; evd.applyToMesh(em);
+        const evd = new BABYLON.VertexData(); evd.positions = ep; evd.indices = ei;
+        const en = []; BABYLON.VertexData.ComputeNormals(ep, ei, en); evd.normals = en;
+        let em; if (LITE.on) { evd._wcLite = "edge"; em = evd; } else { em = new BABYLON.Mesh("edge", scene); evd.applyToMesh(em); }
         const mid = pts[Math.floor((start + end) / 2)], ch = chunkOf(mid[0], mid[1]);
         if (!edgeByChunk.has(ch)) edgeByChunk.set(ch, []); edgeByChunk.get(ch).push(em);
       });
@@ -994,8 +1013,9 @@
     }
   });
 
-  edgeByChunk.forEach(function (list, ch) { const m = BABYLON.Mesh.MergeMeshes(list, true, true); if (!m) return; m.material = whiteMat; m.freezeWorldMatrix(); ch.meshes.push(m); });
+  edgeByChunk.forEach(function (list, ch) { const m = mergeFast(list); if (!m) return; m.material = whiteMat; m.freezeWorldMatrix(); ch.meshes.push(m); });
 
+  LITE.on = false;
   // ---------- Sidewalks / blocks ----------
   await stage("Footpath...");
   const walkMat = pbr("walk", new BABYLON.Color3(1, 1, 1), 0.9);
