@@ -6520,7 +6520,7 @@
     while (TPLQ.length && performance.now() - t0 < budget) {
       const J = TPLQ[0], s0 = performance.now();
       let done = false;
-      try { done = tplStep(J); } catch (e) { tplFail(J, e); done = true; }
+      try { done = tplStep(J); } catch (e) { if (e && e.message) console.warn("template", J.c.name, e.message); tplFail(J, e); done = true; }
       const d = performance.now() - s0; if (d > (J.maxStep || 0)) J.maxStep = d; if (d > TPLSTAT.maxStep) TPLSTAT.maxStep = Math.round(d);
       if (done) { TPLQ.shift(); TPLSTAT.done++; }
       if (budget < 10) break;   // while playing: one step per frame at most
@@ -13026,6 +13026,7 @@
     const tpl = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; tpl[k] = c.tpl === undefined ? "-" : c.tpl ? "ok" + c.tpl.length : "no:" + c.tplWhy; });
     return { top: top, matRTT: rt.slice(0, 10), sceneRTT: scene.customRenderTargets.map(function (t) { return t.name; }), tpl: tpl, placements: W.placements.length, placed: W.placements.filter(function (p) { return p.inst; }).length };
   };
+  window.WC_DEBUG.tplInfo = function () { const o = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; o[k] = c.state + "/" + (c.tpl === undefined ? "-" : c.tpl === null ? "wait" : c.tpl ? "ok" + c.tpl.length + ":" + c.tplMs + "ms/" + c.tplSteps : "no:" + c.tplWhy); }); return { q: TPLQ.length, stat: TPLSTAT, opt: OPT, c: o }; };
   window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };
   window.WC_DEBUG.loadInfo = function () {
     const dups = Object.keys(REQ.by).filter(function (u) { return REQ.by[u] > 1 && !/^blob:|^data:/.test(u); }).map(function (u) { return [u.slice(-50), REQ.by[u]]; }).sort(function (a, b) { return b[1] - a[1]; });
