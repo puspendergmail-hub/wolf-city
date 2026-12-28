@@ -1,6 +1,6 @@
-cars/def130.glb 10374536 10387240
+cars/def130.glb 10374536 14463152
 cars/m4f.glb 3919372 3929716
 veh/charger_pd.glb 5834708 5834708
-city/office_b2.glb 1887892 1883360
-people/mx/boy1.glb 3448100 3444564
-trees/fir.glb 3926564 3920600
+city/office_b2.glb 1887892 1988944
+people/mx/boy1.glb 3448100 8240920
+trees/fir.glb 3926564 2468592
