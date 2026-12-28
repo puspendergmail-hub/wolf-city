@@ -1,7 +1,7 @@
-cars/def130.glb 10374536 14457640
+cars/def130.glb 10374536 10247856
 veh/charger_pd.glb 5834708 5834708
 city/office_b2.glb 1887892 1988944
-people/mx/boy1.glb 3448100 8238280
-trees/fir.glb 3926564 2468512
+people/mx/boy1.glb 3448100 3738368
+trees/fir.glb 3926564 2330076
 cars/tuatara.glb 7669716 8970216
-army/warehouse_big.glb 12153552 13611900
+army/warehouse_big.glb 12153552 9228080
