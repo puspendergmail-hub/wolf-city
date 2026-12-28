@@ -3,19 +3,19 @@
  "shots": [
   {
    "name": "f0_lobby",
-   "wait": 3000,
-   "probe": "JSON.stringify({pct:document.getElementById('lpct')&&document.getElementById('lpct').textContent})"
+   "wait": 30000,
+   "probe": "JSON.stringify({pct:(document.getElementById('lpct')||{}).textContent, tpl:window.WC_TPLSTAT})"
   },
   {
    "name": "f1_taps",
    "js": "document.getElementById('playbtn').click();document.getElementById('pm_off').click();setTimeout(function(){document.getElementById('playbtn').click();document.getElementById('pm_off').click();},300);setTimeout(function(){document.getElementById('playbtn').click();},600);",
-   "wait": 800,
-   "probe": "JSON.stringify({rep:window.WC_LOADREP, pm:document.getElementById('pm_off').innerText, pmPE:document.getElementById('pm_off').style.pointerEvents, mode:document.getElementById('playmode').style.display})"
+   "wait": 1500,
+   "probe": "JSON.stringify({rep:window.WC_LOADREP, pm:document.getElementById('pm_off').innerText, pmPE:document.getElementById('pm_off').style.pointerEvents, panel:document.getElementById('playmode').style.display, tpl:window.WC_TPLSTAT})"
   },
   {
    "name": "f2_after",
-   "wait": 25000,
-   "probe": "JSON.stringify({rep:window.WC_LOADREP, pm:document.getElementById('pm_off').innerText, pmPE:document.getElementById('pm_off').style.pointerEvents, mode:document.getElementById('playmode').style.display}).replace('}', ',\"homeMarks\":'+JSON.stringify(window.WC_LOADLOG.filter(function(x){return /home/.test(x[0])}))+'}')"
+   "wait": 30000,
+   "probe": "JSON.stringify({rep:window.WC_LOADREP, pm:document.getElementById('pm_off').innerText, pmPE:document.getElementById('pm_off').style.pointerEvents, home:window.WC_LOADLOG.filter(function(x){return /home/i.test(x[0])}), tpl:window.WC_TPLSTAT})"
   }
  ]
 }

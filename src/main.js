@@ -6546,17 +6546,19 @@
   // a few ms of template work per frame; much more behind the loading screens, where nothing is being played
   function tplTick() {
     if (!TPLQ.length) return;
-    const budget = (homeLoading || inMenu) ? 40 : 4, t0 = performance.now();
+    // behind the black home-loading screen: up to 40 ms; in the lobby (menus must react to taps): about 6 ms; while playing: one small step
+    const budget = homeLoading ? 40 : inMenu ? 6 : 4, t0 = performance.now();
     while (TPLQ.length && performance.now() - t0 < budget) {
       const J = TPLQ[0], s0 = performance.now();
       let done = false;
       try { done = tplStep(J); } catch (e) { if (e && e.message) console.warn("template", J.c.name, e.message); tplFail(J, e); done = true; }
       const d = performance.now() - s0; if (d > (J.maxStep || 0)) J.maxStep = d; if (d > TPLSTAT.maxStep) TPLSTAT.maxStep = Math.round(d);
+      if (inMenu && !homeLoading) { const f = performance.now() - t0; if (f > TPLSTAT.lobbyMaxFrame) TPLSTAT.lobbyMaxFrame = Math.round(f); }
       if (done) { TPLQ.shift(); TPLSTAT.done++; }
-      if (budget < 10) break;   // while playing: one step per frame at most
+      if (!homeLoading && !inMenu) break;   // while playing: one step per frame at most
     }
   }
-  const TPLSTAT = { done: 0, maxStep: 0 };
+  const TPLSTAT = { done: 0, maxStep: 0, lobbyMaxFrame: 0 };
   window.WC_TPLSTAT = TPLSTAT;
   function spawnPlacement(p) {
     const c = getContainer(p.model);
