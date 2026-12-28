@@ -2,52 +2,235 @@
  "start": "",
  "shots": [
   {
-   "name": "p1_home",
+   "name": "t0_lobby",
+   "wait": 1000,
+   "probe": "JSON.stringify(window.WC_DEBUG.loadInfo())"
+  },
+  {
+   "name": "t1_home",
    "js": "window.WC_DEBUG.goHome();",
    "wait": 70000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
+   "probe": "JSON.stringify(window.WC_DEBUG.loadInfo())"
   },
   {
-   "name": "p2_downtown",
-   "js": "window.WC_DEBUG.tp(60,60,0);",
-   "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
+   "name": "m0",
+   "wait": 1000,
+   "probe": "JSON.stringify(window.WC_DEBUG.memSnap())"
   },
   {
-   "name": "p3_road",
-   "js": "window.WC_DEBUG.tp(-166,-470,0);",
-   "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
-  },
-  {
-   "name": "p4_hyper",
-   "js": "window.WC_DEBUG.tp(1183,190,0);",
-   "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
-  },
-  {
-   "name": "p5_trucks",
-   "js": "window.WC_DEBUG.tp(545,-25,1.57);",
-   "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
-  },
-  {
-   "name": "p6_airport",
-   "js": "window.WC_DEBUG.tp(1500,0,1.57);",
-   "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
-  },
-  {
-   "name": "p7_army",
-   "js": "window.WC_DEBUG.tp(1100,600,0);",
-   "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
-  },
-  {
-   "name": "p8_bank",
+   "name": "c1_bank",
    "js": "window.WC_DEBUG.intNow('bank');",
-   "wait": 60000,
-   "probe": "window.WC_DEBUG.perf(12).then(function(r){var a=window.WC_DEBUG.audit2();r.top=a.top.slice(0,12);r.matRTT=a.matRTT;return JSON.stringify(r)})"
+   "wait": 25000
+  },
+  {
+   "name": "c1_bank_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c1_gunstore",
+   "js": "window.WC_DEBUG.intNow('gunstore');",
+   "wait": 25000
+  },
+  {
+   "name": "c1_gunstore_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c1_shop",
+   "js": "window.WC_DEBUG.intNow('shop');",
+   "wait": 25000
+  },
+  {
+   "name": "c1_shop_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c1_office",
+   "js": "window.WC_DEBUG.intNow('office');",
+   "wait": 25000
+  },
+  {
+   "name": "c1_office_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c1_downtown",
+   "js": "window.WC_DEBUG.tp(60,60,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c1_airport",
+   "js": "window.WC_DEBUG.tp(1500,0,1.57);",
+   "wait": 30000
+  },
+  {
+   "name": "c1_army",
+   "js": "window.WC_DEBUG.tp(1100,600,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c1_hyper",
+   "js": "window.WC_DEBUG.tp(1183,190,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c1_home",
+   "js": "window.WC_DEBUG.tp(225,650,0);",
+   "wait": 30000
+  },
+  {
+   "name": "m1",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.memSnap())"
+  },
+  {
+   "name": "c2_bank",
+   "js": "window.WC_DEBUG.intNow('bank');",
+   "wait": 25000
+  },
+  {
+   "name": "c2_bank_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c2_gunstore",
+   "js": "window.WC_DEBUG.intNow('gunstore');",
+   "wait": 25000
+  },
+  {
+   "name": "c2_gunstore_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c2_shop",
+   "js": "window.WC_DEBUG.intNow('shop');",
+   "wait": 25000
+  },
+  {
+   "name": "c2_shop_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c2_office",
+   "js": "window.WC_DEBUG.intNow('office');",
+   "wait": 25000
+  },
+  {
+   "name": "c2_office_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c2_downtown",
+   "js": "window.WC_DEBUG.tp(60,60,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c2_airport",
+   "js": "window.WC_DEBUG.tp(1500,0,1.57);",
+   "wait": 30000
+  },
+  {
+   "name": "c2_army",
+   "js": "window.WC_DEBUG.tp(1100,600,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c2_hyper",
+   "js": "window.WC_DEBUG.tp(1183,190,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c2_home",
+   "js": "window.WC_DEBUG.tp(225,650,0);",
+   "wait": 30000
+  },
+  {
+   "name": "m2",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.memSnap())"
+  },
+  {
+   "name": "c3_bank",
+   "js": "window.WC_DEBUG.intNow('bank');",
+   "wait": 25000
+  },
+  {
+   "name": "c3_bank_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c3_gunstore",
+   "js": "window.WC_DEBUG.intNow('gunstore');",
+   "wait": 25000
+  },
+  {
+   "name": "c3_gunstore_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c3_shop",
+   "js": "window.WC_DEBUG.intNow('shop');",
+   "wait": 25000
+  },
+  {
+   "name": "c3_shop_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c3_office",
+   "js": "window.WC_DEBUG.intNow('office');",
+   "wait": 25000
+  },
+  {
+   "name": "c3_office_out",
+   "js": "window.WC_DEBUG.intExit();",
+   "wait": 10000
+  },
+  {
+   "name": "c3_downtown",
+   "js": "window.WC_DEBUG.tp(60,60,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c3_airport",
+   "js": "window.WC_DEBUG.tp(1500,0,1.57);",
+   "wait": 30000
+  },
+  {
+   "name": "c3_army",
+   "js": "window.WC_DEBUG.tp(1100,600,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c3_hyper",
+   "js": "window.WC_DEBUG.tp(1183,190,0);",
+   "wait": 30000
+  },
+  {
+   "name": "c3_home",
+   "js": "window.WC_DEBUG.tp(225,650,0);",
+   "wait": 30000
+  },
+  {
+   "name": "m3",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.memSnap())"
+  },
+  {
+   "name": "t9_load",
+   "wait": 1000,
+   "probe": "JSON.stringify(window.WC_DEBUG.loadInfo())"
   }
  ]
 }

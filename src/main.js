@@ -7,7 +7,29 @@
   let stageN = 0;
   const TIPS = ["Tip: Hold DRIFT in corners to slide", "Tip: Buy houses at the green circles", "Tip: Call your car anytime from the Phone",
     "Tip: Red circle = Gun Shop", "Tip: Delivery and Taxi jobs start at the yellow circles", "Tip: Drag on the screen to turn the camera"];
+  // loading timeline (for measurements): every stage with its time since the page started
+  const LOADLOG = window.WC_LOADLOG = [];
+  function lmark(k) { LOADLOG.push([k, Math.round(performance.now())]); }
+  // every file request the game makes, counted by address (to find files fetched twice, and failures)
+  const REQ = window.WC_REQ = { n: 0, by: {}, fail: [] };
+  // live repeating timers (to spot timers that pile up after scene changes)
+  try { const TI = window.WC_TIMERS = { n: 0, ids: new Set() }, si = window.setInterval, ci = window.clearInterval;
+    window.setInterval = function () { const id = si.apply(window, arguments); TI.ids.add(id); TI.n = TI.ids.size; return id; };
+    window.clearInterval = function (id) { TI.ids.delete(id); TI.n = TI.ids.size; return ci.apply(window, arguments); };
+  } catch (e) { /* */ }
+  try {
+    const xo = XMLHttpRequest.prototype.open, xs = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (m, u) { this._wcU = String(u); return xo.apply(this, arguments); };
+    XMLHttpRequest.prototype.send = function () {
+      const u = this._wcU || "?"; REQ.n++; REQ.by[u] = (REQ.by[u] || 0) + 1;
+      this.addEventListener("loadend", function () { if ((this.status >= 400 || this.status === 0) && !/^blob:|^data:/.test(u)) { if (REQ.fail.length < 50) REQ.fail.push(this.status + " " + u.slice(-60)); } });
+      return xs.apply(this, arguments);
+    };
+    const fo = window.fetch;
+    if (fo) window.fetch = function (u) { const s2 = String(u && u.url || u); REQ.n++; REQ.by[s2] = (REQ.by[s2] || 0) + 1; return fo.apply(this, arguments).then(function (r) { if (!r.ok && REQ.fail.length < 50) REQ.fail.push(r.status + " " + s2.slice(-60)); return r; }, function (e) { if (REQ.fail.length < 50) REQ.fail.push("net " + s2.slice(-60)); throw e; }); };
+  } catch (e) { /* */ }
   function stage(msg) {
+    lmark(msg);
     setMsg(msg);
     stageN++;
     const pc = Math.min(80, Math.round(stageN / 15 * 80));
@@ -8327,6 +8349,7 @@
   let homeLoading = false;
   // PLAY: build everything around your home behind a short loading screen, so nothing pops in or stutters afterwards
   function loadHomeArea(done) {
+    lmark("PLAY: home area loading");
     const fade = document.getElementById("fade");
     homeLoading = true; streamingOn = true;
     fade.textContent = "🏡 Loading Wolf City..."; fade.style.opacity = 1;
@@ -8337,7 +8360,7 @@
       const left = near.filter(function (p) { return !p.inst; }).length;
       fade.textContent = "🏡 Loading Wolf City... " + Math.round(100 * (1 - left / Math.max(1, near.length))) + "%";
       if (left === 0 || performance.now() - t0 > 5000) {
-        clearInterval(iv); homeLoading = false;
+        clearInterval(iv); homeLoading = false; lmark("home area ready (" + left + " left)");
         setTimeout(function () { fade.style.opacity = 0; if (done) done(); }, 600);   // a few frames for shaders before the screen opens
       }
     }, 120);
@@ -12757,7 +12780,7 @@
   let started = false;
   function hideLoading() {
     if (started) return; started = true;
-    window.WC_READY_MS = Math.round(performance.now());
+    window.WC_READY_MS = Math.round(performance.now()); lmark("lobby ready");
     const lp = document.getElementById("lpct"); if (lp) lp.textContent = "100%";
     const lf = document.getElementById("lfill"); if (lf) lf.style.width = "100%";
     showMenu();
@@ -12958,6 +12981,19 @@
     const rt = []; scene.materials.forEach(function (m) { const t = m.getRenderTargetTextures ? m.getRenderTargetTextures() : null; if (t && t.length) t.forEach(function (x) { rt.push(x.name + ":" + (x.renderList ? x.renderList.length : "all") + ":" + x.getSize().width + ":" + (x.refreshRate)); }); });
     const tpl = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; tpl[k] = c.tpl === undefined ? "-" : c.tpl ? "ok" + c.tpl.length : "no:" + c.tplWhy; });
     return { top: top, matRTT: rt.slice(0, 10), sceneRTT: scene.customRenderTargets.map(function (t) { return t.name; }), tpl: tpl, placements: W.placements.length, placed: W.placements.filter(function (p) { return p.inst; }).length };
+  };
+  window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };
+  window.WC_DEBUG.loadInfo = function () {
+    const dups = Object.keys(REQ.by).filter(function (u) { return REQ.by[u] > 1 && !/^blob:|^data:/.test(u); }).map(function (u) { return [u.slice(-50), REQ.by[u]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    let bytes = 0, byType = {}; try { performance.getEntriesByType("resource").forEach(function (e) { const k = (e.name.match(/\.(\w+)(\?|$)/) || [0, "other"])[1]; byType[k] = (byType[k] || 0) + (e.transferSize || e.encodedBodySize || 0); bytes += e.transferSize || e.encodedBodySize || 0; }); } catch (e) { /* */ }
+    Object.keys(byType).forEach(function (k) { byType[k] = Math.round(byType[k] / 1048576 * 10) / 10; });
+    return { stages: LOADLOG, requests: REQ.n, unique: Object.keys(REQ.by).length, dups: dups.slice(0, 15), fail: REQ.fail.slice(0, 15), MB: Math.round(bytes / 1048576), MBbyType: byType, containers: Object.keys(containers).length, libLoaded: Object.keys(libCont).length };
+  };
+  window.WC_DEBUG.memSnap = function () {
+    let heap = 0; try { heap = Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e) { /* */ }
+    const tm = window.WC_DEBUG.texMem();
+    return { heapMB: heap, meshes: scene.meshes.length, materials: scene.materials.length, textures: scene.textures.length, geometries: scene.geometries.length, nodes: scene.transformNodes.length, skeletons: scene.skeletons.length, animGroups: scene.animationGroups.length,
+      particles: scene.particleSystems.length, texGPU_MB: tm.totalMB, texCache: engine.getLoadedTexturesCache().length, beforeRenderObs: scene.onBeforeRenderObservable.observers.length, intervals: window.WC_TIMERS ? window.WC_TIMERS.n : -1 };
   };
   window.WC_DEBUG.perf = function (sec) {
     return new Promise(function (ok) {
