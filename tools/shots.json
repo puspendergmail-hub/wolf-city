@@ -1,12 +1,12 @@
 [
  {
-  "name": "g1_home",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
+  "name": "s1_home",
+  "js": "window.WC_DEBUG.goHome();",
   "wait": 70000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  },
  {
-  "name": "g2_drive",
+  "name": "s2_city",
   "car": [
    -166,
    -470,
@@ -14,54 +14,72 @@
   ],
   "js": "window.WC_DEBUG.setCam(0);",
   "wait": 60000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  },
  {
-  "name": "g3_bank",
+  "name": "s3_airport",
+  "car": [
+   1700,
+   -200,
+   0
+  ],
+  "wait": 60000,
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
+ },
+ {
+  "name": "s4_army",
+  "car": [
+   1150,
+   700,
+   0
+  ],
+  "wait": 60000,
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
+ },
+ {
+  "name": "s5_station",
+  "car": [
+   1100,
+   430,
+   0
+  ],
+  "wait": 50000,
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
+ },
+ {
+  "name": "i_bank",
   "js": "window.WC_DEBUG.intNow('bank');",
-  "wait": 40000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+  "wait": 35000,
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  },
  {
-  "name": "g4_gunstore",
+  "name": "i_gunstore",
   "js": "window.WC_DEBUG.intNow('gunstore');",
-  "wait": 40000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+  "wait": 35000,
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  },
  {
-  "name": "o_charger_orig",
-  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/veh_charger_pd.glb&h=1.45",
+  "name": "i_shop",
+  "js": "window.WC_DEBUG.intNow('shop');",
   "wait": 35000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  },
  {
-  "name": "o_charger_ktx2",
-  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/veh/charger_pd.glb&h=1.45",
+  "name": "i_office",
+  "js": "window.WC_DEBUG.intNow('office');",
   "wait": 35000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  },
  {
-  "name": "o_tuatara_orig",
-  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/cars_tuatara.glb&h=1.2",
+  "name": "i_apt",
+  "js": "window.WC_DEBUG.intNow('apt');",
   "wait": 35000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  },
  {
-  "name": "o_tuatara_ktx2",
-  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/cars/tuatara.glb&h=1.2",
+  "name": "i_court",
+  "js": "window.WC_DEBUG.intNow('court');",
   "wait": 35000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
- },
- {
-  "name": "o_boy1_orig",
-  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/people_mx_boy1.glb&h=1.8",
-  "wait": 35000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
- },
- {
-  "name": "o_boy1_ktx2",
-  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/people/mx/boy1.glb&h=1.8",
-  "wait": 35000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+  "probe": "JSON.stringify({mem:window.WC_DEBUG.texMem(),dyn:window.WC_DEBUG.dynList()})"
  }
 ]

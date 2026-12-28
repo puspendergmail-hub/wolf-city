@@ -72,6 +72,28 @@
       K.DefaultNumWorkers = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 4) - 2));   // decode off the main thread, without starving a small phone
     }
   } catch (e) { console.warn("ktx2 setup", e); }
+  // The game's own texture files (ground, road, walls, facades, water, sky) also have a .ktx2 copy beside the JPG/PNG.
+  // wcTex() loads the .ktx2 copy; if it is missing or cannot be decoded on this phone, the same texture loads the original file instead.
+  //  ?noktx in the address turns this off (for comparisons).
+  const KTX_ON = (function () { try { return !!BABYLON.KhronosTextureContainer2 && typeof WebAssembly === "object" && typeof Worker !== "undefined" && !/noktx/.test(location.search); } catch (e) { return false; } })();
+  window.WC_KTXFALLBACK = [];
+  // light bookkeeping on canvas-drawn textures (signs, boards, glass): how often each is redrawn, and which words it shows
+  try {
+    const DTp = BABYLON.DynamicTexture.prototype, upd0 = DTp.update;
+    DTp.update = function () { this._wcN = (this._wcN || 0) + 1; return upd0.apply(this, arguments); };
+    const C2 = CanvasRenderingContext2D.prototype, ft0 = C2.fillText;
+    C2.fillText = function (txt) { try { const cv = this.canvas; if (cv && (cv._wcTxt || "").length < 160) cv._wcTxt = (cv._wcTxt || "") + String(txt).slice(0, 40) + "|"; } catch (e) { /* */ } return ft0.apply(this, arguments); };
+  } catch (e) { /* */ }
+  function wcTex(url, sc, noMip, invertY, sampling) {
+    if (!KTX_ON) return new BABYLON.Texture(url, sc, noMip, invertY, sampling);
+    let t = null, done = false;
+    const k = url.replace(/\.(jpg|png)$/i, ".ktx2");
+    t = new BABYLON.Texture(k, sc, noMip, invertY, sampling, null, function () {
+      if (done) return; done = true; window.WC_KTXFALLBACK.push(url);
+      try { t.updateURL(url); } catch (e) { /* */ }
+    });
+    return t;
+  }
   // 2) Adaptive size cap for textures that are NOT compressed (PNG/JPG, and KTX2 on a GPU that had to fall back to RGBA).
   //    The game's textures are 1024 px at most, so on 3 GB and bigger phones nothing changes; only 2 GB phones get 512 px.
   try {
@@ -156,7 +178,7 @@
       const box = BABYLON.MeshBuilder.CreateBox("skyPhoto", { size: 2800 }, scene);
       const sm = new BABYLON.StandardMaterial("skyPhotoM", scene); sm.backFaceCulling = false; sm.disableLighting = true;
       const big = quality === "ultra";
-      const st = new BABYLON.Texture("models/sky/" + (big ? "day4k.jpg" : "day2k.jpg"), scene, true, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE);
+      const st = wcTex("models/sky/" + (big ? "day4k.jpg" : "day2k.jpg"), scene, true, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE);
       st.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; st.gammaSpace = true;
       scene.onBeforeRenderObservable.add(function () { st.uOffset = (st.uOffset + scene.getEngine().getDeltaTime() * 0.0000012) % 1; });   // clouds drift slowly with the wind
       sm.reflectionTexture = st; sm.diffuseColor = new BABYLON.Color3(0, 0, 0); sm.specularColor = new BABYLON.Color3(0, 0, 0); sm.fogEnabled = false;
@@ -204,7 +226,7 @@
     try {
       const SK = window.WC_SKYTEX, sunsetNow = dnMode === "Sunset" || (dnMode === "Auto" && ((h > 16.8 && h < 19.4) || (h > 5.4 && h < 7.2)));
       if (SK && (sunsetNow ? "sunset" : "day") !== SK.cur) {
-        if (sunsetNow && !SK.sunset) { SK.sunset = new BABYLON.Texture("models/sky/sunset" + (SK.big ? "4k" : "2k") + ".jpg", scene, true, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); SK.sunset.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; SK.sunset.gammaSpace = true; }
+        if (sunsetNow && !SK.sunset) { SK.sunset = wcTex("models/sky/sunset" + (SK.big ? "4k" : "2k") + ".jpg", scene, true, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); SK.sunset.coordinatesMode = BABYLON.Texture.FIXED_EQUIRECTANGULAR_MODE; SK.sunset.gammaSpace = true; }
         const nt = sunsetNow ? SK.sunset : SK.day; nt.level = SK.mat.reflectionTexture.level; SK.mat.reflectionTexture = nt; SK.cur = sunsetNow ? "sunset" : "day";
       }
     } catch (e) { /* */ }
@@ -486,10 +508,10 @@
   const PHRES = QUALITY[quality].res >= 0.85 ? "2k" : "1k";     // sharper ground, road and wall textures on High / Ultra
   function ph(id, u, v, bump) {
     const base = "models/tex/ph/" + id;       // shipped with the game (was downloaded from the internet every time: slow start)
-    const t = new BABYLON.Texture(base + "_diff_1k.jpg", scene);
+    const t = wcTex(base + "_diff_1k.jpg", scene);
     t.uScale = u || 1; t.vScale = v || 1; t.anisotropicFilteringLevel = 8;
     if (bump) {
-      const n = new BABYLON.Texture(base + "_nor_gl_1k.jpg", scene);
+      const n = wcTex(base + "_nor_gl_1k.jpg", scene);
       n.uScale = t.uScale; n.vScale = t.vScale; n.level = bump;
       t._wcBump = n;
     }
@@ -498,7 +520,7 @@
   function usePh(mat, id, u, v, bump, rough) {
     const t = ph(id, u, v, bump);
     if (rough) {
-      const r = new BABYLON.Texture("models/tex/ph/" + id + "_rough_1k.jpg", scene);
+      const r = wcTex("models/tex/ph/" + id + "_rough_1k.jpg", scene);
       r.uScale = t.uScale; r.vScale = t.vScale;
       mat.metallicTexture = r; mat.useRoughnessFromMetallicTextureGreen = true; mat.useMetallnessFromMetallicTextureBlue = false;
       mat.useRoughnessFromMetallicTextureAlpha = false; mat.metallic = 0; mat.roughness = 1;
@@ -526,7 +548,7 @@
   if (useSplat) {
     terrainMat = new BABYLON.TerrainMaterial("terrain", scene);
     // the grass / rock / sand map is made ahead of time (tools: mix.js) and shipped as a picture: no heavy work while the game opens
-    const mix = new BABYLON.Texture("models/tex/terrain_mix.png", scene, false, true);
+    const mix = wcTex("models/tex/terrain_mix.png", scene, false, true);
     mix.wrapU = mix.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
     terrainMat.mixTexture = mix;
     const rep = W.SIZE / 14;
@@ -653,9 +675,9 @@
   waterMat.alpha = 0.9;
   // real moving water: an ocean wave normal map (wind waves from one side) in two layers that drift in different
   // directions and speeds, so the surface never looks frozen; a clear coat gives the sharp sky / sun glints
-  const waveTex = new BABYLON.Texture("models/tex/water_normal.png", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+  const waveTex = wcTex("models/tex/water_normal.png", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
   waveTex.wrapU = waveTex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; waveTex.level = 0.55; waveTex.uScale = waveTex.vScale = 90; waveTex.anisotropicFilteringLevel = 8;
-  const waveTex2 = new BABYLON.Texture("models/tex/water_normal.png", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+  const waveTex2 = wcTex("models/tex/water_normal.png", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
   waveTex2.wrapU = waveTex2.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; waveTex2.level = 0.4; waveTex2.uScale = waveTex2.vScale = 230; waveTex2.wAng = 1.9;
   waterMat.bumpTexture = waveTex; waterMat.albedoColor = new BABYLON.Color3(0.012, 0.07, 0.1); waterMat.metallic = 0; waterMat.roughness = 0.12; waterMat.environmentIntensity = 1.0;
   try { waterMat.clearCoat.isEnabled = true; waterMat.clearCoat.intensity = 1; waterMat.clearCoat.roughness = 0.02; waterMat.clearCoat.bumpTexture = waveTex2; } catch (e) { /* */ }
@@ -707,7 +729,7 @@
     if (fancy && BABYLON.WaterMaterial && !waterFancy) {
       try {
         const wm = new BABYLON.WaterMaterial("waterFancy", scene, new BABYLON.Vector2(256, 256));
-        const wb = new BABYLON.Texture("models/tex/water_normal.png", scene); wb.uScale = wb.vScale = 1;
+        const wb = wcTex("models/tex/water_normal.png", scene); wb.uScale = wb.vScale = 1;
         wm.bumpTexture = wb; wm.windForce = -9; wm.windDirection = new BABYLON.Vector2(0.8, 0.6); wm.waveHeight = 0.3; wm.bumpHeight = 0.45; wm.waveLength = 0.08; wm.waveSpeed = 40;
         try { scene.meshes.forEach(function (m) { if (m.material && /^tower|lobbyGlass|towerCrown/.test(m.material.name)) wm.addToRenderList(m); }); } catch (e) { /* */ }
         wm.waterColor = new BABYLON.Color3(0.04, 0.2, 0.28); wm.colorBlendFactor = 0.35; wm.backFaceCulling = true;
@@ -5921,7 +5943,7 @@
       { c: "facade001", n: "facade001", mr: "facade001", night: "facade007", u: 12 / 22, v: 6 / 31 },   // dark glass grid
       { c: "facade003", n: "facade001", mr: "facade001", night: "facade008", u: 12 / 24, v: 6 / 31 }    // glass with warm panels
     ];
-    const T = function (f, u, v) { const t = new BABYLON.Texture("models/tex/" + f + ".jpg", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE); t.uScale = u; t.vScale = v; t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8; return t; };
+    const T = function (f, u, v) { const t = wcTex("models/tex/" + f + ".jpg", scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE); t.uScale = u; t.vScale = v; t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.anisotropicFilteringLevel = 8; return t; };
     towerMats.forEach(function (m, i) {
       const F = FAC[i]; if (!F) return;
       try {
@@ -12675,6 +12697,17 @@
       if (isC) { const bpp = (f >= 0x9274 && f <= 0x9275) || f === 0x8D64 ? 0.5 : 1; comp += px * bpp; nC++; fmts['0x' + f.toString(16)] = (fmts['0x' + f.toString(16)] || 0) + 1; } else { raw += px * 4; nR++; }
     });
     return { compressedTextures: nC, compressedMB: Math.round(comp / 1048576), plainTextures: nR, plainMB: Math.round(raw / 1048576), formats: fmts, cap: window.WC_TEXCAP };
+  };
+  window.WC_DEBUG.dynList = function () {
+    const out = [];
+    scene.textures.forEach(function (t) {
+      if (t.getClassName() !== "DynamicTexture") return;
+      const it = t.getInternalTexture(); if (!it) return;
+      const users = scene.materials.filter(function (m) { return m.getActiveTextures && m.getActiveTextures().indexOf(t) >= 0; }).length;
+      out.push([t.name, it.width + "x" + it.height, Math.round(it.width * it.height * 4 * 1.33 / 10485.76) / 100, t._wcN || 0, t.hasAlpha ? 1 : 0, users, ((t.getContext && t.getContext().canvas._wcTxt) || "").slice(0, 60)]);
+    });
+    out.sort(function (a, b) { return b[2] - a[2]; });
+    return { n: out.length, mb: Math.round(out.reduce(function (s, r) { return s + r[2]; }, 0)), ktxFallback: window.WC_KTXFALLBACK, list: out };
   };
   window.WC_DEBUG.wip = function () { toggleWipers(); return { mode: WIP.mode, root: !!WIP.root, pos: WIP.root ? [WIP.root.position.y, WIP.root.position.z, WIP.root.rotation.x].map(function (v) { return +v.toFixed(2); }) : null, dims: carDims }; };
   window.WC_DEBUG.wipHold = function (v) { WIP.hold = v; return v; };

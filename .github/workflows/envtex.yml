@@ -1,0 +1,30 @@
+name: envtex
+# Makes .ktx2 copies of the game's own texture files (models/tex, models/sky). Originals stay as they are.
+on:
+  push:
+    branches: [perf-optimize]
+    paths: ["tools/envtex_go.txt"]
+permissions:
+  contents: write
+concurrency: { group: envtex, cancel-in-progress: false }
+jobs:
+  ktx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          for v in 4.4.2 4.4.1 4.4.0; do curl -sfSL -o ktx.deb https://github.com/KhronosGroup/KTX-Software/releases/download/v$v/KTX-Software-$v-Linux-x86_64.deb && break; done
+          sudo apt-get install -y ./ktx.deb >/dev/null
+          ktx --version
+          pip install pillow numpy >/dev/null 2>&1 || true
+      - name: convert
+        run: python3 tools/envtex.py
+      - name: commit
+        run: |
+          git config user.name "Wolf Studio Bot" && git config user.email "bot@users.noreply.github.com"
+          git add envtex_report.txt
+          find models/tex models/sky -name "*.ktx2" -print0 | xargs -0 -r git add
+          git commit -qm "KTX2 copies of the environment textures (originals kept)" || echo nothing
+          git pull -q --rebase && git push -q origin HEAD:${GITHUB_REF_NAME}
