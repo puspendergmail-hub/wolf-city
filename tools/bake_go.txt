@@ -1,1 +1,1 @@
-run 2 (new keys without pixel read-back)
+run 3 (key: first colour only)
