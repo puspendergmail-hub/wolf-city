@@ -12983,6 +12983,7 @@
     if (window.WC_REC) return;
     tick(Math.min(engine.getDeltaTime() / 1000, 0.05));
   });
+  let camInside = false;
   function tick(dt) {
     if (PROF.on) PROF.last = performance.now();
     autopilot();
@@ -13029,6 +13030,9 @@
     n2oTick();
     updateCamera(dt);
     PM("camera");
+    // inside a room (all rooms are built high above the sea, 420-500 m up): nothing outside can be seen, so the camera
+    // stops looking past 250 m and the city below is not processed or drawn; the sky box shrinks to stay inside that range
+    if (OPT) { const inside = mode === "foot" && pl.y > 400; if (inside !== camInside) { camInside = inside; camera.maxZ = inside ? 250 : 3000; try { if (window.WC_SKYBOX) window.WC_SKYBOX.scaling.setAll(inside ? 0.15 : 1); } catch (e) { /* */ } } }
     updateMarkers(clock);
     updateHud(dt);
     PM("hud");
