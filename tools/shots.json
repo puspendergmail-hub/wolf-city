@@ -1,5 +1,11 @@
 [
  {
+  "name": "g1_home",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
+  "wait": 70000,
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
   "name": "g2_drive",
   "car": [
    -166,
@@ -8,6 +14,54 @@
   ],
   "js": "window.WC_DEBUG.setCam(0);",
   "wait": 60000,
-  "probe": "(function(){var sc=BABYLON.Engine.LastCreatedScene,m={},seen=new Set();sc.textures.forEach(function(t){var it=t.getInternalTexture&&t.getInternalTexture();if(!it||seen.has(it))return;seen.add(it);if(it.format>1000)return;var w=it.width,h=it.height,mb=w*h*4*1.33/1048576;var n=(t.name||it.url||'?');var mats=sc.materials.filter(function(mm){return mm.getActiveTextures&&mm.getActiveTextures().indexOf(t)>=0;});var slot='';if(mats.length){var mm=mats[0];['albedoTexture','bumpTexture','metallicTexture','emissiveTexture','ambientTexture','opacityTexture','diffuseTexture','reflectionTexture','lightmapTexture'].forEach(function(k){if(mm[k]===t)slot=k;});}var g=(t.getClassName()+'|'+slot+'|'+(n.indexOf('blob:')==0?'glb':n.replace(/\\?.*/,'').slice(-40))+'|'+w+'x'+h);m[g]=(m[g]||[0,0]);m[g][0]++;m[g][1]+=mb;});var a=Object.keys(m).map(function(k){return [k,m[k][0],Math.round(m[k][1])]});a.sort(function(x,y){return y[2]-x[2]});var bySlot={};a.forEach(function(r){var s=r[0].split('|').slice(0,2).join('|');bySlot[s]=(bySlot[s]||0)+r[2];});return JSON.stringify({bySlot:bySlot,top:a.slice(0,30)});})()"
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
+  "name": "g3_bank",
+  "js": "window.WC_DEBUG.intNow('bank');",
+  "wait": 40000,
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
+  "name": "g4_gunstore",
+  "js": "window.WC_DEBUG.intNow('gunstore');",
+  "wait": 40000,
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
+  "name": "o_charger_orig",
+  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/veh_charger_pd.glb&h=1.45",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_charger_ktx2",
+  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/veh/charger_pd.glb&h=1.45",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_tuatara_orig",
+  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/cars_tuatara.glb&h=1.2",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_tuatara_ktx2",
+  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/cars/tuatara.glb&h=1.2",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_boy1_orig",
+  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/people_mx_boy1.glb&h=1.8",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_boy1_ktx2",
+  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/people/mx/boy1.glb&h=1.8",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
  }
 ]
