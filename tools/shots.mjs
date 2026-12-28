@@ -4,7 +4,7 @@ import fs from "fs";
 const cfg = JSON.parse(fs.readFileSync("tools/shots.json", "utf8"));
 const shots = Array.isArray(cfg) ? cfg : cfg.shots, START = Array.isArray(cfg) ? "" : (cfg.start || "");   // START: e.g. "?noktx&nobake" for the before-comparison
 fs.mkdirSync("out", { recursive: true });
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--js-flags=--expose-gc", "--enable-precise-memory-info"] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const log = [];
 page.on("console", (m) => log.push(m.type() + ": " + m.text()));

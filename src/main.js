@@ -6422,7 +6422,12 @@
       c.container = cont;
       c.state = "ready";
       tplStart(c);
-    }).catch(function (e) { c.state = "error"; console.warn("model failed", c.name, e); })
+    }).catch(function (e) {
+      c.state = "error"; console.warn("model failed", c.name, e);
+      // a failed file (interrupted, phone busy) is tried again later, at most twice; until then that building is simply not shown
+      c.tries = (c.tries || 0) + 1;
+      if (c.tries <= 2) setTimeout(function () { if (c.state === "error") { c.state = "queued"; loadQueue.push(c); pumpQueue(); } }, 15000 * c.tries);
+    })
       .then(function () { loadingNow = false; lastStream = -10; pumpQueue(); });
   }
   // Glass from glTF models that uses "transmission" makes Babylon draw the whole scene a second time every frame
@@ -12073,8 +12078,12 @@
         return new Promise(function (ok, bad) { const job = { dir: base + L.f.slice(0, i + 1), file: L.f.slice(i + 1), ok: ok, bad: bad }; if (prio === "now") { BABYLON.SceneLoader.LoadAssetContainerAsync(job.dir, job.file, scene).then(function (c) { c.meshes.forEach(function (m) { m.isPickable = false; }); ok(c); }).catch(function (e) { bad(e); }); return; } if (prio) libQueue.unshift(job); else libQueue.push(job); libPump(); });
       });
     }
-    return libCont[key];
+    // a failed vehicle/prop file is forgotten after a while (at most twice), so the next request tries again instead of failing for good
+    const pr = libCont[key];
+    if (!pr._wcRetry) { pr._wcRetry = 1; pr.catch(function () { const n = (libFails[key] = (libFails[key] || 0) + 1); if (n <= 2) setTimeout(function () { if (libCont[key] === pr) delete libCont[key]; }, 15000 * n); }); }
+    return pr;
   }
+  const libFails = {};
   // make a copy: returns { node, wheels: [{n, r}], rotors: [{n, axis}] } ; node faces +z, base at y=0, real size
   function libSpawn(key, parent, prio) {
     const L = LIB[key];
@@ -13027,6 +13036,7 @@
     return { stages: LOADLOG, longPerStage: per, tpl: window.WC_TPLSTAT, requests: REQ.n, unique: Object.keys(REQ.by).length, dups: dups.slice(0, 15), fail: REQ.fail.slice(0, 15), MB: Math.round(bytes / 1048576), MBbyType: byType, containers: Object.keys(containers).length, libLoaded: Object.keys(libCont).length };
   };
   window.WC_DEBUG.memSnap = function () {
+    try { if (window.gc) { window.gc(); window.gc(); } } catch (e) { /* only in the test browser */ }
     let heap = 0; try { heap = Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e) { /* */ }
     const tm = window.WC_DEBUG.texMem();
     return { heapMB: heap, meshes: scene.meshes.length, materials: scene.materials.length, textures: scene.textures.length, geometries: scene.geometries.length, nodes: scene.transformNodes.length, skeletons: scene.skeletons.length, animGroups: scene.animationGroups.length,
@@ -13052,6 +13062,24 @@
       }, (sec || 10) * 1000);
     });
   };
+  // ---- App goes to the background / comes back (Android home button, phone call, screen off) ----
+  // Rendering already pauses by itself (no animation frames while hidden). Here: the game is saved, and the engine,
+  // radio and effect sounds are paused so nothing keeps playing in the background; they resume when you come back.
+  const LIFE = { hidden: 0, shown: 0, paused: [] };
+  window.WC_LIFE = LIFE;
+  document.addEventListener("visibilitychange", function () {
+    try {
+      if (document.hidden) {
+        LIFE.hidden++; writeSave();
+        LIFE.paused = [];
+        [audio && audio.ctx, radio && radio.ctx].forEach(function (cx) { if (cx && cx.state === "running") { LIFE.paused.push(cx); cx.suspend().catch(function () { /* */ }); } });
+      } else {
+        LIFE.shown++;
+        LIFE.paused.forEach(function (cx) { try { cx.resume().catch(function () { /* */ }); } catch (e) { /* */ } }); LIFE.paused = [];
+        lastStream = -10;   // look around again for anything that should be loaded
+      }
+    } catch (e) { /* */ }
+  });
   engine.runRenderLoop(function () {
     if (window.WC_REC) return;
     tick(Math.min(engine.getDeltaTime() / 1000, 0.05));
