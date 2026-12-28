@@ -28,6 +28,9 @@
     const fo = window.fetch;
     if (fo) window.fetch = function (u) { const s2 = String(u && u.url || u); REQ.n++; REQ.by[s2] = (REQ.by[s2] || 0) + 1; return fo.apply(this, arguments).then(function (r) { if (!r.ok && REQ.fail.length < 50) REQ.fail.push(r.status + " " + s2.slice(-60)); return r; }, function (e) { if (REQ.fail.length < 50) REQ.fail.push("net " + s2.slice(-60)); throw e; }); };
   } catch (e) { /* */ }
+  // main-thread blocks over 50 ms (Chrome "long tasks"), to see what really holds up loading
+  const LONG = window.WC_LONG = [];
+  try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (LONG.length < 400) LONG.push([Math.round(e.startTime), Math.round(e.duration)]); }); }).observe({ entryTypes: ["longtask"] }); } catch (e) { /* */ }
   function stage(msg) {
     lmark(msg);
     setMsg(msg);
@@ -6418,6 +6421,7 @@
     BABYLON.SceneLoader.LoadAssetContainerAsync("models/city/", W.MODELS[c.name].file, scene).then(function (cont) {
       c.container = cont;
       c.state = "ready";
+      tplStart(c);
     }).catch(function (e) { c.state = "error"; console.warn("model failed", c.name, e); })
       .then(function () { loadingNow = false; lastStream = -10; pumpQueue(); });
   }
@@ -6443,13 +6447,29 @@
   // into a hidden template; every placement then shows GPU instances of that template. Same look (same meshes, materials,
   // shadows), but all copies of one model share a handful of draw calls instead of one per part, and their positions are
   // frozen (they never move). Models with animation, bones, morphs, mirrored parts or multi-materials keep the old path.
-  function makeTpl(c) {
-    let res = null, fitNode = null;
-    try {
-      res = c.container.instantiateModelsToScene(function (n) { return "tpl_" + n; }, false, { doNotInstantiate: true });
+  // The template is prepared in small steps spread over frames (one merge per step, a few ms per frame) instead of all
+  // at once when the building first comes into range: that one-time hitch is gone. It starts as soon as the model file
+  // has loaded (often while you are still far away or in the lobby). Until it is ready, the placement just waits.
+  const TPLQ = [];
+  function tplStart(c) {
+    if (!OPT || c.tpl !== undefined || c.state !== "ready") return;
+    c.tpl = null;   // null = being prepared
+    const J = { c: c, k: 0, res: null, fitNode: null, root: null, mir: null, groups: null, order: null, out: [], t0: performance.now(), steps: 0 };
+    TPLQ.push(J);
+  }
+  function tplFail(J, e) {
+    const c = J.c;
+    try { if (J.res && J.root && !J.root.isDisposed()) J.root.dispose(false, false); else if (J.res) J.res.rootNodes.forEach(function (n) { n.dispose(false, false); }); if (J.fitNode) J.fitNode.dispose(false, false); } catch (e2) { /* */ }
+    c.tplWhy = String(e && e.message || e).slice(0, 40); c.tpl = false; lastStream = -10;
+  }
+  function tplStep(J) {
+    const c = J.c; J.steps++;
+    if (J.k === 0) {
+      const res = J.res = c.container.instantiateModelsToScene(function (n) { return "tpl_" + n; }, false, { doNotInstantiate: true });
       if (res.skeletons.length || res.animationGroups.length) throw "anim";
-      const root = res.rootNodes[0];
-      fitNode = new BABYLON.TransformNode("tplFit", scene); root.parent = fitNode;
+      const root = J.root = res.rootNodes[0];
+      const fitNode = J.fitNode = new BABYLON.TransformNode("tplFit", scene); root.parent = fitNode;
+      root.getChildMeshes(false).forEach(function (m) { m.setEnabled(false); });   // not drawn while being prepared
       if (!c.fit) {
         fitNode.computeWorldMatrix(true);
         const bb = root.getHierarchyBoundingVectors(true), size = bb.max.subtract(bb.min);
@@ -6458,9 +6478,9 @@
       }
       // glTF roots flip the model (scale z = -1). The parts are merged without that flip, and the flip is put back as a
       // parent node of the template and of every copy, so faces, culling and shadows stay exactly as before.
-      const rt = { p: root.position.clone(), q: root.rotationQuaternion ? root.rotationQuaternion.clone() : BABYLON.Quaternion.FromEulerVector(root.rotation), s: root.scaling.clone() };
+      J.rt = { p: root.position.clone(), q: root.rotationQuaternion ? root.rotationQuaternion.clone() : BABYLON.Quaternion.FromEulerVector(root.rotation), s: root.scaling.clone() };
       root.parent = null; root.position.setAll(0); root.rotationQuaternion = null; root.rotation.setAll(0); root.scaling.setAll(1); root.computeWorldMatrix(true);
-      const hideRe = W.MODELS[c.name].hide, groups = {}, order = [];
+      const hideRe = W.MODELS[c.name].hide, groups = J.groups = {}, order = J.order = [];
       root.getChildMeshes(false).forEach(function (m) {
         if (!(m instanceof BABYLON.Mesh) || !m.getTotalVertices()) return;
         if (hideRe && (hideRe.test(m.name) || (m.material && hideRe.test(m.material.name)))) return;
@@ -6470,29 +6490,44 @@
         if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m);
       });
       if (!order.length) throw "empty";
-      const mir = new BABYLON.TransformNode("tplMir_" + c.name, scene);
-      mir.parent = fitNode; mir.position.copyFrom(rt.p); mir.rotationQuaternion = rt.q; mir.scaling.copyFrom(rt.s);
-      fitNode.scaling.setAll(c.fit.s); fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz);
-      const out = order.map(function (k) {
-        const mm = BABYLON.Mesh.MergeMeshes(groups[k], true, true, undefined, false, false);   // bakes each part's transform inside the model
-        if (!mm) throw "merge";
-        mm.name = "tpl_" + c.name; mm.parent = mir; mm.isVisible = false; mm.isPickable = false; mm.receiveShadows = true;
-        return mm;
-      });
-      root.dispose(false, false);   // what is left of the copy: empty nodes
-      fitNode.computeWorldMatrix(true); mir.computeWorldMatrix(true); out.forEach(function (m) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); });
-      c.tplRoot = rt;
-      return out;
-    } catch (e) {
-      try { if (res) res.rootNodes.forEach(function (n) { n.dispose(false, false); }); if (fitNode) fitNode.dispose(false, false); } catch (e2) { /* */ }
-      c.tplWhy = String(e && e.message || e).slice(0, 40);
+      const mir = J.mir = new BABYLON.TransformNode("tplMir_" + c.name, scene);
+      mir.parent = J.fitNode; mir.position.copyFrom(J.rt.p); mir.rotationQuaternion = J.rt.q; mir.scaling.copyFrom(J.rt.s);
+      J.fitNode.scaling.setAll(c.fit.s); J.fitNode.position.set(c.fit.ox, c.fit.oy, c.fit.oz);
+      J.k = 1; return false;
+    }
+    if (J.k <= J.order.length) {
+      const g = J.groups[J.order[J.k - 1]];
+      const mm = BABYLON.Mesh.MergeMeshes(g, true, true, undefined, false, false);   // bakes each part's transform inside the model
+      if (!mm) throw "merge";
+      mm.name = "tpl_" + c.name; mm.parent = J.mir; mm.isVisible = false; mm.isPickable = false; mm.receiveShadows = true; mm.setEnabled(true);
+      J.out.push(mm); J.k++;
       return false;
     }
+    J.root.dispose(false, false);   // what is left of the copy: empty nodes and hidden parts
+    J.fitNode.computeWorldMatrix(true); J.mir.computeWorldMatrix(true); J.out.forEach(function (m) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); });
+    c.tplRoot = J.rt; c.tpl = J.out; c.tplMs = Math.round(performance.now() - J.t0); c.tplSteps = J.steps; lastStream = -10;
+    return true;
   }
+  // a few ms of template work per frame; much more behind the loading screens, where nothing is being played
+  function tplTick() {
+    if (!TPLQ.length) return;
+    const budget = (homeLoading || inMenu) ? 40 : 4, t0 = performance.now();
+    while (TPLQ.length && performance.now() - t0 < budget) {
+      const J = TPLQ[0], s0 = performance.now();
+      let done = false;
+      try { done = tplStep(J); } catch (e) { tplFail(J, e); done = true; }
+      const d = performance.now() - s0; if (d > (J.maxStep || 0)) J.maxStep = d; if (d > TPLSTAT.maxStep) TPLSTAT.maxStep = Math.round(d);
+      if (done) { TPLQ.shift(); TPLSTAT.done++; }
+      if (budget < 10) break;   // while playing: one step per frame at most
+    }
+  }
+  const TPLSTAT = { done: 0, maxStep: 0 };
+  window.WC_TPLSTAT = TPLSTAT;
   function spawnPlacement(p) {
     const c = getContainer(p.model);
     if (c.state !== "ready") return;
-    if (OPT && c.tpl === undefined) c.tpl = makeTpl(c);
+    if (OPT && c.tpl === undefined) tplStart(c);
+    if (OPT && c.tpl === null) return;   // its template is still being prepared: placed in a moment
     if (OPT && c.tpl) {
       const holder = new BABYLON.TransformNode("bld", scene), fit = new BABYLON.TransformNode("fit", scene), mir = new BABYLON.TransformNode("mir", scene), rt = c.tplRoot;
       fit.parent = holder; mir.parent = fit;
@@ -12987,7 +13022,9 @@
     const dups = Object.keys(REQ.by).filter(function (u) { return REQ.by[u] > 1 && !/^blob:|^data:/.test(u); }).map(function (u) { return [u.slice(-50), REQ.by[u]]; }).sort(function (a, b) { return b[1] - a[1]; });
     let bytes = 0, byType = {}; try { performance.getEntriesByType("resource").forEach(function (e) { const k = (e.name.match(/\.(\w+)(\?|$)/) || [0, "other"])[1]; byType[k] = (byType[k] || 0) + (e.transferSize || e.encodedBodySize || 0); bytes += e.transferSize || e.encodedBodySize || 0; }); } catch (e) { /* */ }
     Object.keys(byType).forEach(function (k) { byType[k] = Math.round(byType[k] / 1048576 * 10) / 10; });
-    return { stages: LOADLOG, requests: REQ.n, unique: Object.keys(REQ.by).length, dups: dups.slice(0, 15), fail: REQ.fail.slice(0, 15), MB: Math.round(bytes / 1048576), MBbyType: byType, containers: Object.keys(containers).length, libLoaded: Object.keys(libCont).length };
+    // long main-thread blocks between one stage and the next
+    const per = []; for (let i = 0; i < LOADLOG.length; i++) { const a = LOADLOG[i][1], b = i + 1 < LOADLOG.length ? LOADLOG[i + 1][1] : 1e12; let n = 0, ms = 0, mx = 0; LONG.forEach(function (x) { if (x[0] >= a && x[0] < b) { n++; ms += x[1]; mx = Math.max(mx, x[1]); } }); per.push([LOADLOG[i][0].slice(0, 14), b < 1e12 ? b - a : -1, n, ms, mx]); }
+    return { stages: LOADLOG, longPerStage: per, tpl: window.WC_TPLSTAT, requests: REQ.n, unique: Object.keys(REQ.by).length, dups: dups.slice(0, 15), fail: REQ.fail.slice(0, 15), MB: Math.round(bytes / 1048576), MBbyType: byType, containers: Object.keys(containers).length, libLoaded: Object.keys(libCont).length };
   };
   window.WC_DEBUG.memSnap = function () {
     let heap = 0; try { heap = Math.round(performance.memory.usedJSHeapSize / 1048576); } catch (e) { /* */ }
@@ -13056,6 +13093,7 @@
     updateSiren();
     updateSound();
     PM("sound");
+    if (OPT) tplTick();
     if (clock - lastStream > 0.25) { lastStream = clock; stream(); }
     PM("stream");
     updateSun();
