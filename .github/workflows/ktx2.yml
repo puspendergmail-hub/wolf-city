@@ -4,6 +4,9 @@ name: ktx2
 #  - normal maps: UASTC + zstd (normals break up badly in ETC1S)
 # mode=pilot converts only the listed files into ktx2_pilot/ for checking; mode=all converts every shipped GLB in place.
 on:
+  push:
+    branches: [perf-optimize]
+    paths: ["tools/ktx2_go.txt"]
   workflow_dispatch:
     inputs:
       mode: { description: "pilot or all", default: "pilot" }
@@ -37,15 +40,16 @@ jobs:
             gltf-transform uastc "$1" /tmp/a.glb --slots "normalTexture" --level 2 --rdo 1 --zstd 18 >/dev/null 2>&1 || cp "$1" /tmp/a.glb
             gltf-transform etc1s /tmp/a.glb "$2" --quality 255 --verbose >/dev/null 2>&1 || cp /tmp/a.glb "$2"
           }
-          if [ "${{ inputs.mode }}" = "all" ]; then
+          MODE=$(head -1 tools/ktx2_go.txt); FILES=$(sed -n 2p tools/ktx2_go.txt)
+          if [ "$MODE" = "all" ]; then
             find models -name "*.glb" | while read f; do rel=${f#models/}; grep -qx "$rel" tools/remote_models.txt && continue; s0=$(stat -c%s "$f"); conv "$f" /tmp/o.glb && mv /tmp/o.glb "$f"; echo "$rel $s0 $(stat -c%s "$f")" >> ktx2_report.txt; done
           else
             mkdir -p ktx2_pilot
-            for rel in ${{ inputs.files }}; do conv "models/$rel" "ktx2_pilot/$(echo $rel | tr / _)"; echo "$rel $(stat -c%s models/$rel) $(stat -c%s ktx2_pilot/$(echo $rel | tr / _))" >> ktx2_report.txt; done
+            for rel in $FILES; do conv "models/$rel" "ktx2_pilot/$(echo $rel | tr / _)"; echo "$rel $(stat -c%s models/$rel) $(stat -c%s ktx2_pilot/$(echo $rel | tr / _))" >> ktx2_report.txt; done
           fi
           cat ktx2_report.txt
       - name: commit
         run: |
           git config user.name "Wolf Studio" && git config user.email "puspendergurjar88@gmail.com"
           git add -A lib/ktx2 ktx2_report.txt models ktx2_pilot 2>/dev/null || true
-          git commit -qm "KTX2 textures (${{ inputs.mode }})" && git push origin HEAD:${GITHUB_REF_NAME}
+          git commit -qm "KTX2 textures ($(head -1 tools/ktx2_go.txt))" && git push origin HEAD:${GITHUB_REF_NAME}
