@@ -9,6 +9,7 @@
     "Tip: Red circle = Gun Shop", "Tip: Delivery and Taxi jobs start at the yellow circles", "Tip: Drag on the screen to turn the camera"];
   // loading timeline (for measurements): every stage with its time since the page started
   const LOADLOG = window.WC_LOADLOG = [];
+  const LOADREP = window.WC_LOADREP = { taps: 0, errors: [], ctxLost: [], ctxRestored: 0 };   // for the Load Report screen
   function lmark(k) { LOADLOG.push([k, Math.round(performance.now())]); }
   // every file request the game makes, counted by address (to find files fetched twice, and failures)
   const REQ = window.WC_REQ = { n: 0, by: {}, fail: [] };
@@ -10741,7 +10742,16 @@
     };
   }
   // PLAY: offline main map, you start at home (the mansion) in your car
+  // PLAY can be tapped again while the home area is still loading (the phone is busy and slow to react): every extra tap
+  // used to start the whole home loading again. Now extra taps are ignored until it is done, and the card says "Loading…".
+  let homeBusy = false;
+  function playCard(loading) {
+    try { const c = document.getElementById("pm_off"), sp = c && c.querySelector("span"); if (!c) return; if (sp) { if (!c._wcTxt) c._wcTxt = sp.textContent; sp.textContent = loading ? "Loading…" : c._wcTxt; } c.style.opacity = loading ? 0.6 : ""; c.style.pointerEvents = loading ? "none" : ""; } catch (e) { /* */ }
+  }
   function goHome() {
+    if (homeBusy) { LOADREP.taps++; return; }
+    homeBusy = true; playCard(true);
+    setTimeout(function () { if (homeBusy) { homeBusy = false; playCard(false); } }, 20000);   // never stays locked
     document.getElementById("playmode").style.display = "none";
     goFull(); hideMenu();
     // start at home: Wolf Hill Mansion, in the driveway, your own car parked beside you facing the gate
@@ -10754,7 +10764,7 @@
     // step out a moment later (stepping out in the same frame left the camera stuck at the lobby: black screen)
     setTimeout(function () { try { if (mode === "car") exitCar(); pl.x = X - 2; pl.z = Z - 3; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = Math.PI / 2; person.position.set(pl.x, pl.y, pl.z); lastStream = -10; } catch (e) { /* */ } }, 1500);
     lastStream = -10;
-    loadHomeArea(function () { toast("🏡 Welcome home · Wolf Hill Mansion"); });
+    loadHomeArea(function () { homeBusy = false; playCard(false); toast("🏡 Welcome home · Wolf Hill Mansion"); });
   }
   // the second car parked beside yours: walk to it and press DRIVE to swap (the other one stays parked there)
   let spare = null;
@@ -10867,7 +10877,7 @@
     park: { title: "Parking", f: "grayscale(.4) brightness(1.1)" }, drift: { title: "Drift", f: "hue-rotate(30deg) saturate(2) contrast(1.2)" },
     speed: { title: "Top Speed", f: "hue-rotate(100deg) saturate(1.6)" }, free: { title: "Free Ride", f: "saturate(1.3) brightness(1.1)" }
   };
-  document.getElementById("playbtn").addEventListener("click", function () { document.getElementById("playmode").style.display = "block"; });
+  document.getElementById("playbtn").addEventListener("click", function () { if (homeBusy) { LOADREP.taps++; return; } document.getElementById("playmode").style.display = "block"; });
   document.getElementById("pm_off").addEventListener("click", goHome);
   document.getElementById("m_profile").addEventListener("click", function (e) { if (e && e.target && e.target.id === "m_settings") return; openProfile(); });
   document.getElementById("shopbtn").addEventListener("click", function () { openGarageShop(); });
