@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script></head>
+<body><canvas id="c" width="256" height="256"></canvas><script>
+// Makes models/sky/kloofendal.env: the sky light (HDR) already prefiltered, with the same settings the game uses
+// (512 px cube, mipmaps, harmonics). Loading this file skips the prefiltering the phone otherwise does while the game loads.
+const eng = new BABYLON.Engine(document.getElementById("c"), true), sc = new BABYLON.Scene(eng);
+new BABYLON.FreeCamera("c", BABYLON.Vector3.Zero(), sc);
+eng.runRenderLoop(function () { sc.render(); });
+const t0 = performance.now();
+const hdr = new BABYLON.HDRCubeTexture("../models/sky/kloofendal_1k.hdr", sc, 512, false, true, false, true, function () {
+  window.PREFILTER_MS = Math.round(performance.now() - t0);
+  BABYLON.EnvironmentTextureTools.CreateEnvTextureAsync(hdr, { imageType: "image/png" }).then(function (buf) {
+    const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+    window.ENV_B64 = btoa(s); window.ENV_BYTES = b.length;
+  }).catch(function (e) { window.ENV_ERR = String(e); });
+}, function (m, e) { window.ENV_ERR = "load " + m; });
+</script></body></html>

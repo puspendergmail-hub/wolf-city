@@ -269,6 +269,7 @@
     } catch (e) { /* keep the old sky */ }
     try {
       const hdr = new BABYLON.HDRCubeTexture("models/sky/kloofendal_1k.hdr", scene, 512, false, true, false, true, function () {
+        lmark("sky light (HDR) ready");
         scene.environmentTexture = hdr; scene.fogColor = new BABYLON.Color3(0.74, 0.8, 0.88);
       }, function () { /* keep the default light */ });
     } catch (e) { /* */ }

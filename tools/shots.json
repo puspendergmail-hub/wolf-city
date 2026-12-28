@@ -5,6 +5,14 @@
    "name": "t0_lobby",
    "wait": 1000,
    "probe": "JSON.stringify({l:window.WC_DEBUG.loadInfo()})"
+  },
+  {
+   "name": "env",
+   "saveB64": {
+    "page": "tools/makeenv.html",
+    "v": "ENV_B64",
+    "file": "kloofendal.env"
+   }
   }
  ]
 }

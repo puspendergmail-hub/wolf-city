@@ -35,6 +35,14 @@ for (const s of shots) {
       fs.writeFileSync("out/console.txt", log.join("\n"));
       continue;
     }
+    if (s.saveB64) {   // save a file a test page produced (base64 in a window variable) into out/
+      await page.goto("http://localhost:8080/" + s.saveB64.page, { timeout: 180000 });
+      await page.waitForFunction((v) => window[v] || window.ENV_ERR, s.saveB64.v, { timeout: 900000 }).catch(() => {});
+      const r = await page.evaluate((v) => ({ b: window[v] || "", err: window.ENV_ERR || "", info: JSON.stringify({ prefilterMs: window.PREFILTER_MS, bytes: window.ENV_BYTES }) }), s.saveB64.v);
+      if (r.b) fs.writeFileSync("out/" + s.saveB64.file, Buffer.from(r.b, "base64"));
+      log.push("SAVED " + s.saveB64.file + " " + r.info + " " + r.err); fs.writeFileSync("out/console.txt", log.join("\n"));
+      continue;
+    }
     if (s.page) {   // a separate test page (e.g. the KTX2 side-by-side viewer)
       await page.goto("http://localhost:8080/" + s.page, { timeout: 180000 });
       await page.waitForTimeout(s.wait || 30000);
