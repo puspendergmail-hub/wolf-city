@@ -1,15 +1,9 @@
 {
- "start": "?perfold&noktx&nobake",
+ "start": "",
  "shots": [
   {
    "name": "t0_lobby",
    "wait": 1000,
-   "probe": "JSON.stringify({l:window.WC_DEBUG.loadInfo()})"
-  },
-  {
-   "name": "t1_home",
-   "js": "window.WC_DEBUG.goHome();",
-   "wait": 40000,
    "probe": "JSON.stringify({l:window.WC_DEBUG.loadInfo()})"
   }
  ]

@@ -905,7 +905,7 @@
   }
   const cityY = function (off) { return function (x, z) { return W.cityH(x, z) + off; }; };
   // city roads: strips that follow the city levels + plain crossings
-  LITE.on = OPT;
+  LITE.on = OPT; lmark("roads: materials done");
   const cityRoadMeshes = [];
   const BL = W.BLVD, carC = BL.med / 2 + BL.carW / 2;
   W.cityLines.forEach(function (v) {
@@ -913,7 +913,7 @@
     else cityRoadMeshes.push(stripMesh("rv", v, -W.RING, v, W.RING, W.ROAD_W, cityY(0.04)));
     cityRoadMeshes.push(stripMesh("rh", -W.RING, v, W.RING, v, W.ROAD_W, cityY(0.045)));
   });
-  const cityRoads = mergeFast(cityRoadMeshes);
+  const cityRoads = mergeFast(cityRoadMeshes); lmark("roads: city roads");
   cityRoads.material = cityRoadMat; cityRoads.receiveShadows = true;
   // lane markings (separate thin strips so the asphalt texture stays real)
   const yellowMat = pbr("yellowLine", new BABYLON.Color3(0.85, 0.65, 0.12), 0.6);
@@ -953,9 +953,9 @@
       });
     }
   });
-  const ylAll = mergeFast(yl); ylAll.material = yellowMat; ylAll.freezeWorldMatrix();
+  lmark("roads: markings built"); const ylAll = mergeFast(yl); ylAll.material = yellowMat; ylAll.freezeWorldMatrix();
   const wlAll = mergeFast(wl); wlAll.material = whiteMat; wlAll.freezeWorldMatrix();
-  const crossings = [];
+  lmark("roads: markings merged"); const crossings = [];
   W.cityLines.forEach(function (x) {
     W.cityLines.forEach(function (z) {
       crossings.push(liteGround("x", W.hxOf(x) * 2, W.ROAD_W, x, W.cityH(x, z) + 0.05, z, 0));
@@ -1013,9 +1013,9 @@
     }
   });
 
-  edgeByChunk.forEach(function (list, ch) { const m = mergeFast(list); if (!m) return; m.material = whiteMat; m.freezeWorldMatrix(); ch.meshes.push(m); });
+  lmark("roads: rural roads"); edgeByChunk.forEach(function (list, ch) { const m = mergeFast(list); if (!m) return; m.material = whiteMat; m.freezeWorldMatrix(); ch.meshes.push(m); });
 
-  LITE.on = false;
+  LITE.on = false; lmark("roads: edges merged");
   // ---------- Sidewalks / blocks ----------
   await stage("Footpath...");
   const walkMat = pbr("walk", new BABYLON.Color3(1, 1, 1), 0.9);
