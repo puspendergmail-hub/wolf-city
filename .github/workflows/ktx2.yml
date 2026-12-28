@@ -38,20 +38,20 @@ jobs:
           curl -sSL --retry 3 -o lib/ktx2/zstddec.wasm https://cdn.babylonjs.com/zstddec.wasm
           file lib/ktx2/*
           ls -la lib/ktx2
-      - run: pip install pillow >/dev/null 2>&1 || true
+      - run: pip install pillow numpy >/dev/null 2>&1 || true
       - name: convert
         run: |
           conv() {   # $1 in  $2 out   (normal maps stay as they are; every other texture -> ETC1S quality 255)
             rm -f "$2"
-            gltf-transform etc1s "$1" "$2" --quality 255 --slots "!(*ormal*)" 2>&1 | grep -iE "error|warn" | head -2 || true
-            if [ ! -s "$2" ]; then python3 tools/fiximg.py "$1" /tmp/fx.glb && gltf-transform etc1s /tmp/fx.glb "$2" --quality 255 --slots "!(*ormal*)" 2>&1 | grep -iE "error" | head -2 || true; fi
+            gltf-transform etc1s "$1" "$2" --quality 255 --slots "!(*ormal*)" < /dev/null 2>&1 | grep -iE "error|warn" | head -2 || true
+            if [ ! -s "$2" ]; then python3 tools/fiximg.py "$1" /tmp/fx.glb < /dev/null && gltf-transform etc1s /tmp/fx.glb "$2" --quality 255 --slots "!(*ormal*)" < /dev/null 2>&1 | grep -iE "error" | head -2 || true; fi
             if [ ! -s "$2" ]; then cp "$1" "$2"; echo "FAILED $1"; fi
           }
           MODE=$(head -1 tools/ktx2_go.txt); FILES=$(sed -n 2p tools/ktx2_go.txt)
           rm -f ktx2_report.txt
           if [ "$MODE" = "all" ]; then
             git rm -rq ktx2_pilot 2>/dev/null || true
-            find models -name "*.glb" | while read f; do rel=${f#models/}; grep -qx "$rel" tools/remote_models.txt && continue; s0=$(stat -c%s "$f"); conv "$f" /tmp/o.glb && mv /tmp/o.glb "$f"; echo "$rel $s0 $(stat -c%s "$f")" >> ktx2_report.txt; done
+            for f in $(find models -name "*.glb" | sort); do rel=${f#models/}; grep -qx "$rel" tools/remote_models.txt && continue; s0=$(stat -c%s "$f"); conv "$f" /tmp/o.glb && mv /tmp/o.glb "$f"; echo "$rel $s0 $(stat -c%s "$f")" >> ktx2_report.txt; done
           else
             mkdir -p ktx2_pilot
             for rel in $FILES; do conv "models/$rel" "ktx2_pilot/$(echo $rel | tr / _)"; echo "$rel $(stat -c%s models/$rel) $(stat -c%s ktx2_pilot/$(echo $rel | tr / _))" >> ktx2_report.txt; done
