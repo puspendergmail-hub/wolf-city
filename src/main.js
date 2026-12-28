@@ -12770,6 +12770,17 @@
     return { total: list.length, items: out };
   };
   window.WC_DEBUG.tp = function (x, z, h) { if (mode !== "car") setMode("car"); pl.seat = "driver"; respawn({ x: x, z: z, heading: h || 0 }); applyCar(); lastStream = -10; return "ok"; };
+  window.WC_DEBUG.notReady = function () {
+    const out = {};
+    scene.meshes.forEach(function (m) {
+      if (!m.isEnabled() || !m.isVisible || !m.material || !m.getTotalVertices()) return;
+      let ok = true; try { ok = m.material.isReady(m); } catch (e) { ok = false; }
+      if (ok) return;
+      const mt = m.material, tx = (mt.getActiveTextures ? mt.getActiveTextures() : []).map(function (t) { const it = t.getInternalTexture && t.getInternalTexture(); return (t.name || "").slice(-36) + ":" + (t.isReady() ? "ok" : "WAIT") + (it ? ":" + it.format : ":noIT") + (t.loadingError ? ":ERR" : ""); });
+      const k = mt.name + " [" + tx.join(", ") + "]"; out[k] = (out[k] || 0) + 1;
+    });
+    return out;
+  };
   window.WC_DEBUG.dynList = function () {
     const out = [];
     scene.textures.forEach(function (t) {

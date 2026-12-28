@@ -1,83 +1,22 @@
 {
- "start": "?noktx&nobake",
+ "start": "",
  "shots": [
   {
-   "name": "s1_home",
-   "js": "window.WC_DEBUG.goHome();",
-   "wait": 70000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "s2_downtown",
-   "js": "window.WC_DEBUG.tp(60,60,0);",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "s3_road",
-   "js": "window.WC_DEBUG.tp(-166,-470,0);",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "s4_hyper",
-   "js": "window.WC_DEBUG.tp(1183,190,0);",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "s5_trucks",
-   "js": "window.WC_DEBUG.tp(545,-25,1.57);",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "s6_airport",
-   "js": "window.WC_DEBUG.tp(1500,0,1.57);",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "s7_army",
-   "js": "window.WC_DEBUG.tp(1100,600,0);",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_bank",
-   "js": "window.WC_DEBUG.intNow('bank');",
-   "wait": 35000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_gunstore",
+   "name": "g_gun35",
    "js": "window.WC_DEBUG.intNow('gunstore');",
    "wait": 35000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "JSON.stringify({nr:window.WC_DEBUG.notReady(),q:(BABYLON.KhronosTextureContainer2&&BABYLON.KhronosTextureContainer2._Ktx2Decoder?1:0)})"
   },
   {
-   "name": "i_shop",
-   "js": "window.WC_DEBUG.intNow('shop');",
-   "wait": 35000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "name": "g_gun120",
+   "wait": 85000,
+   "probe": "JSON.stringify({nr:window.WC_DEBUG.notReady(),q:(BABYLON.KhronosTextureContainer2&&BABYLON.KhronosTextureContainer2._Ktx2Decoder?1:0)})"
   },
   {
-   "name": "i_office",
+   "name": "g_office",
    "js": "window.WC_DEBUG.intNow('office');",
-   "wait": 35000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_apt",
-   "js": "window.WC_DEBUG.intNow('apt');",
-   "wait": 35000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_court",
-   "js": "window.WC_DEBUG.intNow('court');",
-   "wait": 35000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "wait": 60000,
+   "probe": "JSON.stringify({nr:window.WC_DEBUG.notReady(),q:(BABYLON.KhronosTextureContainer2&&BABYLON.KhronosTextureContainer2._Ktx2Decoder?1:0)})"
   }
  ]
 }
