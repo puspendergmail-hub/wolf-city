@@ -1,5 +1,5 @@
 {
- "start": "?nobake",
+ "start": "",
  "shots": [
   {
    "name": "s1_home",
@@ -83,10 +83,6 @@
    "js": "window.WC_DEBUG.intNow('court');",
    "wait": 35000,
    "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "dump",
-   "dump": 1
   }
  ]
 }
