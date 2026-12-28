@@ -10255,23 +10255,30 @@
   const speedEl = document.getElementById("speed"), infoEl = document.getElementById("info");
   const hpbar = document.getElementById("hpbar");
   let hudT = 0;
+  // DOM writes only when the value changed (each write makes the WebView redo style/layout work)
+  //  (compares with what the element shows now, so writes made elsewhere in the game are never missed)
+  function setTxt(el, v) { if (el && el.textContent !== v) el.textContent = v; }
+  function setSty(el, k, v) { if (!el) return; if (k.charAt(0) === "-") { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); } else if (el.style[k] !== v) el.style[k] = v; }
+  const HUDEL = {};
+  function hudGet(id) { return HUDEL[id] !== undefined && HUDEL[id] && HUDEL[id].isConnected ? HUDEL[id] : (HUDEL[id] = document.getElementById(id)); }
   function updateHud(dt) {
     hudT += dt;
     if (hudT < 0.2) return;
     hudT = 0;
     const kmh = Math.round(Math.hypot(st.vx, st.vz) * 3.6);
     if (sweepV < 0) {
-      speedEl.textContent = kmh;
-      const g = document.getElementById("gauge"); if (g) g.style.setProperty("--sp", Math.min(270, kmh / 240 * 270) + "deg");
-      const rb = document.getElementById("rpmbar"); if (rb) rb.style.width = (!engineOn ? 0 : Math.round(Math.max(st.revRpm || 0, st.rpm || 0.12) * 100)) + "%";
+      setTxt(speedEl, String(kmh));
+      setSty(hudGet("gauge"), "--sp", Math.min(270, kmh / 240 * 270) + "deg");
+      setSty(hudGet("rpmbar"), "width", (!engineOn ? 0 : Math.round(Math.max(st.revRpm || 0, st.rpm || 0.12) * 100)) + "%");
     }
-    const gr = document.getElementById("gear"); if (gr) gr.textContent = st.vF < -0.5 ? "R" : (kmh < 2 ? "N" : "D" + (st.gear || 1));
+    setTxt(hudGet("gear"), st.vF < -0.5 ? "R" : (kmh < 2 ? "N" : "D" + (st.gear || 1)));
     checkLevel();
-    infoEl.innerHTML = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · " + (infoEl.dataset.car || "code car")) + (loadingNow ? " · buildings load..." : "");
-    document.getElementById("gold").textContent = Math.floor(save.gold).toLocaleString();
-    document.getElementById("dia").textContent = save.dia;
-    hpbar.style.width = st.hp + "%";
-    hpbar.style.background = st.hp > 60 ? "#3c3" : (st.hp > 25 ? "#ec3" : "#e33");
+    const info = "FPS " + Math.round(engine.getFps()) + " · " + quality + (usingModel ? "" : " · " + (infoEl.dataset.car || "code car")) + (loadingNow ? " · buildings load..." : "");
+    if (infoEl._wcV !== info || infoEl.textContent !== info) { infoEl._wcV = info; infoEl.innerHTML = info; }
+    setTxt(hudGet("gold"), Math.floor(save.gold).toLocaleString());
+    setTxt(hudGet("dia"), String(save.dia));
+    setSty(hpbar, "width", st.hp + "%");
+    setSty(hpbar, "background", st.hp > 60 ? "#3c3" : (st.hp > 25 ? "#ec3" : "#e33"));
     engineSmoke.emitRate = st.hp < 60 ? (st.hp < 25 ? 60 : 25) : 0;
     fire.emitRate = st.hp <= 10 ? 80 : 0;
   }
