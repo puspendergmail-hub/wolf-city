@@ -11999,7 +11999,9 @@
   function libSpawn(key, parent, prio) {
     const L = LIB[key];
     return libLoad(key, prio).then(function (c) {
-      const inst = c.instantiateModelsToScene(function (n) { return n; }, false);
+      // vehicles, people and props: copies of one model are GPU instances (Babylon clones by default: one draw call per part per copy).
+      // Skinned characters are still cloned by Babylon (bones cannot be instanced).
+      const inst = c.instantiateModelsToScene(function (n) { return n; }, false, { doNotInstantiate: !OPT });
       const root = inst.rootNodes[0];
       try { hideBadges(root.getChildMeshes(false)); } catch (e) { /* */ }
       const hold = new BABYLON.TransformNode("lib_" + key, scene);
