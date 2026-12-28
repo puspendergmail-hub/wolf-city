@@ -12841,14 +12841,15 @@
   stream();
   setMsg("Preparing graphics...");
   // the last part of loading: textures and shaders getting ready (80% -> 99%), shown honestly instead of a frozen bar
-  let waitMax = 1;
+  let waitMax = 1, waitPc = 80;
   const waitTimer = setInterval(function () {
+    if (started) { clearInterval(waitTimer); return; }   // the game is ready (100%): never write a smaller number after that
     let n = 0; try { n = scene.getWaitingItemsCount(); } catch (e) { /* */ }
     waitMax = Math.max(waitMax, n);
-    const pc = Math.round(80 + 19 * (1 - n / waitMax));
+    // more files can join the queue while it shrinks; the bar only ever moves forward
+    const pc = Math.max(waitPc, Math.round(80 + 19 * (1 - n / waitMax))); waitPc = pc;
     const f = document.getElementById("lfill"); if (f) f.style.width = pc + "%";
     const lp = document.getElementById("lpct"); if (lp) lp.textContent = pc + "%";
-    if (started) clearInterval(waitTimer);
   }, 250);
   let started = false;
   function hideLoading() {
