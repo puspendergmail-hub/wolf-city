@@ -1,5 +1,34 @@
 [
  {
+  "name": "g1_home",
+  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
+  "wait": 70000,
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
+  "name": "g2_drive",
+  "car": [
+   -166,
+   -470,
+   0
+  ],
+  "js": "window.WC_DEBUG.setCam(0);",
+  "wait": 60000,
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
+  "name": "g3_bank",
+  "js": "window.WC_DEBUG.intNow('bank');",
+  "wait": 40000,
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
+  "name": "g4_gunstore",
+  "js": "window.WC_DEBUG.intNow('gunstore');",
+  "wait": 40000,
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+ },
+ {
   "name": "o_charger_orig",
   "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/veh_charger_pd.glb&h=1.45",
   "wait": 35000,
@@ -34,35 +63,5 @@
   "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/people/mx/boy1.glb&h=1.8",
   "wait": 35000,
   "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
- },
- {
-  "name": "g1_home",
-  "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
-  "wait": 70000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())",
-  "url": "?t=1"
- },
- {
-  "name": "g2_drive",
-  "car": [
-   -166,
-   -470,
-   0
-  ],
-  "js": "window.WC_DEBUG.setCam(0);",
-  "wait": 60000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
- },
- {
-  "name": "g3_bank",
-  "js": "window.WC_DEBUG.intNow('bank');",
-  "wait": 40000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
- },
- {
-  "name": "g4_gunstore",
-  "js": "window.WC_DEBUG.intNow('gunstore');",
-  "wait": 40000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
  }
 ]
