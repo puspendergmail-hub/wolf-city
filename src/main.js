@@ -6439,6 +6439,7 @@
       return out;
     } catch (e) {
       try { if (fitNode) fitNode.dispose(false, false); else if (res) res.rootNodes.forEach(function (n) { n.dispose(false, false); }); } catch (e2) { /* */ }
+      c.tplWhy = String(e && e.message || e).slice(0, 40);
       return false;
     }
   }
@@ -12893,6 +12894,19 @@
     let casters = 0; scene.lights.forEach(function (l) { const sg = l.getShadowGenerator && l.getShadowGenerator(); if (sg && sg.getShadowMap()) casters += sg.getShadowMap().renderList.length; });
     const rtt = scene.customRenderTargets.map(function (t) { return t.name + ":" + (t.renderList ? t.renderList.length : "all") + ":" + t.getSize().width; });
     return { meshes: scene.meshes.length, enabled: en, active: act.size, instanced: inst, thinInstances: thin, frozenWorld: frozen, pickable: pick, materials: scene.materials.length, frozenMats: scene.materials.filter(function (m) { return m.isFrozen; }).length, shadowCasters: casters, rtt: rtt, skeletons: scene.skeletons.length, animGroups: scene.animationGroups.length, particles: scene.particleSystems.length, lights: scene.lights.length, top: top };
+  };
+  window.WC_DEBUG.audit2 = function () {
+    // active meshes and their draw calls (sub-meshes) grouped by the top-level object they belong to
+    const am = scene.getActiveMeshes(), g = {};
+    for (let i = 0; i < am.length; i++) {
+      const m = am.data[i]; let r = m; while (r.parent) r = r.parent;
+      const k = (r.name || "?").replace(/[0-9_.\-]+$/g, "").slice(0, 20) + (m.getClassName() === "InstancedMesh" ? "*" : "");
+      const e = g[k] || (g[k] = [0, 0]); e[0]++; e[1] += m.subMeshes ? m.subMeshes.length : 1;
+    }
+    const top = Object.keys(g).map(function (k) { return [k, g[k][0], g[k][1]]; }).sort(function (a, b) { return b[2] - a[2]; }).slice(0, 25);
+    const rt = []; scene.materials.forEach(function (m) { const t = m.getRenderTargetTextures ? m.getRenderTargetTextures() : null; if (t && t.length) t.forEach(function (x) { rt.push(x.name + ":" + (x.renderList ? x.renderList.length : "all") + ":" + x.getSize().width + ":" + (x.refreshRate)); }); });
+    const tpl = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; tpl[k] = c.tpl === undefined ? "-" : c.tpl ? "ok" + c.tpl.length : "no:" + c.tplWhy; });
+    return { top: top, matRTT: rt.slice(0, 10), sceneRTT: scene.customRenderTargets.map(function (t) { return t.name; }), tpl: tpl, placements: W.placements.length, placed: W.placements.filter(function (p) { return p.inst; }).length };
   };
   window.WC_DEBUG.perf = function (sec) {
     return new Promise(function (ok) {
