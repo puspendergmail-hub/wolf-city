@@ -8232,6 +8232,28 @@
         W.placements.forEach(function (p) { if (p.inst) p.inst.meshes.forEach(function (m) { shadowGen.addShadowCaster(m, false); }); });
         sun.orthoLeft = -70; sun.orthoRight = 70; sun.orthoTop = 70; sun.orthoBottom = -70;
       }
+      // only meshes that can throw a shadow into the shadow area are drawn into the shadow map (the rest were drawn
+      // every frame for nothing). Checked in the sun's own view: across (right / up) and along its direction.
+      if (OPT) {
+        const SHL = [], rr = new BABYLON.Vector3(), uu = new BABYLON.Vector3();
+        shadowGen.getShadowMap().getCustomRenderList = function (layer, list, n) {
+          const d = sun.direction, P = sun.position, dl = Math.hypot(d.x, d.y, d.z) || 1, dx = d.x / dl, dy = d.y / dl, dz = d.z / dl;
+          let rx = dz, rz = -dx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+          const ux = dy * rz, uy = dz * rx - dx * rz, uz = -dy * rx;
+          const half = Math.max(Math.abs(sun.orthoRight || 14), Math.abs(sun.orthoLeft || 14), Math.abs(sun.orthoTop || 14), Math.abs(sun.orthoBottom || 14));
+          let k = 0;
+          for (let i = 0; i < n; i++) {
+            const m = list[i]; if (!m) continue;
+            let bs; try { bs = m.getBoundingInfo().boundingSphere; } catch (e) { SHL[k++] = m; continue; }
+            const c = bs.centerWorld, r = bs.radiusWorld, ox = c.x - P.x, oy = c.y - P.y, oz = c.z - P.z;
+            const a = ox * rx + oz * rz, b = ox * ux + oy * uy + oz * uz, w = ox * dx + oy * dy + oz * dz;
+            if (a > half + r || a < -half - r || b > half + r || b < -half - r || w < -r - 5 || w > 420 + r) continue;
+            SHL[k++] = m;
+          }
+          SHL.length = k;
+          return SHL;
+        };
+      }
     }
     if (speedBlur) { try { speedBlur.dispose(camera); } catch (e) { /* */ } speedBlur = null; }
     if (pipeline) { pipeline.dispose(); pipeline = null; }
