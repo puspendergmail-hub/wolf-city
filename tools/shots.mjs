@@ -9,8 +9,11 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const log = [];
 page.on("console", (m) => log.push(m.type() + ": " + m.text()));
 page.on("pageerror", (e) => log.push("PAGEERROR: " + e.message));
+let cdp = null;
+if (cfg.profile) { cdp = await page.context().newCDPSession(page); await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 2000 }); await cdp.send("Profiler.start"); }
 await page.goto("http://localhost:8080/index.html" + START, { timeout: 180000 });
 await page.waitForFunction(() => window.WC_DEBUG, null, { timeout: 900000 });
+if (cdp) { const pr = await cdp.send("Profiler.stop"); fs.writeFileSync("out/load.cpuprofile", JSON.stringify(pr.profile)); log.push("PROFILE saved"); }
 await page.waitForTimeout(10000);
 await page.screenshot({ path: "out/00_lobby.jpg", type: "jpeg", quality: 85, timeout: 180000 }).catch(function (e) { console.log("lobby shot", e.message); });
 await page.evaluate(() => { try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
