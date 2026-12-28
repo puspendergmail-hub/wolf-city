@@ -2,31 +2,27 @@
  "start": "",
  "shots": [
   {
-   "name": "f0_lobby",
-   "wait": 20000,
-   "probe": "JSON.stringify({pct:(document.getElementById('lpct')||{}).textContent, bar:(document.getElementById('lfill')||{style:{}}).style.width, tpl:window.WC_TPLSTAT})"
+   "name": "h0",
+   "js": "window.WC_DEBUG.goHome();",
+   "wait": 40000
   },
   {
-   "name": "f1_taps",
-   "js": "document.getElementById('playbtn').click();document.getElementById('pm_off').click();setTimeout(function(){document.getElementById('playbtn').click();document.getElementById('pm_off').click();},300);setTimeout(function(){document.getElementById('playbtn').click();},600);",
-   "wait": 1500,
-   "probe": "JSON.stringify({rep:window.WC_LOADREP, pm:document.getElementById('pm_off').innerText, pmPE:document.getElementById('pm_off').style.pointerEvents, panel:document.getElementById('playmode').style.display, tpl:window.WC_TPLSTAT})"
-  },
-  {
-   "name": "f2_after",
-   "wait": 30000,
-   "probe": "JSON.stringify({taps:window.WC_LOADREP.taps, pm:document.getElementById('pm_off').innerText, pmPE:document.getElementById('pm_off').style.pointerEvents, home:window.WC_LOADLOG.filter(function(x){return /home/i.test(x[0])}), tpl:window.WC_TPLSTAT})"
-  },
-  {
-   "name": "f3_hold",
-   "js": "var b=document.getElementById('rbtn');b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));",
+   "name": "h1_tap",
+   "js": "document.getElementById('rbtn').click();",
    "wait": 3000,
-   "probe": "JSON.stringify({open:(document.getElementById('loadReport')||{style:{}}).style.display, settingsPanelOpened:false})"
+   "probe": "JSON.stringify({panels:[].slice.call(document.querySelectorAll('.panel')).filter(function(p){return getComputedStyle(p).display!=='none'}).map(function(p){return p.id})})"
   },
   {
-   "name": "f4_report",
-   "wait": 1000,
-   "probe": "JSON.stringify(window.WC_DEBUG.loadReport())"
+   "name": "h2_hold",
+   "js": "[].slice.call(document.querySelectorAll('.panel .close')).forEach(function(c){c.click()});var b=document.getElementById('rbtn');b.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));",
+   "wait": 8000,
+   "probe": "JSON.stringify({open:String((document.getElementById('loadReport')||{style:{display:'none-created'}}).style.display), held:!!document.getElementById('rbtn')._wcHeld, hold:!!document.getElementById('rbtn')._wcHold})"
+  },
+  {
+   "name": "h3_close",
+   "js": "document.getElementById('lrClose').click();",
+   "wait": 2000,
+   "probe": "JSON.stringify({open:String((document.getElementById('loadReport')||{style:{display:'none-created'}}).style.display), held:!!document.getElementById('rbtn')._wcHeld, hold:!!document.getElementById('rbtn')._wcHold})"
   }
  ]
 }
