@@ -51,7 +51,7 @@ jobs:
           rm -f ktx2_report.txt
           if [ "$MODE" = "all" ]; then
             git rm -rq ktx2_pilot 2>/dev/null || true
-            for f in $(find models -name "*.glb" | sort); do rel=${f#models/}; grep -qx "$rel" tools/remote_models.txt && continue; s0=$(stat -c%s "$f"); conv "$f" /tmp/o.glb && mv /tmp/o.glb "$f"; echo "$rel $s0 $(stat -c%s "$f")" >> ktx2_report.txt; done
+            for f in $(find models -name "*.glb" | sort); do rel=${f#models/}; grep -qx "$rel" tools/remote_models.txt && continue; s0=$(stat -c%s "$f"); r=$(conv "$f" /tmp/o.glb | grep -c FAILED || true); mv /tmp/o.glb "$f"; echo "$rel $s0 $(stat -c%s "$f") $([ "$r" = 0 ] && echo ok || echo kept-original)" >> ktx2_report.txt; done
           else
             mkdir -p ktx2_pilot
             for rel in $FILES; do conv "models/$rel" "ktx2_pilot/$(echo $rel | tr / _)"; echo "$rel $(stat -c%s models/$rel) $(stat -c%s ktx2_pilot/$(echo $rel | tr / _))" >> ktx2_report.txt; done
@@ -60,5 +60,5 @@ jobs:
       - name: commit
         run: |
           git config user.name "Wolf Studio" && git config user.email "puspendergurjar88@gmail.com"
-          rm -f ktx2_report.txt.prev; git add -A lib/ktx2 ktx2_report.txt models ktx2_pilot 2>/dev/null || true
+          git add -A lib/ktx2 models; git add ktx2_report.txt; [ -d ktx2_pilot ] && git add -A ktx2_pilot || true
           git commit -qm "KTX2 textures ($(head -1 tools/ktx2_go.txt))" && git push origin HEAD:${GITHUB_REF_NAME}
