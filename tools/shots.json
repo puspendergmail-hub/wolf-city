@@ -1,5 +1,41 @@
 [
  {
+  "name": "o_charger_orig",
+  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/veh_charger_pd.glb&h=1.45",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_charger_ktx2",
+  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/veh/charger_pd.glb&h=1.45",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_tuatara_orig",
+  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/cars_tuatara.glb&h=1.2",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_tuatara_ktx2",
+  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/cars/tuatara.glb&h=1.2",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_boy1_orig",
+  "page": "tools/ktxview.html?one=1&label=ORIGINAL&a=/tools/ktx_orig/people_mx_boy1.glb&h=1.8",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "o_boy1_ktx2",
+  "page": "tools/ktxview.html?one=1&label=KTX2&a=/models/people/mx/boy1.glb&h=1.8",
+  "wait": 35000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
   "name": "g1_home",
   "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
   "wait": 70000,
