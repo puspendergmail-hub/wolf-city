@@ -1,27 +1,10 @@
 [
  {
-  "name": "c_boy1",
-  "page": "tools/ktxview.html?a=/tools/ktx_orig/people_mx_boy1.glb&b=/models/people/mx/boy1.glb&h=1.8",
-  "wait": 45000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
- },
- {
-  "name": "c_tuatara",
-  "page": "tools/ktxview.html?a=/tools/ktx_orig/cars_tuatara.glb&b=/models/cars/tuatara.glb&h=1.2",
-  "wait": 45000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
- },
- {
-  "name": "c_charger",
-  "page": "tools/ktxview.html?a=/tools/ktx_orig/veh_charger_pd.glb&b=/models/veh/charger_pd.glb&h=1.45",
-  "wait": 45000,
-  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
- },
- {
   "name": "g1_home",
   "js": "var D=window.WC_DEBUG;window.WC_CAM=null;D.goHome();",
   "wait": 70000,
-  "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+  "probe": "JSON.stringify(window.WC_DEBUG.texMem())",
+  "url": "?t=1"
  },
  {
   "name": "g2_drive",
