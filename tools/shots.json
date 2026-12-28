@@ -2,82 +2,56 @@
  "start": "",
  "shots": [
   {
-   "name": "s1_home",
+   "name": "p1_home",
    "js": "window.WC_DEBUG.goHome();",
    "wait": 70000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
   },
   {
-   "name": "s2_downtown",
+   "name": "a1_home",
+   "wait": 1000,
+   "probe": "JSON.stringify(window.WC_DEBUG.audit())"
+  },
+  {
+   "name": "p2_downtown",
    "js": "window.WC_DEBUG.tp(60,60,0);",
    "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
   },
   {
-   "name": "s3_road",
+   "name": "a2_downtown",
+   "wait": 1000,
+   "probe": "JSON.stringify(window.WC_DEBUG.audit())"
+  },
+  {
+   "name": "p3_road",
    "js": "window.WC_DEBUG.tp(-166,-470,0);",
    "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
   },
   {
-   "name": "s4_hyper",
+   "name": "p4_hyper",
    "js": "window.WC_DEBUG.tp(1183,190,0);",
    "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
   },
   {
-   "name": "s5_trucks",
-   "js": "window.WC_DEBUG.tp(545,-25,1.57);",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "s6_airport",
+   "name": "p5_airport",
    "js": "window.WC_DEBUG.tp(1500,0,1.57);",
    "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
   },
   {
-   "name": "s7_army",
+   "name": "p6_army",
    "js": "window.WC_DEBUG.tp(1100,600,0);",
    "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
   },
   {
-   "name": "i_bank",
+   "name": "p7_bank",
    "js": "window.WC_DEBUG.intNow('bank');",
    "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_gunstore",
-   "js": "window.WC_DEBUG.intNow('gunstore');",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_shop",
-   "js": "window.WC_DEBUG.intNow('shop');",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_office",
-   "js": "window.WC_DEBUG.intNow('office');",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_apt",
-   "js": "window.WC_DEBUG.intNow('apt');",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
-  },
-  {
-   "name": "i_court",
-   "js": "window.WC_DEBUG.intNow('court');",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.texMem())"
+   "probe": "window.WC_DEBUG.perf(12).then(function(r){return JSON.stringify(r)})"
   }
  ]
 }

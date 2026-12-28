@@ -12801,46 +12801,105 @@
   // first start: choose the language (not on the automatic screenshot runs)
   if (window.WC_LANG && !WC_LANG.get() && !navigator.webdriver && !document.getElementById("langPick")) WC_LANG.ask();
   setTimeout(function () { if (usingModel) applyMods(); }, 0);   // car may have loaded before the mod code was ready
+  // ---- Performance measurement (off unless WC_DEBUG.perf() runs): time per game system, render time, draw calls, GC ----
+  const PROF = { on: false, t: {}, last: 0, frames: 0, ft: [], dc: 0, am: 0, rt: 0, t0: 0, heap0: 0, heapMax: 0, prev: 0 };
+  function PM(k) { if (!PROF.on) return; const n = performance.now(); PROF.t[k] = (PROF.t[k] || 0) + n - PROF.last; PROF.last = n; }
+  let INSTR = null;
+  PROF.frame = function () {
+    const n = performance.now(); PROF.t.render = (PROF.t.render || 0) + n - PROF.last;
+    if (PROF.prev) PROF.ft.push(n - PROF.prev); PROF.prev = n; PROF.frames++;
+    PROF.dc += INSTR.e.drawCallsCounter.current; PROF.am += scene.getActiveMeshes().length;
+    try { const h = performance.memory.usedJSHeapSize; if (h > PROF.heapMax) PROF.heapMax = h; } catch (e) { /* */ }
+  };
+  window.WC_DEBUG.audit = function () {
+    const g = {}, act = new Set(scene.getActiveMeshes().data.slice(0, scene.getActiveMeshes().length));
+    let inst = 0, thin = 0, frozen = 0, pick = 0, en = 0;
+    scene.meshes.forEach(function (m) {
+      const k = (m.name || "?").replace(/[0-9_.\-]+$/g, "").replace(/primitive$/, "").slice(0, 24) || "?";
+      const r = g[k] || (g[k] = [0, 0, 0, 0, 0]); r[0]++; if (m.isEnabled()) { r[1]++; en++; } if (act.has(m)) r[2]++; r[3] += m.getTotalVertices ? m.getTotalVertices() : 0;
+      if (m.getClassName() === "InstancedMesh") { inst++; r[4]++; } if (m.thinInstanceCount) thin += m.thinInstanceCount; if (m._isWorldMatrixFrozen) frozen++; if (m.isPickable) pick++;
+    });
+    const top = Object.keys(g).map(function (k) { return [k].concat(g[k]); }).sort(function (a, b) { return b[2] - a[2] || b[1] - a[1]; }).slice(0, 40);
+    let casters = 0; scene.lights.forEach(function (l) { const sg = l.getShadowGenerator && l.getShadowGenerator(); if (sg && sg.getShadowMap()) casters += sg.getShadowMap().renderList.length; });
+    const rtt = scene.customRenderTargets.map(function (t) { return t.name + ":" + (t.renderList ? t.renderList.length : "all") + ":" + t.getSize().width; });
+    return { meshes: scene.meshes.length, enabled: en, active: act.size, instanced: inst, thinInstances: thin, frozenWorld: frozen, pickable: pick, materials: scene.materials.length, frozenMats: scene.materials.filter(function (m) { return m.isFrozen; }).length, shadowCasters: casters, rtt: rtt, skeletons: scene.skeletons.length, animGroups: scene.animationGroups.length, particles: scene.particleSystems.length, lights: scene.lights.length, top: top };
+  };
+  window.WC_DEBUG.perf = function (sec) {
+    return new Promise(function (ok) {
+      if (!INSTR) { INSTR = { s: new BABYLON.SceneInstrumentation(scene), e: new BABYLON.EngineInstrumentation(engine) }; INSTR.s.captureActiveMeshesEvaluationTime = true; INSTR.s.captureRenderTargetsRenderTime = true; INSTR.s.captureRenderTime = true; INSTR.s.captureFrameTime = true; }
+      Object.assign(PROF, { t: {}, frames: 0, ft: [], dc: 0, am: 0, prev: 0, heapMax: 0 });
+      let h0 = 0; try { h0 = performance.memory.usedJSHeapSize; } catch (e) { /* */ }
+      const am0 = INSTR.s.activeMeshesEvaluationTimeCounter, rt0 = INSTR.s.renderTargetsRenderTimeCounter;
+      am0.fetchNewFrame && 0; const amT0 = am0.total, rtT0 = rt0.total, rtc0 = INSTR.s.renderTimeCounter.total, c0 = am0.count;
+      PROF.on = true; const t0 = performance.now();
+      setTimeout(function () {
+        PROF.on = false; const el = performance.now() - t0, f = Math.max(1, PROF.frames), ft = PROF.ft.slice().sort(function (a, b) { return a - b; });
+        const per = {}; Object.keys(PROF.t).forEach(function (k) { per[k] = +(PROF.t[k] / f).toFixed(2); });
+        let h1 = 0; try { h1 = performance.memory.usedJSHeapSize; } catch (e) { /* */ }
+        const n = Math.max(1, am0.count - c0);
+        ok({ fps: +(PROF.frames * 1000 / el).toFixed(1), frameMsAvg: +(el / f).toFixed(1), frameMsP95: ft.length ? +ft[Math.floor(ft.length * 0.95)].toFixed(1) : 0, over50ms: ft.filter(function (x) { return x > 50; }).length,
+          drawCalls: Math.round(PROF.dc / f), activeMeshes: Math.round(PROF.am / f), meshes: scene.meshes.length, enabledMeshes: scene.meshes.filter(function (m) { return m.isEnabled(); }).length, materials: scene.materials.length, textures: scene.textures.length,
+          activeMeshEvalMs: +((am0.total - amT0) / n).toFixed(2), renderTargetsMs: +((rt0.total - rtT0) / n).toFixed(2), renderMsBabylon: +((INSTR.s.renderTimeCounter.total - rtc0) / n).toFixed(2),
+          jsMsPerFrame: per, heapMB: Math.round(h1 / 1048576), heapGrowMB: +((h1 - h0) / 1048576).toFixed(1), heapPeakMB: Math.round(PROF.heapMax / 1048576), frames: PROF.frames, rtts: scene.customRenderTargets.length + (scene.lights.reduce(function (a, l) { return a + (l.getShadowGenerator && l.getShadowGenerator() ? 1 : 0); }, 0)) });
+      }, (sec || 10) * 1000);
+    });
+  };
   engine.runRenderLoop(function () {
     if (window.WC_REC) return;
     tick(Math.min(engine.getDeltaTime() / 1000, 0.05));
   });
   function tick(dt) {
+    if (PROF.on) PROF.last = performance.now();
     autopilot();
     clock += dt;
     const steps = Math.ceil(dt / 0.017);
     for (let i = 0; i < steps; i++) updateCar(dt / steps);
+    PM("car");
     updateFalling(dt);
     updateFlying(dt);
     updateParts(dt);
     updatePlayer(dt);
+    PM("player");
     updateRaceway();
     updateVehicleModels(dt);
+    PM("vehModels");
     updateArmy(dt);
+    PM("army");
     updateTracers(dt);
     updateTargets(dt);
     updateJob(dt);
     updateMission(dt);
     updateCarDelivery(dt);
     updateCombos(dt);
+    PM("missions");
     updateZone();
+    PM("zone");
     updateTraffic(dt);
     if (mode === "car" && !inMenu) collideTraffic();
+    PM("traffic");
     updatePeds(dt);
+    PM("peds");
     updatePolice(dt);
+    PM("police");
     updateSiren();
     updateSound();
+    PM("sound");
     if (clock - lastStream > 0.25) { lastStream = clock; stream(); }
+    PM("stream");
     updateSun();
     updateShells(dt); updateMags(dt); if (pumpT > 0) pumpT -= dt;
     jailTick(dt);
     mansionTick(dt); estateTick(dt); casinoTick(dt); modTick(dt);
+    PM("places");
     n2oTick();
     updateCamera(dt);
+    PM("camera");
     updateMarkers(clock);
     updateHud(dt);
+    PM("hud");
     updateTrain(dt);
     updateBoats(dt);
+    PM("trainBoats");
     evTick(dt);
     mallTick();
     dealerTick(dt);
@@ -12848,14 +12907,18 @@
     bikeMeterTick();
     boomTick(dt);
     updateSignals(dt);
+    PM("misc");
     if ((frame++ & 1) === 0) drawMini();
+    PM("minimap");
     if (!window.WC_REC) autoQuality(dt);
+    PM("quality");
     try { updateDayNight(dt); } catch (e) { /* keep the day */ }
     try { updateWeather(dt); } catch (e) { if (!window.__wxErr) { window.__wxErr = (e && e.message) || "err"; console.warn("weather error", window.__wxErr); } }
     // Babylon waits for every pending file before it starts the animation clock; the city streams
     // models all the time, so start the clock ourselves (otherwise the characters stand frozen)
     if (!scene._animationTimeLast) scene._animationTimeLast = (BABYLON.PrecisionDate ? BABYLON.PrecisionDate.Now : performance.now());
     scene.render();
+    if (PROF.on) PROF.frame(); 
   }
   window.addEventListener("resize", function () { engine.resize(); });
 })();
