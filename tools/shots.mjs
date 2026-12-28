@@ -15,6 +15,14 @@ await page.screenshot({ path: "out/00_lobby.jpg", type: "jpeg", quality: 85, tim
 await page.evaluate(() => { try { window.WC_DEBUG.finishIntro(); } catch (e) {} try { window.WC_DEBUG.hideMenu(); } catch (e) {} });
 for (const s of shots) {
   try {
+    if (s.page) {   // a separate test page (e.g. the KTX2 side-by-side viewer)
+      await page.goto("http://localhost:8080/" + s.page, { timeout: 180000 });
+      await page.waitForTimeout(s.wait || 30000);
+      if (s.probe) { const r = await page.evaluate(s.probe).then(String).catch((e) => "ERR " + e.message); log.push("PROBE " + s.name + ": " + r); }
+      await page.screenshot({ path: "out/" + s.name + ".jpg", type: "jpeg", quality: 92, timeout: 420000 });
+      fs.writeFileSync("out/console.txt", log.join("\n"));
+      continue;
+    }
     if (s.url) {
       await page.goto("http://localhost:8080/index.html" + s.url, { timeout: 180000 });
       await page.waitForFunction(() => window.WC_DEBUG, null, { timeout: 900000 });

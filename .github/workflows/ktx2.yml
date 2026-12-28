@@ -41,7 +41,7 @@ jobs:
       - name: convert
         run: |
           conv() {   # $1 in  $2 out
-            gltf-transform uastc "$1" /tmp/a.glb --slots "normalTexture" --level 2 --rdo --zstd 18 2>&1 | tail -3 || true; [ -s /tmp/a.glb ] || cp "$1" /tmp/a.glb
+            gltf-transform uastc "$1" /tmp/a.glb --slots "normalTexture" --level 2 --rdo --rdo-lambda 4 --zstd 22 2>&1 | tail -3 || true; [ -s /tmp/a.glb ] || cp "$1" /tmp/a.glb
             gltf-transform etc1s /tmp/a.glb "$2" --quality 255 2>&1 | tail -3 || true; [ -s "$2" ] || cp /tmp/a.glb "$2"; rm -f /tmp/a.glb
           }
           MODE=$(head -1 tools/ktx2_go.txt); FILES=$(sed -n 2p tools/ktx2_go.txt)

@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#888}canvas{width:100%;height:100%}#t{position:absolute;top:8px;left:0;right:0;display:flex;justify-content:space-around;font:bold 22px Arial;color:#fff;text-shadow:0 0 4px #000}</style>
+<script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script><script src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script></head>
+<body><canvas id="c"></canvas><div id="t"><span>ORIGINAL (JPG/PNG)</span><span>KTX2</span></div><script>
+// side-by-side check: the same model with its original textures (left) and the KTX2 textures (right), same light and camera
+const q=new URLSearchParams(location.search), A=q.get("a"), B=q.get("b"), H=+(q.get("h")||1.6);
+const eng=new BABYLON.Engine(document.getElementById("c"),true,{preserveDrawingBuffer:true}); const sc=new BABYLON.Scene(eng);
+const K=BABYLON.KhronosTextureContainer2, base="../lib/ktx2/";
+K.URLConfig={jsDecoderModule:base+"babylon.ktx2Decoder.js",jsMSCTranscoder:base+"msc_basis_transcoder.js",wasmMSCTranscoder:base+"msc_basis_transcoder.wasm",wasmUASTCToASTC:base+"uastc_astc.wasm",wasmUASTCToBC7:base+"uastc_bc7.wasm",wasmUASTCToRGBA_UNORM:base+"uastc_rgba8_unorm_v2.wasm",wasmUASTCToRGBA_SRGB:base+"uastc_rgba8_srgb_v2.wasm",wasmUASTCToR8_UNORM:base+"uastc_r8_unorm.wasm",wasmUASTCToRG8_UNORM:base+"uastc_rg8_unorm.wasm",wasmZSTDDecoder:base+"zstddec.wasm"};
+sc.clearColor=new BABYLON.Color4(.55,.6,.66,1); sc.environmentTexture=BABYLON.CubeTexture.CreateFromPrefilteredData("https://assets.babylonjs.com/environments/environmentSpecular.env",sc);
+new BABYLON.HemisphericLight("h",new BABYLON.Vector3(0,1,0),sc).intensity=.6; const d=new BABYLON.DirectionalLight("d",new BABYLON.Vector3(-1,-2,-1),sc); d.intensity=2.2;
+const cam=new BABYLON.ArcRotateCamera("c",-Math.PI/2+.5,1.15,10,BABYLON.Vector3.Zero(),sc); cam.fov=.45;
+window.RES={};
+function load(url,x,tag){return BABYLON.SceneLoader.ImportMeshAsync("",url,"",sc).then(function(r){const root=r.meshes[0]; const bb=root.getHierarchyBoundingVectors(true); const k=H/Math.max(.01,bb.max.y-bb.min.y); root.scaling.scaleInPlace(k); root.computeWorldMatrix(true); const b2=root.getHierarchyBoundingVectors(true); root.position.x+=x-(b2.max.x+b2.min.x)/2; root.position.y-=b2.min.y; root.position.z-=(b2.max.z+b2.min.z)/2; RES[tag]={w:(b2.max.x-b2.min.x),meshes:r.meshes.length}; return b2;});}
+Promise.all([load(A,-0.5,"a"),load(B,0.5,"b")]).then(function(){ const w=Math.max(RES.a.w,RES.b.w); sc.meshes.forEach(function(m){}); 
+  // spread them apart by their width
+  sc.rootNodes.filter(n=>n.name==="__root__").forEach(function(n,i){n.position.x+= (i?1:-1)*(w*0.55);});
+  cam.radius=Math.max(w*2.4,H*4); cam.target.y=H*0.45; window.READY=1;}).catch(function(e){window.ERR=String(e);});
+eng.runRenderLoop(function(){sc.render();});
+window.texInfo=function(){let c=0,p=0,cmb=0,pmb=0;sc.textures.forEach(function(t){const it=t.getInternalTexture&&t.getInternalTexture(); if(!it||!it.width)return; const px=it.width*it.height*1.33; if(it.format>1000){c++;cmb+=px;} else {p++;pmb+=px*4;}}); return {compressed:c,compressedMB:Math.round(cmb/1048576),plain:p,plainMB:Math.round(pmb/1048576),err:window.ERR||null,ready:!!window.READY};};
+</script></body></html>

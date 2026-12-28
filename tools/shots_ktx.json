@@ -1,0 +1,26 @@
+[
+ {
+  "name": "k0_def130",
+  "page": "tools/ktxview.html?a=/models/cars/def130.glb&b=/ktx2_pilot/cars_def130.glb&h=1.9",
+  "wait": 45000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "k1_boy1",
+  "page": "tools/ktxview.html?a=/models/people/mx/boy1.glb&b=/ktx2_pilot/people_mx_boy1.glb&h=1.8",
+  "wait": 45000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "k2_fir",
+  "page": "tools/ktxview.html?a=/models/trees/fir.glb&b=/ktx2_pilot/trees_fir.glb&h=8",
+  "wait": 45000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ },
+ {
+  "name": "k3_tuatara",
+  "page": "tools/ktxview.html?a=/models/cars/tuatara.glb&b=/ktx2_pilot/cars_tuatara.glb&h=1.2",
+  "wait": 45000,
+  "probe": "JSON.stringify(window.texInfo&&window.texInfo())"
+ }
+]
