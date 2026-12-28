@@ -56,6 +56,30 @@
   // ---------- Engine & scene ----------
   const canvas = document.getElementById("game");
   const engine = new BABYLON.Engine(canvas, true, { stencil: true, antialias: false });
+  // ---------- Texture memory (perf step 1 + 2) ----------
+  // 1) KTX2 / Basis textures: the decoder files ship with the game (lib/ktx2), so it works offline in the app.
+  //    Babylon picks the best format the phone's GPU supports (ASTC -> ETC2 -> BC7) and keeps the texture compressed in memory;
+  //    on a GPU with none of these it falls back to plain RGBA, so the textures always load (just without the memory saving).
+  try {
+    const K = BABYLON.KhronosTextureContainer2, base = "lib/ktx2/";
+    if (K) {
+      K.URLConfig = {
+        jsDecoderModule: base + "babylon.ktx2Decoder.js", jsMSCTranscoder: base + "msc_basis_transcoder.js", wasmMSCTranscoder: base + "msc_basis_transcoder.wasm",
+        wasmUASTCToASTC: base + "uastc_astc.wasm", wasmUASTCToBC7: base + "uastc_bc7.wasm", wasmUASTCToRGBA_UNORM: base + "uastc_rgba8_unorm_v2.wasm",
+        wasmUASTCToRGBA_SRGB: base + "uastc_rgba8_srgb_v2.wasm", wasmUASTCToR8_UNORM: base + "uastc_r8_unorm.wasm", wasmUASTCToRG8_UNORM: base + "uastc_rg8_unorm.wasm",
+        wasmZSTDDecoder: base + "zstddec.wasm"
+      };
+      K.DefaultNumWorkers = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 4) - 2));   // decode off the main thread, without starving a small phone
+    }
+  } catch (e) { console.warn("ktx2 setup", e); }
+  // 2) Adaptive size cap for textures that are NOT compressed (PNG/JPG, and KTX2 on a GPU that had to fall back to RGBA).
+  //    The game's textures are 1024 px at most, so on 3 GB and bigger phones nothing changes; only 2 GB phones get 512 px.
+  try {
+    const ram = navigator.deviceMemory || 4, caps = engine.getCaps();
+    const cap = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") && ram <= 2 ? 512 : caps.maxTextureSize;
+    caps.maxTextureSize = Math.min(caps.maxTextureSize, cap);
+    window.WC_TEXCAP = caps.maxTextureSize;
+  } catch (e) { /* */ }
   // if the phone runs out of graphics memory, restart lighter instead of hanging on a frozen screen
   engine.onContextLostObservable.add(function () {
     // step down one level each time (High -> Medium -> Low) so it can never loop back to the start again and again
@@ -12641,6 +12665,16 @@
   window.WC_DEBUG.auto = function (pts, vmax, loop, i0) {
     if (!pts) { autoP = null; input.axisOn = false; input.axis = 0; input.gas = false; input.brake = false; return; }
     autoP = { pts: pts, vmax: vmax || 40, loop: !!loop, i: i0 || 0 };
+  };
+  window.WC_DEBUG.texMem = function () {
+    let raw = 0, comp = 0, nC = 0, nR = 0, fmts = {};
+    scene.textures.forEach(function (t) {
+      const it = t.getInternalTexture && t.getInternalTexture(); if (!it || !it.width) return;
+      const px = it.width * it.height * (it.isCube ? 6 : 1) * (it.generateMipMaps || t.noMipmap === false ? 1.33 : 1.33);
+      const f = it.format, isC = f > 1000;   // GPU-compressed formats use GL enums (ASTC 0x93B0.., ETC2 0x9274.., BC7 0x8E8C); plain ones are small Babylon codes
+      if (isC) { const bpp = (f >= 0x9274 && f <= 0x9275) || f === 0x8D64 ? 0.5 : 1; comp += px * bpp; nC++; fmts['0x' + f.toString(16)] = (fmts['0x' + f.toString(16)] || 0) + 1; } else { raw += px * 4; nR++; }
+    });
+    return { compressedTextures: nC, compressedMB: Math.round(comp / 1048576), plainTextures: nR, plainMB: Math.round(raw / 1048576), formats: fmts, cap: window.WC_TEXCAP };
   };
   window.WC_DEBUG.wip = function () { toggleWipers(); return { mode: WIP.mode, root: !!WIP.root, pos: WIP.root ? [WIP.root.position.y, WIP.root.position.z, WIP.root.rotation.x].map(function (v) { return +v.toFixed(2); }) : null, dims: carDims }; };
   window.WC_DEBUG.wipHold = function (v) { WIP.hold = v; return v; };
