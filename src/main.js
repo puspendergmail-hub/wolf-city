@@ -113,7 +113,8 @@
   const BAKE = { on: !/nobake/.test(location.search), map: null, pending: [], swapped: 0, back: 0, miss: 0 };
   window.WC_BAKE = BAKE;
   function bakeKey(dt) {
-    // which texture this is: its name, size, the words drawn on it and the first colours it was painted with.
+    // which texture this is: its name, size, the words drawn on it and the first colour it was painted with
+    //  (later colours are often random noise, different every start).
     // (The earlier version read the canvas pixels back from the graphics chip; that stalled loading badly.)
     const cv = dt.getContext().canvas, sz = dt.getSize();
     return dt.name + "|" + sz.width + "x" + sz.height + "|" + (cv._wcTxt || "") + "|" + (cv._wcSty || []).join(";");
@@ -151,7 +152,7 @@
     };
     const C2 = CanvasRenderingContext2D.prototype, ft0 = C2.fillText;
     const fsd = Object.getOwnPropertyDescriptor(C2, "fillStyle");
-    if (fsd && fsd.set) Object.defineProperty(C2, "fillStyle", { configurable: true, enumerable: fsd.enumerable, get: fsd.get, set: function (v) { try { const cv = this.canvas; if (cv && !(cv._wcSty && cv._wcSty.length >= 2)) (cv._wcSty = cv._wcSty || []).push(String(v).slice(0, 40)); } catch (e) { /* */ } fsd.set.call(this, v); } });
+    if (fsd && fsd.set) Object.defineProperty(C2, "fillStyle", { configurable: true, enumerable: fsd.enumerable, get: fsd.get, set: function (v) { try { const cv = this.canvas; if (cv && !cv._wcSty) cv._wcSty = [String(v).slice(0, 40)]; } catch (e) { /* */ } fsd.set.call(this, v); } });
     C2.fillText = function (txt) {
       try { const cv = this.canvas; if (cv) { if ((cv._wcTxt || "").length < 160) cv._wcTxt = (cv._wcTxt || "") + String(txt).slice(0, 40) + "|"; (cv._wcFont = cv._wcFont || {})[this.font.replace(/^.*?\d+px\s*/, "")] = 1; } } catch (e) { /* */ }
       return ft0.apply(this, arguments);
