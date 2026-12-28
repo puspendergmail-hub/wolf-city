@@ -1,0 +1,256 @@
+b0000 grassGreen 512x512 etc1s alpha=0 png=481280 ktx2=84864 psnr=40.2 
+b0001 saleT 256x128 uastc alpha=0 png=5457 ktx2=3013 psnr=57.2 PLOT|FOR SALE|
+b0002 lotTex 256x256 etc1s alpha=0 png=69668 ktx2=24389 psnr=41.0 
+b0003 stripeTex 128x128 uastc alpha=0 png=9304 ktx2=6655 psnr=50.6 
+b0004 rampTex 256x256 uastc alpha=0 png=58585 ktx2=47642 psnr=56.5 
+b0005 trainTex 256x256 uastc alpha=0 png=39126 ktx2=35055 psnr=57.4 
+b0006 rwTex 512x512 uastc alpha=0 png=272910 ktx2=210611 psnr=54.9 
+b0007 rw2Tex 512x512 uastc alpha=0 png=273062 ktx2=210596 psnr=54.9 
+b0008 tFloorT 256x256 etc1s alpha=0 png=52664 ktx2=11705 psnr=44.2 
+b0009 shopT0 512x96 uastc alpha=0 png=4061 ktx2=5119 psnr=60.2 CAFE|
+b0010 shopT1 512x96 uastc alpha=0 png=4965 ktx2=7473 psnr=58.5 DUTY FREE|
+b0011 shopT2 512x96 uastc alpha=0 png=6586 ktx2=7129 psnr=57.5 BOOKS|
+b0012 shopT3 512x96 uastc alpha=0 png=7285 ktx2=9589 psnr=56.1 FOOD COURT|
+b0013 skip flightBoard
+b0014 termSign 2048x160 uastc alpha=0 png=31828 ktx2=39025 psnr=58.9 WOLF CITY AIRPORT - TERMINAL 1|
+b0015 termSign 2048x160 uastc alpha=0 png=32547 ktx2=40192 psnr=58.7 WOLF CITY AIRPORT - TERMINAL 2|
+b0016 helipadT 256x256 uastc alpha=0 png=4931 ktx2=12960 psnr=61.9 H|
+b0017 skip cvSigngov
+b0018 skip cvSignhall
+b0019 skip cvSignpolice
+b0020 skip cvSigncourt
+b0021 skip cvSigntreasury
+b0022 bkMoneyT 64x64 uastc alpha=0 png=4442 ktx2=4389 psnr=50.2 $|
+b0023 bkSignBANK PARKING 1024x160 uastc alpha=0 png=23810 ktx2=28299 psnr=56.1 BANK PARKING|CASH VANS ONLY - SECURITY|
+b0024 bkSignWOLF CENTRAL BANK 1024x160 uastc alpha=0 png=16275 ktx2=20110 psnr=58.0 WOLF CENTRAL BANK|
+b0025 afbRwTex 512x512 etc1s alpha=0 png=244251 ktx2=80237 psnr=40.9 
+b0026 afbNum1 256x128 uastc alpha=1 png=4021 ktx2=5990 psnr=51.4 01L|
+b0027 afbNum2 256x128 uastc alpha=1 png=6423 ktx2=9100 psnr=48.7 02R|
+b0028 afbNum3 256x128 uastc alpha=1 png=5634 ktx2=7721 psnr=48.8 03L|
+b0029 afbNum4 256x128 uastc alpha=1 png=5479 ktx2=8590 psnr=49.1 04R|
+b0030 afbNum5 256x128 uastc alpha=1 png=5364 ktx2=7443 psnr=49.1 05L|
+b0031 afbSignT 1024x160 uastc alpha=0 png=20044 ktx2=25660 psnr=58.0 WOLF AIR FORCE BASE|
+b0032 farmFieldT0 256x256 etc1s alpha=0 png=80031 ktx2=21334 psnr=40.6 
+b0033 farmFieldT1 256x256 uastc alpha=0 png=77870 ktx2=57993 psnr=47.3 
+b0034 farmFieldT2 256x256 uastc alpha=0 png=69808 ktx2=59688 psnr=48.3 
+b0035 farmFieldT3 256x256 uastc alpha=0 png=76871 ktx2=57120 psnr=48.0 
+b0036 farmFieldT4 256x256 etc1s alpha=0 png=78803 ktx2=16682 psnr=40.5 
+b0037 farmCropT0 256x256 uastc alpha=0 png=102408 ktx2=71592 psnr=47.6 
+b0038 farmCropT1 256x256 uastc alpha=0 png=103182 ktx2=71573 psnr=47.6 
+b0039 farmCropT2 256x256 uastc alpha=0 png=102945 ktx2=71570 psnr=47.6 
+b0040 prSign 1024x128 uastc alpha=0 png=17578 ktx2=21185 psnr=57.2 WOLF STATE PRISON|
+b0041 msCobbleT 512x512 uastc alpha=0 png=327767 ktx2=261224 psnr=50.9 
+b0042 msDeckT 256x256 etc1s alpha=0 png=61988 ktx2=15656 psnr=41.3 
+b0043 msDoorT 256x256 etc1s alpha=0 png=59214 ktx2=14238 psnr=40.9 
+b0044 palmFrondT 512x1024 uastc alpha=1 png=335277 ktx2=242347 psnr=38.4 
+b0045 palmBarkT 128x128 uastc alpha=0 png=22581 ktx2=15970 psnr=49.6 
+b0046 esTileT 256x256 etc1s alpha=0 png=50177 ktx2=10972 psnr=43.4 
+b0047 esDeckT 256x256 etc1s alpha=0 png=61483 ktx2=14766 psnr=41.1 
+b0048 esBathTT 256x256 etc1s alpha=0 png=48459 ktx2=4125 psnr=42.3 
+b0049 esArtT0 256x256 uastc alpha=0 png=11411 ktx2=14992 psnr=59.7 
+b0050 esArtT1 256x256 etc1s alpha=0 png=12008 ktx2=5649 psnr=40.0 
+b0051 esBooksT 256x256 uastc alpha=0 png=71340 ktx2=36338 psnr=47.1 
+b0052 esPadT 256x256 uastc alpha=0 png=4942 ktx2=11381 psnr=56.7 
+b0053 esHedgeT 256x256 uastc alpha=0 png=117500 ktx2=77879 psnr=45.4 
+b0054 esPoolTT 256x256 uastc alpha=0 png=39723 ktx2=56529 psnr=50.2 
+b0055 esWallST 256x256 etc1s alpha=0 png=64654 ktx2=19485 psnr=42.3 
+b0056 esDoorTcrest 256x256 etc1s alpha=0 png=59228 ktx2=14251 psnr=40.9 
+b0057 esDoorTocean 256x256 etc1s alpha=0 png=59153 ktx2=13631 psnr=40.6 
+b0058 esDoorTlake 256x256 etc1s alpha=0 png=59275 ktx2=14188 psnr=40.9 
+b0059 esDoorTskyline 256x256 etc1s alpha=0 png=59223 ktx2=14243 psnr=40.9 
+b0060 esDoorTdesert 256x256 etc1s alpha=0 png=59224 ktx2=14251 psnr=40.9 
+b0061 esDoorTcoast 256x256 etc1s alpha=0 png=59215 ktx2=13655 psnr=40.6 
+b0062 esDoorTheights 256x256 etc1s alpha=0 png=59263 ktx2=14257 psnr=40.9 
+b0063 caTowerGlass 1024x1024 etc1s alpha=0 png=192599 ktx2=49054 psnr=43.0 
+b0064 caCarpetT 256x256 uastc alpha=0 png=55076 ktx2=43536 psnr=53.1 
+b0065 caFeltT 256x256 uastc alpha=0 png=58896 ktx2=46732 psnr=54.6 
+b0066 skip caSignT
+b0067 armyRwTex 512x512 etc1s alpha=0 png=266744 ktx2=84079 psnr=40.4 
+b0068 chainTex 128x128 uastc alpha=1 png=1166 ktx2=895 psnr=41.3 
+b0069 armySignTex 1024x192 uastc alpha=0 png=28086 ktx2=35498 psnr=58.4 WOLF ARMY BASE|RESTRICTED AREA - NO ENTR
+b0070 hwySignARMY BASE600 512x192 uastc alpha=0 png=15492 ktx2=17657 psnr=55.6 ARMY BASE|ARMY HIGHWAY  >>|
+b0071 hwySignARMY BASE880 512x192 uastc alpha=0 png=12140 ktx2=13548 psnr=57.3 ARMY BASE|2 KM  ^|
+b0072 hwySignCITY CENTRE1080 512x192 uastc alpha=0 png=11951 ktx2=16099 psnr=57.1 CITY CENTRE|<<  RING ROAD|
+b0073 mlSignTWOLF MALL 1024x171 uastc alpha=0 png=17281 ktx2=19222 psnr=60.3 WOLF MALL|
+b0074 mlSignTP  MALL & CASINO PARKING 1024x143 uastc alpha=0 png=24071 ktx2=30047 psnr=57.0 P  MALL & CASINO PARKING|
+b0075 mlSignTP  ROOF PARKING 1024x179 uastc alpha=0 png=23440 ktx2=28498 psnr=58.0 P  ROOF PARKING|
+b0076 dlHazT 256x32 uastc alpha=0 png=457 ktx2=1023 psnr=52.8 
+b0077 skip dlSignTlifthyper0
+b0078 skip dlSignTlifthyper1
+b0079 skip dlSignTlifthyper2
+b0080 skip dlSignTlifthyper3
+b0081 dlParkT_hyper 1024x414 uastc alpha=0 png=69614 ktx2=82286 psnr=58.4 SALE|SALE|SALE|
+b0082 dlSignTnhyper 1024x108 uastc alpha=0 png=14314 ktx2=17292 psnr=53.1 WOLF HYPERCARS|
+b0083 dlSignTphyper 1024x673 uastc alpha=0 png=58013 ktx2=56769 psnr=58.8 HYPERCARS|SUPERCARS · HYPERCARS · RACE|
+b0084 skip dlSignTliftautohaus0
+b0085 skip dlSignTliftautohaus1
+b0086 dlParkT_autohaus 1024x351 uastc alpha=0 png=65830 ktx2=78455 psnr=57.7 SALE|SALE|SALE|
+b0087 dlSignTnautohaus 1024x116 uastc alpha=0 png=13637 ktx2=17699 psnr=56.8 WOLF AUTOHAUS|
+b0088 dlSignTpautohaus 1024x673 uastc alpha=0 png=57275 ktx2=55634 psnr=59.7 AUTOHAUS|M-PERFORMANCE · SEDANS · COUPES
+b0089 skip dlSignTliftbharat0
+b0090 skip dlSignTliftbharat1
+b0091 dlParkT_bharat 1024x351 uastc alpha=0 png=65651 ktx2=78166 psnr=57.7 SALE|SALE|SALE|
+b0092 dlSignTnbharat 1024x84 uastc alpha=0 png=12328 ktx2=15937 psnr=57.3 WOLF BHARAT MOTORS|
+b0093 dlSignTpbharat 1024x673 uastc alpha=0 png=52196 ktx2=57384 psnr=60.6 BHARAT MOTORS|SUV · HATCH · SEDAN · 4x4|
+b0094 skip dlSignTliftsuv0
+b0095 skip dlSignTliftsuv1
+b0096 dlParkT_suv 1024x364 uastc alpha=0 png=67418 ktx2=79997 psnr=57.7 SALE|SALE|SALE|
+b0097 dlSignTnsuv 1024x101 uastc alpha=0 png=13048 ktx2=16239 psnr=58.6 WOLF SUV CENTRE|
+b0098 dlSignTpsuv 1024x673 uastc alpha=0 png=54668 ktx2=57501 psnr=60.0 SUV CENTRE|LUXURY SUV · OFF-ROAD · PICKU
+b0099 dlParkT_trucks 1024x4628 uastc alpha=0 png=227626 ktx2=151377 psnr=62.7 SALE|SALE|SALE|
+b0100 dlSignTntrucks 1024x80 uastc alpha=0 png=11725 ktx2=14435 psnr=57.1 WOLF TRUCKS & BUSES|
+b0101 dlSignTptrucks 1024x673 uastc alpha=0 png=44366 ktx2=56034 psnr=60.1 TRUCKS & BUSES|BUSES · TRUCKS · SERVICE 
+b0102 fuelFascia 1024x128 uastc alpha=0 png=10404 ktx2=12289 psnr=60.6 WOLF FUEL|
+b0103 skip fuelPrice
+b0104 martSign 512x96 uastc alpha=0 png=9502 ktx2=13085 psnr=56.5 24/7 WOLF MART|
+b0105 skip rsSignT
+b0106 rwSignTex 1024x160 uastc alpha=0 png=21357 ktx2=24066 psnr=57.6 WOLF RACEWAY|
+b0107 emblemT 256x256 uastc alpha=1 png=12835 ktx2=13888 psnr=48.2 W|
+b0108 fallTex 256x256 uastc alpha=0 png=142311 ktx2=73379 psnr=43.9 
+b0109 signT 1024x256 uastc alpha=1 png=62646 ktx2=51855 psnr=51.4 WOLF CITY|
+b0110 awnT_#c0392b 128x128 etc1s alpha=0 png=7463 ktx2=2588 psnr=42.9 
+b0111 shopT0 512x96 uastc alpha=0 png=7789 ktx2=10247 psnr=57.0 WOLF MART|
+b0112 awnT_#2471a3 128x128 etc1s alpha=0 png=7489 ktx2=2638 psnr=42.8 
+b0113 shopT1 512x96 uastc alpha=0 png=6303 ktx2=9304 psnr=58.8 CHAI POINT|
+b0114 awnT_#27ae60 128x128 etc1s alpha=0 png=7487 ktx2=2531 psnr=42.7 
+b0115 shopT2 512x96 uastc alpha=0 png=7548 ktx2=10782 psnr=57.1 MOBILE ZONE|
+b0116 awnT_#d68910 128x128 etc1s alpha=0 png=7484 ktx2=2444 psnr=42.8 
+b0117 shopT3 512x96 uastc alpha=0 png=9064 ktx2=12651 psnr=56.6 CLOTHING STORE|
+b0118 awnT_#8e44ad 128x128 etc1s alpha=0 png=7517 ktx2=2485 psnr=43.8 
+b0119 shopT4 512x96 uastc alpha=0 png=6191 ktx2=8139 psnr=60.7 MEDICAL|
+b0120 awnT_#16a085 128x128 etc1s alpha=0 png=7487 ktx2=2637 psnr=42.8 
+b0121 shopT5 512x96 uastc alpha=0 png=6010 ktx2=8423 psnr=58.9 PIZZA HUB|
+b0122 awnT_#b03a2e 128x128 etc1s alpha=0 png=7477 ktx2=2584 psnr=42.4 
+b0123 shopT6 512x96 uastc alpha=0 png=6461 ktx2=9512 psnr=58.5 JEWELLERS|
+b0124 awnT_#ca6f1e 128x128 etc1s alpha=0 png=7424 ktx2=2495 psnr=43.4 
+b0125 shopT7 512x96 uastc alpha=0 png=6302 ktx2=8044 psnr=58.5 SWEETS|
+b0126 shopT8 512x96 uastc alpha=0 png=6561 ktx2=8754 psnr=56.7 HARDWARE|
+b0127 shopT9 512x96 uastc alpha=0 png=6092 ktx2=7759 psnr=59.8 BAKERY|
+b0128 shopT10 512x96 uastc alpha=0 png=5881 ktx2=7261 psnr=58.8 SALON|
+b0129 shopT11 512x96 uastc alpha=0 png=7872 ktx2=11104 psnr=57.1 BOOK STORE|
+b0130 shopT12 512x96 uastc alpha=0 png=7585 ktx2=10163 psnr=59.5 WOLF MART|
+b0131 shopT13 512x96 uastc alpha=0 png=6348 ktx2=9218 psnr=57.8 CHAI POINT|
+b0132 shopT14 512x96 uastc alpha=0 png=7701 ktx2=10949 psnr=57.1 MOBILE ZONE|
+b0133 shopT15 512x96 uastc alpha=0 png=9099 ktx2=12877 psnr=56.3 CLOTHING STORE|
+b0134 shopT16 512x96 uastc alpha=0 png=6267 ktx2=8276 psnr=58.0 MEDICAL|
+b0135 shopT17 512x96 uastc alpha=0 png=5993 ktx2=8526 psnr=59.8 PIZZA HUB|
+b0136 shopT18 512x96 uastc alpha=0 png=6472 ktx2=9307 psnr=58.2 JEWELLERS|
+b0137 shopT19 512x96 uastc alpha=0 png=6302 ktx2=7888 psnr=58.9 SWEETS|
+b0138 shopT20 512x96 uastc alpha=0 png=6476 ktx2=8646 psnr=59.5 HARDWARE|
+b0139 shopT21 512x96 uastc alpha=0 png=6104 ktx2=7697 psnr=58.8 BAKERY|
+b0140 shopT22 512x96 uastc alpha=0 png=5949 ktx2=7369 psnr=58.9 SALON|
+b0141 shopT23 512x96 uastc alpha=0 png=7939 ktx2=11496 psnr=56.7 BOOK STORE|
+b0142 shopT24 512x96 uastc alpha=0 png=7789 ktx2=10247 psnr=57.0 WOLF MART|
+b0143 shopT25 512x96 uastc alpha=0 png=6303 ktx2=9304 psnr=58.8 CHAI POINT|
+b0144 shopT26 512x96 uastc alpha=0 png=7548 ktx2=10782 psnr=57.1 MOBILE ZONE|
+b0145 shopT27 512x96 uastc alpha=0 png=9064 ktx2=12651 psnr=56.6 CLOTHING STORE|
+b0146 shopT28 512x96 uastc alpha=0 png=6191 ktx2=8139 psnr=60.7 MEDICAL|
+b0147 shopT29 512x96 uastc alpha=0 png=6010 ktx2=8423 psnr=58.9 PIZZA HUB|
+b0148 shopT30 512x96 uastc alpha=0 png=6461 ktx2=9512 psnr=58.5 JEWELLERS|
+b0149 shopT31 512x96 uastc alpha=0 png=6302 ktx2=8044 psnr=58.5 SWEETS|
+b0150 shopT32 512x96 uastc alpha=0 png=6561 ktx2=8754 psnr=56.7 HARDWARE|
+b0151 shopT33 512x96 uastc alpha=0 png=6092 ktx2=7759 psnr=59.8 BAKERY|
+b0152 shopT34 512x96 uastc alpha=0 png=5881 ktx2=7261 psnr=58.8 SALON|
+b0153 shopT35 512x96 uastc alpha=0 png=7872 ktx2=11104 psnr=57.1 BOOK STORE|
+b0154 stainedT 128x128 uastc alpha=0 png=7409 ktx2=8526 psnr=48.4 
+b0155 clockT 128x128 uastc alpha=0 png=9027 ktx2=10587 psnr=54.2 
+b0156 hWoodFloorT 256x256 uastc alpha=0 png=76288 ktx2=58735 psnr=53.4 
+b0157 hRoofTileT 256x256 uastc alpha=0 png=84407 ktx2=60634 psnr=51.2 
+b0158 hShingleT 256x256 etc1s alpha=0 png=87756 ktx2=19263 psnr=41.9 
+b0159 hSidingT 256x256 etc1s alpha=0 png=63646 ktx2=12135 psnr=42.7 
+b0160 hGarageDoorT 256x256 etc1s alpha=0 png=55630 ktx2=16589 psnr=42.2 
+b0161 panelT_#d9d2c1 256x256 uastc alpha=0 png=3415 ktx2=3436 psnr=67.5 
+b0162 panelT_#c9d3d9 256x256 uastc alpha=0 png=3415 ktx2=3375 psnr=68.7 
+b0163 panelT_#e2d6bf 256x256 uastc alpha=0 png=3355 ktx2=3531 psnr=65.9 
+b0164 panelT_#cfc9bd 256x256 uastc alpha=0 png=3375 ktx2=3449 psnr=68.9 
+b0165 panelT_#d6c3b0 256x256 uastc alpha=0 png=3400 ktx2=3597 psnr=66.3 
+b0166 kioskT0 256x64 uastc alpha=0 png=3709 ktx2=5132 psnr=55.6 GAZETA|
+b0167 kioskT1 256x64 uastc alpha=0 png=5915 ktx2=7419 psnr=52.9 SHAWARMA|
+b0168 kioskT2 256x64 uastc alpha=0 png=2654 ktx2=3622 psnr=57.8 CHAI|
+b0169 kioskT3 256x64 uastc alpha=0 png=3249 ktx2=4901 psnr=56.1 MOBILE|
+b0170 mBallastT 256x256 uastc alpha=0 png=68393 ktx2=55117 psnr=52.0 
+b0171 skip metroSign
+b0172 ballastT 256x256 uastc alpha=0 png=64833 ktx2=51750 psnr=52.1 
+b0173 stationTex 512x256 uastc alpha=0 png=12721 ktx2=25743 psnr=56.7 
+b0174 stClockT 128x128 uastc alpha=0 png=10341 ktx2=11070 psnr=54.2 
+b0175 stSign 1024x128 uastc alpha=0 png=15212 ktx2=17767 psnr=58.7 WOLF CITY JUNCTION|
+b0176 coachT 256x256 etc1s alpha=0 png=41585 ktx2=10082 psnr=40.1 
+b0177 skip amSignCITY EAST
+b0178 skip amSignEAST TOWN
+b0179 skip amSignAIRPORT
+b0180 amTrainT 256x256 uastc alpha=0 png=32977 ktx2=31983 psnr=59.4 
+b0181 ringSlT 128x128 etc1s alpha=0 png=14259 ktx2=5428 psnr=44.5 
+b0182 skip rmSign0
+b0183 skip rmSign1
+b0184 skip rmSign2
+b0185 skip rmSign3
+b0186 skip rmSign4
+b0187 skip rmSign5
+b0188 skip rmSign6
+b0189 skip rmSign7
+b0190 rmTrainT 256x256 etc1s alpha=0 png=33104 ktx2=9338 psnr=41.3 
+b0191 marWoodT 256x256 uastc alpha=0 png=60921 ktx2=53167 psnr=54.0 
+b0192 marSignT 512x128 uastc alpha=0 png=10583 ktx2=14370 psnr=56.3 WOLF MARINA|
+b0193 evBayT 256x512 uastc alpha=0 png=8005 ktx2=10198 psnr=60.1 EV|
+b0194 skip evSignT
+b0195 tlArmT 256x16 etc1s alpha=0 png=271 ktx2=902 psnr=52.4 
+b0196 tlSignT0 1024x128 uastc alpha=0 png=15291 ktx2=20214 psnr=57.4 TOLL PLAZA - AIRPORT|
+b0197 tlSignT1 1024x128 uastc alpha=0 png=15291 ktx2=20214 psnr=57.4 TOLL PLAZA - AIRPORT|
+b0198 tlSignT2 1024x128 uastc alpha=0 png=17221 ktx2=23424 psnr=56.0 TOLL PLAZA - ARMY BASE|
+b0199 tlSignT3 1024x128 uastc alpha=0 png=17157 ktx2=23323 psnr=56.0 TOLL PLAZA - DOCKYARD|
+b0200 srSign 1024x160 uastc alpha=0 png=21706 ktx2=27491 psnr=56.0 WOLF MOTORS|
+b0201 gsSign 512x128 uastc alpha=0 png=13167 ktx2=17531 psnr=55.8 WOLF ARMS|
+b0202 bumpTex 128x128 etc1s alpha=0 png=9519 ktx2=3450 psnr=46.7 
+b0203 barTex 128x128 etc1s alpha=0 png=8985 ktx2=3232 psnr=47.6 
+b0204 towerGlassDay 1024x1024 etc1s alpha=0 png=196470 ktx2=50258 psnr=42.9 
+b0205 towerGlassNight 1024x1024 etc1s alpha=0 png=117855 ktx2=22052 psnr=41.5 
+b0206 towerTex1 256x256 uastc alpha=0 png=10026 ktx2=4261 psnr=57.2 
+b0207 towerNight1 256x256 etc1s alpha=0 png=2694 ktx2=2718 psnr=43.9 
+b0208 towerTex2 256x256 uastc alpha=0 png=14513 ktx2=6074 psnr=53.5 
+b0209 towerNight2 256x256 uastc alpha=0 png=2581 ktx2=4448 psnr=68.6 
+b0210 towerTex3 256x256 uastc alpha=0 png=9535 ktx2=4493 psnr=58.1 
+b0211 towerNight3 256x256 etc1s alpha=0 png=2566 ktx2=2472 psnr=45.3 
+b0212 slabT 256x64 etc1s alpha=0 png=666 ktx2=1263 psnr=44.6 
+b0213 glassGrid0 256x256 etc1s alpha=1 png=2138 ktx2=4040 psnr=42.2 
+b0214 glassGrid2 256x256 etc1s alpha=1 png=2138 ktx2=4126 psnr=41.1 
+b0215 glassGrid3 256x256 etc1s alpha=1 png=2136 ktx2=4036 psnr=44.4 
+b0216 glassGrid4 256x256 etc1s alpha=1 png=2137 ktx2=4128 psnr=44.2 
+b0217 glassGrid5 256x256 etc1s alpha=1 png=2137 ktx2=4013 psnr=44.6 
+b0218 leafTex 256x256 uastc alpha=1 png=50604 ktx2=39946 psnr=40.0 
+b0219 pineTex 256x256 uastc alpha=1 png=57952 ktx2=35631 psnr=39.3 
+b0220 glowT 128x128 uastc alpha=1 png=22474 ktx2=15134 psnr=37.8 
+b0221 skip gSignT0
+b0222 skip gSignT1
+b0223 skip gSignT2
+b0224 skip gSignT3
+b0225 skip gSignT4
+b0226 skip gSignT5
+b0227 blobTex 64x128 etc1s alpha=1 png=2070 ktx2=1470 psnr=50.7 
+b0228 smokeTex 64x64 etc1s alpha=1 png=3099 ktx2=1540 psnr=44.5 
+b0229 atmSignT 256x96 uastc alpha=0 png=3854 ktx2=5358 psnr=55.6 ATM|
+b0230 gunWoodT 128x128 uastc alpha=0 png=20003 ktx2=17085 psnr=50.1 
+b0231 flashT 128x128 uastc alpha=1 png=10181 ktx2=7707 psnr=45.7 
+b0232 tgt 128x128 uastc alpha=1 png=6061 ktx2=3877 psnr=46.5 
+b0233 modTyreT 128x128 etc1s alpha=0 png=15030 ktx2=1115 psnr=41.2 
+b0234 lobbyLogoT 1024x1024 uastc alpha=0 png=373000 ktx2=386461 psnr=56.6 WOLF|CITY|
+b0235 skip bkSignT
+b0236 skip bkSACCOUNT OPENING
+b0237 skip bkSCHECK BALANCE
+b0238 skip bkSADD BALANCE · TELLERS
+b0239 gsSignT2 1024x128 uastc alpha=0 png=14113 ktx2=19016 psnr=61.2 CORNER GUN STORE|
+b0240 gsPosterT 256x256 uastc alpha=0 png=14998 ktx2=17144 psnr=54.1 
+b0241 spFloorT 256x256 etc1s alpha=0 png=53220 ktx2=11128 psnr=43.3 
+b0242 spFridgeT 256x256 uastc alpha=0 png=3850 ktx2=15463 psnr=60.2 
+b0243 spSignT 512x96 uastc alpha=0 png=8381 ktx2=10693 psnr=56.9 WOLF MART|
+b0244 ofSignT 1024x160 uastc alpha=0 png=14933 ktx2=16716 psnr=59.7 WOLF TOWER|
+b0245 ofScreenT 512x288 uastc alpha=0 png=59531 ktx2=49156 psnr=56.0 WELCOME|Wolf City Business Centre|
+b0246 apFloorT 512x512 etc1s alpha=0 png=308140 ktx2=69724 psnr=42.5 
+b0247 apRugT 128x128 uastc alpha=0 png=19298 ktx2=17311 psnr=51.7 
+b0248 apSkyT 256x256 etc1s alpha=0 png=11046 ktx2=4713 psnr=42.8 
+b0249 apTvT 256x192 etc1s alpha=0 png=5489 ktx2=2710 psnr=43.1 
+b0250 apArtT 256x192 etc1s alpha=0 png=5896 ktx2=2709 psnr=42.9 
+b0251 skip ctS⚖  HIGH COURT OF WOLF CITY  ⚖
+b0252 skip ctSADVOCATES' CHAMBER
+b0253 skip ctSOFFICERS' ROOM
+b0254 skip ctSCOURT ROOM 1
+b0255 skip ctSSECURITY CHECK
