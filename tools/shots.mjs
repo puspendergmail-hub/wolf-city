@@ -9,6 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const log = [];
 page.on("console", (m) => log.push(m.type() + ": " + m.text()));
 page.on("pageerror", (e) => log.push("PAGEERROR: " + e.message));
+if (cfg.watchPct) await page.addInitScript(() => { window.__pct = []; document.addEventListener("DOMContentLoaded", () => { const el = document.getElementById("lpct"); if (!el) return; new MutationObserver(() => { const v = el.textContent; if (window.__pct[window.__pct.length - 1] !== v) window.__pct.push(v); }).observe(el, { childList: true, characterData: true, subtree: true }); }); });
 let cdp = null;
 if (cfg.profile) { cdp = await page.context().newCDPSession(page); await cdp.send("Profiler.enable"); await cdp.send("Profiler.setSamplingInterval", { interval: 2000 }); await cdp.send("Profiler.start"); }
 await page.goto("http://localhost:8080/index.html" + START, { timeout: 180000 });

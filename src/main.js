@@ -13164,7 +13164,8 @@
     const up = function (e) { clearTimeout(tm); tm = null; if (el._wcHeld && Date.now() - el._wcHeld < 800 && e) { e.preventDefault(); e.stopPropagation(); } };
     el.addEventListener("touchstart", down, { passive: true }); el.addEventListener("mousedown", down);
     el.addEventListener("touchend", up, true); el.addEventListener("mouseup", up, true); el.addEventListener("touchcancel", up); el.addEventListener("mouseleave", up);
-    el.addEventListener("click", function (e) { if (el._wcHeld && Date.now() - el._wcHeld < 1500) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    // the click that follows a long hold must not also open Settings: caught on window, before the button's own handlers
+    window.addEventListener("click", function (e) { if (el._wcHeld && Date.now() - el._wcHeld < 1500 && el.contains(e.target)) { el._wcHeld = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }
   ["m_settings", "rbtn"].forEach(function (id) { holdToOpen(document.getElementById(id)); });
   window.WC_DEBUG.perf = function (sec) {
