@@ -726,7 +726,18 @@
     const n = CELLS / step, n1 = n + 1;
     function vert(gi, gj, drop) {
       const x = -W.HALF + gi * W.CELL, z = -W.HALF + gj * W.CELL;
-      const h = W.H[gj * W.NP + gi] - drop;
+      let h = W.H[gj * W.NP + gi] - drop;
+      // far (coarse) ground: its big triangles cut across the roads and covered them with grass at a distance; where a
+      // road runs through the block around this point, the point takes the block's lowest height (a little under it)
+      if (step > 1 && !drop) {
+        const r = Math.floor(step / 2); let lo = h, road = false;
+        for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+          const a2 = Math.max(0, Math.min(W.N, gi + di)), b2 = Math.max(0, Math.min(W.N, gj + dj));
+          const hh = W.H[b2 * W.NP + a2]; if (hh < lo) lo = hh;
+          if (!road && W.roadSurf && W.roadSurf(-W.HALF + a2 * W.CELL, -W.HALF + b2 * W.CELL) !== null) road = true;
+        }
+        if (road && lo < h) h = lo - 0.15;
+      }
       pos.push(x, h, z);
       if (!useSplat) {
         const hx = W.H[gj * W.NP + Math.min(W.N, gi + 1)] - W.H[gj * W.NP + Math.max(0, gi - 1)];
@@ -7139,7 +7150,7 @@
           const mt = m.material; if (!mt || !(mt instanceof BABYLON.PBRMaterial) || !m.getTotalVertices || !m.getTotalVertices()) return;
           const bb = m.getBoundingInfo().boundingBox, c = BABYLON.Vector3.TransformCoordinates(bb.centerWorld, invB);
           const q = st2.get(mt) || { v: 0, wheel: 0, inner: 0, n: 0 };
-          const v = m.getTotalVertices(); q.v += v; q.n++;
+          const v = m.getTotalVertices(); q.v += v; q.n++; const ex = bb.extendSizeWorld; q.ar = (q.ar || 0) + 8 * (ex.x * ex.y + ex.y * ex.z + ex.x * ex.z);
           if (wheelMeshSet.has(m)) q.wheel += v;
           if (Math.abs(c.x) < W0 * 0.36 && c.y > H0 * 0.22 && c.y < H0 * 0.78 && Math.abs(c.z) < L0 * 0.3 && bb.extendSizeWorld.x < W0 * 0.45) q.inner += v;
           st2.set(mt, q);
@@ -7158,7 +7169,9 @@
             return;
           }
           if (q.inner > q.v * 0.7) { mt.environmentIntensity = Math.min(mt.environmentIntensity || 1, 0.7); if (mt.clearCoat && !mt._wcPaint) mt.clearCoat.isEnabled = false; fin.inner++; return; }
-          if (lum(mt) > 0.04 && q.v > bestV && !mt.emissiveTexture) { best = mt; bestV = q.v; }
+          // paint: the material covering the most outside surface (not the most vertices: a detailed grille has more), and
+          // never one whose name says it is trim, grille, lights, badges, plastic or rubber
+          if (lum(mt) > 0.04 && (q.ar || 0) > bestV && !mt.emissiveTexture && !/grill|grille|mesh|badge|logo|emblem|light|lamp|chrome|trim|plastic|rubber|carbon|black|plate|exhaust|mirror|wiper|seal|vent/i.test(mt.name)) { best = mt; bestV = q.ar || 0; }
         });
         if (best && !named && !best.clearCoat.isEnabled) {
           best.clearCoat.isEnabled = true; best.clearCoat.intensity = 0.9; best.clearCoat.roughness = 0.03;
