@@ -1772,6 +1772,7 @@
     // garage block (house podium): walls, open front for the roll-up door, lit ceiling, polished floor
     const G = MS.garage, gx = G.x - X, gz = G.z - Z, GH = G.h;
     B("gfloor", 29.4, 0.1, 17.4, gx, 0.08, gz);
+    W.addSurfPad(X - 39, X + 39, Z - 4, Z + 36, y + 0.1); W.addSurfPad(G.x - 14.7, G.x + 14.7, G.z - 8.7, G.z + 8.7, y + 0.13);   // lawn and garage floor
     B("wall", 30, GH, 0.5, gx, GH / 2, gz + 9); B("wall", 0.5, GH, 18, gx - 15, GH / 2, gz); B("wall", 0.5, GH, 18, gx + 15, GH / 2, gz);
     B("wall", 12, GH, 0.5, gx - 9, GH / 2, gz - 9); B("wall", 6, GH, 0.5, gx + 12, GH / 2, gz - 9); B("dark", 7.4, 0.6, 0.6, gx, GH - 0.3, gz - 9);
     for (let k = 0; k < 4; k++) B("light", 0.4, 0.05, 6, gx - 10 + k * 6.6, GH - 0.05, gz);
@@ -3088,6 +3089,7 @@
       const L = function (lx, lz) { return g.rot ? [g.x + lz, g.z - lx] : [g.x + lx, g.z + lz]; };
       const B = function (mat, w, h, d, lx, y, lz) { const q = L(lx, lz); const m = BABYLON.MeshBuilder.CreateBox("g", { width: w, height: h, depth: d }, scene); m.position.set(q[0], y0 + y, q[1]); m.rotation.y = th; return P(mat, m); };
       B(kerb, 34, 0.2, 44, 0, 0.16, 6);                                                  // forecourt slab
+      { const a = L(-17, -16), b = L(17, 28); W.addSurfPad(a[0], b[0], a[1], b[1], y0 + 0.26); }   // drive on top of it, not through it
       // canopy: thick roof, red fascia band, lit underside, slim white columns
       B(white, 24, 1.2, 15, 0, 6.2, 0); B(red, 24.3, 0.5, 15.3, 0, 5.55, 0); B(lightMat, 20, 0.05, 11, 0, 5.28, 0);
       [-1, 1].forEach(function (sd) { const q = L(0, sd * 7.66); const f = BABYLON.MeshBuilder.CreatePlane("fas", { width: 24, height: 1.1 }, scene); f.position.set(q[0], y0 + 6.2, q[1]); f.rotation.y = th + (sd > 0 ? Math.PI : 0); P(fasM, f); });

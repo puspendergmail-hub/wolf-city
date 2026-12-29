@@ -1651,8 +1651,21 @@
   })();
 
   // ground height including sidewalks (car rides up on them)
+  // raised flat floors a car can drive onto (fuel-station forecourts, the villa's lawn and garage floor...):
+  // without them the wheels sank into the slab by its height. Each pad: x0,x1,z0,z1, top (absolute y).
+  W.surfPads = W.surfPads || [];
+  W.addSurfPad = function (x0, x1, z0, z1, top) { W.surfPads.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), top: top }); };
+  function padH(x, z, h, yRef) {
+    for (let q = 0; q < W.surfPads.length; q++) {
+      const P = W.surfPads[q];
+      if (x < P.x0 || x > P.x1 || z < P.z0 || z > P.z1) continue;
+      if (P.top > h && P.top - h < 0.6 && (yRef === undefined || yRef < P.top + 2.5)) h = P.top;
+    }
+    return h;
+  }
   W.groundH = function (x, z, yRef) {
     let h = gridH(x, z);
+    if (W.surfPads.length) h = padH(x, z, h, yRef);
     if (W.slopes) for (let q = 0; q < W.slopes.length; q++) {
       const S = W.slopes[q];
       if (S.off) continue;
