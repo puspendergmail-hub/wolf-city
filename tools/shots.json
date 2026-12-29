@@ -2,38 +2,39 @@
  "start": "?test=1&drive=thar3",
  "shots": [
   {
-   "name": "d0",
+   "name": "r0_thar",
    "wait": 60000,
    "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "d1_gas",
-   "js": "window.WC_DEBUG.drive(['gas'])",
-   "wait": 4000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([\"gas\"]))"
+   "name": "r_baleno",
+   "js": "window.WC_DEBUG.carFile('cars/baleno.glb')",
+   "wait": 40000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "d2_right",
-   "js": "window.WC_DEBUG.drive(['gas','right'])",
-   "wait": 3000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([\"gas\", \"right\"]))"
+   "name": "r_laf",
+   "js": "window.WC_DEBUG.carFile('cars/laf.glb')",
+   "wait": 40000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "d3_left",
-   "js": "window.WC_DEBUG.drive(['gas','left'])",
-   "wait": 3000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([\"gas\", \"left\"]))"
+   "name": "r_ghost",
+   "js": "window.WC_DEBUG.carFile('veh/ghost.glb')",
+   "wait": 40000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "d4_brake",
-   "js": "window.WC_DEBUG.drive(['brake'])",
-   "wait": 8000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([\"brake\"]))"
+   "name": "r_ciaz",
+   "js": "window.WC_DEBUG.carFile('cars/ciaz.glb')",
+   "wait": 40000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "d5_rev",
-   "wait": 4000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([\"brake\"]))"
+   "name": "r_supramk4",
+   "js": "window.WC_DEBUG.carFile('cars/supramk4.glb')",
+   "wait": 40000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   }
  ]
 }

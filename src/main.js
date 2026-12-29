@@ -6993,10 +6993,29 @@
       if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
       try { carModel.steerWheels = findSteeringWheels(res.meshes); } catch (e) { carModel.steerWheels = []; }
       // driver's side = the side the model's steering wheel is on (the fixed list of right-hand-drive cars missed some,
-      // so the driver sat on the passenger side)
+      // so the driver sat on the passenger side). Models without a separate steering-wheel part: the dashboard side with
+      // clearly more detail (wheel + gauges) in front of the seats is taken, only when it stands out (else the list is kept).
       try {
+        carBody.computeWorldMatrix(true); const invB = carBody.getWorldMatrix().clone().invert();
         const sw = carModel.steerWheels[0];
-        if (sw) { carBody.computeWorldMatrix(true); sw.m.computeWorldMatrix(true); const lc = BABYLON.Vector3.TransformCoordinates(sw.m.getBoundingInfo().boundingBox.centerWorld, carBody.getWorldMatrix().clone().invert()); if (Math.abs(lc.x) > 0.12) carDims.rhd = lc.x > 0; }
+        carModel.sideGuess = null;
+        if (sw) { sw.m.computeWorldMatrix(true); const lc = BABYLON.Vector3.TransformCoordinates(sw.m.getBoundingInfo().boundingBox.centerWorld, invB); if (Math.abs(lc.x) > 0.12) carDims.rhd = lc.x > 0; carModel.sideGuess = "wheel " + lc.x.toFixed(2); }
+        else if (!isBike()) {
+          const Wd = carDims.W, Ld = carDims.L, Hd = carDims.H, v = new BABYLON.Vector3(); let nl = 0, nr = 0;
+          res.meshes.forEach(function (m) {
+            const pos = m.getTotalVertices && m.getTotalVertices() ? m.getVerticesData(BABYLON.VertexBuffer.PositionKind) : null; if (!pos) return;
+            const M = m.computeWorldMatrix(true).multiply(invB);
+            for (let i = 0; i < pos.length; i += 3) {
+              BABYLON.Vector3.TransformCoordinatesFromFloatsToRef(pos[i], pos[i + 1], pos[i + 2], M, v);
+              if (v.y < Hd * 0.48 || v.y > Hd * 0.8 || v.z < -Ld * 0.05 || v.z > Ld * 0.3) continue;
+              const ax = Math.abs(v.x); if (ax < Wd * 0.1 || ax > Wd * 0.42) continue;
+              if (v.x > 0) nr++; else nl++;
+            }
+          });
+          const tot = nl + nr, ratio = Math.max(nl, nr) / Math.max(1, Math.min(nl, nr));
+          carModel.sideGuess = "dash L" + nl + " R" + nr;
+          if (tot > 400 && ratio > 1.35) carDims.rhd = nr > nl;
+        }
       } catch (e) { /* keep the list */ }
       try { hideBadges(res.meshes); } catch (e) { /* */ }
       // showroom finish: clear-coated paint, glossy glass, rubber tyres, bright chrome (applied once per material)
@@ -13180,8 +13199,9 @@
     (keys || []).forEach(function (k) { input[k] = true; }); if (!engineOn) { engineOn = true; showStart(false); }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), fw = modelWheels.filter(function (w) { return w.front; });
     return { mode: mode, model: carModel && carModel.file, rhd: !!carDims.rhd, seat: pl.seat, steer: +(st.steer || 0).toFixed(3), heading: +st.heading.toFixed(3), vF: +(st.vx * fx + st.vz * fz).toFixed(2),
-      frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
+      side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
   };
+  window.WC_DEBUG.carFile = function (f) { loadCar(f); return "ok"; };
   window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };
   window.WC_DEBUG.loadInfo = function () {
     const dups = Object.keys(REQ.by).filter(function (u) { return REQ.by[u] > 1 && !/^blob:|^data:/.test(u); }).map(function (u) { return [u.slice(-50), REQ.by[u]]; }).sort(function (a, b) { return b[1] - a[1]; });
