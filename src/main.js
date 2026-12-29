@@ -13242,6 +13242,20 @@
   window.WC_DEBUG.tplInfo = function () { const o = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; o[k] = c.state + "/" + (c.tpl === undefined ? "-" : c.tpl === null ? "wait" : c.tpl ? "ok" + c.tpl.length + ":" + c.tplMs + "ms/" + c.tplSteps : "no:" + c.tplWhy); }); return { q: TPLQ.length, stat: TPLSTAT, opt: OPT, c: o }; };
   // driving check for tests: press keys and read back steering, wheels and speed
   // test hook: police positions and traffic cars that overlap each other (should stay near 0)
+  // test hook: every drawn tree, palm or bush (thin instances and instances) that stands on a road; clusters by 60 m
+  window.WC_DEBUG.treeScan = function () {
+    const segs = []; W.roads.forEach(function (rd, ri) { if (rd.kind === "rail" || rd.elevated) return; for (let i = 0; i < rd.pts.length - 1; i++) segs.push([rd.pts[i][0], rd.pts[i][1], rd.pts[i + 1][0], rd.pts[i + 1][1], rd.w / 2, ri]); });
+    function onRoad(x, z) { for (let k = 0; k < segs.length; k++) { const S = segs[k]; if (Math.abs(x - S[0]) > 40 && Math.abs(x - S[2]) > 40) continue; if (Math.abs(z - S[1]) > 40 && Math.abs(z - S[3]) > 40) continue; const dx = S[2] - S[0], dz = S[3] - S[1], l2 = dx * dx + dz * dz || 1; let t = ((x - S[0]) * dx + (z - S[1]) * dz) / l2; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(x - S[0] - dx * t, z - S[1] - dz * t); if (d < S[4] + 0.5) return S[5]; } return -1; }
+    const RE = /tree|palm|acer|christmas|lilac|bush|hedge|plant|shrub|fir/i, out = {}, names = {}; let n = 0;
+    scene.meshes.forEach(function (m) {
+      if (!RE.test(m.name) || !m.isEnabled()) return;
+      const pts = [];
+      if (m.hasThinInstances && m._thinInstanceDataStorage && m._thinInstanceDataStorage.matrixData) { const b = m._thinInstanceDataStorage.matrixData, c = m.thinInstanceCount; for (let i = 0; i < c; i++) pts.push([b[i * 16 + 12], b[i * 16 + 14]]); }
+      else if (m.getClassName() === "InstancedMesh" || m.getTotalVertices() > 0) { const w = m.getAbsolutePosition(); pts.push([w.x, w.z]); }
+      pts.forEach(function (p) { n++; const r = onRoad(p[0], p[1]); if (r < 0) return; const k = Math.round(p[0] / 60) * 60 + "," + Math.round(p[1] / 60) * 60 + " r" + r; out[k] = (out[k] || 0) + 1; names[m.name] = (names[m.name] || 0) + 1; });
+    });
+    return { checked: n, onRoad: out, names: names };
+  };
   window.WC_DEBUG.traf = function () {
     let ov = 0; for (let a = 0; a < traffic.length; a++) for (let b = a + 1; b < traffic.length; b++) if (!traffic[a].path && !traffic[b].path && Math.hypot(traffic[a].x - traffic[b].x, traffic[a].z - traffic[b].z) < 2.4) ov++;
     return { overlaps: ov, cars: traffic.length, police: PATROL.map(function (P) { return [P.key, P.dir, Math.round(P.x), Math.round(P.z), P.node ? +P.node.rotation.y.toFixed(2) : null]; }) };
