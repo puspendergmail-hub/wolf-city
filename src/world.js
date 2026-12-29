@@ -1565,6 +1565,33 @@
     if (W.desertF(x, z) > 0.3 && rnd() > 0.05) continue;
     W.trees.push({ x: x, z: z, s: 0.7 + rnd() * 0.8, type: h > 70 ? 0 : (rnd() < 0.5 ? 0 : 1) });
   }
+  // no tree may stand on any road (city streets, highways, rural roads, rails): checked against every road segment,
+  // not just every third point (that left trees in the middle of some roads)
+  (function () {
+    const G = 40, segs = new Map();
+    W.roads.forEach(function (rd) {
+      const hw = (rd.w || 12) / 2 + 2.5;
+      for (let k = 0; k + 1 < rd.pts.length; k++) {
+        const a = rd.pts[k], b = rd.pts[k + 1], sg = [a[0], a[1], b[0], b[1], hw];
+        const x0 = Math.floor((Math.min(a[0], b[0]) - hw) / G), x1 = Math.floor((Math.max(a[0], b[0]) + hw) / G);
+        const z0 = Math.floor((Math.min(a[1], b[1]) - hw) / G), z1 = Math.floor((Math.max(a[1], b[1]) + hw) / G);
+        for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const key = gx * 100003 + gz; if (!segs.has(key)) segs.set(key, []); segs.get(key).push(sg); }
+      }
+    });
+    const before = W.trees.length;
+    W.trees = W.trees.filter(function (t) {
+      const L = segs.get(Math.floor(t.x / G) * 100003 + Math.floor(t.z / G)); if (!L) return true;
+      const tr = 0.5 * (t.s || 1);
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz;
+        let u = l2 > 0 ? ((t.x - q[0]) * dx + (t.z - q[1]) * dz) / l2 : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const ex = q[0] + dx * u - t.x, ez = q[1] + dz * u - t.z;
+        if (ex * ex + ez * ez < (q[4] + tr) * (q[4] + tr)) return false;
+      }
+      return true;
+    });
+    W.treesOffRoad = before - W.trees.length;
+  })();
   W.trees.forEach(function (t) { W.addCollider({ x: t.x, z: t.z, r: 0.5 * t.s + 0.2, kind: "tree" }); });
 
   // ---------- Wolf Army Base layout (north-east valley, gate on the south side facing the city) ----------

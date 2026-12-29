@@ -83,7 +83,7 @@
   // ---------- Quality ----------
   const QUALITY = {
     low:    { res: 0.5, shadows: 0,    fxaa: true, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
-    medium: { res: 0.6, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
+    medium: { res: 0.8, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
     high:   { res: 1.0, shadows: 2048, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: false, view: 1100, msaa: 2 },
     ultra:  { res: 1.0, shadows: 4096, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1300, msaa: 4 }
   };
@@ -91,7 +91,12 @@
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
   const MEMGB = (typeof navigator !== "undefined" && navigator.deviceMemory) || 4;   // Android reports the phone's RAM (rounded): small phones get a lighter game
   const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 1.25 : 3, Math.max(1, window.devicePixelRatio || 1));
-  function levelFor(res) { return 1 / (DPR * res); }      // Babylon hardware scaling level
+  // Phones drew every quality at only 1.25x pixel density (phone screens are 2.5-3x): High looked blurry and pixelated.
+  // Now the density follows the quality: Low 1.0, Medium 1.25, High 1.6, Ultra 2.0 (never above the screen's own);
+  // dynamic resolution still lowers it while the frame rate is too low.
+  const MOB_DPR = { low: 1.0, medium: 1.25, high: 1.6, ultra: 2.0 };
+  function dprNow() { return /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") && OPT ? Math.min(Math.max(1, window.devicePixelRatio || 1), MOB_DPR[quality] || 1.25) : DPR; }
+  function levelFor(res) { return 1 / (dprNow() * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   // safe start: pick the quality from the phone's memory (Ultra only by choice in Settings); phones that were forced to Ultra before are reset once
@@ -6891,6 +6896,21 @@
     carModel = null;
   }
   // the car's own steering wheel turns with the steering (axis found from the shape of the wheel)
+  // which way a model's steering wheel must turn: for a right turn (steer > 0) the top of the rim must move to the car's right
+  function steerSign(s1) {
+    try {
+      const m = s1.m, wm = function (q) { m.rotationQuaternion = q; m.computeWorldMatrix(true); return m.getWorldMatrix().clone(); };
+      const inv = wm(s1.q0).clone().invert();
+      const up = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(0, 1, 0), inv).normalize();
+      const perp = up.subtract(s1.axis.scale(BABYLON.Vector3.Dot(up, s1.axis))).normalize().scale(0.15);
+      const piv = m.getPivotPoint ? m.getPivotPoint() : BABYLON.Vector3.Zero(), P = piv.add(perp);
+      const p0 = BABYLON.Vector3.TransformCoordinates(P, wm(s1.q0));
+      const p1 = BABYLON.Vector3.TransformCoordinates(P, wm(s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, 0.3))));
+      m.rotationQuaternion = s1.q0; m.computeWorldMatrix(true);
+      const rx = Math.cos(st.heading), rz = -Math.sin(st.heading);
+      return ((p1.x - p0.x) * rx + (p1.z - p0.z) * rz) >= 0 ? 1 : -1;
+    } catch (e) { return -1; }
+  }
   function findSteeringWheels(meshes) {
     const out = [];
     meshes.forEach(function (m) {
@@ -6972,6 +6992,12 @@
       holder.parent = carBody;
       if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
       try { carModel.steerWheels = findSteeringWheels(res.meshes); } catch (e) { carModel.steerWheels = []; }
+      // driver's side = the side the model's steering wheel is on (the fixed list of right-hand-drive cars missed some,
+      // so the driver sat on the passenger side)
+      try {
+        const sw = carModel.steerWheels[0];
+        if (sw) { carBody.computeWorldMatrix(true); sw.m.computeWorldMatrix(true); const lc = BABYLON.Vector3.TransformCoordinates(sw.m.getBoundingInfo().boundingBox.centerWorld, carBody.getWorldMatrix().clone().invert()); if (Math.abs(lc.x) > 0.12) carDims.rhd = lc.x > 0; }
+      } catch (e) { /* keep the list */ }
       try { hideBadges(res.meshes); } catch (e) { /* */ }
       // showroom finish: clear-coated paint, glossy glass, rubber tyres, bright chrome (applied once per material)
       try {
@@ -7219,7 +7245,10 @@
       else st.n2o = Math.min(100, st.n2o + dt * 5);
       // brake: stops the car. reverse: brakes when going forward, then drives backwards
       if (input.brake) { const bMax = Math.min(BRAKE * 1.15, 9.81 * 1.15 * GRIP * SG.mu); st.absOn = BRAKE * 1.15 > bMax * 1.05 && Math.abs(vF) > 4; vF -= Math.sign(vF) * Math.min(Math.abs(vF), bMax * dt); } else st.absOn = false;
-      if (input.rev) {
+      // reverse: the REV button, or keep holding BRAKE once the car has stopped (like most phone driving games)
+      if (input.brake && !input.gas && vF < 0.4) { st.brakeHold = (st.brakeHold || 0) + dt; } else st.brakeHold = 0;
+      const revNow = input.rev || (st.brakeHold > 0.35 && engineOn);
+      if (revNow) {
         if (vF > 0.5) vF -= BRAKE * dt;
         else if (!dead) vF = Math.max(-14, vF - 6 * dt);
       }
@@ -7227,7 +7256,7 @@
       vF -= (0.0011 * vF * Math.abs(vF) + (Math.abs(vF) > 0.5 ? 0.3 : 0.9) * Math.sign(vF)) * dt;   // air drag + tyre rolling resistance
       // engine braking: lifting off in gear slows the car like a real one (more in low gears)
       if (!input.gas && !st.cruiseGas && engineOn && vF > 3 && !input.brake) vF -= (0.35 + 1.0 * (1 - (st.gear || 1) / 6)) * dt;
-      if (!input.gas && !input.rev && Math.abs(vF) < 0.3) vF = 0;
+      if (!input.gas && !revNow && Math.abs(vF) < 0.3) vF = 0;
       if (usePhys2()) {
         // real tyre physics (src/carphys.js): slip angles, weight transfer, friction circle, turning inertia
         const P2 = phys2Params(), ax = (vF - vF0) / Math.max(dt, 0.001);
@@ -7368,7 +7397,13 @@
         carModel.brakeMats.forEach(function (b) { if (b.m.emissiveColor) b.m.emissiveColor = br ? new BABYLON.Color3(1, 0.05, 0.03) : tl ? new BABYLON.Color3(0.45, 0.02, 0.015) : b.e0.clone(); if (b.m.emissiveIntensity !== undefined) b.m.emissiveIntensity = br ? 2.2 : tl ? 1.3 : 1; });
       }
     }
-    if (carModel && carModel.steerWheels) carModel.steerWheels.forEach(function (s1) { s1.m.rotationQuaternion = s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, -st.steer * 3.8)); });
+    // steering wheel in the car model: the direction it turns is checked once per car (its axis came out of the mesh shape
+    // with a random sign, so on some cars it turned the wrong way), and it turns at most about 140 degrees each way
+    if (carModel && carModel.steerWheels) carModel.steerWheels.forEach(function (s1) {
+      if (s1.sign === undefined) s1.sign = steerSign(s1);
+      const a = Math.max(-2.45, Math.min(2.45, st.steer * 3.8));
+      s1.m.rotationQuaternion = s1.q0.multiply(BABYLON.Quaternion.RotationAxis(s1.axis, a * s1.sign));
+    });
     cockpitTick(!!CAM_MODES[camMode].fp);
     // burnout (hold BRAKE + GAS while stopped): the back tyres spin flat out and smoke; steer to swing the tail round in a donut
     const burnNow = !!st.revIn && !st.air;
@@ -7432,7 +7467,7 @@
       driftSmoke.emitRate = 0;
     } else {
       dustFx.forEach(function (ps) { ps.emitRate = 0; }); debrisFx.forEach(function (ps) { ps.emitRate = 0; });
-      driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? 160 * ((st.surfMu || 1) < 0.85 ? 0.35 : 1) : st.revIn ? 260 * (0.3 + (st.revRpm || 0)) : burnout ? 70 : (st.spinX || 0) > 2 && Math.abs(vF) < 14 ? Math.min(140, st.spinX * 12) : 0;
+      driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? Math.min(110, 30 + (Math.abs(vR) - 4) * 14) * ((st.surfMu || 1) < 0.85 ? 0.3 : 1) : st.revIn ? 150 * (0.3 + (st.revRpm || 0)) : burnout ? 45 : (st.spinX || 0) > 2 && Math.abs(vF) < 14 ? Math.min(140, st.spinX * 12) : 0;
       if (fpv && !st.revIn) driftSmoke.emitRate = 0;
     }
     st.vF = vF; st.vR = vR;
@@ -7443,7 +7478,7 @@
   // ---------- Nitro flame from the exhaust ----------
   const n2oFx = new BABYLON.ParticleSystem("n2o", 120, scene);
   n2oFx.particleTexture = new BABYLON.Texture("data:image/svg+xml;base64," + btoa("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><radialGradient id='g'><stop offset='0' stop-color='#fff'/><stop offset='0.4' stop-color='#6cf'/><stop offset='1' stop-color='#06f' stop-opacity='0'/></radialGradient><circle cx='16' cy='16' r='16' fill='url(#g)'/></svg>"), scene);
-  n2oFx.emitter = new BABYLON.Vector3(0, -100, 0); n2oFx.minSize = 0.15; n2oFx.maxSize = 0.45; n2oFx.minLifeTime = 0.05; n2oFx.maxLifeTime = 0.14;
+  n2oFx.emitter = new BABYLON.Vector3(0, -100, 0); n2oFx.minSize = 0.1; n2oFx.maxSize = 0.3; n2oFx.minLifeTime = 0.05; n2oFx.maxLifeTime = 0.14;
   n2oFx.emitRate = 0; n2oFx.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; n2oFx.minEmitPower = 4; n2oFx.maxEmitPower = 7; n2oFx.updateSpeed = 0.02;
   n2oFx.color1 = new BABYLON.Color4(0.6, 0.85, 1, 1); n2oFx.color2 = new BABYLON.Color4(0.2, 0.5, 1, 1); n2oFx.colorDead = new BABYLON.Color4(0, 0.1, 0.6, 0);
   n2oFx.start();
@@ -7452,7 +7487,7 @@
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), back = (carDims.L || 4.6) * 0.5;
     n2oFx.emitter = new BABYLON.Vector3(st.x - fx * back, st.y + 0.35, st.z - fz * back);
     n2oFx.direction1 = new BABYLON.Vector3(-fx - 0.1, 0.05, -fz - 0.1); n2oFx.direction2 = new BABYLON.Vector3(-fx + 0.1, 0.15, -fz + 0.1);
-    n2oFx.emitRate = 400;
+    n2oFx.emitRate = 160;   // a short blue flame, not a blowtorch
   }
   // ---------- Skid marks on the road ----------
   const SKID_N = 700;
@@ -7484,7 +7519,11 @@
   fireFx.emitter = new BABYLON.Vector3(0, -100, 0); fireFx.minSize = 0.12; fireFx.maxSize = 0.42; fireFx.minLifeTime = 0.04; fireFx.maxLifeTime = 0.12;
   fireFx.emitRate = 0; fireFx.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; fireFx.minEmitPower = 3; fireFx.maxEmitPower = 7; fireFx.updateSpeed = 0.02;
   fireFx.color1 = new BABYLON.Color4(1, 0.85, 0.4, 1); fireFx.color2 = new BABYLON.Color4(1, 0.4, 0.08, 1); fireFx.colorDead = new BABYLON.Color4(0.3, 0.05, 0, 0); fireFx.start();
+  // limousines, SUVs, family cars, buses, trucks and electric cars do not spit flames and bangs (the Rolls-Royce did)
+  const QUIET_RE = /ghost|rolls|cullinan|phantom|maybach|bentley|bentayga|escalade|yukon|tahoe|suburban|bus|truck|tesla|model3|models|cyber|polestar|ambulance|fire|taxi|carnival|fortuner|innova|bolero|baleno|ciaz|safari|scorpio|octavia|superb|volvo|jetta|civic|land_?cruiser|defender|rrs|range|s450|sclass|g63|police|swift|creta|nexon|eeco|carry|van/i;
+  function quietCar() { const f = (tempCar && tempCar.file) || (carModel && carModel.file) || ""; return !isBike() && QUIET_RE.test(f); }
   function backfire(k) {
+    if (quietCar()) return;
     try {
       const fx = Math.sin(st.heading), fz = Math.cos(st.heading), bike = isBike(), back = (carDims.L || 4.6) * (bike ? 0.47 : 0.5), side = bike ? 0.14 : 0.45;
       const rx = fz, rz = -fx, y = st.y + (bike ? 0.55 : 0.38);
@@ -7497,6 +7536,7 @@
   }
   // exhaust pop on upshifts (short noise burst)
   function exhaustPop(vol) {
+    if (quietCar()) return;
     if (window.WC_REC) sndPops.push(vol || 0);
     if (!audio) return;
     try {
@@ -13134,6 +13174,14 @@
     return { top: top, matRTT: rt.slice(0, 10), sceneRTT: scene.customRenderTargets.map(function (t) { return t.name; }), tpl: tpl, placements: W.placements.length, placed: W.placements.filter(function (p) { return p.inst; }).length };
   };
   window.WC_DEBUG.tplInfo = function () { const o = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; o[k] = c.state + "/" + (c.tpl === undefined ? "-" : c.tpl === null ? "wait" : c.tpl ? "ok" + c.tpl.length + ":" + c.tplMs + "ms/" + c.tplSteps : "no:" + c.tplWhy); }); return { q: TPLQ.length, stat: TPLSTAT, opt: OPT, c: o }; };
+  // driving check for tests: press keys and read back steering, wheels and speed
+  window.WC_DEBUG.drive = function (keys) {
+    Object.keys(input).forEach(function (k) { if (typeof input[k] === "boolean") input[k] = false; });
+    (keys || []).forEach(function (k) { input[k] = true; }); if (!engineOn) { engineOn = true; showStart(false); }
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading), fw = modelWheels.filter(function (w) { return w.front; });
+    return { mode: mode, model: carModel && carModel.file, rhd: !!carDims.rhd, seat: pl.seat, steer: +(st.steer || 0).toFixed(3), heading: +st.heading.toFixed(3), vF: +(st.vx * fx + st.vz * fz).toFixed(2),
+      frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
+  };
   window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };
   window.WC_DEBUG.loadInfo = function () {
     const dups = Object.keys(REQ.by).filter(function (u) { return REQ.by[u] > 1 && !/^blob:|^data:/.test(u); }).map(function (u) { return [u.slice(-50), REQ.by[u]]; }).sort(function (a, b) { return b[1] - a[1]; });
