@@ -1683,7 +1683,13 @@
     }
     if (W.basements) for (let b = 0; b < W.basements.length; b++) {
       const B = W.basements[b];
-      if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) return (yRef !== undefined && yRef > B.y0 + 3.6) ? B.top : B.y0;
+      if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) {
+        // estates: the box reaches 14 m past the plot walls; out there it is ordinary ground (on the slope by the railway the
+        // car was put down to the parking level, under the grass)
+        if (B.estate) { const E = B.estate, m = E.A + 0.5; if (Math.abs(x - E.x) > m || Math.abs(z - E.z) > m) continue; }
+        if (yRef !== undefined && yRef > B.y0 + 3.6) return Math.max(B.top, h);   // never below the visible ground
+        return B.y0;
+      }
     }
     if (x < -1090 && W.MOTEGI) { const mh = W.motegiH(x, z, yRef); if (mh !== null) h = mh; }
     if (yRef !== undefined) {
