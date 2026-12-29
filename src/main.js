@@ -7930,7 +7930,7 @@
   }
   function cockpitTick(fp) {
     const ck = carModel && carModel.cockpit; if (!ck) return;
-    ck.spin.rotation.z = -(st.steer || 0) * 3.8 * (carDims.rhd ? 1 : 1);
+    ck.spin.rotation.z = -Math.max(-2.45, Math.min(2.45, (st.steer || 0) * 3.8));   // limited turn, same as the model's wheel
     const show = fp && mode === "car" && pl.seat !== "pass";
     ck.hands.forEach(function (H) {
       H.parts.forEach(function (p) { if (p.isEnabled() !== show) p.setEnabled(show); });
@@ -10481,10 +10481,12 @@
     let id = null, a0 = 0, rot0 = 0, rot = 0;
     function ang(e) { const r = wc.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); }
     wc.addEventListener("pointerdown", function (e) { e.preventDefault(); id = e.pointerId; a0 = ang(e); rot0 = rot; });
+    // the turn is added up step by step from the last finger position: measuring from where the finger started made the
+    // wheel jump to the other side once the finger went more than half way round (a left turn suddenly steered right)
     window.addEventListener("pointermove", function (e) {
       if (e.pointerId !== id) return;
-      let d = ang(e) - a0; d = Math.atan2(Math.sin(d), Math.cos(d));
-      rot = Math.max(-2.2, Math.min(2.2, rot0 + d));
+      const a1 = ang(e); let d = a1 - a0; d = Math.atan2(Math.sin(d), Math.cos(d)); a0 = a1;
+      rot = Math.max(-2.2, Math.min(2.2, rot + d)); rot0 = rot;
       input.axis = rot / 2.2; input.axisOn = true;
       svg.style.transform = "rotate(" + rot + "rad)";
     });
