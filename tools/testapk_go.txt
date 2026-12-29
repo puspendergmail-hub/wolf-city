@@ -1,1 +1,2 @@
 df25473f55717973c20ebac9f494d3f710041967
+# run 2: keep the APK as a run download as well

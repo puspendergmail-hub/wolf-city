@@ -101,11 +101,18 @@ jobs:
           cp $APK $GITHUB_WORKSPACE/WolfCity-TEST.apk
           ls -l $GITHUB_WORKSPACE/WolfCity-TEST.apk
           sha256sum $GITHUB_WORKSPACE/WolfCity-TEST.apk
+      - name: Keep the APK with this build run (download from the run page; works even if the release step is refused)
+        uses: actions/upload-artifact@v4
+        with: { name: WolfCity-TEST-apk, path: WolfCity-TEST.apk, compression-level: 0, retention-days: 30 }
       - name: Release "test-apk" (GitHub only)
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         working-directory: game
+        continue-on-error: true
         run: |
-          gh release delete test-apk -y --cleanup-tag || true
-          gh release create test-apk $GITHUB_WORKSPACE/WolfCity-TEST.apk --target "$SHA" --prerelease --latest=false \
-            --title "Wolf City TEST (perf-optimize ${SHA:0:7})" \
-            --notes "TEST app only. Package com.wolfstudio.wolfcity.test - installs next to the Play Store game, own saves. Debug signed. Built from perf-optimize commit $SHA. Not for Google Play."
+          gh release view test-apk >/dev/null 2>&1 && gh release delete test-apk -y --cleanup-tag || true
+          for i in 1 2 3; do
+            gh release create test-apk $GITHUB_WORKSPACE/WolfCity-TEST.apk --target "$SHA" --prerelease --latest=false \
+              --title "Wolf City TEST (perf-optimize ${SHA:0:7})" \
+              --notes "TEST app only. Package com.wolfstudio.wolfcity.test - installs next to the Play Store game, own saves. Debug signed (temporary key). Built from perf-optimize commit $SHA. Not for Google Play." && break
+            sleep 20
+          done
