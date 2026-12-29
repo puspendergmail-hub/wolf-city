@@ -25,6 +25,8 @@ jobs:
         run: |
           mkdir -p app/www/lib
           cp -r index.html src models assets icons manifest.json app/www/
+          cp -r lib/ktx2 app/www/lib/   # local KTX2 decoder (the textures are KTX2 on perf-optimize)
+          test $(ls app/www/lib/ktx2 | wc -l) -eq 10 || { echo 'KTX2 decoder missing'; exit 1; }
           cd app
           npm init -y >/dev/null
           npm i @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 babylonjs@9.40.0 babylonjs-loaders@9.40.0 babylonjs-materials@9.40.0
@@ -36,6 +38,9 @@ jobs:
           R=""; while read f; do [ -n "$f" ] && rm -f "www/models/$f" && R="$R\"$f\":1,"; done < ../tools/remote_models.txt
           sed -i "s#<script src=\"src/motegi.js#<script>window.WC_REMOTE={${R%,}};</script>\n<script src=\"src/motegi.js#" www/index.html
           grep -c "WC_REMOTE" www/index.html
+          # release build: the hidden Load Report is switched off
+          sed -i "s#<script src=\"src/motegi.js#<script>window.WC_PROD=1;</script>\n<script src=\"src/motegi.js#" www/index.html
+          grep -c "WC_PROD" www/index.html
           npx cap init "Wolf City" com.wolfstudio.wolfcity --web-dir www
           npx cap add android
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
@@ -80,7 +85,11 @@ jobs:
           java -jar bundletool.jar build-apks --bundle=app/android/app/build/outputs/bundle/release/app-release.aab --output=out.apks --mode=default || true
           java -jar bundletool.jar get-size total --apks=out.apks --dimensions=SDK,ABI || true
           unzip -l out.apks | tail -25 || true
+      - name: Keep the bundle with this build run
+        uses: actions/upload-artifact@v4
+        with: { name: WolfCity-aab, path: app/android/app/build/outputs/bundle/release/app-release.aab, compression-level: 0, retention-days: 30 }
       - name: Publish the bundle as a GitHub release
+        continue-on-error: true
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |
           cp app/android/app/build/outputs/bundle/release/app-release.aab WolfCity.aab

@@ -17,7 +17,7 @@
   }
   // the Load Report can also be opened from the loading screen (hold it 2 s), even if loading never finishes
   (function () {
-    const el = document.getElementById("loading"); if (!el) return; let tm = null;
+    const el = document.getElementById("loading"); if (!el || window.WC_PROD) return; let tm = null;
     const early = function () {
       if (window.WC_SHOWREP) { window.WC_SHOWREP(); return; }
       let o = document.getElementById("loadReportEarly"); if (!o) { o = document.createElement("pre"); o.id = "loadReportEarly"; o.style.cssText = "position:fixed;inset:0;z-index:100001;margin:0;padding:12px;background:rgba(8,10,14,.96);color:#e8ecf2;font:11px/1.45 monospace;white-space:pre-wrap;overflow:auto"; o.onclick = function () { o.remove(); }; document.body.appendChild(o); }
@@ -13210,7 +13210,7 @@
     // the click that follows a long hold must not also open Settings: caught on window, before the button's own handlers
     window.addEventListener("click", function (e) { if (el._wcHeld && Date.now() - el._wcHeld < 5000 && el.contains(e.target)) { el._wcHeld = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }
-  ["m_settings", "rbtn"].forEach(function (id) { holdToOpen(document.getElementById(id)); });
+  if (!window.WC_PROD) ["m_settings", "rbtn"].forEach(function (id) { holdToOpen(document.getElementById(id)); });   // not in the Play Store build
   window.WC_DEBUG.perf = function (sec) {
     return new Promise(function (ok) {
       if (!INSTR) { INSTR = { s: new BABYLON.SceneInstrumentation(scene), e: new BABYLON.EngineInstrumentation(engine) }; INSTR.s.captureActiveMeshesEvaluationTime = true; INSTR.s.captureRenderTargetsRenderTime = true; INSTR.s.captureRenderTime = true; INSTR.s.captureFrameTime = true; }
