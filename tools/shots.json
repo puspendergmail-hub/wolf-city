@@ -23,6 +23,17 @@
    "js": "window.WC_DEBUG.tp(60,60,0);",
    "wait": 40000,
    "probe": "JSON.stringify(window.WC_DEBUG.traf())"
+  },
+  {
+   "name": "t4_city2",
+   "wait": 20000,
+   "probe": "JSON.stringify(window.WC_DEBUG.traf())"
+  },
+  {
+   "name": "t5_rail",
+   "js": "var r=window.WC_WORLD.roads.find(function(q){return q.kind==='rail'&&!q.airMetro});var p=r.pts[Math.floor(r.pts.length/3)],q=r.pts[Math.floor(r.pts.length/3)+1];var a=Math.atan2(q[0]-p[0],q[1]-p[1]);window.WC_DEBUG.tp(p[0]+Math.cos(a)*14,p[1]-Math.sin(a)*14,a-1.2);",
+   "wait": 40000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   }
  ]
 }
