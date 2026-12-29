@@ -22,7 +22,7 @@
    "name": "t3_city",
    "js": "window.WC_DEBUG.tp(60,60,0);",
    "wait": 40000,
-   "probe": "JSON.stringify({patrol:window.WC_DEBUG.patrol&&window.WC_DEBUG.patrol().slice(0,4)})"
+   "probe": "JSON.stringify(window.WC_DEBUG.patrol())"
   }
  ]
 }
