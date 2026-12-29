@@ -7,33 +7,46 @@
    "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "t1_rural",
-   "js": "var rd=window.WC_WORLD.roads.filter(function(r){return r.kind==='rural'})[1];var p=rd.pts[300],q=rd.pts[301];window.WC_DEBUG.tp(p[0],p[1],Math.atan2(q[0]-p[0],q[1]-p[1]));",
+   "name": "t1_lake_rail",
+   "js": "window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(818.7,437.2,-1.0);",
    "wait": 30000,
    "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "t2_drive",
-   "js": "window.WC_DEBUG.drive(['gas'])",
-   "wait": 15000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([\"gas\"]))"
-  },
-  {
-   "name": "t3_city",
-   "js": "window.WC_DEBUG.tp(60,60,0);",
-   "wait": 40000,
-   "probe": "JSON.stringify(window.WC_DEBUG.traf())"
-  },
-  {
-   "name": "t4_city2",
-   "wait": 20000,
-   "probe": "JSON.stringify(window.WC_DEBUG.traf())"
-  },
-  {
-   "name": "t5_rail",
-   "js": "var r=window.WC_WORLD.roads.find(function(q){return q.kind==='rail'&&!q.airMetro});var p=r.pts[Math.floor(r.pts.length/3)],q=r.pts[Math.floor(r.pts.length/3)+1];var a=Math.atan2(q[0]-p[0],q[1]-p[1]);window.WC_DEBUG.tp(p[0]+Math.cos(a)*14,p[1]-Math.sin(a)*14,a-1.2);",
-   "wait": 40000,
+   "name": "t2_bridge",
+   "js": "window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-913.76,302.71,-1.2333);",
+   "wait": 30000,
    "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+  },
+  {
+   "name": "t3_fuel",
+   "js": "window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(700,196,3.14);",
+   "wait": 25000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+  },
+  {
+   "name": "t4_traffic",
+   "js": "window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(60,60,0);",
+   "wait": 35000,
+   "probe": "JSON.stringify(window.WC_DEBUG.traf())"
+  },
+  {
+   "name": "t5_baleno_fp",
+   "js": "window.WC_DEBUG.carFile('cars/baleno.glb');",
+   "wait": 20000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+  },
+  {
+   "name": "t6_baleno_fp2",
+   "js": "var b=document.getElementById('cbtn');b.click();b.click();b.click();",
+   "wait": 8000,
+   "probe": "JSON.stringify({ck:window.__ck&&window.__ck(),d:window.WC_DEBUG.drive([])})"
+  },
+  {
+   "name": "t7_ghost_fp",
+   "js": "window.WC_DEBUG.carFile('veh/ghost.glb');",
+   "wait": 25000,
+   "probe": "JSON.stringify({ck:window.__ck&&window.__ck(),d:window.WC_DEBUG.drive([])})"
   }
  ]
 }
