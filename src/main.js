@@ -7140,6 +7140,51 @@
         }
       });
       codeCar.forEach(function (m) { m.setEnabled(false); });
+      // which side is the steering wheel on, and where: look from a driver's eye at several places on both sides of the
+      // cabin; behind the real wheel the first thing ahead and below the eye is ~0.55 m away (the wheel), on the
+      // passenger side it is the dashboard, further away. The side guess from vertex counts got the Thar and the
+      // Rolls-Royce wrong (driver on the left, steering on the right), and the fixed seat put long cars' driver too far back
+      try {
+        if (!(carModel.sideGuess && /^wheel/.test(carModel.sideGuess)) && carDims.L < 8 && carDims.H < 2.6) {
+          carBody.computeWorldMatrix(true);
+          const wm = carBody.getWorldMatrix(), inv = BABYLON.Matrix.Invert(wm), D = carDims;
+          const mine = new Set(res.meshes.filter(function (m) { return m.getTotalVertices && m.getTotalVertices() > 0 && !wheelMeshSet.has(m); }));
+          mine.forEach(function (m) { m.computeWorldMatrix(true); });
+          const yE = (D.H < 1.3 ? Math.max(0.28, D.H * 0.27) : D.H * (D.H > 2.1 ? 0.4 : 0.36)) + 0.68;
+          const found = { "-1": null, "1": null };
+          [-1, 1].forEach(function (sd) {
+            [-0.24, -0.18, -0.12, -0.06, 0, 0.06].forEach(function (zf) {
+              const eL = new BABYLON.Vector3(sd * D.W * 0.21, Math.min(yE, D.H * 0.82), zf * D.L), eW = BABYLON.Vector3.TransformCoordinates(eL, wm);
+              const hits = [];
+              for (let p = -15; p >= -45; p -= 6) for (let yw = -8; yw <= 8; yw += 8) {
+                const pr = p * Math.PI / 180, yr = yw * Math.PI / 180;
+                const dW = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(Math.sin(yr) * Math.cos(pr), Math.sin(pr), Math.cos(yr) * Math.cos(pr)), wm).normalize();
+                const all = scene.multiPickWithRay(new BABYLON.Ray(eW, dW, 1.2), function (m) { return mine.has(m) && !(m.material && m.material.alpha < 0.6); }) || [];
+                let h = null; all.forEach(function (q) { if (q.hit && q.distance > 0.25 && (!h || q.distance < h.distance)) h = q; });
+                if (h) hits.push({ d: h.distance, p: BABYLON.Vector3.TransformCoordinates(h.pickedPoint, inv) });
+              }
+              if (hits.length < 6) return;
+              const dmin = Math.min.apply(null, hits.map(function (q) { return q.d; })), near = hits.filter(function (q) { return q.d < dmin + 0.12; });
+              const c = new BABYLON.Vector3(0, 0, 0); near.forEach(function (q) { c.addInPlace(q.p); }); c.scaleInPlace(1 / near.length);
+              const dv = c.subtract(eL);
+              if (dv.y > -0.1 || dv.y < -0.7 || dv.z < 0.3 || dv.z > 0.9 || Math.abs(dv.x) > 0.25) return;
+              const sc = Math.abs(dv.z - 0.55) + Math.abs(dv.y + 0.35) * 0.5;
+              if (!found[sd] || sc < found[sd].sc) found[sd] = { sc: sc, c: c, dz: dv.z };
+            });
+          });
+          const L1 = found["-1"], R1 = found["1"];
+          let pick = null;
+          if (L1 && R1) pick = R1.dz < L1.dz - 0.08 ? 1 : L1.dz < R1.dz - 0.08 ? -1 : 0;
+          else pick = R1 ? 1 : L1 ? -1 : 0;
+          carModel.sideProbe = { L: L1 && +L1.dz.toFixed(2), R: R1 && +R1.dz.toFixed(2), pick: pick };
+          if (pick) {
+            const w = found[String(pick)].c;
+            carDims.rhd = pick > 0;
+            if (Math.abs(w.x) > 0.15 && w.z > -0.3 * D.L && w.z < 0.35 * D.L) { carDims.wheelX = w.x; carDims.wheelZ = w.z; }
+            carModel.sideGuess = "probe " + (pick > 0 ? "R" : "L") + " " + w.x.toFixed(2) + "," + w.z.toFixed(2);
+          }
+        }
+      } catch (e) { carModel.sideProbe = { err: String(e && e.message || e) }; }
       // second finishing pass for models whose materials have no telling names (most of the library): sort each material by
       // what it is from the geometry - see-through = glass, dark parts of the wheels = tyres, bright wheel parts = rims,
       // parts inside the cabin = interior (no showroom gloss on plastic and cloth), the biggest outer colour = paint
@@ -7259,17 +7304,19 @@
       (document.getElementById("wrap") || document.body).appendChild(DR.el);
     }
     const ang = Math.atan2(Math.abs(vR), Math.abs(vF) + 0.01);
-    const sliding = mode === "car" && pl.seat !== "pass" && !st.air && Math.abs(vF) > 8 && ang > 0.2 && ang < 1.35 && !isBike() && !tempCar;
+    // a drift counts only at a real drift speed (over ~40 km/h) and a clear slide angle; it showed points at 15 km/h
+    const sliding = mode === "car" && pl.seat !== "pass" && !st.air && Math.abs(vF) > 11 && ang > 0.26 && ang < 1.35 && !isBike() && !tempCar;
     if (sliding) {
-      if (!DR.on) { DR.on = true; DR.pts = 0; DR.t = 0; }
+      if (!DR.on) { DR.on = true; DR.pts = 0; DR.t = 0; DR.shown = ""; }
       DR.t += dt; DR.idle = 0;
       const combo = 1 + Math.floor(DR.t / 2);
       DR.pts += Math.abs(vF) * ang * dt * 22 * combo;
-      DR.el.style.display = "block";
+      if (DR.el.style.display !== "block") DR.el.style.display = "block";
+      const shown = Math.round(DR.pts / 5) * 5 + "|" + combo; if (shown === DR.shown) return; DR.shown = shown;   // write the page only when the number changes (each write costs the phone a layout)
       DR.el.innerHTML = "DRIFT<br><span style='font-size:40px;color:#ffd54a'>" + Math.round(DR.pts).toLocaleString() + "</span>" + (combo > 1 ? " <span style='font-size:22px;color:#7cf'>x" + combo + "</span>" : "");
     } else if (DR.on) {
       DR.idle += dt;
-      if (DR.idle > 1.2 || st.hp <= 0) {
+      if (DR.idle > 1.2 || st.hp <= 0 || Math.abs(vF) < 6) {
         DR.on = false; DR.el.style.display = "none";
         const p = Math.round(DR.pts), g = Math.floor(p / 40);
         if (p > 150) { save.gold += g; writeSave(); try { updateMoneyUI(); } catch (e) { /* */ } toast("🔥 Drift " + p.toLocaleString() + " pts  →  🪙 +" + g); }
@@ -7316,7 +7363,7 @@
       // 6-speed gearbox: strong pull in low gears, a short torque cut on each upshift (with an exhaust pop)
       const vAbs = Math.max(0, vF), GT = GEAR_TOP;
       if (!st.gear) st.gear = 1;
-      if (st.gear < 6 && vAbs > GT[st.gear - 1] * MAX_SPEED * 0.97 && input.gas) { st.gear++; st.shiftT = 0.16; backfire(isBike() ? 0.35 : 0.3 + Math.random() * 0.2); }
+      if (st.gear < 6 && vAbs > GT[st.gear - 1] * MAX_SPEED * 0.97 && input.gas) { st.gear++; st.shiftT = 0.16; if (isBike() || Math.random() < 0.35) backfire(isBike() ? 0.35 : 0.3 + Math.random() * 0.2); }
       else if (st.gear > 1 && vAbs < GT[st.gear - 2] * MAX_SPEED * 0.78) st.gear--;
       const glo = st.gear > 1 ? GT[st.gear - 2] * MAX_SPEED * 0.6 : 0, ghi = GT[st.gear - 1] * MAX_SPEED;
       st.rpm = Math.max(0.12, Math.min(1, (vAbs - glo) / Math.max(1, ghi - glo)));
@@ -7330,7 +7377,7 @@
       } else st.cruiseGas = false;
       const revIn = input.gas && input.brake && Math.abs(vF) < 1.5 && engineOn && !dead;
       st.revIn = revIn; st.revRpm = st.revRpm || 0;
-      if (revIn) { st.revRpm = Math.min(1, st.revRpm + dt * 1.8); if (st.revRpm > 0.96 && clock - (st.popT || 0) > 0.12) { st.popT = clock; backfire(0.55); } }
+      if (revIn) { st.revRpm = Math.min(1, st.revRpm + dt * 1.8); if (st.revRpm > 0.96 && clock - (st.popT || 0) > 0.35 + Math.random() * 0.3) { st.popT = clock; backfire(0.55); } }
       else {
         if (st.revRpm > 0.55 && !input.gas) st.crackle = 0.5 + st.revRpm * 0.5;
         st.revRpm = Math.max(0, st.revRpm - dt * 2.4);
@@ -7584,7 +7631,7 @@
     // soft ground (dirt, grass, sand, snow): the tyres leave light ruts even when just driving; paved road: only slides, hard braking and burnouts
     const soft = !st.air && /dirt|grass|sand|snow|water/.test(st.surfName || "");
     const slipK = Math.abs(vR) > 3.5 ? Math.min(1, 0.45 + (Math.abs(vR) - 3.5) / 8) : (input.brake && vF > 12) ? 0.6 : (input.hand && vF > 6) ? 0.7 : burnout ? 1 : 0;
-    if (!st.air && (slipK > 0 || (soft && Math.abs(vF) > 3))) addSkid(soft, Math.max(slipK, soft ? 0.35 : 0));
+    if (!st.air && (slipK > 0 || (soft && Math.abs(vF) > 3))) addSkid(soft, Math.max(slipK, soft ? 0.2 : 0));
     else skidLast = null;
   }
 
@@ -7615,12 +7662,16 @@
   let skidI = 0, skidLast = null;
   const skidQ = new BABYLON.Quaternion(), skidS = new BABYLON.Vector3(1, 1, 1), skidP = new BABYLON.Vector3(), skidMat = new BABYLON.Matrix();
   function addSkid(soft, k) {
-    if (skidLast && Math.hypot(st.x - skidLast.x, st.z - skidLast.z) < 0.45) return;
+    const dl = skidLast ? Math.hypot(st.x - skidLast.x, st.z - skidLast.z) : 0.5;
+    if (skidLast && dl < 0.45) return;
     if (k === undefined) k = 0.6;
-    const g0 = 0.2 - 0.18 * k, cr = soft ? 0.3 - 0.12 * k : g0, cg = soft ? 0.22 - 0.1 * k : g0, cb = soft ? 0.13 - 0.07 * k : g0, ca = 1;   // light grey for a small slide, black for a hard one
+    // soft ground: light muddy ruts (they were dark stripes); road: light grey for a small slide, black for a hard one
+    const g0 = 0.2 - 0.18 * k, cr = soft ? 0.42 - 0.1 * k : g0, cg = soft ? 0.34 - 0.08 * k : g0, cb = soft ? 0.22 - 0.05 * k : g0, ca = 1;
     skidLast = { x: st.x, z: st.z };
+    // each mark reaches back to the last one, so the trail is one unbroken line (at speed it came out as dashes)
+    const seg = dl > 4 ? 0.5 : Math.max(0.5, dl + 0.05); skidS.z = seg / 0.5;
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), rx = fz, rz = -fx;
-    const bk = isBike(), hw = bk ? 0 : (carDims.W || 1.9) * 0.4, back = -(carDims.L || 4.6) * (bk ? 0.4 : 0.32);
+    const bk = isBike(), hw = bk ? 0 : (carDims.W || 1.9) * 0.4, back = -(carDims.L || 4.6) * (bk ? 0.4 : 0.32) - (seg - 0.5) / 2;
     BABYLON.Quaternion.RotationYawPitchRollToRef(st.heading, 0, 0, skidQ);
     (bk ? [1] : [-1, 1]).forEach(function (sd) {
       const x = st.x + rx * hw * sd + fx * back, z = st.z + rz * hw * sd + fz * back;
@@ -7640,7 +7691,10 @@
   fireFx.color1 = new BABYLON.Color4(1, 0.85, 0.4, 1); fireFx.color2 = new BABYLON.Color4(1, 0.4, 0.08, 1); fireFx.colorDead = new BABYLON.Color4(0.3, 0.05, 0, 0); fireFx.start();
   // limousines, SUVs, family cars, buses, trucks and electric cars do not spit flames and bangs (the Rolls-Royce did)
   const QUIET_RE = /ghost|rolls|cullinan|phantom|maybach|bentley|bentayga|escalade|yukon|tahoe|suburban|bus|truck|tesla|model3|models|cyber|polestar|ambulance|fire|taxi|carnival|fortuner|innova|bolero|baleno|ciaz|safari|scorpio|octavia|superb|volvo|jetta|civic|land_?cruiser|defender|rrs|range|s450|sclass|g63|police|swift|creta|nexon|eeco|carry|van/i;
-  function quietCar() { const f = (tempCar && tempCar.file) || (carModel && carModel.file) || ""; return !isBike() && QUIET_RE.test(f); }
+  // backfire (flames and bangs from the exhaust) only for sports cars, supercars and bikes, like real tuned cars; SUVs such
+  // as the Thar, family cars and luxury cars stay quiet (they used to pop too, which looked fake)
+  const SPORT_RE = /(^|\/)(laf|p1|mclarenf1|mc720|divo|veneno|sian|tuatara|tourbillon|bolide|fenomeno|vant|f1gt|f1gtr|gt300|bgt3|m3gtr|mgt3|dtm|rb22|supra|supralb|snake|avr|avc)\.glb$|ferrari|lambo|mclaren|bugatti|koenigsegg|pagani/i;   // two-seat supercars and race cars only (no 4-seat BMWs, muscle cars or sedans)
+  function quietCar() { const f = (tempCar && tempCar.file) || (carModel && carModel.file) || ""; if (isBike()) return false; if (QUIET_RE.test(f)) return true; const c = (typeof curCarDef === "function" && curCarDef()) || {}; return !SPORT_RE.test(f); }
   function backfire(k) {
     if (quietCar()) return;
     try {
@@ -11111,7 +11165,8 @@
     park: { title: "Parking", f: "grayscale(.4) brightness(1.1)" }, drift: { title: "Drift", f: "hue-rotate(30deg) saturate(2) contrast(1.2)" },
     speed: { title: "Top Speed", f: "hue-rotate(100deg) saturate(1.6)" }, free: { title: "Free Ride", f: "saturate(1.3) brightness(1.1)" }
   };
-  document.getElementById("playbtn").addEventListener("click", function () { if (homeBusy) { LOADREP.taps++; return; } document.getElementById("playmode").style.display = "block"; });
+  // PLAY starts the offline game straight away (there is no online mode yet, so no choice screen in between)
+  document.getElementById("playbtn").addEventListener("click", function () { if (homeBusy) { LOADREP.taps++; return; } goHome(); });
   document.getElementById("pm_off").addEventListener("click", goHome);
   document.getElementById("m_profile").addEventListener("click", function (e) { if (e && e.target && e.target.id === "m_settings") return; openProfile(); });
   document.getElementById("shopbtn").addEventListener("click", function () { openGarageShop(); });
@@ -12132,7 +12187,14 @@
   function planTraffic(t) {
     const L = W.cityLines, lim = W.CITY_R;
     const c = nextCrossing(t);
-    if (c === null) { t.dir = -t.dir; placeTraffic(t, t.axis === 0 ? t.z : t.x); return; }
+    if (c === null) {
+      // no crossing ahead (end of the street): turn round in a wide U over the road instead of flipping on the spot
+      // (it looked like the car suddenly turned round, or jumped across)
+      const sP = t.axis === 0 ? t.z : t.x, d0 = t.dir, d1 = -t.dir, lo0 = laneOff(t.axis, d0, t.line), lo1 = laneOff(t.axis, d1, t.line);
+      const P = function (along, lane) { return t.axis === 0 ? { x: t.line + lane, z: along } : { x: along, z: t.line + lane }; };
+      t.wps.push(P(sP + d0 * 6, lo0), P(sP + d0 * 11, lo0 * 0.4 + lo1 * 0.6), P(sP + d0 * 8, lo1), P(sP + d0 * 1, lo1));
+      t.dir = d1; return;
+    }
     const cx = t.axis === 0 ? t.line : c, cz = t.axis === 0 ? c : t.line;
     const fx = t.axis === 0 ? 0 : t.dir, fz = t.axis === 0 ? t.dir : 0;
     const lo = laneOff(t.axis, t.dir, t.line);
@@ -13360,7 +13422,7 @@
     (keys || []).forEach(function (k) { input[k] = true; }); if (!engineOn) { engineOn = true; showStart(false); }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), fw = modelWheels.filter(function (w) { return w.front; });
     return { mode: mode, model: carModel && carModel.file, rhd: !!carDims.rhd, seat: pl.seat, steer: +(st.steer || 0).toFixed(3), heading: +st.heading.toFixed(3), vF: +(st.vx * fx + st.vz * fz).toFixed(2),
-      handling: phys2P && phys2P.kind, finish: carModel && carModel.finish, y: +st.y.toFixed(3), road: W.roadSurf ? W.roadSurf(st.x, st.z, st.y) : null, terrain: +W.groundH(st.x, st.z).toFixed(3), side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
+      probe: carModel && carModel.sideProbe, handling: phys2P && phys2P.kind, finish: carModel && carModel.finish, y: +st.y.toFixed(3), road: W.roadSurf ? W.roadSurf(st.x, st.z, st.y) : null, terrain: +W.groundH(st.x, st.z).toFixed(3), side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
   };
   window.WC_DEBUG.carFile = function (f) { loadCar(f); return "ok"; };
   window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };

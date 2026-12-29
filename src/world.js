@@ -1688,7 +1688,7 @@
       if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) {
         // estates: the box reaches 14 m past the plot walls; out there it is ordinary ground (on the slope by the railway the
         // car was put down to the parking level, under the grass)
-        if (B.estate) { const E = B.estate, m = E.A + 0.5; if (Math.abs(x - E.x) > m || Math.abs(z - E.z) > m) continue; }
+        if (B.estate) { const E = B.estate, m = E.A + 0.5; if (Math.abs(x - E.x) > m || Math.abs(z - E.z) > m) return Math.max(h, B.top + 0.02); }   // the paved/lawn apron round the walls is laid at deck height (the car sank into it); never the parking level out here
         // mall: the box is wider than the dug pit; on the ground that was not dug, a car put down without a height is on the surface
         else if (yRef === undefined && h > B.y0 + 1) continue;
         if (yRef !== undefined && yRef > B.y0 + 3.6) return Math.max(B.top, h);   // never below the visible ground
@@ -1756,6 +1756,12 @@
       if (onRoad && Math.abs(x - W.BLVD.x) < W.BLVD.med / 2 && !lines.some(function (l) { return Math.abs(z - l) < half; })) onRoad = false;   // metro median
       if (!onRoad) { const P = W.PLAZA, dp = Math.hypot(x - P.cx, z - P.cz); onRoad = Math.abs(dp - P.R) < 6.5 || (Math.abs(z - P.cz) < 6.5 && Math.abs(x) < 170) || (Math.abs(x - P.cx) < 6.5 && z < P.cz && z > -170); }
       if (!onRoad) h = Math.max(h, W.cityH(x, z) + 0.15);
+      else h = Math.max(h, W.cityH(x, z) + 0.04);
+    }
+    // the city streets are drawn past the city blocks out to the ring (545 m), lifted to the city level; out there the
+    // car used the lower ground under them and sank up to 1.2 m into the street (by the Airport Expressway junctions)
+    else if (Math.abs(x) <= W.RING + 1 && Math.abs(z) <= W.RING + 1 && (yRef === undefined || yRef > W.cityH(x, z) - 2.5)) {
+      if (lines.some(function (l) { return (Math.abs(x - l) < W.hxOf(l) && Math.abs(z) <= W.RING) || (Math.abs(z - l) < half && Math.abs(x) <= W.RING); })) h = Math.max(h, W.cityH(x, z) + 0.04);
     }
     return h;
   };
