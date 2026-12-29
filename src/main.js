@@ -7002,7 +7002,7 @@
         carBody.computeWorldMatrix(true); const invB = carBody.getWorldMatrix().clone().invert();
         const sw = carModel.steerWheels[0];
         carModel.sideGuess = null;
-        if (sw) { sw.m.computeWorldMatrix(true); const lc = BABYLON.Vector3.TransformCoordinates(sw.m.getBoundingInfo().boundingBox.centerWorld, invB); if (Math.abs(lc.x) > 0.12) carDims.rhd = lc.x > 0; carModel.sideGuess = "wheel " + lc.x.toFixed(2); }
+        if (sw) { sw.m.computeWorldMatrix(true); const lc = BABYLON.Vector3.TransformCoordinates(sw.m.getBoundingInfo().boundingBox.centerWorld, invB); if (Math.abs(lc.x) > 0.12) carDims.rhd = lc.x > 0; carModel.sideGuess = "wheel " + lc.x.toFixed(2); if (Math.abs(lc.x) > 0.2 && lc.z > -0.2 * carDims.L && lc.z < 0.35 * carDims.L) { carDims.wheelX = lc.x; carDims.wheelZ = lc.z; } }
         else if (!isBike()) {
           const Wd = carDims.W, Ld = carDims.L, Hd = carDims.H, v = new BABYLON.Vector3(); let nl = 0, nr = 0;
           res.meshes.forEach(function (m) {
@@ -9385,7 +9385,7 @@
   actBtn2.addEventListener("click", function () {
     if (mode === "car") { if (Math.hypot(st.vx, st.vz) > 3) { toast("Stop the car first"); return; } const nw = pl.seat === "pass" ? "driver" : "pass"; pl.seat = nw; setMode("car"); toast(nw === "pass" ? "Passenger seat: driving is off" : "Driver seat: you can drive"); return; }
     if (mode !== "foot" || seq) return;
-    if (Math.hypot(pl.x - st.x, pl.z - st.z) < 5) { startEnter("pass"); return; }
+    if (Math.hypot(pl.x - st.x, pl.z - st.z) < 5) { startEnter("driver"); return; }
     const t = nearTraffic(); if (t) { seq = { kind: "rideIn", car: t, t: 0 }; return; }
     const mt = nearMetro(); if (mt) { metroBoard(mt); return; }
     const nb = nearBorrow(); if (nb) { if (!airOwned(nb.key)) { buyAircraft(nb); return; } takeVehicle(nb); return; }
@@ -9523,6 +9523,9 @@
       return seat === "pass" ? new BABYLON.Vector3(side * (hw - 0.28), BUS_FLOOR + 0.55, hl - 2.3) : new BABYLON.Vector3(side * (hw - 0.55), BUS_FLOOR + 0.6, hl - 1.1);
     }
     if (big) return new BABYLON.Vector3(side * D.W * 0.28, D.H * 0.42, seat === "pass" ? D.L * 0.22 : D.L * 0.38);
+    // the model has its own steering wheel: sit right behind it (the fixed guess put the eye too far back in some cars,
+    // so the in-car view looked like it came from the back seat)
+    if (D.wheelZ !== undefined) return new BABYLON.Vector3((seat === "pass" ? -1 : 1) * D.wheelX, D.H < 1.3 ? Math.max(0.28, D.H * 0.27) : D.H * (tall ? 0.4 : 0.36), D.wheelZ - 0.62);
     return new BABYLON.Vector3(side * D.W * 0.21, D.H < 1.3 ? Math.max(0.28, D.H * 0.27) : D.H * (tall ? 0.4 : 0.36), -D.L * 0.06);
   }
   // vehicle frame: position, ground height and heading -> world point
@@ -10010,8 +10013,9 @@
     if (dCar >= 5 && nearSpare()) { actBtn.style.display = "block"; actBtn.textContent = "DRIVE " + (spare.id === "rs5w" ? "R-Five" : "M-Four") + " 🚗"; }
     const nt = dCar < 5 ? null : nearTraffic();
     const nm = dCar < 5 || nt ? null : nearMetro();
-    actBtn2.style.display = dCar < 5 || nt || nm ? "block" : "none";
-    actBtn2.textContent = dCar < 5 ? "PASSENGER 💺" : nt ? "RIDE 🚕" : "METRO 🚇";
+    // no PASSENGER button for your own car: you were seated on the passenger side and then moved across to the wheel (looked like a teleport)
+    actBtn2.style.display = nt || nm ? "block" : "none";
+    actBtn2.textContent = nt ? "RIDE 🚕" : "METRO 🚇";
     stealCand = nt && !nt.bus && nt.vis && LIB[nt.visKey] && (LIB[nt.visKey].len || 5) < 7 ? nt : null;
     if (stealCand) { actBtn.style.display = "block"; actBtn.textContent = "STEAL 🔓"; }
     const hw2 = hotelWhere(), bed = jail ? null : nearBed();
