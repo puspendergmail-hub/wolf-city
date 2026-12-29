@@ -3,6 +3,7 @@
  "shots": [
   {
    "name": "t0",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(60,60,0);",
    "wait": 45000,
    "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
@@ -20,8 +21,8 @@
   },
   {
    "name": "f_nitro",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-350,0);window.WC_DEBUG.setCam(0);window.WC_DEBUG.carFile('cars/laf.glb');setTimeout(function(){window.WC_DEBUG.drive(['gas','nitro']);},18000);",
-   "wait": 24000,
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-350,0);window.WC_DEBUG.setCam(0);window.WC_DEBUG.carFile('cars/laf.glb');setTimeout(function(){window.WC_DEBUG.drive(['gas','nitro']);},20000);",
+   "wait": 26000,
    "probe": "JSON.stringify(window.WC_DEBUG.drive([\"gas\", \"nitro\"]))"
   },
   {
@@ -31,9 +32,15 @@
    "probe": "JSON.stringify(window.WC_DEBUG.drive([\"gas\", \"right\", \"hand\"]))"
   },
   {
+   "name": "h_train",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(170,-100,0);window.WC_DEBUG.setCam(1);",
+   "wait": 25000,
+   "probe": "1"
+  },
+  {
    "name": "g_traffic",
    "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(60,60,0);",
-   "wait": 25000,
+   "wait": 20000,
    "probe": "JSON.stringify(window.WC_DEBUG.traf())"
   }
  ]

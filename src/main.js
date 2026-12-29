@@ -1249,6 +1249,16 @@
     trainCars.push(c);
   }
   let trainS = 0;
+  // the elevated city train: the plain boxes are swapped for the real metro train model once it has loaded (the boxes
+  // looked like a ghost train); the boxes stay as the fallback if the model cannot load
+  const elevTrain = { o: null };
+  function trainModel(holder, boxes, tries) {
+    setTimeout(function () {
+      try { libSpawn("metro").then(function (o) { holder.o = o; boxes.forEach(function (c) { c.isVisible = false; }); }).catch(function () { if (tries > 0) trainModel(holder, boxes, tries - 1); }); }
+      catch (e) { if (tries > 0) trainModel(holder, boxes, tries - 1); }   // the model library may not be ready yet while the city is still loading
+    }, 6000);
+  }
+  trainModel(elevTrain, trainCars, 12);
   function updateTrain(dt) {
     trainS += dt * 16;
     trainCars.forEach(function (c, i) {
@@ -1256,6 +1266,7 @@
       c.position.set(p.x, W.RAIL_H + 2, p.z);
       c.rotation.y = p.ang;
     });
+    if (elevTrain.o) { const p = railAt(trainS - 25.5); elevTrain.o.node.position.set(p.x, W.RAIL_H + 0.25, p.z); elevTrain.o.node.rotation.y = p.ang; }
   }
 
   // ---------- Airport ----------
@@ -3790,6 +3801,7 @@
   })();
 
   // ---------- Metro line 2: at ground level in the middle of the boulevard ----------
+  const metroTrain = { o: null };
   const metroCars = [];
   (function () {
     const BL = W.BLVD, X = BL.x, med = [], rails = [], fence = [], glassP = [];
@@ -3835,6 +3847,7 @@
     if (plats.length) { const pm = BABYLON.Mesh.MergeMeshes(plats, true, true); pm.material = platM; pm.freezeWorldMatrix(); }
     if (cols.length) { const cm = BABYLON.Mesh.MergeMeshes(cols, true, true); cm.material = sigPoleMat; cm.freezeWorldMatrix(); }
     for (let i = 0; i < 3; i++) { const car2 = BABYLON.MeshBuilder.CreateBox("metro" + i, { width: 2.9, height: 3.4, depth: 16 }, scene); car2.material = trainMat; metroCars.push(car2); }
+    trainModel(metroTrain, metroCars, 12);
   })();
 
   // ---------- Railway (ground level): track, station and a long train ----------
@@ -5327,6 +5340,7 @@
     }
     moveShuttle(shuttle.metro, metroCum[metroCum.length - 1], 14, dt, 3 * 17);
     metroCars.forEach(function (c, i) { const p = pathAt(W.metro, metroCum, shuttle.metro.s - i * 17); c.position.set(p.x, W.cityH(p.x, p.z) + 2.15, p.z); c.rotation.y = p.ang; });
+    if (metroTrain.o) { const p = pathAt(W.metro, metroCum, shuttle.metro.s - 17); metroTrain.o.node.position.set(p.x, W.cityH(p.x, p.z) + 0.45, p.z); metroTrain.o.node.rotation.y = p.ang; }
     if (railRd) {
       moveShuttle(shuttle.rail, railCum[railCum.length - 1], 18, dt, 8 * 21);
       railTrain.forEach(function (c, i) { const p = pathAt(railRd.pts, railCum, shuttle.rail.s - i * 21); const h = railRd.h[p.i] + (railRd.h[Math.min(railRd.h.length - 1, p.i + 1)] - railRd.h[p.i]) * p.t; c.position.set(p.x, h + 2.4, p.z); c.rotation.y = p.ang; });
@@ -8004,7 +8018,7 @@
     const e = new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12);
     // with the steering wheel found: the eye sits ~0.65 m behind it and well above it, so you look over the wheel at the
     // road through the windscreen (the view was so close the wheel filled the screen)
-    if (carDims.wheelY !== undefined && carDims.L < 8) { e.y = Math.min(Math.max(e.y, carDims.wheelY + 0.42), carDims.H * 0.86); e.z = Math.min(e.z, carDims.wheelZ - 0.66); }
+    if (carDims.wheelY !== undefined && carDims.L < 8) { e.y = Math.min(Math.max(e.y, carDims.wheelY + 0.3), carDims.H * 0.78); e.z = Math.min(e.z, carDims.wheelZ - 0.55); }
     // buses and trucks: the cab sits right at the front, high up
     // the bus model's windows are painted (not glass), so its "inside" view sits just in front of the windscreen
     if (carDims.L > 8 && carDims.H > 2.6) { e.set(sl.x, sl.y + 0.78, sl.z + 0.15); eyeCache[key] = e; return e; }   // bus: real glass now, eye at the head
@@ -12415,6 +12429,7 @@
     if (t.hit > 0) { t.hit -= dt; t.v *= Math.exp(-dt * 3); }
     let target = t.hp <= 0 ? 0 : (t.loop ? 20 : 12);
     if (t.hold > 0) { t.hold -= dt; target = 0; }
+    if (t.ut !== undefined && t.ut < 1) target = Math.min(target, 5);
     const fx = Math.sin(t.h), fz = Math.cos(t.h);
     const ox = st.x - t.x, oz = st.z - t.z, ahead = ox * fx + oz * fz, side = Math.abs(ox * fz - oz * fx);
     if (ahead > 0 && ahead < 16 && side < 2.4) target = Math.min(target, Math.max(0, (ahead - 7)));
@@ -12422,7 +12437,7 @@
     const total = t.L[t.L.length - 1];
     t.s += t.dir * t.v * dt;
     if (t.loop) t.s = ((t.s % total) + total) % total;
-    else if (t.s > total - 5 || t.s < 5) { t.dir = -t.dir; t.s = Math.max(5, Math.min(total - 5, t.s)); }
+    else if (t.s > total - 5 || t.s < 5) { t.dir = -t.dir; t.s = Math.max(5, Math.min(total - 5, t.s)); t.ut = 0; t.ux = t.x; t.uz = t.z; t.uh = t.m.rotation.y; }   // end of the road: turn round smoothly (below)
     let lo = 0, hi = t.L.length - 1;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (t.L[mid] <= t.s) lo = mid; else hi = mid; }
     const a = t.path.pts[lo], b = t.path.pts[hi], f = (t.s - t.L[lo]) / Math.max(0.01, t.L[hi] - t.L[lo]);
@@ -12432,7 +12447,15 @@
     t.x = a[0] + (b[0] - a[0]) * f + rx * t.lane; t.z = a[1] + (b[1] - a[1]) * f + rz * t.lane;
     t.h = Math.atan2(dx, dz);
     const y = t.path.h[lo] + (t.path.h[hi] - t.path.h[lo]) * f;
-    t.m.position.set(t.x, y + 0.1, t.z); t.m.rotation.y = t.h;
+    // turning round at the end of a road: over ~2 s the car swings across to the other lane and round to the new
+    // direction (it used to flip 180 degrees and jump lanes in one frame); on bends the heading eases instead of snapping
+    let rh = t.h;
+    if (t.ut !== undefined && t.ut < 1) {
+      t.ut = Math.min(1, t.ut + dt / 2.0); const k = t.ut * t.ut * (3 - 2 * t.ut);
+      t.x = t.ux + (t.x - t.ux) * k; t.z = t.uz + (t.z - t.uz) * k;
+      let da = t.h - t.uh; da = Math.atan2(Math.sin(da), Math.cos(da)); rh = t.uh + da * k;
+    } else { let da = t.h - t.m.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); rh = t.m.rotation.y + da * Math.min(1, dt * 8); }
+    t.m.position.set(t.x, y + 0.12, t.z); t.m.rotation.y = rh;
   }
 
   // ---------- Real vehicle, aircraft and army models (shared, many copies) ----------
