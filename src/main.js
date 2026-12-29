@@ -7493,7 +7493,10 @@
       if (fpv && !st.revIn) driftSmoke.emitRate = 0;
     }
     st.vF = vF; st.vR = vR;
-    if (!st.air && (Math.abs(vR) > 3.5 || (input.brake && vF > 12) || (input.hand && vF > 6) || burnout)) addSkid();
+    // soft ground (dirt, grass, sand, snow): the tyres leave light ruts even when just driving; paved road: only slides, hard braking and burnouts
+    const soft = !st.air && /dirt|grass|sand|snow|water/.test(st.surfName || "");
+    const slipK = Math.abs(vR) > 3.5 ? Math.min(1, 0.45 + (Math.abs(vR) - 3.5) / 8) : (input.brake && vF > 12) ? 0.6 : (input.hand && vF > 6) ? 0.7 : burnout ? 1 : 0;
+    if (!st.air && (slipK > 0 || (soft && Math.abs(vF) > 3))) addSkid(soft, Math.max(slipK, soft ? 0.35 : 0));
     else skidLast = null;
   }
 
@@ -7514,14 +7517,19 @@
   // ---------- Skid marks on the road ----------
   const SKID_N = 700;
   const skidMesh = BABYLON.MeshBuilder.CreateGround("skid", { width: 0.26, height: 0.5 }, scene);
-  const skidM = new BABYLON.StandardMaterial("skidM", scene); skidM.diffuseColor = new BABYLON.Color3(0.03, 0.03, 0.03); skidM.specularColor = BABYLON.Color3.Black(); skidM.alpha = 0.55; skidM.zOffset = -4;
+  // each mark has its own colour and strength: black rubber on the road (darker the harder the slide), brown ruts in dirt and grass
+  const skidM = new BABYLON.StandardMaterial("skidM", scene); skidM.diffuseColor = new BABYLON.Color3(1, 1, 1); skidM.specularColor = BABYLON.Color3.Black(); skidM.alpha = 0.6; skidM.zOffset = -4;
   skidMesh.material = skidM; skidMesh.isPickable = false; skidMesh.alwaysSelectAsActiveMesh = true;
   const skidBuf = new Float32Array(SKID_N * 16);
   skidMesh.thinInstanceSetBuffer("matrix", skidBuf, 16, false);
+  const skidCol = new Float32Array(SKID_N * 4);
+  skidMesh.thinInstanceSetBuffer("color", skidCol, 4, false);
   let skidI = 0, skidLast = null;
   const skidQ = new BABYLON.Quaternion(), skidS = new BABYLON.Vector3(1, 1, 1), skidP = new BABYLON.Vector3(), skidMat = new BABYLON.Matrix();
-  function addSkid() {
+  function addSkid(soft, k) {
     if (skidLast && Math.hypot(st.x - skidLast.x, st.z - skidLast.z) < 0.45) return;
+    if (k === undefined) k = 0.6;
+    const g0 = 0.2 - 0.18 * k, cr = soft ? 0.3 - 0.12 * k : g0, cg = soft ? 0.22 - 0.1 * k : g0, cb = soft ? 0.13 - 0.07 * k : g0, ca = 1;   // light grey for a small slide, black for a hard one
     skidLast = { x: st.x, z: st.z };
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), rx = fz, rz = -fx;
     const bk = isBike(), hw = bk ? 0 : (carDims.W || 1.9) * 0.4, back = -(carDims.L || 4.6) * (bk ? 0.4 : 0.32);
@@ -7531,9 +7539,10 @@
       skidP.set(x, W.groundH(x, z, st.y) + 0.035, z);
       BABYLON.Matrix.ComposeToRef(skidS, skidQ, skidP, skidMat);
       skidMat.copyToArray(skidBuf, skidI * 16);
+      skidCol[skidI * 4] = cr; skidCol[skidI * 4 + 1] = cg; skidCol[skidI * 4 + 2] = cb; skidCol[skidI * 4 + 3] = ca;
       skidI = (skidI + 1) % SKID_N;
     });
-    skidMesh.thinInstanceBufferUpdated("matrix");
+    skidMesh.thinInstanceBufferUpdated("matrix"); skidMesh.thinInstanceBufferUpdated("color");
   }
   // exhaust backfire: a flash of flame and a loud bang (standing revs, lifting off at high revs)
   const fireFx = new BABYLON.ParticleSystem("exFire", 160, scene);
