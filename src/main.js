@@ -12021,7 +12021,7 @@
   function placeTraffic(t, along) {
     if (t.axis === 0) { t.x = t.line + laneOff(0, t.dir, t.line); t.z = along; t.h = t.dir > 0 ? 0 : Math.PI; }
     else { t.z = t.line + laneOff(1, t.dir, t.line); t.x = along; t.h = t.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
-    t.wps = []; planTraffic(t);
+    t.wps = []; t.hp = 100; t.hit = 0; planTraffic(t);
   }
   function nextCrossing(t) {
     const L = W.cityLines;
@@ -12113,6 +12113,23 @@
       t.m.position.set(t.x, W.cityH(t.x, t.z) + 0.04, t.z);
       t.m.rotation.y = t.h;
     });
+  }
+  // damaged traffic cars smoke from the bonnet (grey when hurt, thick and dark when wrecked); 4 shared smoke clouds follow
+  // the most damaged cars near you, so nothing new is made per car
+  const wreckSmoke = [];
+  function updateWreckSmoke() {
+    if (!wreckSmoke.length) for (let k = 0; k < 4; k++) { const ps = makeSmoke(new BABYLON.Vector3(0, -50, 0), new BABYLON.Color4(0.45, 0.45, 0.45, 0.5), new BABYLON.Color4(0.2, 0.2, 0.2, 0.4), 1.0); wreckSmoke.push(ps); }
+    const near = [];
+    for (let i = 0; i < traffic.length; i++) { const t = traffic[i]; if (t.hp >= 60 || !t.m) continue; const d = Math.abs(t.x - st.x) + Math.abs(t.z - st.z); if (d < 160) near.push([d, t]); }
+    near.sort(function (a, b) { return a[0] - b[0]; });
+    for (let k = 0; k < wreckSmoke.length; k++) {
+      const ps = wreckSmoke[k], q = near[k];
+      if (!q) { ps.emitRate = 0; continue; }
+      const t = q[1], e = ps.emitter;
+      e.set(t.x + Math.sin(t.h) * 1.6, (t.m.position ? t.m.position.y : 0) + 1.0, t.z + Math.cos(t.h) * 1.6);
+      ps.emitRate = t.hp <= 0 ? 70 : t.hp < 30 ? 40 : 15;
+      const dk = t.hp <= 0 ? 0.12 : 0.45; ps.color1.r = ps.color1.g = ps.color1.b = dk;
+    }
   }
   // the player's car hits traffic
   function collideTraffic() {
@@ -13376,6 +13393,7 @@
     PM("zone");
     updateTraffic(dt);
     if (mode === "car" && !inMenu) collideTraffic();
+    if (!inMenu) updateWreckSmoke();
     PM("traffic");
     updatePeds(dt);
     PM("peds");
