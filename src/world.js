@@ -624,6 +624,9 @@
             const gx = -W.HALF + ii * W.CELL, gz = -W.HALF + j * W.CELL;
             const d = Math.hypot(gx - x, gz - z);
             if (d > outer) continue;
+            // never fill an estate's dug parking level back in (roads ending inside the Crest and Lakeview estates
+            // raised the ground into their underground garages)
+            if (W.ESTATES && W.ESTATES.some(function (E) { return !E.noDig && Math.abs(gx - E.x) <= E.A + 7 && Math.abs(gz - E.z) <= E.A + 7; })) continue;
             const wgt = 1 - sstep(inner, outer, d);
             const key = j * NP + ii;
             const cur = best.get(key);
