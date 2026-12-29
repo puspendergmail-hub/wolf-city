@@ -1689,6 +1689,8 @@
         // estates: the box reaches 14 m past the plot walls; out there it is ordinary ground (on the slope by the railway the
         // car was put down to the parking level, under the grass)
         if (B.estate) { const E = B.estate, m = E.A + 0.5; if (Math.abs(x - E.x) > m || Math.abs(z - E.z) > m) continue; }
+        // mall: the box is wider than the dug pit; on the ground that was not dug, a car put down without a height is on the surface
+        else if (yRef === undefined && h > B.y0 + 1) continue;
         if (yRef !== undefined && yRef > B.y0 + 3.6) return Math.max(B.top, h);   // never below the visible ground
         return B.y0;
       }

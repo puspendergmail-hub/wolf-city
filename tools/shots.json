@@ -3,8 +3,104 @@
  "shots": [
   {
    "name": "t0",
-   "wait": 60000,
-   "probe": "JSON.stringify(window.WC_DEBUG.treeScan())"
+   "wait": 50000,
+   "probe": "1"
+  },
+  {
+   "name": "a_palm_blvd",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(480,751,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_palm_blvd",
+   "js": "window.WC_DEBUG.look([485,55,756,440,0,711]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+  },
+  {
+   "name": "a_lake_drive",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(995,495,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_lake_drive",
+   "js": "window.WC_DEBUG.look([1000,55,500,955,0,455]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+  },
+  {
+   "name": "a_ocean_drive",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(522,-905,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_ocean_drive",
+   "js": "window.WC_DEBUG.look([527,55,-900,482,0,-945]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+  },
+  {
+   "name": "a_desert_drive",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(-1060,-500,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_desert_drive",
+   "js": "window.WC_DEBUG.look([-1055,55,-495,-1100,0,-540]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+  },
+  {
+   "name": "a_coast_drive",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(350,-1035,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_coast_drive",
+   "js": "window.WC_DEBUG.look([355,55,-1030,310,0,-1075]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+  },
+  {
+   "name": "a_crest_drive",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(-565,-842,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_crest_drive",
+   "js": "window.WC_DEBUG.look([-560,55,-837,-605,0,-882]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+  },
+  {
+   "name": "a_city_blvd",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(210,140,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_city_blvd",
+   "js": "window.WC_DEBUG.look([215,55,145,170,0,100]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+  },
+  {
+   "name": "a_centre_bushes",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(40,40,0);",
+   "wait": 22000,
+   "probe": "1"
+  },
+  {
+   "name": "b_centre_bushes",
+   "js": "window.WC_DEBUG.look([45,55,45,0,0,0]);",
+   "wait": 5000,
+   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
   }
  ]
 }

@@ -7375,7 +7375,7 @@
       st.pitch += (0.25 - st.pitch) * dt;
       if (st.sink > 3.5) { st.sink = 0; toast("Car back on the road 🚗"); repairCar(); respawn(lastSafe); }
     } else if (!st.air && Math.random() < 0.02 && g > W.WATER + 1) {
-      lastSafe = { x: st.x, z: st.z, heading: st.heading };
+      lastSafe = { x: st.x, z: st.z, heading: st.heading, y: st.y + 0.3 };
     }
 
     car.position.set(st.x, st.y, st.z);
@@ -10525,14 +10525,16 @@
   document.getElementById("rbtn").addEventListener("click", function (e) { e.stopImmediatePropagation(); const ms = document.getElementById("m_settings"); if (ms) ms.click(); }, true);
   document.getElementById("rbtn").addEventListener("click", function () {
     repairCar();
-    if (Math.hypot(st.vx, st.vz) < 2) respawn({ x: st.x, z: st.z, heading: st.heading });
+    if (Math.hypot(st.vx, st.vz) < 2) respawn({ x: st.x, z: st.z, heading: st.heading, y: st.y + 0.3 });
     toast("Car repaired 🔧");
   });
   function respawn(p) {
     seq = null; if (ride) { ride = null; }
     st.x = p.x; st.z = p.z; st.heading = p.heading;
     st.vx = st.vz = st.vy = 0; st.air = false; st.yawV = 0; st.gear = 1;
-    st.y = W.groundH(st.x, st.z);
+    // with a known height (repair, back-on-road) the car stays on the level it was on: on a bridge, an estate deck or a
+    // parking deck it used to drop to whatever lay below
+    st.y = W.groundH(st.x, st.z, p.y);
   }
 
   // ---------- HUD ----------
@@ -13243,6 +13245,10 @@
   // driving check for tests: press keys and read back steering, wheels and speed
   // test hook: police positions and traffic cars that overlap each other (should stay near 0)
   // test hook: every drawn tree, palm or bush (thin instances and instances) that stands on a road; clusters by 60 m
+  // test hook: look at a place from a chosen point (aerial evidence shots); look(null) gives the camera back
+  let lookAt = null;
+  scene.onBeforeCameraRenderObservable.add(function (c) { if (lookAt && c === camera) { camera.position.set(lookAt[0], lookAt[1], lookAt[2]); camera.setTarget(new BABYLON.Vector3(lookAt[3], lookAt[4], lookAt[5])); } });
+  window.WC_DEBUG.look = function (a) { lookAt = a; return "ok"; };
   window.WC_DEBUG.treeScan = function () {
     const segs = []; W.roads.forEach(function (rd, ri) { if (rd.kind === "rail" || rd.elevated) return; for (let i = 0; i < rd.pts.length - 1; i++) segs.push([rd.pts[i][0], rd.pts[i][1], rd.pts[i + 1][0], rd.pts[i + 1][1], rd.w / 2, ri]); });
     function onRoad(x, z) { for (let k = 0; k < segs.length; k++) { const S = segs[k]; if (Math.abs(x - S[0]) > 40 && Math.abs(x - S[2]) > 40) continue; if (Math.abs(z - S[1]) > 40 && Math.abs(z - S[3]) > 40) continue; const dx = S[2] - S[0], dz = S[3] - S[1], l2 = dx * dx + dz * dz || 1; let t = ((x - S[0]) * dx + (z - S[1]) * dz) / l2; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(x - S[0] - dx * t, z - S[1] - dz * t); if (d < S[4] + 0.5) return S[5]; } return -1; }
