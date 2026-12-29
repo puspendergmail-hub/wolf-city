@@ -2,39 +2,27 @@
  "start": "?test=1&drive=thar3",
  "shots": [
   {
-   "name": "r0_thar",
-   "wait": 60000,
+   "name": "t0",
+   "wait": 50000,
    "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "r_baleno",
-   "js": "window.WC_DEBUG.carFile('cars/baleno.glb')",
-   "wait": 40000,
+   "name": "t1_rural",
+   "js": "var rd=window.WC_WORLD.roads.filter(function(r){return r.kind==='rural'})[1];var p=rd.pts[300],q=rd.pts[301];window.WC_DEBUG.tp(p[0],p[1],Math.atan2(q[0]-p[0],q[1]-p[1]));",
+   "wait": 30000,
    "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "r_laf",
-   "js": "window.WC_DEBUG.carFile('cars/laf.glb')",
-   "wait": 40000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+   "name": "t2_drive",
+   "js": "window.WC_DEBUG.drive(['gas'])",
+   "wait": 15000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([\"gas\"]))"
   },
   {
-   "name": "r_ghost",
-   "js": "window.WC_DEBUG.carFile('veh/ghost.glb')",
+   "name": "t3_city",
+   "js": "window.WC_DEBUG.tp(60,60,0);",
    "wait": 40000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
-  },
-  {
-   "name": "r_ciaz",
-   "js": "window.WC_DEBUG.carFile('cars/ciaz.glb')",
-   "wait": 40000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
-  },
-  {
-   "name": "r_supramk4",
-   "js": "window.WC_DEBUG.carFile('cars/supramk4.glb')",
-   "wait": 40000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+   "probe": "JSON.stringify({patrol:window.WC_DEBUG.patrol&&window.WC_DEBUG.patrol().slice(0,4)})"
   }
  ]
 }

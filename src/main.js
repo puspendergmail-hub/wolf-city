@@ -3809,7 +3809,8 @@
       }
       const m = new BABYLON.Mesh("ballast", scene); const vd = new BABYLON.VertexData(); vd.positions = pos; vd.uvs = uv; vd.indices = idx;
       const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm; vd.applyToMesh(m); m.material = ballast; m.freezeWorldMatrix();
-      chunkOf(P[s0][0], P[s0][1]).meshes.push(m);
+      // the track bed is no longer hidden with the far terrain pieces: the train (always drawn) seemed to run on nothing
+      if (!OPT) chunkOf(P[s0][0], P[s0][1]).meshes.push(m);
     }
     for (let i = 0; i < P.length - 1; i++) {
       const a = P[i], b = P[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[0] - a[0], b[1] - a[1]), h = (H[i] + H[i + 1]) / 2;
@@ -12058,7 +12059,7 @@
     return !(sigT >= 10 && sigT < 18);
   }
   function updateTraffic(dt) {
-    traffic.forEach(function (t) {
+    traffic.forEach(function (t, ti) {
       if (t.path) { updatePathCar(t, dt); return; }
       if (t.hit > 0) { t.hit -= dt; t.v *= Math.exp(-dt * 3); }
       if (!t.wps.length) planTraffic(t);
@@ -12078,6 +12079,9 @@
         if (ox > 14.2 || ox < -14.2 || oz > 14.2 || oz < -14.2) continue;   // farther than 14.2 m can never count
         const ahead = ox * fx + oz * fz, side = Math.abs(ox * fz - oz * fx);
         if (ahead > 0 && ahead < 14 && side < 2.2) target = Math.min(target, Math.max(0, (ahead - 6) * 0.9));
+        // crossing cars at a junction (coming from the side) used to drive through each other: the car that is about to
+        // touch another one in front of it waits; of two such cars only the later one in the list waits (no deadlock)
+        else if (k < nT && ahead > 0 && ahead < 7 && side < 3.4 && k < ti) target = Math.min(target, Math.max(0, (ahead - 4) * 0.8));
       }
       // buses pull up at the bus stops on their street for a few seconds
       if (t.bus) {
@@ -12638,15 +12642,22 @@
         if (!P.node) return;
         // drive towards the next crossing; there pick a new direction (never straight back)
         const nx = P.ix + DX[P.dir], nz = P.iz + DZ[P.dir];
-        if (nx < 0 || nx >= Lc.length || nz < 0 || nz >= Lc.length) { P.dir = (P.dir + 1 + (Math.random() < 0.5 ? 0 : 2)) % 4; return; }
+        if (nx < 0 || nx >= Lc.length || nz < 0 || nz >= Lc.length) {   // end of the grid: turn left or right (a U-turn only if both are closed)
+          const ok = [(P.dir + 1) % 4, (P.dir + 3) % 4].filter(function (d2) { const ax = P.ix + DX[d2], az = P.iz + DZ[d2]; return ax >= 0 && ax < Lc.length && az >= 0 && az < Lc.length; });
+          P.dir = ok.length ? ok[(Math.random() * ok.length) | 0] : (P.dir + 2) % 4; return;
+        }
         const tx = Lc[nx], tz = Lc[nz], dx = tx - P.x, dz = tz - P.z, d = Math.hypot(dx, dz);
         if (d < 0.6) { P.ix = nx; P.iz = nz; const opts = [P.dir, (P.dir + 1) % 4, (P.dir + 3) % 4]; P.dir = opts[(Math.random() * 3) | 0]; return; }
         const sp = P.v * (d < 18 ? 0.55 : 1);
         P.x += dx / d * Math.min(d, sp * dt); P.z += dz / d * Math.min(d, sp * dt);
         const h = Math.atan2(DX[P.dir], DZ[P.dir]);
-        const lx = P.x + Math.cos(h) * 3.2, lz = P.z - Math.sin(h) * 3.2;     // keep to the right-hand lane
+        // keep to the right-hand lane; after a turn the car moves over to its new lane smoothly (it used to jump 6 m sideways)
+        const wox = Math.cos(h) * 3.2, woz = -Math.sin(h) * 3.2;
+        if (P.ox === undefined) { P.ox = wox; P.oz = woz; }
+        P.ox += (wox - P.ox) * Math.min(1, dt * 1.6); P.oz += (woz - P.oz) * Math.min(1, dt * 1.6);
+        const lx = P.x + P.ox, lz = P.z + P.oz;
         P.node.position.set(lx, W.groundH(lx, lz) + 0.02, lz);
-        let a = h - P.node.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); P.node.rotation.y += a * Math.min(1, dt * 5);
+        let a = h - P.node.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); P.node.rotation.y += Math.sign(a) * Math.min(Math.abs(a), dt * 1.8);   // turns at a car-like rate
       });
     });
     (function hook() { if (!window.WC_DEBUG || !window.WC_DEBUG.intNow) { setTimeout(hook, 1000); return; } window.WC_DEBUG.patrol = function () { return PATROL.map(function (p) { return p.key + "@" + Math.round(p.x) + "," + Math.round(p.z) + (p.node ? "" : "(loading)"); }); }; })();
@@ -13043,7 +13054,9 @@
     const avg = fpsSum / fpsN;
     fpsT = 0; fpsN = 0; fpsSum = 0;
     const qi = QNAMES.indexOf(quality);
-    if ((avg < 24 && qi > QNAMES.indexOf("high")) || (avg < 16 && qi > QNAMES.indexOf("medium"))) {   // Ultra->High when a bit slow; High->Medium only when the phone really crawls
+    // only Ultra steps down to High by itself; the game no longer drops your graphics to Medium/Low on its own
+    // (resolution scaling above handles slow moments; you choose lower quality in Settings if you want it)
+    if (avg < 24 && qi > QNAMES.indexOf("high")) {
       quality = QNAMES[qi - 1]; autoDone++;
       applyQuality();
       toast("For smooth play, quality set to: " + quality);
@@ -13196,12 +13209,17 @@
   };
   window.WC_DEBUG.tplInfo = function () { const o = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; o[k] = c.state + "/" + (c.tpl === undefined ? "-" : c.tpl === null ? "wait" : c.tpl ? "ok" + c.tpl.length + ":" + c.tplMs + "ms/" + c.tplSteps : "no:" + c.tplWhy); }); return { q: TPLQ.length, stat: TPLSTAT, opt: OPT, c: o }; };
   // driving check for tests: press keys and read back steering, wheels and speed
+  // test hook: police positions and traffic cars that overlap each other (should stay near 0)
+  window.WC_DEBUG.patrol = function () {
+    let ov = 0; for (let a = 0; a < traffic.length; a++) for (let b = a + 1; b < traffic.length; b++) if (!traffic[a].path && !traffic[b].path && Math.hypot(traffic[a].x - traffic[b].x, traffic[a].z - traffic[b].z) < 2.4) ov++;
+    return { overlaps: ov, cars: traffic.length, police: PATROL.map(function (P) { return [P.key, P.dir, Math.round(P.x), Math.round(P.z), P.node ? +P.node.rotation.y.toFixed(2) : null]; }) };
+  };
   window.WC_DEBUG.drive = function (keys) {
     Object.keys(input).forEach(function (k) { if (typeof input[k] === "boolean") input[k] = false; });
     (keys || []).forEach(function (k) { input[k] = true; }); if (!engineOn) { engineOn = true; showStart(false); }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), fw = modelWheels.filter(function (w) { return w.front; });
     return { mode: mode, model: carModel && carModel.file, rhd: !!carDims.rhd, seat: pl.seat, steer: +(st.steer || 0).toFixed(3), heading: +st.heading.toFixed(3), vF: +(st.vx * fx + st.vz * fz).toFixed(2),
-      side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
+      y: +st.y.toFixed(3), road: W.roadSurf ? W.roadSurf(st.x, st.z, st.y) : null, terrain: +W.groundH(st.x, st.z).toFixed(3), side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
   };
   window.WC_DEBUG.carFile = function (f) { loadCar(f); return "ok"; };
   window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };

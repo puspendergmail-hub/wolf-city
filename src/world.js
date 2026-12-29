@@ -1720,6 +1720,10 @@
         }
       }
     }
+    // country roads: the road surface is drawn 12 cm above the road's own height line, flat across its width, but the car
+    // used the terrain under it (lower, and uneven between grid points): wheels sank into the road and the car dipped
+    // when going from one road onto another. On a road the car now stands on the drawn surface.
+    if (W.roadSurf) { const rh = W.roadSurf(x, z, yRef); if (rh !== null) h = Math.max(h, rh); }   // only a road within 3.2 m of the car's height (never one passing above)
     if (Math.abs(x) < W.CITY_R && Math.abs(z) < W.CITY_R) {
       // inside the city grid: blocks (sidewalks) are raised 15 cm
       let onRoad = lines.some(function (l) { return Math.abs(x - l) < W.hxOf(l) || Math.abs(z - l) < half; });
@@ -1729,6 +1733,30 @@
     }
     return h;
   };
+  (function () {   // lookup of country-road surfaces (see W.groundH)
+    const G = 30, segs = new Map();
+    W.roads.forEach(function (rd) {
+      if (rd.kind === "city" || rd.kind === "rail" || !rd.h) return;
+      const hw = rd.w / 2;
+      for (let k = 0; k + 1 < rd.pts.length; k++) {
+        const a = rd.pts[k], b = rd.pts[k + 1], sg = [a[0], a[1], b[0], b[1], hw, rd.h[k] + 0.12, rd.h[k + 1] + 0.12];
+        const x0 = Math.floor((Math.min(a[0], b[0]) - hw) / G), x1 = Math.floor((Math.max(a[0], b[0]) + hw) / G);
+        const z0 = Math.floor((Math.min(a[1], b[1]) - hw) / G), z1 = Math.floor((Math.max(a[1], b[1]) + hw) / G);
+        for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const key = gx * 100003 + gz; if (!segs.has(key)) segs.set(key, []); segs.get(key).push(sg); }
+      }
+    });
+    W.roadSurf = function (x, z, yRef) {
+      const L = segs.get(Math.floor(x / G) * 100003 + Math.floor(z / G)); if (!L) return null;
+      let best = null, bd = 1e9;
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz;
+        let u = l2 > 0 ? ((x - q[0]) * dx + (z - q[1]) * dz) / l2 : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const ex = q[0] + dx * u - x, ez = q[1] + dz * u - z, d2 = ex * ex + ez * ez;
+        if (d2 < q[4] * q[4] && d2 < bd) { const hh = q[5] + (q[6] - q[5]) * u; if (yRef !== undefined && Math.abs(yRef - hh) > 3.2) continue; bd = d2; best = hh; }
+      }
+      return best;
+    };
+  })();
   // the stone court at home is 12 cm above the plot: stand on it, not in it
   (function () { const g0 = W.groundH; W.groundH = function (x, z, yRef) { const h = g0(x, z, yRef), M = W.MANSION; if (M && Math.abs(x - M.x) < 39 && z > M.z - 34 && z < M.z - 4 && (yRef === undefined || yRef < h + 3)) return h + 0.12; return h; }; })();
 
