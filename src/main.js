@@ -125,6 +125,21 @@
   // The game's own texture files (ground, road, walls, facades, water, sky) also have a .ktx2 copy beside the JPG/PNG.
   // wcTex() loads the .ktx2 copy; if it is missing or cannot be decoded on this phone, the same texture loads the original file instead.
   //  ?noktx in the address turns this off (for comparisons).
+  // shader compile times (the profile showed one shader program taking most of the loading time on the test machine):
+  // the slowest ones are listed in the Load Report, so the phone shows which shader it is
+  const SHADERS = window.WC_SHADERS = { n: 0, ms: 0, slow: [] };
+  try {
+    const csp = engine.createShaderProgram;
+    if (csp) engine.createShaderProgram = function (pc, vs, fs, defines) {
+      const t = performance.now(), r = csp.apply(this, arguments), d = performance.now() - t;
+      SHADERS.n++; SHADERS.ms += d;
+      if (d > 40) { const df = String(defines || "").split("\n").filter(function (x) { return /#define (DIFFUSE|ALBEDO|BUMP|MIXMAP|REFLECTION|SHADOW0|CLEARCOAT|SHEEN|SS_|PBR|INSTANCES|NUM_BONE|NORMAL|LIGHTMAP|EMISSIVE)/.test(x); }).map(function (x) { return x.replace("#define ", ""); }).slice(0, 8).join(" ");
+        SHADERS.slow.push([Math.round(t), Math.round(d), (fs || "").length, df]); SHADERS.slow.sort(function (a, b) { return b[1] - a[1]; }); SHADERS.slow.length = Math.min(SHADERS.slow.length, 10); }
+      return r;
+    };
+    const fin = engine._finalizePipelineContext;   // with parallel compiling, the waiting happens here instead
+    if (fin) engine._finalizePipelineContext = function () { const t = performance.now(), r = fin.apply(this, arguments), d = performance.now() - t; SHADERS.fin = (SHADERS.fin || 0) + d; if (d > (SHADERS.finMax || 0)) SHADERS.finMax = d; return r; };
+  } catch (e) { /* */ }
   const KTX_ON = (function () { try { return !!BABYLON.KhronosTextureContainer2 && typeof WebAssembly === "object" && typeof Worker !== "undefined" && !/noktx/.test(location.search); } catch (e) { return false; } })();
   window.WC_KTXFALLBACK = [];
   // ---- Canvas-drawn textures (signs, boards, glass, parking lots) ----
@@ -6682,7 +6697,7 @@
   const modelWheels = [];
   const parts = [], looseParts = [];
   const carMats = {};
-  let usingModel = false;
+  let usingModel = false, carLoadPending = false;   // pending: your car's model file is still loading
 
   // ---- live reflections on the player's car: a small cube camera rides with the car and sees the sky, roads and
   // buildings around it, so the paint, glass and chrome mirror the real street (like a showroom car), not just the sky.
@@ -6910,6 +6925,7 @@
     return out.length > 3 ? [] : out;
   }
   function loadCar(file, len) {
+    carLoadPending = true;
     const def = curCarDef();
     file = file || params.get("car") || def.file; len = len || def.len || 4.8;
     loadingCarFile = file;
@@ -7039,11 +7055,11 @@
         parts.push({ node: n, name: nm, local: c, hp: nm.indexOf("door") === 0 ? 70 : 45, off: false,
           parent: n.parent, pos: n.position.clone(), rot: n.rotationQuaternion ? n.rotationQuaternion.clone() : null, rotE: n.rotation.clone(), scl: n.scaling.clone() });
       });
-      usingModel = true;
+      usingModel = true; carLoadPending = false;
       applyCar(true);
       if (carReadyResolve) carReadyResolve();
       if (shadowGen) res.meshes.forEach(function (m) { if (m.getTotalVertices && m.getTotalVertices() > 0) shadowGen.addShadowCaster(m, false); });
-    }).catch(function (e) { console.warn("car model failed", e); });
+    }).catch(function (e) { carLoadPending = false; console.warn("car model failed", e); repErr("car model failed: " + (e && e.message || e)); });
   }
 
   // cheap soft shadow under the car
@@ -8333,10 +8349,18 @@
     engine.setHardwareScalingLevel(levelFor(q.res));
     dynScale = levelFor(q.res);
     scene.fogDensity = q.view > 800 ? 0.00045 : 0.0006;
-    if (shadowGen) { shadowGen.dispose(); shadowGen = null; }
+    // Changing quality used to throw away and rebuild the shadow map, the post-process pipeline and the glow layer every
+    // time. A new shadow map makes every material compile its shaders again: seconds of freeze on a phone, on every tap.
+    // Now the existing ones are kept and only resized / switched; they are rebuilt only when shadows go on or off.
+    const shSize = q.shadows ? (mobile ? Math.min(1024, q.shadows) : q.shadows) : 0;
+    let reuseShadow = false;
+    if (shadowGen && shSize && OPT) {
+      try { const sm = shadowGen.getShadowMap(); if (sm.getSize().width !== shSize) sm.resize(shSize); sm.renderList = []; reuseShadow = true; } catch (e) { reuseShadow = false; }
+    }
+    if (shadowGen && !reuseShadow) { shadowGen.dispose(); shadowGen = null; }
     scene.autoClear = false;
     if (q.shadows) {
-      shadowGen = new BABYLON.ShadowGenerator(mobile ? Math.min(1024, q.shadows) : q.shadows, sun);   // the shadow area is only 28 m around you: 1024 looks the same on a phone screen
+      if (!reuseShadow) shadowGen = new BABYLON.ShadowGenerator(shSize, sun);   // the shadow area is only 28 m around you: 1024 looks the same on a phone screen
       shadowGen.usePercentageCloserFiltering = true;
       shadowGen.filteringQuality = mobile ? BABYLON.ShadowGenerator.QUALITY_MEDIUM : BABYLON.ShadowGenerator.QUALITY_HIGH;
       shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
@@ -8352,7 +8376,7 @@
       }
       // only meshes that can throw a shadow into the shadow area are drawn into the shadow map (the rest were drawn
       // every frame for nothing). Checked in the sun's own view: across (right / up) and along its direction.
-      if (OPT) {
+      if (OPT && !reuseShadow) {
         const SHL = [], rr = new BABYLON.Vector3(), uu = new BABYLON.Vector3();
         shadowGen.getShadowMap().getCustomRenderList = function (layer, list, n) {
           const d = sun.direction, P = sun.position, dl = Math.hypot(d.x, d.y, d.z) || 1, dx = d.x / dl, dy = d.y / dl, dz = d.z / dl;
@@ -8374,8 +8398,8 @@
       }
     }
     if (speedBlur) { try { speedBlur.dispose(camera); } catch (e) { /* */ } speedBlur = null; }
-    if (pipeline) { pipeline.dispose(); pipeline = null; }
-    pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
+    if (pipeline && !OPT) { pipeline.dispose(); pipeline = null; }
+    if (!pipeline) pipeline = new BABYLON.DefaultRenderingPipeline("pipe", false, scene, [camera]);
     try { setupSpeedBlur(); } catch (e) { console.warn("speed blur", e); }
     pipeline.fxaaEnabled = q.fxaa;
     if (q.msaa && !mobile && engine.webGLVersion >= 2) { try { pipeline.samples = q.msaa; pipeline.fxaaEnabled = false; } catch (e) { /* no MSAA */ } }
@@ -8393,9 +8417,9 @@
     pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = mobile ? 0.28 : 0.15;
     setWater(!!q.fx);
     if (flare) flare.isEnabled = !!q.fx;
-    if (glow) { glow.dispose(); glow = null; }
+    if (glow && (!q.glow || !OPT)) { glow.dispose(); glow = null; }
     blob.setEnabled(!q.shadows);
-    if (q.glow) { glow = new BABYLON.GlowLayer("glow", scene, { mainTextureRatio: 0.25 }); glow.intensity = 0.5; }
+    if (q.glow && !glow) { glow = new BABYLON.GlowLayer("glow", scene, { mainTextureRatio: 0.25 }); glow.intensity = 0.5; }
     if (ssao) { ssao.dispose(); ssao = null; }
     if (q.ssao && BABYLON.SSAO2RenderingPipeline && BABYLON.SSAO2RenderingPipeline.IsSupported) {
       try {
@@ -8444,20 +8468,31 @@
   // ---------- Streaming (chunks + buildings) ----------
   let homeLoading = false;
   // PLAY: build everything around your home behind a short loading screen, so nothing pops in or stutters afterwards
-  function loadHomeArea(done) {
+  // Home loading: the black screen stays until what you need to play is really there - the buildings around you,
+  // your character and your car - and says what it is still waiting for (no fake progress). Safety limit 25 s.
+  function loadHomeArea(done, before) {
     lmark("PLAY: home area loading");
     const fade = document.getElementById("fade");
     homeLoading = true; streamingOn = true;
-    fade.textContent = "🏡 Loading Wolf City..."; fade.style.opacity = 1;
+    fade.textContent = "🏡 Loading Wolf City..."; fade.style.opacity = 1; fade.style.zIndex = 60;   // above the driving buttons while loading
     const t0 = performance.now();
+    let cDone = false, kDone = false;
     const iv = setInterval(function () {
       stream();
       const near = W.placements.filter(function (p) { return !p.proc && Math.hypot(p.x - st.x, p.z - st.z) < 110; });
       const left = near.filter(function (p) { return !p.inst; }).length;
-      fade.textContent = "🏡 Loading Wolf City... " + Math.round(100 * (1 - left / Math.max(1, near.length))) + "%";
-      if (left === 0 || performance.now() - t0 > 5000) {
-        clearInterval(iv); homeLoading = false; lmark("home area ready (" + left + " left)"); repSave("home ready");
-        setTimeout(function () { fade.style.opacity = 0; if (done) done(); }, 600);   // a few frames for shaders before the screen opens
+      const charOk = !!hero.ready && (boy.ready || !BODIES[save.look.hero] || !boy.loading);
+      const carOk = !carLoadPending;
+      if (charOk && !cDone) { cDone = true; lmark("home: character ready"); }
+      if (carOk && !kDone) { kDone = true; lmark("home: car ready"); }
+      const parts = (1 - left / Math.max(1, near.length)) * 0.6 + (charOk ? 0.2 : 0) + (carOk ? 0.2 : 0);
+      const wait = []; if (left) wait.push("buildings"); if (!charOk) wait.push("character"); if (!carOk) wait.push("car");
+      fade.textContent = "🏡 Loading Wolf City... " + Math.round(100 * parts) + "%" + (wait.length ? " · " + wait.join(", ") : "");
+      const allOk = left === 0 && charOk && carOk;
+      if (allOk || performance.now() - t0 > 25000) {
+        clearInterval(iv); homeLoading = false; lmark("home area ready (" + (allOk ? "all" : "time limit: " + wait.join(",")) + ")"); repSave("home ready");
+        try { if (before) before(); } catch (e) { console.warn("home", e); }
+        setTimeout(function () { fade.style.opacity = 0; fade.style.zIndex = ""; if (done) done(); }, 600);   // a few frames for shaders before the screen opens
       }
     }, 120);
   }
@@ -10405,7 +10440,10 @@
   const KEYS = { ArrowUp: "gas", KeyW: "gas", ArrowDown: "rev", KeyS: "rev", KeyB: "brake", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "hand", ShiftLeft: "nitro" };
   window.addEventListener("keydown", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = true; if (e.code === "KeyM") openBigMap(); });
   window.addEventListener("keyup", function (e) { if (KEYS[e.code]) input[KEYS[e.code]] = false; });
-  document.getElementById("qbtn").addEventListener("click", function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); });
+  // tapping through LOW / MEDIUM / HIGH / ULTRA quickly applies only the one you stop on (each apply is heavy work)
+  let qSoonT = null;
+  function applyQualitySoon() { clearTimeout(qSoonT); qSoonT = setTimeout(function () { qSoonT = null; try { applyQuality(); } catch (e) { console.warn("quality", e); } }, 650); }
+  document.getElementById("qbtn").addEventListener("click", function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQualitySoon(); });
   document.getElementById("cbtn").addEventListener("click", function () { camMode = (camMode + 1) % CAM_MODES.length; });
   document.getElementById("rbtn").addEventListener("click", function (e) { e.stopImmediatePropagation(); const ms = document.getElementById("m_settings"); if (ms) ms.click(); }, true);
   document.getElementById("rbtn").addEventListener("click", function () {
@@ -10786,11 +10824,14 @@
     pl.seat = "driver";
     respawn({ x: X, z: Z + 5, heading: Math.PI / 2 });
     applyCar();
-    engineOn = false; showStart(true);
-    // step out a moment later (stepping out in the same frame left the camera stuck at the lobby: black screen)
-    setTimeout(function () { try { if (mode === "car") exitCar(); pl.x = X - 2; pl.z = Z - 3; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = Math.PI / 2; person.position.set(pl.x, pl.y, pl.z); lastStream = -10; } catch (e) { /* */ } }, 1500);
+    engineOn = false; showStart(false);   // you are not driving yet: no START button and no engine messages
     lastStream = -10;
-    loadHomeArea(function () { homeBusy = false; playCard(false); toast("🏡 Welcome home · Wolf Hill Mansion"); });
+    // you step out next to your car while the loading screen is still up (stepping out in the very first frame left the
+    // camera stuck at the lobby), so when the screen opens you are standing by the car, on foot
+    loadHomeArea(function () { homeBusy = false; playCard(false); toast("🏡 Welcome home · Wolf Hill Mansion"); }, function () {
+      if (mode === "car") exitCar(true);
+      pl.x = X - 2; pl.z = Z - 3; pl.y = W.groundH(pl.x, pl.z); pl.heading = footYaw = Math.PI / 2; person.position.set(pl.x, pl.y, pl.z); lastStream = -10;
+    });
   }
   // the second car parked beside yours: walk to it and press DRIVE to swap (the other one stays parked there)
   let spare = null;
@@ -10941,7 +10982,7 @@
       "<div class='row'><span>Steering</span><button id='setC'>" + save.steer + "</button></div>" +
       "<div class='row'><span>Language</span><button id='setL'>" + ((window.WC_LANG && WC_LANG.get() === "hi") ? "हिंदी" : "English") + "</button></div>" +
       "<div class='row'><span>Reset progress</span><button class='gray' id='setR'>RESET</button></div>");
-    document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; applyQuality(); this.textContent = quality; };
+    document.getElementById("setQ").onclick = function () { quality = QNAMES[(QNAMES.indexOf(quality) + 1) % QNAMES.length]; this.textContent = quality; applyQualitySoon(); };
     document.getElementById("setC").onclick = function () { const L = ["Buttons", "Wheel", "Tilt"]; save.steer = L[(L.indexOf(save.steer) + 1) % 3]; writeSave(); applySteerMode(); this.textContent = save.steer; if (save.steer === "Tilt") toast("📱 Turn the phone like a steering wheel"); };
     document.getElementById("setT").onclick = function () { const L = ["Auto", "Day", "Sunset", "Night"]; save.dn = L[(L.indexOf(save.dn || "Auto") + 1) % 4]; writeSave(); this.textContent = save.dn; dnT = 0; };
     document.getElementById("setL").onclick = function () { if (!window.WC_LANG) return; WC_LANG.set(WC_LANG.get() === "hi" ? "en" : "hi"); this.textContent = WC_LANG.get() === "hi" ? "हिंदी" : "English"; };
@@ -13122,6 +13163,8 @@
     const per = {}; LOADLOG.forEach(function (x, i) { const b = i + 1 < LOADLOG.length ? LOADLOG[i + 1][1] : null; let n = 0, ms = 0, mx = 0; (window.WC_LONG || []).forEach(function (q) { if (q[0] >= x[1] && (b === null || q[0] < b)) { n++; ms += q[1]; mx = Math.max(mx, q[1]); } });
       L.push("  " + f(x[1]).padStart(8) + "  " + x[0] + (b !== null ? "   (" + f(b - x[1]) + (n ? ", blocked " + f(ms) + ", longest " + f(mx) : "") + ")" : "")); });
     L.push("  PLAY taps ignored while loading: " + LOADREP.taps);
+    L.push("  shaders: " + SHADERS.n + " compiled, " + f(SHADERS.ms) + " to compile, " + f(SHADERS.fin || 0) + " waiting to finish (longest " + f(SHADERS.finMax || 0) + "), on the main thread");
+    SHADERS.slow.forEach(function (x) { L.push("    " + f(x[1]).padStart(7) + " at " + f(x[0]) + "  " + x[3].slice(0, 90)); });
     L.push(""); L.push("ERRORS (" + LOADREP.errors.length + ")");
     if (!LOADREP.errors.length) L.push("  none"); LOADREP.errors.slice(-15).forEach(function (e) { L.push("  " + f(e[0]) + "  " + e[1]); });
     L.push("  failed file requests: " + (REQ.fail.length ? REQ.fail.slice(0, 8).join(" | ") : "none"));

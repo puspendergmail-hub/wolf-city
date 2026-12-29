@@ -1,11 +1,27 @@
 {
  "start": "",
- "profile": 1,
  "shots": [
   {
-   "name": "t0_lobby",
-   "wait": 1000,
-   "probe": "JSON.stringify(window.WC_LOADLOG)"
+   "name": "g0_lobby",
+   "wait": 1000
+  },
+  {
+   "name": "g1_play",
+   "js": "document.getElementById('playbtn').click();document.getElementById('pm_off').click();setTimeout(function(){document.getElementById('pm_off').click()},300);",
+   "wait": 40000,
+   "probe": "JSON.stringify({rep:window.WC_DEBUG.loadReport().split('\\n').filter(function(l){return /home|shader|PLAY|ERR|error|lost|fell back/i.test(l)}), fade:document.getElementById('fade').style.opacity, mode:window.WC_DEBUG && 1, start:(document.getElementById('startBtn')||{style:{display:'none-created'}}).style.display, joy:document.getElementById('footpad').style.display})"
+  },
+  {
+   "name": "g2_settings",
+   "js": "document.getElementById('m_settings').click();var b=document.getElementById('setQ');var t0=performance.now();b.click();b.click();b.click();b.click();window.__qms=Math.round(performance.now()-t0);",
+   "wait": 8000,
+   "probe": "JSON.stringify({q:document.getElementById('setQ')&&document.getElementById('setQ').textContent, ms:window.__qms})"
+  },
+  {
+   "name": "g3_after",
+   "js": "[].slice.call(document.querySelectorAll('.panel .close')).forEach(function(c){c.click()});",
+   "wait": 10000,
+   "probe": "JSON.stringify(window.WC_DEBUG.loadReport().split('\\n').slice(0,60))"
   }
  ]
 }
