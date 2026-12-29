@@ -37,7 +37,7 @@ jobs:
           H=$(git rev-parse HEAD); echo "commit: $H"; [ "$H" = "$SHA" ] || fail "commit is $H, expected $SHA"
           git fetch -q --depth=300 origin perf-optimize && git merge-base --is-ancestor "$H" FETCH_HEAD || fail "commit is not on perf-optimize"
           echo "OK commit is on perf-optimize"
-          for k in "function tplStep" "function tplTick" "function bakeKey" "_wcSty" "visibilitychange" "libFails" "function mergeFast" "function wcTex" "function glassSweep"; do grep -q "$k" src/main.js || fail "step code missing: $k"; echo "OK code: $k"; done
+          for k in "function tplStep" "function tplTick" "function bakeKey" "_wcSty" "visibilitychange" "libFails" "function mergeFast" "function wcTex" "function glassSweep" "waitPc" "homeBusy" "lobbyMaxFrame" "function loadReportText" "WC_SHOWREP"; do grep -q "$k" src/main.js || fail "step code missing: $k"; echo "OK code: $k"; done
           n=$(ls lib/ktx2 | wc -l); [ "$n" -eq 10 ] || fail "KTX2 decoder files: $n (expected 10)"
           for f in lib/ktx2/*; do [ $(stat -c%s "$f") -gt 1000 ] || fail "decoder file too small: $f"; done
           echo "OK KTX2 decoder: $n files"
