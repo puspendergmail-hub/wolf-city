@@ -2395,12 +2395,23 @@
       if (rd.kind === "city" || rd.kind === "rail" || !rd.h) return;
       const hw = rd.w / 2;
       for (let k = 0; k + 1 < rd.pts.length; k++) {
-        const a = rd.pts[k], b = rd.pts[k + 1], sg = [a[0], a[1], b[0], b[1], hw, rd.h[k] + 0.12, rd.h[k + 1] + 0.12];
+        const a = rd.pts[k], b = rd.pts[k + 1], sg = [a[0], a[1], b[0], b[1], hw, rd.h[k] + 0.12, rd.h[k + 1] + 0.12, W.roads.indexOf(rd)];
         const x0 = Math.floor((Math.min(a[0], b[0]) - hw) / G), x1 = Math.floor((Math.max(a[0], b[0]) + hw) / G);
         const z0 = Math.floor((Math.min(a[1], b[1]) - hw) / G), z1 = Math.floor((Math.max(a[1], b[1]) + hw) / G);
         for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) { const key = gx * 100003 + gz; if (!segs.has(key)) segs.set(key, []); segs.get(key).push(sg); }
       }
     });
+    // distance from (x, z) to the edge of each country road near it (negative = on the road): [{ri, edge}], nearest first
+    W.roadEdges = function (x, z) {
+      const L = segs.get(Math.floor(x / G) * 100003 + Math.floor(z / G)), out = new Map(); if (!L) return [];
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], dx = q[2] - q[0], dz = q[3] - q[1], l2 = dx * dx + dz * dz;
+        let u = l2 > 0 ? ((x - q[0]) * dx + (z - q[1]) * dz) / l2 : 0; u = u < 0 ? 0 : u > 1 ? 1 : u;
+        const e = Math.hypot(q[0] + dx * u - x, q[1] + dz * u - z) - q[4];
+        if (!out.has(q[7]) || out.get(q[7]) > e) out.set(q[7], e);
+      }
+      return Array.from(out, function (kv) { return { ri: kv[0], edge: kv[1] }; }).sort(function (a, b) { return a.edge - b.edge; });
+    };
     W.roadSurf = function (x, z, yRef) {
       const L = segs.get(Math.floor(x / G) * 100003 + Math.floor(z / G)); if (!L) return null;
       let best = null, bd = 1e9;

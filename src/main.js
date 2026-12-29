@@ -985,18 +985,24 @@
     }
   });
   // dashed centre line on the country roads and highways
+  const dashByChunk = new Map();
   W.roads.forEach(function (rd) {
     if (rd.kind === "city" || rd.kind === "rail" || rd.dirt || rd.track || rd.drive) return;
     for (let i = 0; i < rd.pts.length - 2; i += 3) {
       const a = rd.pts[i], b = rd.pts[i + 1];
       const ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
-      const m = liteGround("dash", 0.16, 3.2, a[0], rd.h[i] + 0.16, a[1], ang);
-      (rd.highway || rd.lanes4 ? yl : wl).push(m);
+      // country-road dashes go with their map piece, like the road under them (drawn for the whole map they floated
+      // over the grass where the road itself was out of view)
+      const m = liteGround("dash", 0.16, 3.2, a[0], rd.h[i] + 0.16, a[1], ang), ch = chunkOf(a[0], a[1]);
+      const yel = rd.highway || rd.lanes4, key = chunks.indexOf(ch) + (yel ? "y" : "w");
+      if (!dashByChunk.has(key)) dashByChunk.set(key, { ch: ch, y: yel, list: [] }); dashByChunk.get(key).list.push(m);
       if (rd.lanes4) [-6, 6].forEach(function (o) {
-        wl.push(liteGround("dash", 0.16, 3.2, a[0] + Math.cos(ang) * o, rd.h[i] + 0.16, a[1] - Math.sin(ang) * o, ang));
+        const kw = chunks.indexOf(ch) + "w"; if (!dashByChunk.has(kw)) dashByChunk.set(kw, { ch: ch, y: false, list: [] });
+        dashByChunk.get(kw).list.push(liteGround("dash", 0.16, 3.2, a[0] + Math.cos(ang) * o, rd.h[i] + 0.16, a[1] - Math.sin(ang) * o, ang));
       });
     }
   });
+  dashByChunk.forEach(function (g) { const m = mergeFast(g.list); if (!m) return; m.material = g.y ? yellowMat : whiteMat; m.freezeWorldMatrix(); g.ch.meshes.push(m); });
   lmark("roads: markings built"); const ylAll = mergeFast(yl); ylAll.material = yellowMat; ylAll.freezeWorldMatrix();
   const wlAll = mergeFast(wl); wlAll.material = whiteMat; wlAll.freezeWorldMatrix();
   lmark("roads: markings merged"); const crossings = [];
@@ -1010,11 +1016,17 @@
 
   // rural roads: ribbons following the terrain, split into pieces for culling
   const edgeByChunk = new Map();       // solid white edge lines, merged per chunk
+  const roadByChunk = new Map();
   W.roads.forEach(function (rd) {
     if (rd.kind === "city" || rd.kind === "rail") return;
-    const pts = rd.pts, hw = rd.w / 2, PIECE = 60;
-    for (let start = 0; start < pts.length - 1; start += PIECE) {
-      const end = Math.min(pts.length - 1, start + PIECE);
+    const pts = rd.pts, hw = rd.w / 2;
+    // pieces of at most ~90 m, each kept with the map piece (chunk) it lies in: with 60-point pieces some were 400 m long
+    // and were hidden with a far chunk while you drove on them (the dashes, drawn separately, floated over the grass)
+    const cuts = [0]; let acc = 0;
+    for (let i = 1; i < pts.length; i++) { acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if ((acc > 90 || i - cuts[cuts.length - 1] >= 60) && i < pts.length - 1) { cuts.push(i); acc = 0; } }
+    cuts.push(pts.length - 1);
+    for (let ci = 0; ci < cuts.length - 1; ci++) {
+      const start = cuts[ci], end = cuts[ci + 1];
       if (!rd.dirt && rd.w >= 8) [-1, 1].forEach(function (sd) {
         const ep = [], ei = [], eo = hw - 0.45;
         for (let i = start; i <= end; i++) {
@@ -1044,18 +1056,16 @@
         uv.push(0, dist / 12, 1, dist / 12);
         if (i > start) { const k = (i - start) * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
       }
-      const m = new BABYLON.Mesh("rural", scene);
       const vd = new BABYLON.VertexData();
       vd.positions = pos; vd.uvs = uv; vd.indices = idx;
       const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm); vd.normals = nrm;
-      vd.applyToMesh(m);
-      m.material = rd.offroad ? mudMat : rd.dirt ? dirtRoadMat : ruralRoadMat;
-      m.receiveShadows = true;
-      m.freezeWorldMatrix();
-      const mid = pts[Math.floor((start + end) / 2)];
-      chunkOf(mid[0], mid[1]).meshes.push(m);
+      const mt = rd.offroad ? mudMat : rd.dirt ? dirtRoadMat : ruralRoadMat;
+      const mid = pts[Math.floor((start + end) / 2)], ch = chunkOf(mid[0], mid[1]), key = chunks.indexOf(ch) + "|" + mt.name;
+      if (!roadByChunk.has(key)) roadByChunk.set(key, { ch: ch, mt: mt, list: [] }); roadByChunk.get(key).list.push(vd);
     }
   });
+  // one road mesh per chunk and surface (short pieces, but no more draw calls than before)
+  roadByChunk.forEach(function (g) { const m = mergeFast(g.list); if (!m) return; m.name = "rural"; m.material = g.mt; m.receiveShadows = true; m.freezeWorldMatrix(); g.ch.meshes.push(m); });
 
   lmark("roads: rural roads"); edgeByChunk.forEach(function (list, ch) { const m = mergeFast(list); if (!m) return; m.material = whiteMat; m.freezeWorldMatrix(); ch.meshes.push(m); });
 
@@ -1879,7 +1889,14 @@
       m.isVisible = false; return m;
     })();
     let palmBuf = [];
+    const ROADTREES = window.__roadTrees = { removed: 0, planters: [], strips: new Set(), kerb: null, soil: null, made: 0 };
+    // palms: never on a road; one standing in a narrow strip between two roads (estate drives meeting the main road)
+    // gets a raised kerbed planter under it and a trunk you cannot drive through
     function palm(px2, pz2, hgt, lean, seed, baseY) {
+      const E2 = W.roadEdges ? W.roadEdges(px2, pz2) : [];
+      if (E2.length && E2[0].edge < 1.2) { ROADTREES.removed++; return; }
+      if (E2.length > 1 && E2[1].edge < 7 && E2[0].ri !== E2[1].ri) { ROADTREES.planters.push([px2, pz2]); ROADTREES.strips.add(E2[0].ri + "-" + E2[1].ri); }
+      if (W.addCollider) W.addCollider({ x: px2, z: pz2, r: 0.45, kind: "tree" });
       const gy = baseY !== undefined ? baseY : W.groundH(px2, pz2), s = hgt / 8;
       const mat = BABYLON.Matrix.Compose(new BABYLON.Vector3(s * (0.92 + (seed * 7 % 1) * 0.16), s, s * (0.92 + (seed * 13 % 1) * 0.16)),
         BABYLON.Quaternion.RotationYawPitchRoll(seed * 2.4, 0, lean * 0.25), new BABYLON.Vector3(px2, gy, pz2));
@@ -1888,7 +1905,25 @@
     MS.palms.forEach(function (q, i) { palm(X + q[0], Z + q[1], 8 + (i % 3) * 1.6, 0.35 + (i % 2) * 0.3, i * 1.7); });
     [[262, 645], [278, 630], [292, 618], [255, 690], [255, 640]].forEach(function (q, i) { palm(q[0], q[1], 9, 0.4, i * 2.3 + 1); });
     for (let i = 0; i < 12; i++) palm(300 + i * 26, 708 + (i % 2) * 6, 8.5 + (i % 3), 0.35, i * 1.3);         // palm boulevard in the villa district
+    function flushPlanters() {
+      const P = ROADTREES.planters.splice(0); if (!P.length) return;
+      if (!ROADTREES.kerb) {
+        ROADTREES.kerb = BABYLON.MeshBuilder.CreateBox("planterKerb", { width: 2.6, height: 0.24, depth: 2.6 }, scene);
+        ROADTREES.kerb.material = pbr("planterKerbM", new BABYLON.Color3(0.66, 0.66, 0.63), 0.85); ROADTREES.kerb.isVisible = false;
+        ROADTREES.soil = BABYLON.MeshBuilder.CreateBox("planterSoil", { width: 2.2, height: 0.25, depth: 2.2 }, scene);
+        ROADTREES.soil.material = pbr("planterSoilM", new BABYLON.Color3(0.2, 0.15, 0.1), 1); ROADTREES.soil.isVisible = false;
+      }
+      [[ROADTREES.kerb, 0.12], [ROADTREES.soil, 0.135]].forEach(function (q) {
+        const m = q[0].clone("planters"); m.makeGeometryUnique(); m.isVisible = true;
+        const buf = new Float32Array(P.length * 16);
+        P.forEach(function (p, i) { BABYLON.Matrix.Translation(p[0], W.groundH(p[0], p[1]) + q[1], p[1]).copyToArray(buf, i * 16); });
+        m.thinInstanceSetBuffer("matrix", buf, 16, true); m.thinInstanceRefreshBoundingInfo(false); m.receiveShadows = true; m.freezeWorldMatrix();
+        chunkOf(P[0][0], P[0][1]).meshes.push(m);
+      });
+      P.forEach(function (p) { W.addCollider({ x: p[0], z: p[1], r: 1.3, kind: "tree" }); }); ROADTREES.made += P.length;
+    }
     function flushPalms() {
+      flushPlanters();
       if (!palmBuf.length) return;
       const m = palmT.clone("palms"); m.makeGeometryUnique(); m.isVisible = true;
       const buf = new Float32Array(palmBuf.length * 16); palmBuf.forEach(function (q, i) { q.copyToArray(buf, i * 16); });
@@ -13289,6 +13324,7 @@
   let lookAt = null;
   scene.onBeforeCameraRenderObservable.add(function (c) { if (lookAt && c === camera) { camera.position.set(lookAt[0], lookAt[1], lookAt[2]); camera.setTarget(new BABYLON.Vector3(lookAt[3], lookAt[4], lookAt[5])); } });
   window.WC_DEBUG.look = function (a) { lookAt = a; return "ok"; };
+  window.WC_DEBUG.roadTrees = function () { const R = window.__roadTrees || {}; return { removed: R.removed, planters: R.made, strips: R.strips ? Array.from(R.strips) : [] }; };
   window.WC_DEBUG.treeScan = function () {
     const segs = []; W.roads.forEach(function (rd, ri) { if (rd.kind === "rail" || rd.elevated) return; for (let i = 0; i < rd.pts.length - 1; i++) segs.push([rd.pts[i][0], rd.pts[i][1], rd.pts[i + 1][0], rd.pts[i + 1][1], rd.w / 2, ri]); });
     function onRoad(x, z) { for (let k = 0; k < segs.length; k++) { const S = segs[k]; if (Math.abs(x - S[0]) > 40 && Math.abs(x - S[2]) > 40) continue; if (Math.abs(z - S[1]) > 40 && Math.abs(z - S[3]) > 40) continue; const dx = S[2] - S[0], dz = S[3] - S[1], l2 = dx * dx + dz * dz || 1; let t = ((x - S[0]) * dx + (z - S[1]) * dz) / l2; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(x - S[0] - dx * t, z - S[1] - dz * t); if (d < S[4] + 0.5) return S[5]; } return -1; }

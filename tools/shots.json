@@ -3,104 +3,110 @@
  "shots": [
   {
    "name": "t0",
-   "wait": 50000,
-   "probe": "1"
+   "wait": 55000,
+   "probe": "JSON.stringify(window.WC_DEBUG.roadTrees())"
   },
   {
-   "name": "a_palm_blvd",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(480,751,0);",
+   "name": "a_ocean",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(522,-905,0);",
    "wait": 22000,
    "probe": "1"
   },
   {
-   "name": "b_palm_blvd",
-   "js": "window.WC_DEBUG.look([485,55,756,440,0,711]);",
+   "name": "b_ocean",
+   "js": "window.WC_DEBUG.look([517,40,-910,482,0,-945]);",
    "wait": 5000,
    "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
   },
   {
-   "name": "a_lake_drive",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(995,495,0);",
+   "name": "a_lake",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(995,495,0);",
    "wait": 22000,
    "probe": "1"
   },
   {
-   "name": "b_lake_drive",
-   "js": "window.WC_DEBUG.look([1000,55,500,955,0,455]);",
+   "name": "b_lake",
+   "js": "window.WC_DEBUG.look([990,40,490,955,0,455]);",
    "wait": 5000,
    "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
   },
   {
-   "name": "a_ocean_drive",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(522,-905,0);",
+   "name": "a_coast",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(350,-1035,0);",
    "wait": 22000,
    "probe": "1"
   },
   {
-   "name": "b_ocean_drive",
-   "js": "window.WC_DEBUG.look([527,55,-900,482,0,-945]);",
+   "name": "b_coast",
+   "js": "window.WC_DEBUG.look([345,40,-1040,310,0,-1075]);",
    "wait": 5000,
    "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
   },
   {
-   "name": "a_desert_drive",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(-1060,-500,0);",
+   "name": "c_lake_rail",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(818.7,437.2,-1.0);",
+   "wait": 20000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+  },
+  {
+   "name": "c_bridge",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-913.76,302.71,-1.2333);",
+   "wait": 20000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+  },
+  {
+   "name": "c_fuel",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(700,196,3.14);",
+   "wait": 15000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+  },
+  {
+   "name": "c_mall_edge",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(220,-215,0);",
+   "wait": 15000,
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+  },
+  {
+   "name": "c_traffic",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(60,60,0);",
+   "wait": 30000,
+   "probe": "JSON.stringify(window.WC_DEBUG.traf())"
+  },
+  {
+   "name": "d_baleno",
+   "js": "window.WC_DEBUG.setCam(0);window.WC_DEBUG.carFile('cars/baleno.glb');",
    "wait": 22000,
-   "probe": "1"
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "b_desert_drive",
-   "js": "window.WC_DEBUG.look([-1055,55,-495,-1100,0,-540]);",
-   "wait": 5000,
-   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
-  },
-  {
-   "name": "a_coast_drive",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(350,-1035,0);",
+   "name": "d_ghost",
+   "js": "window.WC_DEBUG.setCam(0);window.WC_DEBUG.carFile('veh/ghost.glb');",
    "wait": 22000,
-   "probe": "1"
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "b_coast_drive",
-   "js": "window.WC_DEBUG.look([355,55,-1030,310,0,-1075]);",
-   "wait": 5000,
-   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
-  },
-  {
-   "name": "a_crest_drive",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(-565,-842,0);",
+   "name": "d_laf",
+   "js": "window.WC_DEBUG.setCam(0);window.WC_DEBUG.carFile('cars/laf.glb');",
    "wait": 22000,
-   "probe": "1"
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "b_crest_drive",
-   "js": "window.WC_DEBUG.look([-560,55,-837,-605,0,-882]);",
-   "wait": 5000,
-   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
-  },
-  {
-   "name": "a_city_blvd",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(210,140,0);",
+   "name": "d_supramk4",
+   "js": "window.WC_DEBUG.setCam(0);window.WC_DEBUG.carFile('cars/supramk4.glb');",
    "wait": 22000,
-   "probe": "1"
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "b_city_blvd",
-   "js": "window.WC_DEBUG.look([215,55,145,170,0,100]);",
-   "wait": 5000,
-   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
-  },
-  {
-   "name": "a_centre_bushes",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(40,40,0);",
+   "name": "d_thar",
+   "js": "window.WC_DEBUG.setCam(0);window.WC_DEBUG.carFile('cars/thar.glb');",
    "wait": 22000,
-   "probe": "1"
+   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
   },
   {
-   "name": "b_centre_bushes",
-   "js": "window.WC_DEBUG.look([45,55,45,0,0,0]);",
-   "wait": 5000,
-   "probe": "JSON.stringify(window.WC_DEBUG.treeScan().onRoad)"
+   "name": "e_fp_thar",
+   "js": "window.WC_DEBUG.setCam(3);",
+   "wait": 6000,
+   "probe": "1"
   }
  ]
 }
