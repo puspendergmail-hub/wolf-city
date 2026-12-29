@@ -13467,7 +13467,7 @@
     (keys || []).forEach(function (k) { input[k] = true; }); if (!engineOn) { engineOn = true; showStart(false); }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), fw = modelWheels.filter(function (w) { return w.front; });
     return { mode: mode, model: carModel && carModel.file, rhd: !!carDims.rhd, seat: pl.seat, steer: +(st.steer || 0).toFixed(3), heading: +st.heading.toFixed(3), vF: +(st.vx * fx + st.vz * fz).toFixed(2),
-      probe: carModel && carModel.sideProbe, handling: phys2P && phys2P.kind, finish: carModel && carModel.finish, y: +st.y.toFixed(3), road: W.roadSurf ? W.roadSurf(st.x, st.z, st.y) : null, terrain: +W.groundH(st.x, st.z).toFixed(3), side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
+      len: carDims && +carDims.L.toFixed(2), probe: carModel && carModel.sideProbe, handling: phys2P && phys2P.kind, finish: carModel && carModel.finish, y: +st.y.toFixed(3), road: W.roadSurf ? W.roadSurf(st.x, st.z, st.y) : null, terrain: +W.groundH(st.x, st.z).toFixed(3), side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
   };
   window.WC_DEBUG.carFile = function (f) { loadCar(f); return "ok"; };
   window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };
