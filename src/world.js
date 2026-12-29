@@ -610,7 +610,9 @@
         for (let i = sm.length - 2; i >= 0; i--) { const d = dist[i + 1] - dist[i]; sm[i] = Math.max(sm[i + 1] - G * d, Math.min(sm[i + 1] + G * d, sm[i])); }
       }
       rd.h = sm;
-      const inner = rd.w / 2 + 2, outer = rd.w / 2 + 14;
+      // the flat band reaches a little more than one grid cell past the road edge: with a narrower band the ground's
+      // triangles rose through the road edge (grass poking into the asphalt, jagged edges)
+      const inner = rd.w / 2 + W.CELL * 1.2, outer = inner + 9;
       const best = new Map();
       for (let i = 0; i < pts.length; i++) {
         if (nearRiver[i]) continue;
