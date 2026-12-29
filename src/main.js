@@ -88,13 +88,17 @@
     ultra:  { res: 1.0, shadows: 4096, fxaa: true,  bloom: true,  glow: true,  fx: true,  ssao: true,  view: 1300, msaa: 4 }
   };
   const QNAMES = ["low", "medium", "high", "ultra"];
+  // phones: High drew 1100 m far at 1.6x pixels and the game
+  // lagged on an 8 GB phone. On phones High now draws 850 m far at 1.45x pixels (fewer draw calls and pixels);
+  // Ultra keeps everything for those who pick it.
+  if (/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "")) { QUALITY.high.view = 850; }
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
   const MEMGB = (typeof navigator !== "undefined" && navigator.deviceMemory) || 4;   // Android reports the phone's RAM (rounded): small phones get a lighter game
   const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 1.25 : 3, Math.max(1, window.devicePixelRatio || 1));
   // Phones drew every quality at only 1.25x pixel density (phone screens are 2.5-3x): High looked blurry and pixelated.
   // Now the density follows the quality: Low 1.0, Medium 1.25, High 1.6, Ultra 2.0 (never above the screen's own);
   // dynamic resolution still lowers it while the frame rate is too low.
-  const MOB_DPR = { low: 1.0, medium: 1.25, high: 1.6, ultra: 2.0 };
+  const MOB_DPR = { low: 1.0, medium: 1.2, high: 1.45, ultra: 2.0 };
   function dprNow() { return /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") && OPT ? Math.min(Math.max(1, window.devicePixelRatio || 1), MOB_DPR[quality] || 1.25) : DPR; }
   function levelFor(res) { return 1 / (dprNow() * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
@@ -7180,7 +7184,7 @@
           if (pick) {
             const w = found[String(pick)].c;
             carDims.rhd = pick > 0;
-            if (Math.abs(w.x) > 0.15 && w.z > -0.3 * D.L && w.z < 0.35 * D.L) { carDims.wheelX = w.x; carDims.wheelZ = w.z; }
+            if (Math.abs(w.x) > 0.15 && w.z > -0.3 * D.L && w.z < 0.35 * D.L) { carDims.wheelX = w.x; carDims.wheelZ = w.z; carDims.wheelY = w.y; }
             carModel.sideGuess = "probe " + (pick > 0 ? "R" : "L") + " " + w.x.toFixed(2) + "," + w.z.toFixed(2);
           }
         }
@@ -7626,7 +7630,11 @@
       dustFx.forEach(function (ps) { ps.emitRate = 0; }); debrisFx.forEach(function (ps) { ps.emitRate = 0; });
       driftSmoke.emitRate = (!st.air && Math.abs(vR) > 4) ? Math.min(110, 30 + (Math.abs(vR) - 4) * 14) * ((st.surfMu || 1) < 0.85 ? 0.3 : 1) : st.revIn ? 150 * (0.3 + (st.revRpm || 0)) : burnout ? 45 : (st.spinX || 0) > 2 && Math.abs(vF) < 14 ? Math.min(140, st.spinX * 12) : 0;
       if (fpv && !st.revIn) driftSmoke.emitRate = 0;
+      driftSmoke.emitRate *= 0.6;
     }
+    driftSmoke2.emitRate = driftSmoke.emitRate;
+    { const tw = isBike() ? 0 : (carDims.W || 1.9) / 2 - 0.25, tz = -(carDims.L || 4.6) / 2 + (isBike() ? 0.35 : 0.85);
+      rearEmitter.position.set(-tw, 0.15, tz); rearEmitterR.position.set(tw, 0.15, tz); }
     st.vF = vF; st.vR = vR;
     // soft ground (dirt, grass, sand, snow): the tyres leave light ruts even when just driving; paved road: only slides, hard braking and burnouts
     const soft = !st.air && /dirt|grass|sand|snow|water/.test(st.surfName || "");
@@ -7638,16 +7646,18 @@
   // ---------- Nitro flame from the exhaust ----------
   const n2oFx = new BABYLON.ParticleSystem("n2o", 120, scene);
   n2oFx.particleTexture = new BABYLON.Texture("data:image/svg+xml;base64," + btoa("<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><radialGradient id='g'><stop offset='0' stop-color='#fff'/><stop offset='0.4' stop-color='#6cf'/><stop offset='1' stop-color='#06f' stop-opacity='0'/></radialGradient><circle cx='16' cy='16' r='16' fill='url(#g)'/></svg>"), scene);
-  n2oFx.emitter = new BABYLON.Vector3(0, -100, 0); n2oFx.minSize = 0.1; n2oFx.maxSize = 0.3; n2oFx.minLifeTime = 0.05; n2oFx.maxLifeTime = 0.14;
+  n2oFx.emitter = new BABYLON.Vector3(0, -100, 0); n2oFx.minSize = 0.05; n2oFx.maxSize = 0.14; n2oFx.minLifeTime = 0.03; n2oFx.maxLifeTime = 0.08;
   n2oFx.emitRate = 0; n2oFx.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; n2oFx.minEmitPower = 4; n2oFx.maxEmitPower = 7; n2oFx.updateSpeed = 0.02;
-  n2oFx.color1 = new BABYLON.Color4(0.6, 0.85, 1, 1); n2oFx.color2 = new BABYLON.Color4(0.2, 0.5, 1, 1); n2oFx.colorDead = new BABYLON.Color4(0, 0.1, 0.6, 0);
+  n2oFx.color1 = new BABYLON.Color4(0.75, 0.8, 1, 0.9); n2oFx.color2 = new BABYLON.Color4(1, 0.55, 0.2, 0.8); n2oFx.colorDead = new BABYLON.Color4(0.4, 0.1, 0, 0);   // blue-white core fading to orange, like a real exhaust flame
   n2oFx.start();
   function n2oTick() {
     if (mode !== "car" || !st.boost) { n2oFx.emitRate = 0; return; }
-    const fx = Math.sin(st.heading), fz = Math.cos(st.heading), back = (carDims.L || 4.6) * 0.5;
-    n2oFx.emitter = new BABYLON.Vector3(st.x - fx * back, st.y + 0.35, st.z - fz * back);
-    n2oFx.direction1 = new BABYLON.Vector3(-fx - 0.1, 0.05, -fz - 0.1); n2oFx.direction2 = new BABYLON.Vector3(-fx + 0.1, 0.15, -fz + 0.1);
-    n2oFx.emitRate = 160;   // a short blue flame, not a blowtorch
+    // a small flame right at the exhaust tip, just behind the bumper (it was a big blue-green glow over the whole back of the car)
+    const fx = Math.sin(st.heading), fz = Math.cos(st.heading), back = (carDims.L || 4.6) * 0.5 + 0.22, sx = (carDims.W || 1.9) * 0.22;
+    n2oTick.side = -(n2oTick.side || 1);
+    n2oFx.emitter = new BABYLON.Vector3(st.x - fx * back + fz * sx * n2oTick.side, st.y + 0.32, st.z - fz * back - fx * sx * n2oTick.side);
+    n2oFx.direction1 = new BABYLON.Vector3(-fx * 0.8 - 0.05, 0.02, -fz * 0.8 - 0.05); n2oFx.direction2 = new BABYLON.Vector3(-fx * 0.8 + 0.05, 0.08, -fz * 0.8 + 0.05);
+    n2oFx.emitRate = 90;
   }
   // ---------- Skid marks on the road ----------
   const SKID_N = 700;
@@ -7921,7 +7931,16 @@
   }
   const rearEmitter = new BABYLON.Mesh("rearE", scene); rearEmitter.parent = car; rearEmitter.position.set(0, 0.2, -1.6);
   const frontEmitter = new BABYLON.Mesh("frontE", scene); frontEmitter.parent = car; frontEmitter.position.set(0, 1.0, 1.7);
+  // tyre smoke comes off the two rear tyres (it came from one point in the middle of the car and looked like the car
+  // itself was smoking): starts small at the tyre and grows as it drifts away
+  const rearEmitterR = new BABYLON.Mesh("rearER", scene); rearEmitterR.parent = car; rearEmitterR.position.set(0, 0.2, -1.6);
   const driftSmoke = makeSmoke(rearEmitter, new BABYLON.Color4(0.9, 0.9, 0.9, 0.5), new BABYLON.Color4(0.8, 0.8, 0.8, 0.3), 1.6);
+  const driftSmoke2 = makeSmoke(rearEmitterR, new BABYLON.Color4(0.9, 0.9, 0.9, 0.5), new BABYLON.Color4(0.8, 0.8, 0.8, 0.3), 1.6);
+  [driftSmoke, driftSmoke2].forEach(function (ps) {
+    ps.minEmitBox.set(-0.12, 0, -0.15); ps.maxEmitBox.set(0.12, 0.1, 0.15);
+    ps.minSize = 0.5; ps.maxSize = 0.9; ps.addSizeGradient(0, 0.45, 0.6); ps.addSizeGradient(1, 2.2, 3.0);
+    ps.direction1.set(-0.4, 0.4, -0.6); ps.direction2.set(0.4, 1.0, 0.2); ps.gravity.set(0, 0.6, 0);
+  });
   // dirt kicked up by the rear tyres: a low cloud that grows and drifts behind each wheel, plus clumps of mud and grass thrown back
   const dustE = [-1, 1].map(function (sd) { const e = new BABYLON.Mesh("dustE", scene); e.parent = car; e.position.set(sd * 0.8, 0.08, -1.3); return e; });
   const dustFx = dustE.map(function (e) {
@@ -7983,6 +8002,9 @@
     if (eyeCache[key]) return eyeCache[key];
     const sl = seatLocal(carDims, seat);
     const e = new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12);
+    // with the steering wheel found: the eye sits ~0.65 m behind it and well above it, so you look over the wheel at the
+    // road through the windscreen (the view was so close the wheel filled the screen)
+    if (carDims.wheelY !== undefined && carDims.L < 8) { e.y = Math.min(Math.max(e.y, carDims.wheelY + 0.42), carDims.H * 0.86); e.z = Math.min(e.z, carDims.wheelZ - 0.66); }
     // buses and trucks: the cab sits right at the front, high up
     // the bus model's windows are painted (not glass), so its "inside" view sits just in front of the windscreen
     if (carDims.L > 8 && carDims.H > 2.6) { e.set(sl.x, sl.y + 0.78, sl.z + 0.15); eyeCache[key] = e; return e; }   // bus: real glass now, eye at the head
