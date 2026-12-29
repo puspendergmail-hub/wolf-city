@@ -13242,7 +13242,7 @@
   window.WC_DEBUG.tplInfo = function () { const o = {}; Object.keys(containers).forEach(function (k) { const c = containers[k]; o[k] = c.state + "/" + (c.tpl === undefined ? "-" : c.tpl === null ? "wait" : c.tpl ? "ok" + c.tpl.length + ":" + c.tplMs + "ms/" + c.tplSteps : "no:" + c.tplWhy); }); return { q: TPLQ.length, stat: TPLSTAT, opt: OPT, c: o }; };
   // driving check for tests: press keys and read back steering, wheels and speed
   // test hook: police positions and traffic cars that overlap each other (should stay near 0)
-  window.WC_DEBUG.patrol = function () {
+  window.WC_DEBUG.traf = function () {
     let ov = 0; for (let a = 0; a < traffic.length; a++) for (let b = a + 1; b < traffic.length; b++) if (!traffic[a].path && !traffic[b].path && Math.hypot(traffic[a].x - traffic[b].x, traffic[a].z - traffic[b].z) < 2.4) ov++;
     return { overlaps: ov, cars: traffic.length, police: PATROL.map(function (P) { return [P.key, P.dir, Math.round(P.x), Math.round(P.z), P.node ? +P.node.rotation.y.toFixed(2) : null]; }) };
   };
