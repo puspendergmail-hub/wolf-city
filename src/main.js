@@ -7035,6 +7035,7 @@
           if (/chrome|chrom|crome|mirror|rim/.test(nm)) { mt.metallic = Math.max(mt.metallic || 0, 0.9); mt.roughness = Math.min(mt.roughness === undefined ? 0.1 : mt.roughness, 0.18); mt.environmentIntensity = 1.3; carRefl(mt); return; }
           if (/paint|body|colou?r|pintura|exterior|carpaint|car_paint|primary|coloured|bodyl/.test(nm) && !/interior|int_|cabin|seat|leather/.test(nm)) {
             // real car paint: glossy base under a mirror-like clear coat that catches the street
+            mt._wcPaint = true;
             mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 1; mt.clearCoat.roughness = 0.015;
             mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.25);
             if (mt.roughness === undefined || mt.roughness > 0.3) mt.roughness = 0.24;
@@ -7093,6 +7094,44 @@
         }
       });
       codeCar.forEach(function (m) { m.setEnabled(false); });
+      // second finishing pass for models whose materials have no telling names (most of the library): sort each material by
+      // what it is from the geometry - see-through = glass, dark parts of the wheels = tyres, bright wheel parts = rims,
+      // parts inside the cabin = interior (no showroom gloss on plastic and cloth), the biggest outer colour = paint
+      try {
+        const H0 = carDims.H || 1.45, W0 = carDims.W || 1.9, L0 = carDims.L || 4.6, st2 = new Map();
+        carBody.computeWorldMatrix(true); const invB = carBody.getWorldMatrix().clone().invert();
+        res.meshes.forEach(function (m) {
+          const mt = m.material; if (!mt || !(mt instanceof BABYLON.PBRMaterial) || !m.getTotalVertices || !m.getTotalVertices()) return;
+          const bb = m.getBoundingInfo().boundingBox, c = BABYLON.Vector3.TransformCoordinates(bb.centerWorld, invB);
+          const q = st2.get(mt) || { v: 0, wheel: 0, inner: 0, n: 0 };
+          const v = m.getTotalVertices(); q.v += v; q.n++;
+          if (wheelMeshSet.has(m)) q.wheel += v;
+          if (Math.abs(c.x) < W0 * 0.36 && c.y > H0 * 0.22 && c.y < H0 * 0.78 && Math.abs(c.z) < L0 * 0.3 && bb.extendSizeWorld.x < W0 * 0.45) q.inner += v;
+          st2.set(mt, q);
+        });
+        const lum = function (mt) { const c = mt.albedoColor || BABYLON.Color3.White(); return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; };
+        const fin = { glass: 0, tyre: 0, rim: 0, inner: 0, paint: null };
+        let best = null, bestV = 0, named = false;
+        st2.forEach(function (q, mt) {
+          if (mt._wcFinish2) return; mt._wcFinish2 = true;
+          if (mt._wcPaint) named = true;
+          const see = mt.alpha < 0.95 || mt.transparencyMode === 2 || mt.transparencyMode === 3;
+          if (see) { mt.roughness = Math.min(mt.roughness === undefined ? 0.05 : mt.roughness, 0.06); mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.3); carRefl(mt); fin.glass++; return; }
+          if (q.wheel > q.v * 0.6) {
+            if (lum(mt) < 0.12 && !(mt.metallic > 0.5)) { mt.metallic = 0; mt.roughness = Math.max(mt.roughness || 0, 0.82); mt.environmentIntensity = Math.min(mt.environmentIntensity || 1, 0.45); fin.tyre++; }
+            else { mt.metallic = Math.max(mt.metallic || 0, 0.85); mt.roughness = Math.min(mt.roughness === undefined ? 0.2 : mt.roughness, 0.25); mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.15); carRefl(mt); fin.rim++; }
+            return;
+          }
+          if (q.inner > q.v * 0.7) { mt.environmentIntensity = Math.min(mt.environmentIntensity || 1, 0.7); if (mt.clearCoat && !mt._wcPaint) mt.clearCoat.isEnabled = false; fin.inner++; return; }
+          if (lum(mt) > 0.04 && q.v > bestV && !mt.emissiveTexture) { best = mt; bestV = q.v; }
+        });
+        if (best && !named && !best.clearCoat.isEnabled) {
+          best.clearCoat.isEnabled = true; best.clearCoat.intensity = 0.9; best.clearCoat.roughness = 0.03;
+          if (best.roughness === undefined || best.roughness > 0.35) best.roughness = 0.28;
+          best.environmentIntensity = Math.max(best.environmentIntensity || 1, 1.2); carRefl(best); dirtMat(best); fin.paint = best.name;
+        }
+        carModel.finish = fin;
+      } catch (e) { carModel.finish = { err: String(e && e.message || e) }; }
       // body parts that can break off (GTA style): bumpers, bonnet, boot, doors
       res.transformNodes.forEach(function (n) {
         const nm = n.name.toLowerCase();
@@ -7196,9 +7235,10 @@
     const c = curCarDef() || {}, k = (carDims ? carDims.L + "|" + carDims.H : "") + "|" + GRIP + "|" + (c.id || "");
     if (k !== phys2Key || !phys2P) {
       phys2Key = k;
-      const kind = carDims && carDims.H > 1.62 ? "suv" : (c.speed || 1) >= 1.35 ? "super" : "car";
+      const D = carDims || {}, q = (function () { try { return quietCar(); } catch (e) { return false; } })();
+      const kind = D.H > 2.3 || D.L > 6.5 ? "truck" : (c.speed || 1) >= 1.35 ? "super" : D.H > 1.62 ? "suv" : q && D.L > 4.9 ? "luxury" : D.L && D.L < 3.9 ? "small" : "car";
       phys2P = window.WCPhys.params(carDims, GRIP, kind);
-      phys2P.drive = kind === "super" ? 0.62 : kind === "suv" ? 0.5 : 1;     // supercars: AWD with a rear bias; SUVs: 4x4; others: rear-wheel drive
+      phys2P.drive = kind === "super" ? 0.62 : kind === "suv" ? 0.5 : kind === "small" ? 0.15 : 1;     // supercars: AWD with a rear bias; SUVs: 4x4; small cars: front-wheel drive; others: rear-wheel drive
     }
     return phys2P;
   }
@@ -13271,7 +13311,7 @@
     (keys || []).forEach(function (k) { input[k] = true; }); if (!engineOn) { engineOn = true; showStart(false); }
     const fx = Math.sin(st.heading), fz = Math.cos(st.heading), fw = modelWheels.filter(function (w) { return w.front; });
     return { mode: mode, model: carModel && carModel.file, rhd: !!carDims.rhd, seat: pl.seat, steer: +(st.steer || 0).toFixed(3), heading: +st.heading.toFixed(3), vF: +(st.vx * fx + st.vz * fz).toFixed(2),
-      y: +st.y.toFixed(3), road: W.roadSurf ? W.roadSurf(st.x, st.z, st.y) : null, terrain: +W.groundH(st.x, st.z).toFixed(3), side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
+      handling: phys2P && phys2P.kind, finish: carModel && carModel.finish, y: +st.y.toFixed(3), road: W.roadSurf ? W.roadSurf(st.x, st.z, st.y) : null, terrain: +W.groundH(st.x, st.z).toFixed(3), side: carModel && carModel.sideGuess, frontWheelY: fw.length ? +fw[0].pivot.rotation.y.toFixed(3) : null, wheelSigns: carModel && carModel.steerWheels ? carModel.steerWheels.map(function (q) { return q.sign; }) : null, quiet: quietCar() };
   };
   window.WC_DEBUG.carFile = function (f) { loadCar(f); return "ok"; };
   window.WC_DEBUG.intExit = function () { intGo(null); return "ok"; };

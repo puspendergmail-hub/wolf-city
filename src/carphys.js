@@ -32,8 +32,11 @@
     const dW = m * c.ax * p.h / L;
     let Wf = Math.max(0.15 * m * G, m * G * b / L - dW), Wr = Math.max(0.15 * m * G, m * G * a / L + dW);
     // friction circle: the forward force a tyre is using comes off its sideways grip
-    const fxR = Math.min(0.95, Math.abs(c.ax) * m * (c.ax > 0 ? (c.driveRear === undefined ? 1 : c.driveRear) : 0.4) / (mu * Wr));
-    const fxF = Math.min(0.95, Math.abs(c.ax) * m * (c.ax > 0 ? (1 - (c.driveRear === undefined ? 1 : c.driveRear)) : 0.6) / (mu * Wf));
+    // ABS: under braking the tyres are kept just short of locking, so they still steer and hold the line
+    // (without it a hard stop with a touch of steering spun the car round)
+    const fxCap = c.ax < 0 && !c.hand ? 0.7 : 0.95;
+    const fxR = Math.min(fxCap, Math.abs(c.ax) * m * (c.ax > 0 ? (c.driveRear === undefined ? 1 : c.driveRear) : 0.4) / (mu * Wr));
+    const fxF = Math.min(fxCap, Math.abs(c.ax) * m * (c.ax > 0 ? (1 - (c.driveRear === undefined ? 1 : c.driveRear)) : 0.6) / (mu * Wf));
     let muR = mu * Math.sqrt(1 - fxR * fxR), muF = mu * Math.sqrt(1 - fxF * fxF);
     if (c.hand) muR *= 0.42;                                   // handbrake: rear tyres locked, they slide
     // wheelspin: driven rear tyres spinning on the throttle lose side grip, so the tail steps out (power oversteer / drift)
@@ -56,6 +59,13 @@
       const rWant = Math.max(-mu * G / au, Math.min(mu * G / au, u / L * Math.tan(c.steer)));
       const ex = s.r - rWant;
       if (Math.abs(ex) > 0.3) rdot -= (ex - Math.sign(ex) * 0.3) * assist;
+      // ESC: the car is sliding sideways without a drift being asked for (no handbrake, no throttle slide): catch it.
+      // Hardest while braking, when the light rear end would otherwise swing round
+      const beta = Math.atan2(s.v, au);
+      if (!(c.drift > 0) && Math.abs(beta) > 0.1) {
+        const k = (c.ax < -2 ? 6 : 3) * Math.min(1, (Math.abs(beta) - 0.1) / 0.15);
+        rdot -= ex * k; vdot -= s.v * k * 0.25;
+      }
     }
     // drift helper (arcade-friendly on touch buttons): holds the slide at a natural angle instead of spinning out,
     // and stops the tail snapping back the other way (no tank-slappers)
@@ -82,9 +92,20 @@
   }
   function params(dims, grip, kind) {
     const L = Math.max(2.2, Math.min(4.2, (dims && dims.L || 4.6) * 0.6));
-    const m = kind === "suv" ? 2100 : kind === "super" ? 1450 : 1600;
-    const a = L * (kind === "super" ? 0.55 : 0.47);           // mid-engine supercars carry more weight at the back
-    return { L: L, a: a, h: kind === "suv" ? 0.72 : kind === "super" ? 0.42 : 0.52, m: m, Iz: m * 0.36 * L * L, mu: 1.05 * (grip || 1), Bf: 10.5, Br: 11.5, snow: false, assist: 2.2 };
+    // per kind of car: mass, centre of gravity height, tyre stiffness (B: how sharply the tyre answers the steering)
+    // and stability assist. small: light and quick to turn; luxury: heavy, calm and planted; suv: tall, leans on its
+    // tyres; truck/bus: very heavy, slow to turn, never slides about; super: low, sharp, allowed to drift the most
+    const K = {
+      small:  { m: 1050, h: 0.5,  a: 0.44, Bf: 11.0, Br: 13.5, mu: 1.0,  assist: 3.0 },
+      car:    { m: 1500, h: 0.52, a: 0.47, Bf: 10.5, Br: 11.5, mu: 1.05, assist: 2.5 },
+      luxury: { m: 2300, h: 0.55, a: 0.48, Bf: 9.5,  Br: 11.0, mu: 1.05, assist: 3.0 },
+      suv:    { m: 2100, h: 0.72, a: 0.47, Bf: 9.5,  Br: 11.0, mu: 1.0,  assist: 2.8 },
+      truck:  { m: 5200, h: 0.95, a: 0.42, Bf: 8.0,  Br: 9.5,  mu: 0.92, assist: 3.4 },
+      super:  { m: 1450, h: 0.42, a: 0.55, Bf: 11.5, Br: 12.0, mu: 1.1,  assist: 2.2 }
+    }[kind] || null;
+    const q = K || { m: 1600, h: 0.52, a: 0.47, Bf: 10.5, Br: 11.5, mu: 1.05, assist: 2.2 };
+    const m = q.m, a = L * q.a;
+    return { kind: kind, L: L, a: a, h: q.h, m: m, Iz: m * 0.36 * L * L, mu: q.mu * (grip || 1), Bf: q.Bf, Br: q.Br, snow: false, assist: q.assist };
   }
   root.WCPhys = { step: step, params: params, tyre: tyre };
 })(typeof window !== "undefined" ? window : globalThis);
