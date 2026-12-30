@@ -13500,6 +13500,10 @@
       const d = [Math.abs(z.x - a.x), Math.abs(z.y - a.y), Math.abs(z.z - a.z)];
       if (d[0] > 0.35 && d[0] < 0.7 && d[1] < 0.25) out.push([m.name, m.material && m.material.name, m.getTotalVertices(), m.isEnabled(), +c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)].concat(d.map(function (v) { return +v.toFixed(2); }))); });
     return JSON.stringify({ f: carModel && carModel.file, p: out }); } catch (e) { return String(e); } };
+  window.__lampDbg = function () { const ms = scene.meshes.filter(function (m) { return m.name === "lampsB"; }); let n = 0, en = 0; ms.forEach(function (m) { n += m.thinInstanceCount; if (m.isEnabled()) en++; });
+    const act = scene.getActiveMeshes().data.filter(function (m) { return m && m.name === "lampsB"; }).length;
+    const near = W.lamps.slice().sort(function (a, b) { return Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z); })[0];
+    return JSON.stringify({ meshes: ms.length, inst: n, enabled: en, active: act, total: W.lamps.length, near: near ? [near.x, near.z] : null }); };
   window.__activeList = function () { const out = []; scene.getActiveMeshes().forEach(function (m) { out.push(m); }); return out; };
   window.__farCull = function (on) { farCull.list.forEach(function (q) { try { q[0].removeLODLevel(null); if (on) q[0].addLODLevel(q[1], null); } catch (e) { /* */ } }); return farCull.list.length; };
 
