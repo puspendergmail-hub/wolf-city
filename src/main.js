@@ -13494,6 +13494,12 @@
     const nose = hn && tn ? +(hz / hn - tz / tn).toFixed(2) : null;
     return JSON.stringify({ f: carModel && carModel.file, n: modelWheels.length, nose: nose, hn: hn, tn: tn, front: nf ? +(f / nf).toFixed(2) : null, rear: nr ? +(r / nr).toFixed(2) : null, frontYaw: nf ? +(fa / nf).toFixed(3) : null, steer: +(st.steer || 0).toFixed(3), vF: +(st.vF || 0).toFixed(1), turn: +(st.yawRate || 0).toFixed(3), h: +st.heading.toFixed(3) });
   } catch (e) { return String(e); } };
+  window.__plateDbg = function () { try { const inv = car.getWorldMatrix().clone().invert(); const out = [];
+    (carModel ? carModel.meshes : []).forEach(function (m) { if (!m.getTotalVertices || !m.getTotalVertices() || m.getTotalVertices() > 40) return; const b = m.getBoundingInfo().boundingBox;
+      const a = BABYLON.Vector3.TransformCoordinates(b.minimumWorld, inv), z = BABYLON.Vector3.TransformCoordinates(b.maximumWorld, inv), c = BABYLON.Vector3.TransformCoordinates(b.centerWorld, inv);
+      const d = [Math.abs(z.x - a.x), Math.abs(z.y - a.y), Math.abs(z.z - a.z)];
+      if (d[0] > 0.35 && d[0] < 0.7 && d[1] < 0.25) out.push([m.name, m.material && m.material.name, m.getTotalVertices(), m.isEnabled(), +c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)].concat(d.map(function (v) { return +v.toFixed(2); }))); });
+    return JSON.stringify({ f: carModel && carModel.file, p: out }); } catch (e) { return String(e); } };
   window.__activeList = function () { const out = []; scene.getActiveMeshes().forEach(function (m) { out.push(m); }); return out; };
   window.__farCull = function (on) { farCull.list.forEach(function (q) { try { q[0].removeLODLevel(null); if (on) q[0].addLODLevel(q[1], null); } catch (e) { /* */ } }); return farCull.list.length; };
 
