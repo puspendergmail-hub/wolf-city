@@ -71,7 +71,7 @@
     // and stops the tail snapping back the other way (no tank-slappers)
     if (c.drift > 0 && au > 5 && !kin) {
       const beta = Math.atan2(s.v, au);
-      if (Math.abs(beta) > 0.5 && Math.sign(s.r) === -Math.sign(beta)) rdot -= Math.sign(s.r) * (Math.abs(beta) - 0.5) * 14;   // past ~30 deg: stop rotating further
+      if (Math.abs(beta) > 0.6 && Math.sign(s.r) === -Math.sign(beta)) rdot -= Math.sign(s.r) * (Math.abs(beta) - 0.6) * 14;   // past ~35 deg: stop rotating further
       if (Math.sign(s.r) === Math.sign(beta) && Math.abs(beta) < 0.35) rdot -= s.r * 4;                                          // tail coming back: let it settle, not whip over
     }
     if (kin > 0) {
@@ -87,6 +87,9 @@
     s.r += rdot * dt;
     // tyres scrub a little energy when the car slides (keeps big drifts from going on for ever)
     s.v *= Math.exp(-dt * 0.35);
+    // a real slide costs speed: tyres dragged sideways scrub the forward speed too, the more the car is crossed up,
+    // so a long drift needs throttle to keep going (it used to keep nearly all its speed)
+    if (au > 5) { const bs = Math.abs(Math.atan2(s.v, au)); if (bs > 0.12) s.u -= Math.sign(u) * mu * G * 0.22 * Math.sin(Math.min(bs, 0.8)) * dt; }
     if (au < 0.05 && !c.throttle) { s.v *= Math.exp(-dt * 6); s.r *= Math.exp(-dt * 6); }
     s.Wf = Wf; s.Wr = Wr; s.af = af; s.ar = ar;
   }

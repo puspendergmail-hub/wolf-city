@@ -6516,18 +6516,36 @@
       cone.setEnabled(false); lampBeams = cone;
     }
   })();
+  // street lamps are drawn as thin instances, one batch per map chunk: hundreds of lamps cost the phone almost nothing
+  // per frame (no per-lamp visibility test or matrix upload). A lamp that gets hit is taken out of its batch and
+  // replaced by its own copy that falls over
+  const lampBatch = new Map(), ZERO_M = BABYLON.Matrix.Scaling(0, 0, 0);
   const lamps = W.lamps.map(function (l, i) {
-    const inst = lampMesh.createInstance("lamp" + i);
-    inst.position.set(l.x, W.groundH(l.x, l.z), l.z);
-    // arm (local +z) points to the nearest road
+    const y = W.groundH(l.x, l.z);
     const onX = W.cityLines.some(function (v) { return Math.abs(l.x - (v + W.ROAD_W / 2 + 1.2)) < 0.5; });
-    inst.rotation.y = l.ang !== undefined ? l.ang : (onX ? -Math.PI / 2 : 0);
-    const lamp = { inst: inst, x: l.x, z: l.z, broken: false, fall: 0, axis: null, r: 0.25, kind: "lamp" };
+    const ry = l.ang !== undefined ? l.ang : (onX ? -Math.PI / 2 : 0);
+    const ch = chunkOf(l.x, l.z);
+    let g = lampBatch.get(ch); if (!g) { g = { list: [] }; lampBatch.set(ch, g); }
+    const lamp = { inst: null, x: l.x, z: l.z, y: y, ry: ry, broken: false, fall: 0, axis: null, r: 0.25, kind: "lamp", batch: g, bi: g.list.length };
+    g.list.push(lamp);
     W.addCollider(lamp);
-    inst.freezeWorldMatrix();            // street lamps stand still until hit: skip their matrix work every frame
-    chunkOf(l.x, l.z).meshes.push(inst);
     return lamp;
   });
+  lampBatch.forEach(function (g, ch) {
+    const m = lampMesh.clone("lampsB", null, true); m.isVisible = true; m.isPickable = false;
+    const buf = new Float32Array(g.list.length * 16);
+    g.list.forEach(function (l, k) { BABYLON.Matrix.Compose(BABYLON.Vector3.One(), BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, l.ry), new BABYLON.Vector3(l.x, l.y, l.z)).copyToArray(buf, k * 16); });
+    m.thinInstanceSetBuffer("matrix", buf, 16, false); m.thinInstanceRefreshBoundingInfo(false); m.freezeWorldMatrix();
+    g.mesh = m; ch.meshes.push(m);
+  });
+  function lampOwnCopy(l) {
+    if (l.inst) return l.inst;
+    const inst = lampMesh.createInstance("lamp" + l.bi);
+    inst.position.set(l.x, l.y, l.z); inst.rotation.y = l.ry;
+    try { l.batch.mesh.thinInstanceSetMatrixAt(l.bi, ZERO_M, true); } catch (e) { /* */ }
+    chunkOf(l.x, l.z).meshes.push(inst);
+    l.inst = inst; return inst;
+  }
   const falling = [];
   // ---------- Overhead sign gantries: two steel posts, a truss over the road, green direction boards lit at night ----------
   (function () {
@@ -7176,7 +7194,18 @@
         if (c.z < (all.min.z + all.max.z) / 2) { holder.rotation.y += Math.PI; fit(); }
       }
       holder.parent = carBody;
-      if (file === "veh/bus_nagoya.glb") carModel.interior = buildBusInterior(carDims);
+      if (file === "veh/bus_nagoya.glb") {
+        carModel.interior = buildBusInterior(carDims);
+        // the cabin must sit inside the bus: if it pokes out anywhere (it once stood on the roof, seats and all), it is
+        // removed rather than shown on top of the bus
+        try {
+          car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
+          const mb = holder.getHierarchyBoundingVectors(true), cb = carModel.interior.getHierarchyBoundingVectors(true);
+          if (cb.max.y > mb.max.y - 0.05 || cb.min.y < mb.min.y - 0.1 || cb.min.x < mb.min.x - 0.2 || cb.max.x > mb.max.x + 0.2 || cb.min.z < mb.min.z - 0.2 || cb.max.z > mb.max.z + 0.2) {
+            carModel.interior.dispose(false, true); carModel.interior = null; carModel.cabinDropped = true;
+          }
+        } catch (e) { /* */ }
+      }
       try { carModel.steerWheels = findSteeringWheels(res.meshes); } catch (e) { carModel.steerWheels = []; }
       // driver's side = the side the model's steering wheel is on (the fixed list of right-hand-drive cars missed some,
       // so the driver sat on the passenger side). Models without a separate steering-wheel part: the dashboard side with
@@ -7210,6 +7239,7 @@
         // one-piece models with a single baked material: give the whole shell a light clear coat so it shines like paint
         const mset = new Set(); res.meshes.forEach(function (m) { if (m.material && m.getTotalVertices && m.getTotalVertices()) mset.add(m.material); });
         if (mset.size <= 2) mset.forEach(function (mt) { if (mt instanceof BABYLON.PBRMaterial && !mt._wcFinish) { mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 0.8; mt.clearCoat.roughness = 0.03; mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.2); carRefl(mt); dirtMat(mt); } });
+        res.meshes.forEach(function (m) { const mt = m.material; if (mt && mt.emissiveTexture && /carpaint|car_paint|paint|livery|body/i.test(mt.name) && !/light|lamp|led|neon|glass/i.test(mt.name)) { mt.emissiveTexture = null; mt.emissiveColor = BABYLON.Color3.Black(); } });
         res.meshes.forEach(function (m) {
           const mt = m.material; if (!mt || done.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || mt._wcFinish) return; done.add(mt); mt._wcFinish = true;
           const nm = (mt.name + " " + m.name).toLowerCase();
@@ -7365,9 +7395,10 @@
           if (q.inner > q.v * 0.7) { mt.environmentIntensity = Math.min(mt.environmentIntensity || 1, 0.7); if (mt.clearCoat && !mt._wcPaint) mt.clearCoat.isEnabled = false; fin.inner++; return; }
           // paint: the material covering the most outside surface (not the most vertices: a detailed grille has more), and
           // never one whose name says it is trim, grille, lights, badges, plastic or rubber
-          if (lum(mt) > 0.04 && (q.ar || 0) > bestV && !mt.emissiveTexture && !/grill|grille|mesh|badge|logo|emblem|light|lamp|chrome|trim|plastic|rubber|carbon|black|plate|exhaust|mirror|wiper|seal|vent|interior|inside|seat|cabin|dash|mechanic|engine|chassis|under|glass|window|brake|disc|caliper|wheel|rim|tyre|tire/i.test(mt.name) && (q.inner || 0) < q.v * 0.3) { best = mt; bestV = q.ar || 0; }
+          if (lum(mt) > 0.04 && (q.ar || 0) > bestV && !mt.emissiveTexture && !/grill|grille|mesh|badge|logo|emblem|light|lamp|chrome|trim|plastic|rubber|carbon|black|plate|exhaust|mirror|wiper|seal|vent|interior|inside|seat|cabin|dash|mechanic|engine|chassis|under|glass|window|brake|disc|caliper|wheel|rim|tyre|tire|occlusion|^int_|_int_|decal/i.test(mt.name) && (q.inner || 0) < q.v * 0.3) { best = mt; bestV = q.ar || 0; }
         });
         if (best && !named) {
+          if (best.emissiveTexture && !/light|lamp|led|neon/i.test(best.name)) { best.emissiveTexture = null; best.emissiveColor = BABYLON.Color3.Black(); }
           best.clearCoat.isEnabled = true; best.clearCoat.intensity = 1; best.clearCoat.roughness = 0.03;
           best.metallic = Math.min(best.metallic === undefined || best.metallic === null ? 0.4 : best.metallic, 0.45);
           best.roughness = Math.max(0.3, Math.min(best.roughness === undefined || best.roughness === null ? 0.35 : best.roughness, 0.45));
@@ -8038,7 +8069,7 @@
   function breakLamp(l, dx, dz) {
     if (l.broken) return;
     l.broken = true;
-    l.fall = 0; l.inst.unfreezeWorldMatrix();
+    l.fall = 0; lampOwnCopy(l);
     l.axis = new BABYLON.Vector3(dz, 0, -dx).normalize();
     l.baseRot = l.inst.rotation.y;
     l.inst.rotation.set(0, 0, 0);
@@ -11814,7 +11845,7 @@
     if (mlit !== bikeMeter._lit) {
       bikeMeter._lit = mlit;
       for (let i = 0; i < M_SEG; i++) {
-        const f = i / M_SEG, c = i >= lit ? (f >= 0.875 ? "rgba(255,59,42,.35)" : "rgba(255,255,255,.16)") : f >= 0.875 ? "#ff3b2a" : f >= 0.7 ? "#ffa31a" : "#ffffff";
+        const f = i / M_SEG, c = i >= mlit ? (f >= 0.875 ? "rgba(255,59,42,.35)" : "rgba(255,255,255,.16)") : f >= 0.875 ? "#ff3b2a" : f >= 0.7 ? "#ffa31a" : "#ffffff";
         bikeMeter._segs[i].setAttribute("stroke", c);
       }
     }
