@@ -1,5 +1,5 @@
 {
- "start": "?test=1&drive=thar3&hud=0&q=high",
+ "start": "?test=1&drive=thar3&hud=0&q=high&nofin",
  "shots": [
   {
    "name": "t0",
