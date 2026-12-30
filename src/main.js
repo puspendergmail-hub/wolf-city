@@ -7219,9 +7219,8 @@
       car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
-      // models whose wheel parts are wired together wrongly (the Mini 800 keeps all four rims under one wheel's node and
-      // the tyres under the brake calipers): taking the wheels out scattered them, so they stay exactly as modelled
-      const keepWheels = /(^|\/)(mini800)\.glb$/i.test(file || "");
+      // test switch: ?keepw=1 leaves the Mini 800's wheels exactly as modelled instead of turning them
+      const keepWheels = /[?&]keepw=1/.test(location.search) && /(^|\/)(mini800)\.glb$/i.test(file || "");
       const wDummy = keepWheels ? null : res.transformNodes.find(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
       const wDums = res.transformNodes.filter(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
       const wheelNodes = (wDummy && wDummy.getChildren().length >= 2) ? [].concat.apply([], wDums.map(function (d) { return d.getChildren().filter(function (n) { return n.getChildMeshes; }); }))
