@@ -67,3 +67,9 @@ cars/civictr.glb
 cars/superbc.glb
 cars/carnival.glb
 cars/jetta.glb
+cars/r34s.glb
+cars/s90.glb
+cars/fortuner21.glb
+cars/rs5w.glb
+cars/tuatara.glb
+cars/fenomeno.glb
