@@ -11367,9 +11367,11 @@
     updateMoneyUI(); drawAvatar(); updateBadges();
     lastStream = -10;
     if (!thumbs.base) setTimeout(makeThumbs, 1500);
+    try { if (window.WC_ADS) window.WC_ADS.showBanner(); } catch (e) { /* */ }
   }
   function hideMenu() {
     inMenu = false;
+    try { if (window.WC_ADS) window.WC_ADS.hideBanner(); } catch (e) { /* */ }
     startEl.style.display = "none";
     try { document.body.classList.remove("inmenu"); } catch (e) { /* */ }
     if (lobbyWall) lobbyWall.forEach(function (m) { m.setEnabled(false); });
@@ -13350,6 +13352,20 @@
     document.getElementById("rnext").onclick = function () { startMission(next); };
     document.getElementById("rmenu").onclick = function () { showMenu(); };
     document.getElementById("result").style.display = "flex";
+    // ads: the player may double the reward by choosing to watch an ad; a full-screen ad may show at this break
+    const dbl = document.getElementById("rdouble");
+    if (dbl) {
+      const ads = window.WC_ADS;
+      dbl.style.display = win && reward > 0 && ads && ads.canReward() ? "block" : "none";
+      dbl.onclick = function () {
+        if (!ads || !ads.rewardAd(function () {
+          save.gold += reward; writeSave(); updateMoneyUI();
+          document.getElementById("rreward").textContent = "+🪙 " + (reward * 2) + (stars === 3 ? "   +💎 2" : "") + "  (2x)";
+        })) return;
+        dbl.style.display = "none";
+      };
+      if (!(win && dbl.style.display === "block") && ads) ads.breakAd();
+    }
   }
   function updateMission(dt) {
     if (!mission) return;

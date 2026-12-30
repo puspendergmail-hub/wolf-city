@@ -33,6 +33,8 @@ jobs:
           cd app
           npm init -y >/dev/null
           npm i @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 babylonjs@9.40.0 babylonjs-loaders@9.40.0 babylonjs-materials@9.40.0
+          # Google AdMob ads plugin (the version for Capacitor 8; newest one as fallback)
+          npm i @capacitor-community/admob@8 >/dev/null 2>&1 || npm i @capacitor-community/admob@latest --legacy-peer-deps
           cp node_modules/babylonjs/babylon.js www/lib/
           cp node_modules/babylonjs-loaders/babylonjs.loaders.min.js www/lib/
           cp node_modules/babylonjs-materials/babylonjs.materials.min.js www/lib/
@@ -47,6 +49,10 @@ jobs:
           npx cap init "Wolf City" com.wolfstudio.wolfcity --web-dir www
           npx cap add android
           sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' android/app/src/main/AndroidManifest.xml
+          # AdMob app id (public id, not a secret)
+          sed -i 's#<activity#<meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-4223786772417701~4325194013"/>\n        <activity#' android/app/src/main/AndroidManifest.xml
+          grep -c "APPLICATION_ID" android/app/src/main/AndroidManifest.xml
+          ls node_modules/@capacitor-community/admob/package.json && grep '"version"' node_modules/@capacitor-community/admob/package.json
           for n in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p android/app/src/main/res/mipmap-$n; cp ../store/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher.png; cp ../store/mipmap-$n/ic_launcher.png android/app/src/main/res/mipmap-$n/ic_launcher_round.png; done
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           npx cap sync android
