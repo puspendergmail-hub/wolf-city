@@ -6064,13 +6064,14 @@
     inst.position.set(pr.x, W.groundH(pr.x, pr.z), pr.z);
     inst.rotation.y = pr.rot * Math.PI / 2;
     pr.inst = inst; pr.broken = false;
+    inst.freezeWorldMatrix();            // still until knocked: no per-frame matrix work for hundreds of props
     chunkOf(pr.x, pr.z).meshes.push(inst);
   });
   const flying = [];
   function knock(pr, vx, vz, sp) {
     if (pr.broken) return;
     pr.broken = true;
-    const m = pr.inst;
+    const m = pr.inst; m.unfreezeWorldMatrix();
     m.rotationQuaternion = BABYLON.Quaternion.FromEulerAngles(m.rotation.x, m.rotation.y, m.rotation.z);
     flying.push({ m: m, vx: vx * 0.9 + (Math.random() - 0.5) * 2, vz: vz * 0.9 + (Math.random() - 0.5) * 2, vy: 2 + sp * 0.15,
       ax: new BABYLON.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), w: 4 + sp * 0.3, t: 0 });
@@ -6523,6 +6524,7 @@
     inst.rotation.y = l.ang !== undefined ? l.ang : (onX ? -Math.PI / 2 : 0);
     const lamp = { inst: inst, x: l.x, z: l.z, broken: false, fall: 0, axis: null, r: 0.25, kind: "lamp" };
     W.addCollider(lamp);
+    inst.freezeWorldMatrix();            // street lamps stand still until hit: skip their matrix work every frame
     chunkOf(l.x, l.z).meshes.push(inst);
     return lamp;
   });
@@ -8010,7 +8012,7 @@
   function breakLamp(l, dx, dz) {
     if (l.broken) return;
     l.broken = true;
-    l.fall = 0;
+    l.fall = 0; l.inst.unfreezeWorldMatrix();
     l.axis = new BABYLON.Vector3(dz, 0, -dx).normalize();
     l.baseRot = l.inst.rotation.y;
     l.inst.rotation.set(0, 0, 0);
