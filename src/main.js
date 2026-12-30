@@ -7100,9 +7100,13 @@
           if (/paint|body|colou?r|pintura|exterior|carpaint|car_paint|primary|coloured|bodyl/.test(nm) && !/interior|int_|cabin|seat|leather/.test(nm)) {
             // real car paint: glossy base under a mirror-like clear coat that catches the street
             mt._wcPaint = true;
-            mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 1; mt.clearCoat.roughness = 0.015;
-            mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.25);
-            if (mt.roughness === undefined || mt.roughness > 0.3) mt.roughness = 0.24;
+            // the colour stays deep: the base coat is only half metallic and satin, so it no longer mirrors the sky all over
+            // (paint looked faded and grey-blue, with blotchy reflections that read as dents); the clear coat on top
+            // gives the sharp gloss
+            mt.clearCoat.isEnabled = true; mt.clearCoat.intensity = 1; mt.clearCoat.roughness = 0.03;
+            mt.metallic = Math.min(mt.metallic === undefined || mt.metallic === null ? 0.4 : mt.metallic, 0.45);
+            mt.roughness = Math.max(0.3, Math.min(mt.roughness === undefined || mt.roughness === null ? 0.35 : mt.roughness, 0.45));
+            mt.environmentIntensity = 0.9;
             carRefl(mt); dirtMat(mt);
           }
         });
@@ -7236,10 +7240,11 @@
           // never one whose name says it is trim, grille, lights, badges, plastic or rubber
           if (lum(mt) > 0.04 && (q.ar || 0) > bestV && !mt.emissiveTexture && !/grill|grille|mesh|badge|logo|emblem|light|lamp|chrome|trim|plastic|rubber|carbon|black|plate|exhaust|mirror|wiper|seal|vent/i.test(mt.name)) { best = mt; bestV = q.ar || 0; }
         });
-        if (best && !named && !best.clearCoat.isEnabled) {
-          best.clearCoat.isEnabled = true; best.clearCoat.intensity = 0.9; best.clearCoat.roughness = 0.03;
-          if (best.roughness === undefined || best.roughness > 0.35) best.roughness = 0.28;
-          best.environmentIntensity = Math.max(best.environmentIntensity || 1, 1.2); carRefl(best); dirtMat(best); fin.paint = best.name;
+        if (best && !named) {
+          best.clearCoat.isEnabled = true; best.clearCoat.intensity = 1; best.clearCoat.roughness = 0.03;
+          best.metallic = Math.min(best.metallic === undefined || best.metallic === null ? 0.4 : best.metallic, 0.45);
+          best.roughness = Math.max(0.3, Math.min(best.roughness === undefined || best.roughness === null ? 0.35 : best.roughness, 0.45));
+          best.environmentIntensity = 0.9; carRefl(best); dirtMat(best); fin.paint = best.name;
         }
         carModel.finish = fin;
       } catch (e) { carModel.finish = { err: String(e && e.message || e) }; }
