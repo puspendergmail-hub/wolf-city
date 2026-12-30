@@ -13382,6 +13382,29 @@
     }, 1500);
   });
   setTimeout(function () { streamingOn = true; lastStream = -10; }, 30000);
+  // like other open-world phone games: small things that never move (signs, bins, lamps, little props) are not drawn
+  // once they are too far away to see well; far-off big buildings and roads stay. Each one costs a draw call, so on a
+  // phone this takes a lot of work off the GPU without changing what is seen up close. ?nocull=1 turns it off for tests
+  const farCull = { done: new WeakSet(), n: 0, list: [] };
+  function farCullPass() {
+    if (/[?&]nocull=1/.test(location.search)) return;
+    const phone = mobile || /[?&]mobcull=1/.test(location.search);
+    const S = BABYLON.AbstractMesh.CULLINGSTRATEGY_OPTIMISTIC_INCLUSION_THEN_BSPHERE_ONLY;
+    scene.meshes.forEach(function (m) {
+      if (farCull.done.has(m)) return; farCull.done.add(m);
+      try {
+        if (!m.isWorldMatrixFrozen || m instanceof BABYLON.InstancedMesh || m.skeleton || m.hasThinInstances) return;
+        if (m.getTotalVertices && m.getTotalVertices() === 0) return;
+        if (/^(sky|wet|mirror|road|terrain|ground|water|sea)/i.test(m.name || "")) return;
+        m.cullingStrategy = S;                                      // cheaper "is it on screen" test for still things
+        const r = m.getBoundingInfo().boundingSphere.radiusWorld;
+        if (!phone || !(r > 0.05) || r > 2.2 || (m.hasLODLevels && m.hasLODLevels) || (m.getLODLevels && m.getLODLevels().length)) return;
+        m.addLODLevel(75 + r * 50, null); farCull.n++; farCull.list.push([m, 75 + r * 50]);               // 0.5 m prop: gone past ~100 m, 2 m: past ~185 m
+      } catch (e) { /* */ }
+    });
+  }
+  setTimeout(function () { farCullPass(); setInterval(farCullPass, 4000); }, 6000);
+  window.__farCull = function (on) { farCull.list.forEach(function (q) { try { q[0].removeLODLevel(null); if (on) q[0].addLODLevel(q[1], null); } catch (e) { /* */ } }); return farCull.list.length; };
 
   let frame = 0, fpsT = 0, fpsN = 0, fpsSum = 0, autoDone = 0;
   let dynT = 0, dynN = 0, dynSum = 0;
@@ -13686,7 +13709,7 @@
         let h1 = 0; try { h1 = performance.memory.usedJSHeapSize; } catch (e) { /* */ }
         const n = Math.max(1, am0.count - c0);
         ok({ fps: +(PROF.frames * 1000 / el).toFixed(1), frameMsAvg: +(el / f).toFixed(1), frameMsP95: ft.length ? +ft[Math.floor(ft.length * 0.95)].toFixed(1) : 0, over50ms: ft.filter(function (x) { return x > 50; }).length,
-          drawCalls: Math.round(PROF.dc / f), activeMeshes: Math.round(PROF.am / f), meshes: scene.meshes.length, enabledMeshes: scene.meshes.filter(function (m) { return m.isEnabled(); }).length, materials: scene.materials.length, textures: scene.textures.length,
+          drawCalls: Math.round(PROF.dc / f), farCulled: (typeof farCull !== 'undefined' ? farCull.n : -1), activeMeshes: Math.round(PROF.am / f), meshes: scene.meshes.length, enabledMeshes: scene.meshes.filter(function (m) { return m.isEnabled(); }).length, materials: scene.materials.length, textures: scene.textures.length,
           activeMeshEvalMs: +((am0.total - amT0) / n).toFixed(2), renderTargetsMs: +((rt0.total - rtT0) / n).toFixed(2), renderMsBabylon: +((INSTR.s.renderTimeCounter.total - rtc0) / n).toFixed(2),
           jsMsPerFrame: per, heapMB: Math.round(h1 / 1048576), heapGrowMB: +((h1 - h0) / 1048576).toFixed(1), heapPeakMB: Math.round(PROF.heapMax / 1048576), frames: PROF.frames, rtts: scene.customRenderTargets.length + (scene.lights.reduce(function (a, l) { return a + (l.getShadowGenerator && l.getShadowGenerator() ? 1 : 0); }, 0)) });
       }, (sec || 10) * 1000);
