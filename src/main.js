@@ -6846,6 +6846,38 @@
     c.putImageData(img, 0, 0); t.update(); t.uScale = t.vScale = 3; t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
     DIRT.tex = t; return t;
   }
+  // auto-smooth the normals of a car's painted body: several models came with broken normals, so the paint showed
+  // creases and blotches that looked like dents or faded colour. Faces meeting at under 50 degrees are smoothed
+  // across (also across UV seams); sharper edges stay sharp
+  function smoothBodyNormals(m) {
+    const pos = m.getVerticesData(BABYLON.VertexBuffer.PositionKind), idx = m.getIndices();
+    if (!pos || !idx || pos.length / 3 > 120000 || idx.length < 3) return false;
+    const nv = pos.length / 3, nf = idx.length / 3, fn = new Float32Array(nf * 3), q = 1e4;
+    for (let f = 0; f < nf; f++) {
+      const a = idx[f * 3] * 3, b = idx[f * 3 + 1] * 3, c = idx[f * 3 + 2] * 3;
+      const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+      fn[f * 3] = uy * vz - uz * vy; fn[f * 3 + 1] = uz * vx - ux * vz; fn[f * 3 + 2] = ux * vy - uy * vx;   // length = 2 x area (area weighting)
+    }
+    const key = function (v) { return Math.round(pos[v * 3] * q) + "," + Math.round(pos[v * 3 + 1] * q) + "," + Math.round(pos[v * 3 + 2] * q); };
+    const groups = new Map(), vf = new Array(nv);
+    for (let v = 0; v < nv; v++) { const k = key(v); let g = groups.get(k); if (!g) { g = []; groups.set(k, g); } g.push(v); vf[v] = []; }
+    for (let f = 0; f < nf; f++) for (let j = 0; j < 3; j++) vf[idx[f * 3 + j]].push(f);
+    const out = new Float32Array(nv * 3), COS = Math.cos(50 * Math.PI / 180);
+    for (let v = 0; v < nv; v++) {
+      let rx = 0, ry = 0, rz = 0; vf[v].forEach(function (f) { rx += fn[f * 3]; ry += fn[f * 3 + 1]; rz += fn[f * 3 + 2]; });
+      const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+      let sx = 0, sy = 0, sz = 0; const seen = new Set();
+      groups.get(key(v)).forEach(function (w) { vf[w].forEach(function (f) {
+        if (seen.has(f)) return; seen.add(f);
+        const x = fn[f * 3], y = fn[f * 3 + 1], z = fn[f * 3 + 2], l = Math.hypot(x, y, z) || 1;
+        if ((x * rx + y * ry + z * rz) / l >= COS) { sx += x; sy += y; sz += z; }
+      }); });
+      const sl = Math.hypot(sx, sy, sz);
+      if (sl > 0) { out[v * 3] = sx / sl; out[v * 3 + 1] = sy / sl; out[v * 3 + 2] = sz / sl; } else { out[v * 3] = rx; out[v * 3 + 1] = ry; out[v * 3 + 2] = rz; }
+    }
+    m.setVerticesData(BABYLON.VertexBuffer.NormalKind, out, false);
+    return true;
+  }
   function dirtMat(mt) {
     if (!mt || DIRT.mats.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || !mt.detailMap) return;
     DIRT.mats.add(mt); mt._ccBase = mt.clearCoat ? mt.clearCoat.intensity : 1; mt._rBase = mt.roughness; DIRT.shown = -1;
@@ -7246,6 +7278,10 @@
           best.roughness = Math.max(0.3, Math.min(best.roughness === undefined || best.roughness === null ? 0.35 : best.roughness, 0.45));
           best.environmentIntensity = 0.9; carRefl(best); dirtMat(best); fin.paint = best.name;
         }
+        // smooth the painted body panels (named paint or the one found above)
+        let sm = 0; const pm = best && !named ? best : null;
+        res.meshes.forEach(function (m) { const mt = m.material; if (!mt || !m.getTotalVertices || !m.getTotalVertices() || wheelMeshSet.has(m)) return; if ((mt._wcPaint || mt === pm) && !m._wcSmooth) { m._wcSmooth = true; if (smoothBodyNormals(m)) sm++; } });
+        fin.smoothed = sm;
         carModel.finish = fin;
       } catch (e) { carModel.finish = { err: String(e && e.message || e) }; }
       // body parts that can break off (GTA style): bumpers, bonnet, boot, doors
