@@ -13404,6 +13404,7 @@
     });
   }
   setTimeout(function () { farCullPass(); setInterval(farCullPass, 4000); }, 6000);
+  window.__activeList = function () { const out = []; scene.getActiveMeshes().forEach(function (m) { out.push(m); }); return out; };
   window.__farCull = function (on) { farCull.list.forEach(function (q) { try { q[0].removeLODLevel(null); if (on) q[0].addLODLevel(q[1], null); } catch (e) { /* */ } }); return farCull.list.length; };
 
   let frame = 0, fpsT = 0, fpsN = 0, fpsSum = 0, autoDone = 0;
