@@ -11,7 +11,7 @@
    "name": "bmw_load",
    "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/m4f.glb');",
    "wait": 15000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
+   "probe": "var sc=BABYLON.EngineStore.LastCreatedScene;var o=[];sc.meshes.forEach(function(m){if(m.material&&m.material.name==='body_001'){var b=m.material;o.push({m:m.name,v:m.getTotalVertices(),bump:!!b.bumpTexture,bl:b.bumpTexture&&b.bumpTexture.level,alb:!!b.albedoTexture,mt:!!b.metallicTexture,col:b.albedoColor&&b.albedoColor.toHexString()});}});JSON.stringify(o)"
   },
   {
    "name": "bmw_front",
@@ -20,40 +20,16 @@
    "probe": "1"
   },
   {
-   "name": "laf_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/laf.glb');",
-   "wait": 15000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
-  },
-  {
-   "name": "laf_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
+   "name": "bmw_nobump",
+   "js": "var sc=BABYLON.EngineStore.LastCreatedScene;sc.materials.forEach(function(b){if(b.name==='body_001'&&b.bumpTexture){b._bt=b.bumpTexture;b.bumpTexture=null;}});",
    "wait": 4000,
    "probe": "1"
   },
   {
-   "name": "ghost_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('veh/ghost.glb');",
-   "wait": 15000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
-  },
-  {
-   "name": "ghost_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
+   "name": "bmw_normals",
+   "js": "var sc=BABYLON.EngineStore.LastCreatedScene;var n=[];sc.meshes.forEach(function(m){if(m.material&&m.material.name==='body_001'&&m.getTotalVertices()>0){n.push(m.name+':'+m.getTotalVertices()+':'+(m.morphTargetManager?'morph':'')+':'+(m.skeleton?'skel':''));try{m.createNormals(false);}catch(e){n.push('err '+e.message);}}});window.__n=n;",
    "wait": 4000,
-   "probe": "1"
-  },
-  {
-   "name": "thar_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/thar.glb');",
-   "wait": 15000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
-  },
-  {
-   "name": "thar_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 4000,
-   "probe": "1"
+   "probe": "JSON.stringify(window.__n)"
   }
  ]
 }
