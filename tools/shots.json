@@ -3,57 +3,33 @@
  "shots": [
   {
    "name": "t0",
-   "js": "window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.setCam(0);",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(60,100,0);window.WC_DEBUG.setCam(0);",
    "wait": 45000,
-   "probe": "1"
+   "probe": "JSON.stringify(window.WC_DEBUG.env())"
   },
   {
-   "name": "bmw_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/m4f.glb');",
-   "wait": 16000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
+   "name": "n1_night",
+   "js": "window.WC_DEBUG.env(22,'Clear');",
+   "wait": 8000,
+   "probe": "JSON.stringify(window.WC_DEBUG.env())"
   },
   {
-   "name": "bmw_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 4000,
-   "probe": "1"
+   "name": "n2_rain",
+   "js": "window.WC_DEBUG.env(22,'Rain');window.__wet&&window.__wet(0.9);",
+   "wait": 20000,
+   "probe": "JSON.stringify(window.WC_DEBUG.env())"
   },
   {
-   "name": "laf_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/laf.glb');",
-   "wait": 16000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
+   "name": "n3_rain_day",
+   "js": "window.WC_DEBUG.env(12,'Rain');window.__wet&&window.__wet(0.9);",
+   "wait": 10000,
+   "probe": "JSON.stringify(window.WC_DEBUG.env())"
   },
   {
-   "name": "laf_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 4000,
-   "probe": "1"
-  },
-  {
-   "name": "ghost_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('veh/ghost.glb');",
-   "wait": 16000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
-  },
-  {
-   "name": "ghost_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 4000,
-   "probe": "1"
-  },
-  {
-   "name": "baleno_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/baleno.glb');",
-   "wait": 16000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]).finish)"
-  },
-  {
-   "name": "baleno_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 4000,
-   "probe": "1"
+   "name": "n4_perf",
+   "js": "window.WC_DEBUG.env(22,'Rain');",
+   "wait": 3000,
+   "probe": "window.WC_DEBUG.perf(6).then(function(r){return JSON.stringify({fps:r.fps,draw:r.drawCalls||r.draws,rt:r.rt});})"
   }
  ]
 }

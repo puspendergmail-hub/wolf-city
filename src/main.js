@@ -370,7 +370,7 @@
     scene.clearColor.set(0.04 + 0.61 * d, 0.06 + 0.7 * d, 0.12 + 0.78 * d, 1);
     const night = d < 0.35;
     bulbMat.emissiveColor.set(night ? 1.6 : 1, night ? 1.4 : 0.9, night ? 1.0 : 0.65);
-    if (lampGlow) lampGlow.setEnabled(night);
+    if (lampGlow) lampGlow.setEnabled(night); if (lampBeams) lampBeams.setEnabled(night);
     if (night !== dnNight) {
       dnNight = night;
       try { nightMats.forEach(function (m) { m.emissiveTexture = night ? m._nightEm : m._dayEm; const dv = m._glassOffice ? 0.06 : 0.14; m.emissiveColor.set(night ? 1.1 : dv, night ? 1.1 : dv, night ? 1.1 : dv); }); } catch (e) { /* */ }
@@ -385,7 +385,7 @@
     } else lampLight.intensity = 0;
     if (!headLight.parent) { headLight.parent = carBody; headLight.position.set(0, 0.8, 2.6); headLight.direction.set(0, -0.12, 1); }
   }
-  let lampGlow = null;
+  let lampGlow = null, lampBeams = null;
   // ---------- Weather: rain showers come and go (Settings: Auto / Clear / Rain) ----------
   let wetAmt = 0, wetShown = 0, wetTex = null;
   let wxT = 0, rainOn = false, rainAmt = 0, rainSys = null, wxClock = 120 + Math.random() * 240;
@@ -581,6 +581,39 @@
         m.metallicTexture = d.t; m.roughness = d.r; m.albedoColor.copyFrom(d.a); m.environmentIntensity = d.e; if (m.bumpTexture) m.bumpTexture.level = d.b;
       }
     });
+    wetMirror(w, mats);
+  }
+  // planar reflections on the wet road (High and Ultra only): a mirror image of the street, the cars and the lit signs
+  // near you, drawn at a quarter of the screen size and only while the road is wet; Low/Medium keep the cheap sky reflection
+  const WM = { tex: null, on: false, t: 0 };
+  function wetMirror(w, mats) {
+    const want = w > 0.15 && (quality === "high" || quality === "ultra") && !/[?&]nomirror\b/.test(location.search);
+    if (want && !WM.tex) {
+      try {
+        const sz = quality === "ultra" ? 512 : 256;
+        WM.tex = new BABYLON.MirrorTexture("wetMirror", sz, scene, true);
+        WM.tex.mirrorPlane = new BABYLON.Plane(0, -1, 0, 0); WM.tex.refreshRate = quality === "ultra" ? 1 : 2; WM.tex.adaptiveBlurKernel = 16; WM.tex.level = 1;
+        scene.onBeforeRenderObservable.add(function () {
+          if (!WM.on) return;
+          let gy = camera.position.y - 2; try { if (isFinite(st.y)) gy = st.y; } catch (e) { /* car state not made yet */ } gy += 0.12; WM.tex.mirrorPlane.d = gy;
+          WM.t -= engine.getDeltaTime() / 1000; if (WM.t > 0) return; WM.t = 1;
+          const rl = WM.tex.renderList; rl.length = 0; if (window.WC_SKYBOX) rl.push(window.WC_SKYBOX);
+          const cx = camera.position.x, cz = camera.position.z, ms = scene.meshes;
+          for (let i = 0; i < ms.length && rl.length < 90; i++) {
+            const m = ms[i]; if (!m.isEnabled() || !m.isVisible || !m.getTotalVertices || !m.getTotalVertices() || mats.indexOf(m.material) >= 0) continue;
+            if (m.hasThinInstances) continue;
+            const b = m.getBoundingInfo().boundingSphere; if (b.radiusWorld > 200) continue;
+            const dx = b.centerWorld.x - cx, dz = b.centerWorld.z - cz; if (dx * dx + dz * dz < 140 * 140 && b.centerWorld.y + b.radiusWorld > gy) rl.push(m);
+          }
+        });
+      } catch (e) { WM.tex = null; return; }
+    }
+    if (!WM.tex) return;
+    if (want !== WM.on) {
+      WM.on = want; WM.t = 0;
+      mats.forEach(function (m) { m.reflectionTexture = want ? WM.tex : null; });
+    }
+    if (want) WM.tex.level = Math.min(1, 0.35 + w * 0.6);
   }
   function updateWeather(dt) {
     const set = save.wx || "Auto", mo = new Date().getMonth(), winter = mo === 11 || mo <= 1;
@@ -6469,6 +6502,18 @@
     const buf = new Float32Array(mats.length * 16); mats.forEach(function (M, i) { M.copyToArray(buf, i * 16); });
     disc.thinInstanceSetBuffer("matrix", buf, 16, true); disc.thinInstanceRefreshBoundingInfo(false); disc.alwaysSelectAsActiveMesh = true;
     disc.setEnabled(false); lampGlow = disc;
+    // volumetric light: a faint beam of light in the air under every street lamp at night (one see-through cone mesh for
+    // all lamps, added light, no lighting maths - cheap enough for mid-range phones; off on Low)
+    if (quality !== "low") {
+      const cone = BABYLON.MeshBuilder.CreateCylinder("lampBeam", { diameterTop: 0.45, diameterBottom: 5.2, height: 7.2, tessellation: 14, cap: BABYLON.Mesh.NO_CAP }, scene);
+      const cm = new BABYLON.StandardMaterial("lampBeamM", scene); cm.disableLighting = true; cm.emissiveColor = new BABYLON.Color3(1, 0.82, 0.55); cm.diffuseColor = new BABYLON.Color3(0, 0, 0);
+      cm.alpha = 0.075; cm.alphaMode = BABYLON.Engine.ALPHA_ADD; cm.backFaceCulling = false; cm.disableDepthWrite = true; cm.fogEnabled = true;
+      cone.material = cm; cone.isPickable = false;
+      const cb = new Float32Array(buf.length);
+      for (let i = 0; i < buf.length / 16; i++) { BABYLON.Matrix.Translation(buf[i * 16 + 12], buf[i * 16 + 13] - 0.12 + 3.75, buf[i * 16 + 14]).copyToArray(cb, i * 16); }
+      cone.thinInstanceSetBuffer("matrix", cb, 16, true); cone.thinInstanceRefreshBoundingInfo(false);
+      cone.setEnabled(false); lampBeams = cone;
+    }
   })();
   const lamps = W.lamps.map(function (l, i) {
     const inst = lampMesh.createInstance("lamp" + i);
@@ -6880,7 +6925,22 @@
   }
   function dirtMat(mt) {
     if (!mt || DIRT.mats.has(mt) || !(mt instanceof BABYLON.PBRMaterial) || !mt.detailMap) return;
-    DIRT.mats.add(mt); mt._ccBase = mt.clearCoat ? mt.clearCoat.intensity : 1; mt._rBase = mt.roughness; DIRT.shown = -1;
+    DIRT.mats.add(mt); mt._ccBase = mt.clearCoat ? mt.clearCoat.intensity : 1; mt._rBase = mt.roughness; DIRT.shown = -1; DIRT.sig = null;
+  }
+  // scratches for a damaged car (PBR detail map: thin light, dull lines in the paint, more of them the worse the damage)
+  function scratchTex() {
+    if (DIRT.stex) return DIRT.stex;
+    const S = 512, t = new BABYLON.DynamicTexture("carScratch", { width: S, height: S }, scene, true), c = t.getContext();
+    c.fillStyle = "rgb(128,128,128)"; c.fillRect(0, 0, S, S);       // neutral: no colour change, flat, same roughness
+    for (let k = 0; k < 140; k++) {
+      const x = Math.random() * S, y = Math.random() * S, a = (Math.random() - 0.5) * 0.9, len = 20 + Math.random() * 120;
+      c.strokeStyle = "rgba(" + (170 + Math.random() * 60 | 0) + ",128," + (210 + Math.random() * 45 | 0) + "," + (0.35 + Math.random() * 0.5) + ")";
+      c.lineWidth = Math.random() < 0.8 ? 1 : 2; c.beginPath(); c.moveTo(x, y);
+      let px = x, py = y; for (let j = 0; j < 4; j++) { px += Math.cos(a) * len / 4; py += Math.sin(a) * len / 4 + (Math.random() - 0.5) * 3; c.lineTo(px, py); }
+      c.stroke();
+    }
+    t.update(); t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.uScale = t.vScale = 3;
+    DIRT.stex = t; return t;
   }
   function dirtTick(dt, surfName, speed) {
     const M = save.mod; if (!M || tempCar) return;
@@ -6892,11 +6952,13 @@
     }
     M.dirt = Math.min(1, d);
     DIRT.t -= dt; if (DIRT.t > 0) return; DIRT.t = 1;
-    if (Math.abs(M.dirt - DIRT.shown) < 0.02) return;
-    DIRT.shown = M.dirt; const k = M.dirt;
+    const dk = Math.max(0, Math.min(1, (100 - (st.hp === undefined ? 100 : st.hp)) / 100)), sig = Math.round(M.dirt * 50) + "|" + Math.round(dk * 20);
+    if (sig === DIRT.sig) return;
+    DIRT.sig = sig; DIRT.shown = M.dirt; const k = M.dirt;
     DIRT.mats.forEach(function (mt) {
       try {
-        if (k > 0.02) { mt.detailMap.isEnabled = true; mt.detailMap.texture = dirtTex(); mt.detailMap.diffuseBlendLevel = Math.min(1, k * 1.1); mt.detailMap.roughnessBlendLevel = Math.min(1, k * 1.2); mt.detailMap.bumpLevel = 0; }
+        if (dk > 0.15 && dk * 0.8 > k) { mt.detailMap.isEnabled = true; mt.detailMap.texture = scratchTex(); mt.detailMap.diffuseBlendLevel = Math.min(1, dk); mt.detailMap.roughnessBlendLevel = Math.min(1, dk * 1.2); mt.detailMap.bumpLevel = 0; }
+        else if (k > 0.02) { mt.detailMap.isEnabled = true; mt.detailMap.texture = dirtTex(); mt.detailMap.diffuseBlendLevel = Math.min(1, k * 1.1); mt.detailMap.roughnessBlendLevel = Math.min(1, k * 1.2); mt.detailMap.bumpLevel = 0; }
         else mt.detailMap.isEnabled = false;
         if (mt.clearCoat) mt.clearCoat.intensity = (mt._ccBase || 1) * (1 - 0.85 * k);
       } catch (e) { /* */ }
@@ -7263,6 +7325,9 @@
           const see = mt.alpha < 0.95 || mt.transparencyMode === 2 || mt.transparencyMode === 3;
           if (see) { mt.roughness = Math.min(mt.roughness === undefined ? 0.05 : mt.roughness, 0.06); mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.3); carRefl(mt); fin.glass++; return; }
           if (q.wheel > q.v * 0.6) {
+            // textured wheel parts keep the model's own look (a textured tyre has a white base colour and was turned
+            // into shiny chrome); only plain-colour parts are sorted, and never a part named as a tyre into a rim
+            if (mt.albedoTexture || /tyre|tire|rubber|tread/i.test(mt.name)) { if (/tyre|tire|rubber|tread/i.test(mt.name)) { mt.metallic = 0; mt.roughness = Math.max(mt.roughness || 0, 0.8); mt.environmentIntensity = Math.min(mt.environmentIntensity || 1, 0.45); fin.tyre++; } return; }
             if (lum(mt) < 0.12 && !(mt.metallic > 0.5)) { mt.metallic = 0; mt.roughness = Math.max(mt.roughness || 0, 0.82); mt.environmentIntensity = Math.min(mt.environmentIntensity || 1, 0.45); fin.tyre++; }
             else { mt.metallic = Math.max(mt.metallic || 0, 0.85); mt.roughness = Math.min(mt.roughness === undefined ? 0.2 : mt.roughness, 0.25); mt.environmentIntensity = Math.max(mt.environmentIntensity || 1, 1.15); carRefl(mt); fin.rim++; }
             return;
@@ -8276,7 +8341,22 @@
     speedBlur.enabled = speedBlurAmt > 0.01;
   });
   // ---------- headlights (AUTO / ON / OFF) and windscreen wipers (OFF / ON / FAST) ----------
+  // headlight beams you can see in the air at night (two faint cones of added light, not on Low)
+  const HLB = { m: [] };
+  function headBeams(on) {
+    if (quality === "low" || isBike()) on = false;
+    if (on && !HLB.m.length) {
+      const mt = new BABYLON.StandardMaterial("hlBeamM", scene); mt.disableLighting = true; mt.emissiveColor = new BABYLON.Color3(0.95, 0.95, 0.85); mt.diffuseColor = new BABYLON.Color3(0, 0, 0);
+      mt.alpha = 0.055; mt.alphaMode = BABYLON.Engine.ALPHA_ADD; mt.backFaceCulling = false; mt.disableDepthWrite = true;
+      [-1, 1].forEach(function () { const c = BABYLON.MeshBuilder.CreateCylinder("hlBeam", { diameterTop: 0.18, diameterBottom: 3.6, height: 14, tessellation: 12, cap: BABYLON.Mesh.NO_CAP }, scene); c.material = mt; c.isPickable = false; HLB.m.push(c); });
+    }
+    HLB.m.forEach(function (c, i) {
+      if (on) { const D = carDims || { W: 1.9, L: 4.6 }; c.parent = carBody; c.position.set((i ? 1 : -1) * D.W * 0.32, 0.6, D.L / 2 + 7); c.rotation.set(-Math.PI / 2 + 0.04, 0, 0); }
+      c.setEnabled(on);
+    });
+  }
   function carLampGlow(on) {
+    try { headBeams(on && dnNight); } catch (e) { /* */ }
     const ms = carBody.getChildMeshes(false);
     ms.forEach(function (m) {
       const mt = m.material; if (!mt || !/head|front.?l|lamp|light_f|hl_|drl|beam/i.test((mt.name || "") + " " + (m.name || ""))) return;
@@ -11406,9 +11486,10 @@
     modFx.wheels = []; modFx.dy = 0;
     // models made as one piece have no wheels of their own to turn (their baked tyres are often flat at the bottom):
     // always put real turning wheels over them, at the axles measured from where the tyres touch the ground
-    const onePiece = !modelWheels.length && carDims && !tempCar && carModel && !isBike() && carDims.L < 6.2;
+    // one-piece models keep the tyres they were made with (the Thar's own wheels and others): code-made wheels are put
+    // over them only when the player picks a custom wheel in Tuning (they used to replace every stock wheel)
     let style = M.wheel && M.wheel !== "stock" ? M.wheel : null; const k = M.wsize || 1;
-    if (onePiece && (!style || style === "black5")) style = "chrome5";
+    const onePiece = !modelWheels.length && carDims && !tempCar && carModel && !isBike() && carDims.L < 6.2 && !!style;
     if (onePiece) {
       const ax = measureAxles();
       const r0 = (ax ? ax.r : Math.max(0.3, carDims.H * 0.2)) * 1.2, xA = ax ? ax.xo + 0.03 - 0.36 * r0 * 0.62 : carDims.W / 2 * 0.86, y0 = ax ? ax.y0 : 0;
@@ -13435,6 +13516,7 @@
   window.WC_DEBUG.wip = function () { toggleWipers(); return { mode: WIP.mode, root: !!WIP.root, pos: WIP.root ? [WIP.root.position.y, WIP.root.position.z, WIP.root.rotation.x].map(function (v) { return +v.toFixed(2); }) : null, dims: carDims }; };
   window.WC_DEBUG.wipHold = function (v) { WIP.hold = v; return v; };
   window.WC_DEBUG.lit = function () { toggleLights(); return LIGHTS; };
+  window.WC_DEBUG.env = function (h, wx) { if (h !== undefined && h !== null) { gameHour = h; dnLast = -1; } if (wx) { save.wx = wx; } return { hour: gameHour, wx: save.wx, rain: rainAmt, wet: wetAmt, night: dnNight, mirror: !!(WM.tex && WM.on), beams: !!(lampBeams && lampBeams.isEnabled()) }; };
   window.WC_DEBUG.state = function () { return { mode: mode, menu: inMenu, intro: !!intro, x: st.x, z: st.z, v: st.vF, wanted: wanted, cops: cops.length }; };
   // fixed time steps for filming (the normal loop pauses while window.WC_REC is set)
   window.WC_DEBUG.step = function (n, fdt) { for (let k = 0; k < (n || 1); k++) tick(fdt || 1 / 30); };
