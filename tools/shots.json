@@ -1,5 +1,5 @@
 {
- "start": "?test=1&drive=thar3&hud=0&q=high&nofin",
+ "start": "?test=1&drive=thar3&hud=0&q=high",
  "shots": [
   {
    "name": "t0",
@@ -11,36 +11,24 @@
    "name": "bmw_load",
    "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/m4f.glb');",
    "wait": 15000,
-   "probe": "JSON.stringify({d:window.WC_DEBUG.drive([]),hp:window.WC_DEBUG.state&&window.WC_DEBUG.state()})"
+   "probe": "JSON.stringify(window.WC_DEBUG.state())"
   },
   {
    "name": "bmw_front",
    "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 5000,
+   "wait": 4000,
    "probe": "1"
   },
   {
-   "name": "ghost_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('veh/ghost.glb');",
-   "wait": 15000,
-   "probe": "JSON.stringify({d:window.WC_DEBUG.drive([]),hp:window.WC_DEBUG.state&&window.WC_DEBUG.state()})"
+   "name": "bmw_noenv",
+   "js": "var sc=BABYLON.EngineStore.LastCreatedScene;var n=0;sc.materials.forEach(function(m){if(m.getClassName&&m.getClassName()==='PBRMaterial'&&/body|paint|car|mat/i.test(m.name)){m._e=m.environmentIntensity;m.environmentIntensity=0;n++;}});window.__n=n;",
+   "wait": 4000,
+   "probe": "String(window.__n)"
   },
   {
-   "name": "ghost_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 5000,
-   "probe": "1"
-  },
-  {
-   "name": "laf_load",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/laf.glb');",
-   "wait": 15000,
-   "probe": "JSON.stringify({d:window.WC_DEBUG.drive([]),hp:window.WC_DEBUG.state&&window.WC_DEBUG.state()})"
-  },
-  {
-   "name": "laf_front",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
-   "wait": 5000,
+   "name": "bmw_close",
+   "js": "var X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(1.4)*3.2,y+1.0,Z+Math.cos(1.4)*3.2,X+0.6,y+0.6,Z+0.9]);",
+   "wait": 4000,
    "probe": "1"
   }
  ]
