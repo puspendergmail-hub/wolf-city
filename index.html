@@ -380,9 +380,31 @@ body.footUI #cbtn{position:fixed;right:16px;top:138px;width:54px;height:54px}
 #dash.lit #gauge{box-shadow:0 0 14px rgba(80,200,255,.55),inset 0 0 10px rgba(80,200,255,.25);transition:box-shadow .4s}
 #dash.lit #gauge #speed{text-shadow:0 0 8px rgba(120,220,255,.9)}
 body.bikeUI #litBtn,body.inmenu #litBtn,body.bikeUI #wipBtn,body.inmenu #wipBtn{display:none!important}
-/* driving and walking controls see-through so the road and the car show through them; brighter while held */
-#left,#right,#footpad,#joy,#actbtn,#actbtn2,.hbtn{opacity:.5;transition:opacity .15s}
-#left:active,#right:active,#footpad:active,#joy:active,#actbtn:active,#actbtn2:active,.hbtn:active{opacity:.85}
+/* ---- see-through white controls: no colours, thin white outlines, glassy fill, so the road ahead shows through ---- */
+#left,#right,#footpad,#joy,#actbtn,#actbtn2,.hbtn{opacity:.62;transition:opacity .15s}
+#left:active,#right:active,#footpad:active,#joy:active,#actbtn:active,#actbtn2:active,.hbtn:active{opacity:.9}
+#right #nitro,#right #hand,#right #cruiseBtn,#right #rev,#right #wheelieBtn,#right .btn,#footpad .btn,.arrow,#actbtn,#actbtn2,#runBtn,body.bikeUI #right #nitro,body.bikeUI #right #wheelieBtn,#right #cruiseBtn.on{
+  background:rgba(255,255,255,.07)!important;border:2px solid rgba(255,255,255,.75)!important;box-shadow:none!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.7)!important}
+#right #cruiseBtn.on,#footpad .btn.on,.arrow.on{background:rgba(255,255,255,.3)!important}
+#right #nitro i,body.bikeUI #right #nitro i{background:#fff!important;box-shadow:none!important}
+#right #nitro{width:56px!important;height:56px!important;font-size:14px!important}
+#right #hand,#right #cruiseBtn{width:48px!important;height:48px!important}
+#right #rev{width:50px!important;height:50px!important}
+#right #rev span{font-size:20px!important}
+#actbtn,#actbtn2{border-radius:22px!important}
+/* pedals: smaller, white outline with white tread lines, see-through */
+#right .pedal,#right #brake,#right #gas.bikeThr{background:repeating-linear-gradient(180deg,rgba(255,255,255,.6) 0 3px,transparent 3px 12px) 50% 12px/52% calc(100% - 40px) no-repeat,rgba(255,255,255,.06)!important;
+  border:2px solid rgba(255,255,255,.75)!important;box-shadow:none!important;color:#fff!important;border-radius:12px!important}
+#right .pedal::after{display:none!important}
+#right .pedal span{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.7)!important;font-size:11px!important}
+#right .pedal.on{background-color:rgba(255,255,255,.28)!important;box-shadow:none!important}
+#right #gas{width:62px!important;height:118px!important}
+#right #brake{width:72px!important;height:78px!important;right:76px!important}
+/* steering wheel: grey see-through wheel, no blue glow */
+#wheelCtl{width:150px!important;height:150px!important;box-shadow:none!important;background:transparent!important;border:2px solid rgba(255,255,255,.45)!important}
+#wheelSvg{width:150px!important;height:150px!important;filter:grayscale(1) brightness(1.8);opacity:.6}
+#joy{background:rgba(255,255,255,.05)!important;border:2px solid rgba(255,255,255,.7)!important;box-shadow:none!important}
+#knob{background:rgba(255,255,255,.55)!important;box-shadow:none!important}
 </style>
 <script>if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });</script>
 </head>

@@ -8185,7 +8185,13 @@
     const e = new BABYLON.Vector3(sl.x, Math.min(sl.y + 0.68, carDims.H * 0.8), sl.z + 0.12);
     // with the steering wheel found: the eye sits ~0.65 m behind it and well above it, so you look over the wheel at the
     // road through the windscreen (the view was so close the wheel filled the screen)
-    if (carDims.wheelY !== undefined && carDims.L < 8) { e.y = Math.min(Math.max(e.y, carDims.wheelY + 0.3), carDims.H * 0.78); e.z = Math.min(e.z, carDims.wheelZ - 0.55); }
+    // the eye is put right behind the found steering wheel (same side, ~0.6 m back), not at the guessed seat: the guessed
+    // seat was too far back on some cars (the Thar showed the backs of both front seats, like sitting in the back row)
+    if (carDims.wheelY !== undefined && carDims.L < 8) {
+      e.y = Math.min(Math.max(e.y, carDims.wheelY + 0.32), carDims.H * 0.78);
+      e.z = carDims.wheelZ - 0.6;
+      if (carDims.wheelX !== undefined) e.x = carDims.wheelX;
+    }
     // buses and trucks: the cab sits right at the front, high up
     // the bus model's windows are painted (not glass), so its "inside" view sits just in front of the windscreen
     if (carDims.L > 8 && carDims.H > 2.6) { e.set(sl.x, sl.y + 0.78, sl.z + 0.15); eyeCache[key] = e; return e; }   // bus: real glass now, eye at the head
@@ -11845,7 +11851,7 @@
     if (mlit !== bikeMeter._lit) {
       bikeMeter._lit = mlit;
       for (let i = 0; i < M_SEG; i++) {
-        const f = i / M_SEG, c = i >= mlit ? (f >= 0.875 ? "rgba(255,59,42,.35)" : "rgba(255,255,255,.16)") : f >= 0.875 ? "#ff3b2a" : f >= 0.7 ? "#ffa31a" : "#ffffff";
+        const f = i / M_SEG, c = i >= mlit ? (f >= 0.875 ? "rgba(255,59,42,.25)" : "rgba(255,255,255,.12)") : f >= 0.875 ? "#ff3b2a" : f >= 0.7 ? "#ffa31a" : "#ffffff";
         bikeMeter._segs[i].setAttribute("stroke", c);
       }
     }
@@ -11853,10 +11859,10 @@
     q("mNeedle").setAttribute("transform", "rotate(" + (-135 + v.rpm * 270).toFixed(1) + " 100 100)");
     q("mSpd").textContent = v.kmh; q("mGear").textContent = v.gear;
     const shift = v.rpm > 0.875;
-    q("mGear").setAttribute("fill", shift ? "#fff" : "#ffd23a");
-    q("mGearBox").setAttribute("fill", shift ? "#e0281c" : "rgba(10,12,16,.8)"); q("mGearBox").setAttribute("stroke", shift ? "#ff8a7a" : "#ffd23a");
+    q("mGear").setAttribute("fill", "#fff");
+    q("mGearBox").setAttribute("fill", shift ? "rgba(224,40,28,.7)" : "rgba(0,0,0,0)"); q("mGearBox").setAttribute("stroke", shift ? "#ff8a7a" : "rgba(255,255,255,.7)");
     q("mNit").setAttribute("stroke-dasharray", (M_NIT_LEN * Math.max(0, Math.min(1, (st.n2o === undefined ? 100 : st.n2o) / 100))).toFixed(1) + " 999");
-    q("mFuel").setAttribute("width", (0.72 * fl).toFixed(1)); q("mFuel").setAttribute("fill", fl < 20 ? "#ff3b2a" : "#40d8ff");
+    q("mFuel").setAttribute("width", (0.72 * fl).toFixed(1)); q("mFuel").setAttribute("fill", fl < 20 ? "#ff3b2a" : "rgba(255,255,255,.8)");
     // RPM lights on the steering wheel: green, yellow, then red near the limiter
     const lit = Math.round(v.rpm * 8);
     for (let i = 0; i < 8; i++) { const L = document.getElementById("wLed" + i); if (L) L.setAttribute("fill", i < lit ? (i < 4 ? "#3cff6a" : i < 6 ? "#ffd23a" : "#ff3b2a") : "#26262b"); }
@@ -11869,33 +11875,33 @@
   const M_SEG = 40;
   function buildMeter() {
     const el = document.createElement("div"); el.id = "bikeMeter";
-    el.style.cssText = "position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:200px;height:178px;z-index:5;pointer-events:none";
+    el.style.cssText = "position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:140px;height:130px;z-index:5;pointer-events:none;opacity:.9";
     const pt = function (deg, r) { const a = deg * Math.PI / 180; return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r]; };
     const arcD = function (d0, d1, r) { const p0 = pt(d0, r), p1 = pt(d1, r); return "M" + p0[0].toFixed(1) + " " + p0[1].toFixed(1) + " A" + r + " " + r + " 0 " + (d1 - d0 > 180 ? 1 : 0) + " 1 " + p1[0].toFixed(1) + " " + p1[1].toFixed(1); };
     let segs = "", nums = "";
     for (let i = 0; i < M_SEG; i++) {
       const dg = 135 + (i + 0.5) * (270 / M_SEG), a = pt(dg, 95), b2 = pt(dg, i % 5 === 4 ? 80 : 84);
-      segs += "<line id='mS" + i + "' x1='" + a[0].toFixed(1) + "' y1='" + a[1].toFixed(1) + "' x2='" + b2[0].toFixed(1) + "' y2='" + b2[1].toFixed(1) + "' stroke='rgba(255,255,255,.16)' stroke-width='4.2' stroke-linecap='butt'/>";
+      segs += "<line id='mS" + i + "' x1='" + a[0].toFixed(1) + "' y1='" + a[1].toFixed(1) + "' x2='" + b2[0].toFixed(1) + "' y2='" + b2[1].toFixed(1) + "' stroke='rgba(255,255,255,.12)' stroke-width='4.2' stroke-linecap='butt'/>";
     }
-    for (let k = 0; k <= 8; k++) { const t = pt(135 + k * 33.75, 70); nums += "<text x='" + t[0].toFixed(1) + "' y='" + (t[1] + 3.5).toFixed(1) + "' text-anchor='middle' class='mN' fill='" + (k >= 7 ? "#ff5a48" : "rgba(255,255,255,.8)") + "'>" + k + "</text>"; }
-    el.innerHTML = "<svg viewBox='0 0 200 185' width='200' height='185' style='overflow:visible'>" +
+    for (let k = 0; k <= 8; k++) { const t = pt(135 + k * 33.75, 70); nums += "<text x='" + t[0].toFixed(1) + "' y='" + (t[1] + 3.5).toFixed(1) + "' text-anchor='middle' class='mN' fill='" + (k >= 7 ? "rgba(255,90,72,.75)" : "rgba(255,255,255,.6)") + "'>" + k + "</text>"; }
+    el.innerHTML = "<svg viewBox='0 0 200 185' width='140' height='130' style='overflow:visible'>" +
       "<defs><radialGradient id='mFace' cx='50%' cy='45%' r='55%'><stop offset='0' stop-color='rgba(16,20,28,.62)'/><stop offset='.8' stop-color='rgba(6,8,12,.5)'/><stop offset='1' stop-color='rgba(6,8,12,0)'/></radialGradient>" +
-      "<linearGradient id='mSpG' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='#20c8ff'/><stop offset='1' stop-color='#7cf0ff'/></linearGradient></defs>" +
+      "<linearGradient id='mSpG' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='rgba(255,255,255,.7)'/><stop offset='1' stop-color='#fff'/></linearGradient></defs>" +
       "<style>.mN{font:800 9px Arial;paint-order:stroke;stroke:rgba(0,0,0,.7);stroke-width:2.5px}.mB{font-family:Arial,Helvetica,sans-serif;font-weight:900;font-style:italic;paint-order:stroke;stroke:rgba(0,0,0,.75)}</style>" +
       "<g id='mAll'>" +
-      "<circle cx='100' cy='100' r='99' fill='url(#mFace)'/>" +
+      "" +
       segs + nums +
       "<path d='" + arcD(140, 400, 60) + "' fill='none' stroke='rgba(255,255,255,.12)' stroke-width='3'/>" +
       "<path id='mArc' d='" + arcD(140, 400, 60) + "' fill='none' stroke='url(#mSpG)' stroke-width='3.5' stroke-linecap='round' stroke-dasharray='0 999'/>" +
       "<g id='mNeedle' transform='rotate(-135 100 100)'><path d='M98.2 100 L100 6 L101.8 100 Z' fill='#ff3b2a'/></g>" +
-      "<circle cx='100' cy='100' r='42' fill='rgba(8,10,14,.55)'/>" +
+      "" +
       "<text id='mSpd' x='100' y='108' text-anchor='middle' class='mB' style='font-size:38px;stroke-width:3.5px;letter-spacing:-1px' fill='#fff'>0</text>" +
-      "<text x='100' y='121' text-anchor='middle' class='mB' style='font-size:8.5px;stroke-width:2px;letter-spacing:1.5px' fill='#40d8ff'>KM/H</text>" +
-      "<rect id='mGearBox' x='86' y='130' width='28' height='22' rx='5' fill='rgba(10,12,16,.8)' stroke='#ffd23a' stroke-width='1.6'/>" +
-      "<text id='mGear' x='100' y='147' text-anchor='middle' class='mB' style='font-size:17px;stroke-width:0' fill='#ffd23a'>N</text>" +
+      "<text x='100' y='121' text-anchor='middle' class='mB' style='font-size:8.5px;stroke-width:2px;letter-spacing:1.5px' fill='rgba(255,255,255,.8)'>KM/H</text>" +
+      "<rect id='mGearBox' x='86' y='130' width='28' height='22' rx='5' fill='rgba(0,0,0,0)' stroke='rgba(255,255,255,.7)' stroke-width='1.6'/>" +
+      "<text id='mGear' x='100' y='147' text-anchor='middle' class='mB' style='font-size:17px;stroke-width:3px' fill='#fff'>N</text>" +
       "<path d='" + arcD(52, 128, 98) + "' fill='none' stroke='rgba(255,255,255,.12)' stroke-width='4' stroke-linecap='round'/>" +
-      "<path id='mNit' d='" + arcD(52, 128, 98) + "' fill='none' stroke='#4cc8ff' stroke-width='4' stroke-linecap='round' stroke-dasharray='0 999'/>" +
-      "<text x='100' y='182' text-anchor='middle' class='mB' style='font-size:7px;stroke-width:1.6px;letter-spacing:1px' fill='#9fdcff'>N2O</text>" +
+      "<path id='mNit' d='" + arcD(52, 128, 98) + "' fill='none' stroke='rgba(255,255,255,.8)' stroke-width='4' stroke-linecap='round' stroke-dasharray='0 999'/>" +
+      "<text x='100' y='182' text-anchor='middle' class='mB' style='font-size:7px;stroke-width:1.6px;letter-spacing:1px' fill='rgba(255,255,255,.7)'>N2O</text>" +
       "<rect x='64' y='160' width='72' height='3' rx='1.5' fill='rgba(0,0,0,.45)'/><rect id='mFuel' x='64' y='160' width='72' height='3' rx='1.5' fill='#40d8ff'/>" +
       "</g><text id='mOff' x='100' y='76' text-anchor='middle' class='mB' style='font-size:10px;stroke-width:3px' fill='#9aa3ad'>ENGINE OFF</text></svg>";
     (document.getElementById("wrap") || document.body).appendChild(el);
