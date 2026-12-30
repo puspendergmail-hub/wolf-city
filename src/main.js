@@ -81,6 +81,8 @@
   function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
 
   // ---------- Quality ----------
+  // phones (or ?phone=1 to try the phone setup on a computer)
+  const PHONE = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") || /[?&]phone=1/.test(location.search);
   const QUALITY = {
     low:    { res: 0.5, shadows: 0,    fxaa: true, bloom: false, glow: false, fx: false, ssao: false, view: 450 },
     medium: { res: 0.8, shadows: 0,   fxaa: true,  bloom: false, glow: false, fx: false, ssao: false, view: 650 },
@@ -91,20 +93,22 @@
   // phones: High drew 1100 m far at 1.6x pixels and the game
   // lagged on an 8 GB phone. On phones High now draws 850 m far at 1.45x pixels (fewer draw calls and pixels);
   // Ultra keeps everything for those who pick it.
-  if (/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "")) { QUALITY.high.view = 850; }
+  // phones: everything that draws the whole scene again is left out (live car reflections, mirror water, wet-road mirror,
+  // the glow layer); bloom is lighter; the view is a bit shorter. The 8 GB test phone still lagged on High with them.
+  if (PHONE) { QUALITY.high.view = 720; QUALITY.high.glow = false; QUALITY.medium.view = 560; }
   let dynScale = null;   // dynamic resolution (set by applyQuality, tuned while playing)
   const MEMGB = (typeof navigator !== "undefined" && navigator.deviceMemory) || 4;   // Android reports the phone's RAM (rounded): small phones get a lighter game
-  const DPR = Math.min(/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") ? 1.25 : 3, Math.max(1, window.devicePixelRatio || 1));
+  const DPR = Math.min(PHONE ? 1.25 : 3, Math.max(1, window.devicePixelRatio || 1));
   // Phones drew every quality at only 1.25x pixel density (phone screens are 2.5-3x): High looked blurry and pixelated.
   // Now the density follows the quality: Low 1.0, Medium 1.25, High 1.6, Ultra 2.0 (never above the screen's own);
   // dynamic resolution still lowers it while the frame rate is too low.
-  const MOB_DPR = { low: 1.0, medium: 1.2, high: 1.45, ultra: 2.0 };
-  function dprNow() { return /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") && OPT ? Math.min(Math.max(1, window.devicePixelRatio || 1), MOB_DPR[quality] || 1.25) : DPR; }
+  const MOB_DPR = { low: 1.0, medium: 1.15, high: 1.3, ultra: 2.0 };
+  function dprNow() { return PHONE && OPT ? Math.min(Math.max(1, window.devicePixelRatio || 1), MOB_DPR[quality] || 1.25) : DPR; }
   function levelFor(res) { return 1 / (dprNow() * res); }      // Babylon hardware scaling level
   let quality = params.get("q");
   if (!QUALITY[quality]) { try { quality = localStorage.getItem("wc_quality"); } catch (e) { quality = null; } }
   // safe start: pick the quality from the phone's memory (Ultra only by choice in Settings); phones that were forced to Ultra before are reset once
-  const mem = navigator.deviceMemory || 4, mobile = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "");
+  const mem = navigator.deviceMemory || 4, mobile = PHONE;
   const safeQ = !mobile ? "high" : mem <= 2 ? "low" : mem <= 4 ? "medium" : "high";   // 2 GB phones start on Low, 3-4 GB on Medium, bigger phones on High
   try { if (!localStorage.getItem("wc_qsafe2")) { localStorage.setItem("wc_qsafe2", "1"); if (!params.get("q")) { quality = null; localStorage.removeItem("wc_quality"); } } } catch (e) { /* no storage */ }
   if (!QUALITY[quality]) quality = safeQ;
@@ -224,7 +228,7 @@
   //    The game's textures are 1024 px at most, so on 3 GB and bigger phones nothing changes; only 2 GB phones get 512 px.
   try {
     const ram = navigator.deviceMemory || 4, caps = engine.getCaps();
-    const cap = /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || "") && ram <= 2 ? 512 : caps.maxTextureSize;
+    const cap = PHONE && ram <= 2 ? 512 : caps.maxTextureSize;
     caps.maxTextureSize = Math.min(caps.maxTextureSize, cap);
     window.WC_TEXCAP = caps.maxTextureSize;
   } catch (e) { /* */ }
@@ -587,7 +591,7 @@
   // near you, drawn at a quarter of the screen size and only while the road is wet; Low/Medium keep the cheap sky reflection
   const WM = { tex: null, on: false, t: 0 };
   function wetMirror(w, mats) {
-    const want = w > 0.15 && (quality === "high" || quality === "ultra") && !/[?&]nomirror\b/.test(location.search);
+    const want = w > 0.15 && !PHONE && (quality === "high" || quality === "ultra") && !/[?&]nomirror\b/.test(location.search);
     if (want && !WM.tex) {
       try {
         const sz = quality === "ultra" ? 512 : 256;
@@ -6840,7 +6844,7 @@
   // buildings around it, so the paint, glass and chrome mirror the real street (like a showroom car), not just the sky.
   const CARREF = { probe: null, mats: new Set() };
   (function () {
-    if (params.get("cref") === "0" || quality === "low" || quality === "medium" || (/HeadlessChrome/i.test(navigator.userAgent) && params.get("cref") !== "1")) return;
+    if (params.get("cref") === "0" || PHONE || quality === "low" || quality === "medium" || (/HeadlessChrome/i.test(navigator.userAgent) && params.get("cref") !== "1")) return;
     try {
       const size = quality === "ultra" ? 256 : quality === "high" ? 128 : 64;
       const pr = new BABYLON.ReflectionProbe("carProbe", size, scene, true, true);
@@ -8843,7 +8847,7 @@
     try { setupSpeedBlur(); } catch (e) { console.warn("speed blur", e); }
     pipeline.fxaaEnabled = q.fxaa;
     if (q.msaa && !mobile && engine.webGLVersion >= 2) { try { pipeline.samples = q.msaa; pipeline.fxaaEnabled = false; } catch (e) { /* no MSAA */ } }
-    pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.8; pipeline.bloomWeight = 0.3; pipeline.bloomKernel = 64;
+    pipeline.bloomEnabled = q.bloom; pipeline.bloomThreshold = 0.8; pipeline.bloomWeight = 0.3; pipeline.bloomKernel = PHONE ? 32 : 64; if (PHONE) pipeline.bloomScale = 0.35;
     pipeline.imageProcessingEnabled = true;
     pipeline.imageProcessing.toneMappingEnabled = true;
     pipeline.imageProcessing.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -8855,7 +8859,7 @@
     }
     pipeline.imageProcessing.vignetteEnabled = q.fx; pipeline.imageProcessing.vignetteWeight = 1.6;
     pipeline.sharpenEnabled = q.fx; pipeline.sharpen.edgeAmount = mobile ? 0.28 : 0.15;
-    setWater(!!q.fx);
+    setWater(!!q.fx && !PHONE);
     if (flare) flare.isEnabled = !!q.fx;
     if (glow && (!q.glow || !OPT)) { glow.dispose(); glow = null; }
     blob.setEnabled(!q.shadows);
