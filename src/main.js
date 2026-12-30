@@ -7183,6 +7183,9 @@
       const FRONT = { "cars/baleno.glb": -1, "cars/ciaz.glb": -1, "cars/fortuner.glb": -1, "cars/safari.glb": -1, "veh/taxi.glb": -1, "veh/cyber_car.glb": -1, "veh/firetruck.glb": -1 };
       ["polestar", "raptor", "raptor_pd", "rrsport", "mustang_pd", "rc10", "rc14"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = -1; });
       FRONT["cars/p911t.glb"] = -1; FRONT["cars/rrs18.glb"] = -1;
+      // these faced backwards (headlights at the back of the model): the car drove tail-first, so the steering looked
+      // reversed and the inside view looked out of the rear window
+      ["wagonr", "superb", "mini800", "scorpn", "m3t"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = -1; });
       ["policecar", "g63b", "ambulance1", "bus", "bus_nagoya", "racecar12", "vulcan", "m5cs", "m8", "gt500", "escalade", "ghost", "supramk4", "maybach", "z370", "diablo", "m5e34", "tahoe_pd", "charger_pd", "brabus", "rr23", "e46"].forEach(function (n) { FRONT["veh/" + n + ".glb"] = 1; });
       ["thar", "supralb", "f1gt", "f1gtr", "g63", "s450", "sclass", "roma", "p1", "tuatara", "mgt3", "sian", "tourbillon", "bolide", "m4", "m3gtr", "p911", "fenomeno"].forEach(function (n) { FRONT["cars/" + n + ".glb"] = 1; });
       const front = FRONT[file] !== undefined ? null : res.meshes.find(function (m) { return /bump_front|bonnet|hood|front/i.test(m.name) && m.getTotalVertices() > 0; });
