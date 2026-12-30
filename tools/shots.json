@@ -11,7 +11,7 @@
    "name": "bmw_load",
    "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/m4f.glb');",
    "wait": 15000,
-   "probe": "JSON.stringify(window.WC_DEBUG.drive([]))"
+   "probe": "JSON.stringify({d:window.WC_DEBUG.drive([]),hp:window.WC_DEBUG.state&&window.WC_DEBUG.state()})"
   },
   {
    "name": "bmw_front",
@@ -20,15 +20,27 @@
    "probe": "1"
   },
   {
-   "name": "bmw_side",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+1.57)*7.5,y+1.1,Z+Math.cos(h+1.57)*7.5,X,y+0.6,Z]);",
-   "wait": 4000,
+   "name": "ghost_load",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('veh/ghost.glb');",
+   "wait": 15000,
+   "probe": "JSON.stringify({d:window.WC_DEBUG.drive([]),hp:window.WC_DEBUG.state&&window.WC_DEBUG.state()})"
+  },
+  {
+   "name": "ghost_front",
+   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
+   "wait": 5000,
    "probe": "1"
   },
   {
-   "name": "bmw_rear",
-   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+2.6)*7,y+1.5,Z+Math.cos(h+2.6)*7,X,y+0.6,Z]);",
-   "wait": 4000,
+   "name": "laf_load",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile('cars/laf.glb');",
+   "wait": 15000,
+   "probe": "JSON.stringify({d:window.WC_DEBUG.drive([]),hp:window.WC_DEBUG.state&&window.WC_DEBUG.state()})"
+  },
+  {
+   "name": "laf_front",
+   "js": "var h=0.6,X=-170,Z=-330;var d=window.WC_DEBUG.drive([]);var y=d.y||0;window.WC_DEBUG.look([X+Math.sin(h+0.6)*7,y+1.4,Z+Math.cos(h+0.6)*7,X,y+0.6,Z]);",
+   "wait": 5000,
    "probe": "1"
   }
  ]

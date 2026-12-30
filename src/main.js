@@ -7206,7 +7206,7 @@
       // second finishing pass for models whose materials have no telling names (most of the library): sort each material by
       // what it is from the geometry - see-through = glass, dark parts of the wheels = tyres, bright wheel parts = rims,
       // parts inside the cabin = interior (no showroom gloss on plastic and cloth), the biggest outer colour = paint
-      try {
+      if (!/[?&]nofin\b/.test(location.search)) try {
         const H0 = carDims.H || 1.45, W0 = carDims.W || 1.9, L0 = carDims.L || 4.6, st2 = new Map();
         carBody.computeWorldMatrix(true); const invB = carBody.getWorldMatrix().clone().invert();
         res.meshes.forEach(function (m) {
