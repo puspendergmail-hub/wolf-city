@@ -7219,10 +7219,13 @@
       car.computeWorldMatrix(true); carBody.computeWorldMatrix(true); holder.computeWorldMatrix(true);
       root.getHierarchyBoundingVectors(true);
       const inv = carBody.getWorldMatrix().clone().invert();
-      const wDummy = res.transformNodes.find(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
+      // models whose wheel parts are wired together wrongly (the Mini 800 keeps all four rims under one wheel's node and
+      // the tyres under the brake calipers): taking the wheels out scattered them, so they stay exactly as modelled
+      const keepWheels = /(^|\/)(mini800)\.glb$/i.test(file || "");
+      const wDummy = keepWheels ? null : res.transformNodes.find(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
       const wDums = res.transformNodes.filter(function (n) { return /^wheel_[lr][fr]_dummy$/i.test(n.name); });
       const wheelNodes = (wDummy && wDummy.getChildren().length >= 2) ? [].concat.apply([], wDums.map(function (d) { return d.getChildren().filter(function (n) { return n.getChildMeshes; }); }))
-        : res.transformNodes.filter(function (n) { return /^(roda|wheel)(_[lr][fr])?(\.\d+)?$/i.test(n.name); });
+        : keepWheels ? [] : res.transformNodes.filter(function (n) { return /^(roda|wheel)(_[lr][fr])?(\.\d+)?$/i.test(n.name); });
       const wheelMeshSet = new Set();
       // wheels split into several parts (wheel_lf, wheel_lf.001 ...) turn together around one centre
       const wGroups = [];
@@ -7335,7 +7338,7 @@
           if (q.inner > q.v * 0.7) { mt.environmentIntensity = Math.min(mt.environmentIntensity || 1, 0.7); if (mt.clearCoat && !mt._wcPaint) mt.clearCoat.isEnabled = false; fin.inner++; return; }
           // paint: the material covering the most outside surface (not the most vertices: a detailed grille has more), and
           // never one whose name says it is trim, grille, lights, badges, plastic or rubber
-          if (lum(mt) > 0.04 && (q.ar || 0) > bestV && !mt.emissiveTexture && !/grill|grille|mesh|badge|logo|emblem|light|lamp|chrome|trim|plastic|rubber|carbon|black|plate|exhaust|mirror|wiper|seal|vent/i.test(mt.name)) { best = mt; bestV = q.ar || 0; }
+          if (lum(mt) > 0.04 && (q.ar || 0) > bestV && !mt.emissiveTexture && !/grill|grille|mesh|badge|logo|emblem|light|lamp|chrome|trim|plastic|rubber|carbon|black|plate|exhaust|mirror|wiper|seal|vent|interior|inside|seat|cabin|dash|mechanic|engine|chassis|under|glass|window|brake|disc|caliper|wheel|rim|tyre|tire/i.test(mt.name) && (q.inner || 0) < q.v * 0.3) { best = mt; bestV = q.ar || 0; }
         });
         if (best && !named) {
           best.clearCoat.isEnabled = true; best.clearCoat.intensity = 1; best.clearCoat.roughness = 0.03;
