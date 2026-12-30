@@ -6867,6 +6867,29 @@
         if (hit) { m.isVisible = false; m.setEnabled(false); n++; }
       } catch (e) { /* */ }
     });
+    // number plates drawn on their own flat four-corner piece at the very front and back (real-looking registration
+    // numbers must not show): a plate-sized rectangle on the centre line at the car's nose or tail is hidden
+    try {
+      const ms = (meshes || []).filter(function (m) { return m && m.getTotalVertices && m.getTotalVertices() > 0; });
+      if (ms.length) {
+        let mn = null, mx = null;
+        ms.forEach(function (m) { m.computeWorldMatrix(true); const b = m.getBoundingInfo().boundingBox; mn = mn ? BABYLON.Vector3.Minimize(mn, b.minimumWorld) : b.minimumWorld.clone(); mx = mx ? BABYLON.Vector3.Maximize(mx, b.maximumWorld) : b.maximumWorld.clone(); });
+        const root = ms[0].parent ? (function (q) { while (q.parent) q = q.parent; return q; })(ms[0]) : null;
+        const inv = root ? root.getWorldMatrix().clone().invert() : BABYLON.Matrix.Identity();
+        const lmn = BABYLON.Vector3.TransformCoordinates(mn, inv), lmx = BABYLON.Vector3.TransformCoordinates(mx, inv);
+        const len = Math.max(Math.abs(lmx.z - lmn.z), Math.abs(lmx.x - lmn.x)), alongZ = Math.abs(lmx.z - lmn.z) >= Math.abs(lmx.x - lmn.x);
+        const sc = root ? root.scaling.x || 1 : 1;
+        ms.forEach(function (m) {
+          if (m.getTotalVertices() !== 4 || !m.isEnabled()) return;
+          const b = m.getBoundingInfo().boundingBox, c = BABYLON.Vector3.TransformCoordinates(b.centerWorld, inv);
+          const a = BABYLON.Vector3.TransformCoordinates(b.minimumWorld, inv), z = BABYLON.Vector3.TransformCoordinates(b.maximumWorld, inv);
+          const d = [Math.abs(z.x - a.x), Math.abs(z.y - a.y), Math.abs(z.z - a.z)].map(function (v) { return v * sc; });
+          const wid = alongZ ? d[0] : d[2], th = alongZ ? d[2] : d[0], ht = d[1], side = alongZ ? c.x - (lmn.x + lmx.x) / 2 : c.z - (lmn.z + lmx.z) / 2;
+          const end = alongZ ? Math.min(Math.abs(c.z - lmn.z), Math.abs(lmx.z - c.z)) : Math.min(Math.abs(c.x - lmn.x), Math.abs(lmx.x - c.x));
+          if (wid > 0.38 && wid < 0.62 && ht > 0.07 && ht < 0.19 && th < 0.08 && Math.abs(side * sc) < 0.15 && end * sc < 0.45 && len * sc > 2.5) { m.isVisible = false; m.setEnabled(false); n++; }
+        });
+      }
+    } catch (e) { /* */ }
     return n;
   }
   // ---------- dirt: the car gets dusty and muddy off-road and in the rain; it dulls the shine; the car wash cleans it ----------
@@ -7196,6 +7219,9 @@
           if (/paint|body|colou?r|pintura|exterior|carpaint|car_paint|primary|coloured|bodyl/.test(nm) && !/interior|int_|cabin|seat|leather/.test(nm)) {
             // real car paint: glossy base under a mirror-like clear coat that catches the street
             mt._wcPaint = true;
+            // paint does not shine by itself: some race models feed their livery into the glow channel, which made the
+            // whole car blaze and sparkle under bloom (the Trident GT3)
+            if (mt.emissiveTexture && !/light|lamp|led|neon/.test(nm)) { mt.emissiveTexture = null; mt.emissiveColor = BABYLON.Color3.Black(); }
             // the colour stays deep: the base coat is only half metallic and satin, so it no longer mirrors the sky all over
             // (paint looked faded and grey-blue, with blotchy reflections that read as dents); the clear coat on top
             // gives the sharp gloss
@@ -11779,55 +11805,74 @@
     const dash = document.getElementById("dash"); if (dash) dash.style.visibility = on ? "hidden" : "";
     if (!on) return;
     const v = meterValues(), seg = Math.round(v.rpm * 200), fl = Math.round(typeof fuelNow === "function" ? fuelNow() : 100);
-    const key = v.kmh + "|" + seg + "|" + v.gear + "|" + engineOn + "|" + fl;
+    const key = v.kmh + "|" + seg + "|" + v.gear + "|" + engineOn + "|" + fl + "|" + Math.round(st.n2o === undefined ? 100 : st.n2o);
     if (key === bmLast) return; bmLast = key;
     const q = function (id) { return bikeMeter.querySelector("#" + id); };
     q("mOff").style.display = engineOn ? "none" : "";
     q("mAll").style.opacity = engineOn ? "1" : "0.45";
-    q("mArc").setAttribute("stroke-dasharray", (METER_LEN * Math.min(v.rpm, 0.875)).toFixed(1) + " 999");
-    q("mRed").setAttribute("stroke-dasharray", (v.rpm > 0.875 ? METER_LEN * (v.rpm - 0.875) : 0).toFixed(1) + " 999");
+    const mlit = Math.round(v.rpm * M_SEG);
+    if (mlit !== bikeMeter._lit) {
+      bikeMeter._lit = mlit;
+      for (let i = 0; i < M_SEG; i++) {
+        const f = i / M_SEG, c = i >= lit ? (f >= 0.875 ? "rgba(255,59,42,.35)" : "rgba(255,255,255,.16)") : f >= 0.875 ? "#ff3b2a" : f >= 0.7 ? "#ffa31a" : "#ffffff";
+        bikeMeter._segs[i].setAttribute("stroke", c);
+      }
+    }
+    q("mArc").setAttribute("stroke-dasharray", (M_SPD_LEN * Math.min(1, v.kmh / 320)).toFixed(1) + " 999");
     q("mNeedle").setAttribute("transform", "rotate(" + (-135 + v.rpm * 270).toFixed(1) + " 100 100)");
     q("mSpd").textContent = v.kmh; q("mGear").textContent = v.gear;
-    q("mGear").setAttribute("fill", v.rpm > 0.875 ? "#ff4a3a" : "#ffd23a");
-    q("mFuel").setAttribute("width", (0.6 * fl).toFixed(1)); q("mFuel").setAttribute("fill", fl < 20 ? "#ff3b2a" : "#40d8ff");
+    const shift = v.rpm > 0.875;
+    q("mGear").setAttribute("fill", shift ? "#fff" : "#ffd23a");
+    q("mGearBox").setAttribute("fill", shift ? "#e0281c" : "rgba(10,12,16,.8)"); q("mGearBox").setAttribute("stroke", shift ? "#ff8a7a" : "#ffd23a");
+    q("mNit").setAttribute("stroke-dasharray", (M_NIT_LEN * Math.max(0, Math.min(1, (st.n2o === undefined ? 100 : st.n2o) / 100))).toFixed(1) + " 999");
+    q("mFuel").setAttribute("width", (0.72 * fl).toFixed(1)); q("mFuel").setAttribute("fill", fl < 20 ? "#ff3b2a" : "#40d8ff");
     // RPM lights on the steering wheel: green, yellow, then red near the limiter
     const lit = Math.round(v.rpm * 8);
     for (let i = 0; i < 8; i++) { const L = document.getElementById("wLed" + i); if (L) L.setAttribute("fill", i < lit ? (i < 4 ? "#3cff6a" : i < 6 ? "#ffd23a" : "#ff3b2a") : "#26262b"); }
   }
   // transparent RPM meter: rings, numbers and needle only, so the road shows through it
   const METER_LEN = 84 * Math.PI * 1.5;
+  // racing-game style meter: a ring of RPM segments that light white, then orange, then red; the speed in big slanted
+  // digits; the gear in a box that flashes red at the limiter (shift light); a speed arc inside and a nitro arc under it.
+  // The face is a dark see-through disc so it reads clearly over any road but the world still shows through
+  const M_SEG = 40;
   function buildMeter() {
     const el = document.createElement("div"); el.id = "bikeMeter";
-    el.style.cssText = "position:absolute;left:50%;bottom:2px;transform:translateX(-50%);width:190px;height:166px;z-index:5;pointer-events:none";
+    el.style.cssText = "position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:200px;height:178px;z-index:5;pointer-events:none";
     const pt = function (deg, r) { const a = deg * Math.PI / 180; return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r]; };
     const arcD = function (d0, d1, r) { const p0 = pt(d0, r), p1 = pt(d1, r); return "M" + p0[0].toFixed(1) + " " + p0[1].toFixed(1) + " A" + r + " " + r + " 0 " + (d1 - d0 > 180 ? 1 : 0) + " 1 " + p1[0].toFixed(1) + " " + p1[1].toFixed(1); };
-    let ticks = "";
-    for (let i = 0; i <= 8; i++) {
-      const dg = 135 + i * 33.75, a = pt(dg, 92), b2 = pt(dg, 79), t = pt(dg, 66), red = i >= 7;
-      ticks += "<line x1='" + a[0].toFixed(1) + "' y1='" + a[1].toFixed(1) + "' x2='" + b2[0].toFixed(1) + "' y2='" + b2[1].toFixed(1) + "' stroke='" + (red ? "#ff3b2a" : "#fff") + "' stroke-width='3.5' stroke-linecap='round'/>";
-      ticks += "<text x='" + t[0].toFixed(1) + "' y='" + (t[1] + 5).toFixed(1) + "' text-anchor='middle' class='mT' fill='" + (red ? "#ff5a4a" : "#fff") + "'>" + i + "</text>";
-      if (i < 8) { const m1 = pt(dg + 16.9, 92), m2 = pt(dg + 16.9, 85); ticks += "<line x1='" + m1[0].toFixed(1) + "' y1='" + m1[1].toFixed(1) + "' x2='" + m2[0].toFixed(1) + "' y2='" + m2[1].toFixed(1) + "' stroke='rgba(255,255,255,.7)' stroke-width='2'/>"; }
+    let segs = "", nums = "";
+    for (let i = 0; i < M_SEG; i++) {
+      const dg = 135 + (i + 0.5) * (270 / M_SEG), a = pt(dg, 95), b2 = pt(dg, i % 5 === 4 ? 80 : 84);
+      segs += "<line id='mS" + i + "' x1='" + a[0].toFixed(1) + "' y1='" + a[1].toFixed(1) + "' x2='" + b2[0].toFixed(1) + "' y2='" + b2[1].toFixed(1) + "' stroke='rgba(255,255,255,.16)' stroke-width='4.2' stroke-linecap='butt'/>";
     }
-    el.innerHTML = "<svg viewBox='0 0 200 175' width='190' height='166' style='overflow:visible'>" +
-      "<style>.mT{font:800 13px Arial;paint-order:stroke;stroke:rgba(0,0,0,.75);stroke-width:3px}.mB{font-family:Arial;font-weight:900;paint-order:stroke;stroke:rgba(0,0,0,.7)}</style>" +
+    for (let k = 0; k <= 8; k++) { const t = pt(135 + k * 33.75, 70); nums += "<text x='" + t[0].toFixed(1) + "' y='" + (t[1] + 3.5).toFixed(1) + "' text-anchor='middle' class='mN' fill='" + (k >= 7 ? "#ff5a48" : "rgba(255,255,255,.8)") + "'>" + k + "</text>"; }
+    el.innerHTML = "<svg viewBox='0 0 200 185' width='200' height='185' style='overflow:visible'>" +
+      "<defs><radialGradient id='mFace' cx='50%' cy='45%' r='55%'><stop offset='0' stop-color='rgba(16,20,28,.62)'/><stop offset='.8' stop-color='rgba(6,8,12,.5)'/><stop offset='1' stop-color='rgba(6,8,12,0)'/></radialGradient>" +
+      "<linearGradient id='mSpG' x1='0' y1='1' x2='1' y2='0'><stop offset='0' stop-color='#20c8ff'/><stop offset='1' stop-color='#7cf0ff'/></linearGradient></defs>" +
+      "<style>.mN{font:800 9px Arial;paint-order:stroke;stroke:rgba(0,0,0,.7);stroke-width:2.5px}.mB{font-family:Arial,Helvetica,sans-serif;font-weight:900;font-style:italic;paint-order:stroke;stroke:rgba(0,0,0,.75)}</style>" +
       "<g id='mAll'>" +
-      "<path d='" + arcD(135, 405, 84) + "' fill='none' stroke='rgba(0,0,0,.35)' stroke-width='12'/>" +
-      "<path d='" + arcD(135, 405, 84) + "' fill='none' stroke='rgba(255,255,255,.22)' stroke-width='8'/>" +
-      "<path d='" + arcD(371.25, 405, 84) + "' fill='none' stroke='rgba(255,59,42,.45)' stroke-width='8'/>" +
-      "<path id='mArc' d='" + arcD(135, 405, 84) + "' fill='none' stroke='#40d8ff' stroke-width='8' stroke-linecap='round' stroke-dasharray='0 999'/>" +
-      "<path id='mRed' d='" + arcD(371.25, 405, 84) + "' fill='none' stroke='#ff3b2a' stroke-width='8' stroke-dasharray='0 999'/>" +
-      ticks +
-      "<g id='mNeedle' transform='rotate(-135 100 100)'><line x1='100' y1='108' x2='100' y2='28' stroke='rgba(0,0,0,.5)' stroke-width='6' stroke-linecap='round'/><line x1='100' y1='108' x2='100' y2='28' stroke='#ff3b2a' stroke-width='3.5' stroke-linecap='round'/></g>" +
-      "<circle cx='100' cy='100' r='7' fill='#1a1c22' stroke='#40d8ff' stroke-width='2.5'/>" +
-      "<text id='mGear' x='100' y='76' text-anchor='middle' class='mB' style='font-size:22px;stroke-width:3px' fill='#ffd23a'>N</text>" +
-      "<text x='100' y='90' text-anchor='middle' style='font:700 8px Arial;fill:#fff;opacity:.85'>RPM x1000</text>" +
-      "<text id='mSpd' x='100' y='145' text-anchor='middle' class='mB' style='font-size:42px;stroke-width:4px' fill='#fff'>0</text>" +
-      "<text x='100' y='160' text-anchor='middle' class='mB' style='font-size:10px;stroke-width:2.5px' fill='#40d8ff'>KM/H</text>" +
-      "<rect x='70' y='166' width='60' height='4' rx='2' fill='rgba(0,0,0,.45)'/><rect id='mFuel' x='70' y='166' width='60' height='4' rx='2' fill='#40d8ff'/>" +
-      "</g><text id='mOff' x='100' y='118' text-anchor='middle' class='mB' style='font-size:12px;stroke-width:3px' fill='#9aa3ad'>ENGINE OFF</text></svg>";
+      "<circle cx='100' cy='100' r='99' fill='url(#mFace)'/>" +
+      segs + nums +
+      "<path d='" + arcD(140, 400, 60) + "' fill='none' stroke='rgba(255,255,255,.12)' stroke-width='3'/>" +
+      "<path id='mArc' d='" + arcD(140, 400, 60) + "' fill='none' stroke='url(#mSpG)' stroke-width='3.5' stroke-linecap='round' stroke-dasharray='0 999'/>" +
+      "<g id='mNeedle' transform='rotate(-135 100 100)'><path d='M98.2 100 L100 6 L101.8 100 Z' fill='#ff3b2a'/></g>" +
+      "<circle cx='100' cy='100' r='42' fill='rgba(8,10,14,.55)'/>" +
+      "<text id='mSpd' x='100' y='108' text-anchor='middle' class='mB' style='font-size:38px;stroke-width:3.5px;letter-spacing:-1px' fill='#fff'>0</text>" +
+      "<text x='100' y='121' text-anchor='middle' class='mB' style='font-size:8.5px;stroke-width:2px;letter-spacing:1.5px' fill='#40d8ff'>KM/H</text>" +
+      "<rect id='mGearBox' x='86' y='130' width='28' height='22' rx='5' fill='rgba(10,12,16,.8)' stroke='#ffd23a' stroke-width='1.6'/>" +
+      "<text id='mGear' x='100' y='147' text-anchor='middle' class='mB' style='font-size:17px;stroke-width:0' fill='#ffd23a'>N</text>" +
+      "<path d='" + arcD(52, 128, 98) + "' fill='none' stroke='rgba(255,255,255,.12)' stroke-width='4' stroke-linecap='round'/>" +
+      "<path id='mNit' d='" + arcD(52, 128, 98) + "' fill='none' stroke='#4cc8ff' stroke-width='4' stroke-linecap='round' stroke-dasharray='0 999'/>" +
+      "<text x='100' y='182' text-anchor='middle' class='mB' style='font-size:7px;stroke-width:1.6px;letter-spacing:1px' fill='#9fdcff'>N2O</text>" +
+      "<rect x='64' y='160' width='72' height='3' rx='1.5' fill='rgba(0,0,0,.45)'/><rect id='mFuel' x='64' y='160' width='72' height='3' rx='1.5' fill='#40d8ff'/>" +
+      "</g><text id='mOff' x='100' y='76' text-anchor='middle' class='mB' style='font-size:10px;stroke-width:3px' fill='#9aa3ad'>ENGINE OFF</text></svg>";
     (document.getElementById("wrap") || document.body).appendChild(el);
+    el._segs = []; for (let i = 0; i < M_SEG; i++) el._segs.push(el.querySelector("#mS" + i));
+    el._lit = -1;
     return el;
   }
+  const M_SPD_LEN = 60 * Math.PI * (260 / 180), M_NIT_LEN = 98 * Math.PI * (76 / 180);
   function gsTick(dt) {
     if (!gs.open || !gs.node) return;
     if (gs.drag === null) gs.rot += dt * 0.3;
@@ -13406,6 +13451,18 @@
     });
   }
   setTimeout(function () { farCullPass(); setInterval(farCullPass, 4000); }, 6000);
+  window.__busDbg = function () { try { const r = carModel && carModel.interior; const bb = function (n) { const b = n.getHierarchyBoundingVectors(true); return [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(function (v) { return +v.toFixed(2); }); };
+    return JSON.stringify({ cab: r ? bb(r) : null, model: carModel ? bb(carModel.holder) : null, body: [carBody.position.y, carBody.scaling.x, carBody.scaling.y].map(function (v) { return +v.toFixed(3); }), rootS: r ? [r.scaling.x, r.position.y] : null, dims: carDims, hold: carModel ? [carModel.holder.position.y, carModel.holder.scaling.x, carModel.holder.rotation.y] : null }); } catch (e) { return String(e); } };
+  window.__steerDbg = function () { try {
+    const sp = Math.hypot(st.vx, st.vz) || 1, fx = st.vx / sp, fz = st.vz / sp; car.computeWorldMatrix(true);
+    const cp = car.getAbsolutePosition(); let f = 0, nf = 0, r = 0, nr = 0, fa = 0;
+    modelWheels.forEach(function (w) { w.pivot.computeWorldMatrix(true); const p = w.pivot.getAbsolutePosition(), d = (p.x - cp.x) * fx + (p.z - cp.z) * fz; if (w.front) { f += d; nf++; fa += w.pivot.rotation.y; } else { r += d; nr++; } });
+    let hz = 0, hn = 0, tz = 0, tn = 0; const inv = carBody.getWorldMatrix().clone().invert();
+    (carModel ? carModel.meshes : []).forEach(function (m) { const nm = ((m.material && m.material.name) || "") + " " + m.name; const head = /head.?l|front.?l(i|a)|headlamp|lights?_?front|fr.?light/i.test(nm), tail = /tail|rear.?l(i|a)|brake.?l|backlight|stop.?l/i.test(nm); if (!head && !tail) return;
+      const c = BABYLON.Vector3.TransformCoordinates(m.getBoundingInfo().boundingBox.centerWorld, inv); if (head && !tail) { hz += c.z; hn++; } else if (tail && !head) { tz += c.z; tn++; } });
+    const nose = hn && tn ? +(hz / hn - tz / tn).toFixed(2) : null;
+    return JSON.stringify({ f: carModel && carModel.file, n: modelWheels.length, nose: nose, hn: hn, tn: tn, front: nf ? +(f / nf).toFixed(2) : null, rear: nr ? +(r / nr).toFixed(2) : null, frontYaw: nf ? +(fa / nf).toFixed(3) : null, steer: +(st.steer || 0).toFixed(3), vF: +(st.vF || 0).toFixed(1), turn: +(st.yawRate || 0).toFixed(3), h: +st.heading.toFixed(3) });
+  } catch (e) { return String(e); } };
   window.__activeList = function () { const out = []; scene.getActiveMeshes().forEach(function (m) { out.push(m); }); return out; };
   window.__farCull = function (on) { farCull.list.forEach(function (q) { try { q[0].removeLODLevel(null); if (on) q[0].addLODLevel(q[1], null); } catch (e) { /* */ } }); return farCull.list.length; };
 
