@@ -2,34 +2,232 @@
  "start": "?test=1&drive=thar3&hud=0&q=high",
  "shots": [
   {
-   "name": "t0",
-   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(60,100,0);window.WC_DEBUG.setCam(0);",
+   "name": "g000_start",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.setCam(0);",
    "wait": 45000,
-   "probe": "JSON.stringify(window.WC_DEBUG.env())"
+   "probe": "1"
   },
   {
-   "name": "n1_night",
-   "js": "window.WC_DEBUG.env(22,'Clear');",
-   "wait": 8000,
-   "probe": "JSON.stringify(window.WC_DEBUG.env())"
+   "name": "g001_ranger",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"car.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Ranger\",f:\"car.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
   },
   {
-   "name": "n2_rain",
-   "js": "window.WC_DEBUG.env(22,'Rain');window.__wet&&window.__wet(0.9);",
-   "wait": 20000,
-   "probe": "JSON.stringify(window.WC_DEBUG.env())"
+   "name": "g002_hatch",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/wagonr.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Hatch\",f:\"cars/wagonr.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
   },
   {
-   "name": "n3_rain_day",
-   "js": "window.WC_DEBUG.env(12,'Rain');window.__wet&&window.__wet(0.9);",
-   "wait": 10000,
-   "probe": "JSON.stringify(window.WC_DEBUG.env())"
+   "name": "g003_sedan",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/superb.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Sedan\",f:\"cars/superb.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
   },
   {
-   "name": "n4_perf",
-   "js": "window.WC_DEBUG.env(22,'Rain');",
-   "wait": 3000,
-   "probe": "window.WC_DEBUG.perf(6).then(function(r){return JSON.stringify({fps:r.fps,draw:r.drawCalls||r.draws,rt:r.rt});})"
+   "name": "g004_rsport",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/supra.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf R-Sport\",f:\"cars/supra.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g005_mini",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/mini800.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Mini 800\",f:\"cars/mini800.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g006_gt",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/gtsedan.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf GT Sedan\",f:\"cars/gtsedan.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g007_scorp",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/scorpn.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Scorp-N\",f:\"cars/scorpn.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g008_f1classic",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/mclarenf1.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf F1 Classic\",f:\"cars/mclarenf1.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g009_mcoupe",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/m4.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf M-Coupe Wide\",f:\"cars/m4.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g010_gtrlegend",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/m3gtr.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf GTR Legend\",f:\"cars/m3gtr.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g011_nineeleven",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/p911.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf 9-Eleven RS\",f:\"cars/p911.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g012_tourbo",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/tourbillon.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Tourbo X\",f:\"cars/tourbillon.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g013_fenomo",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/fenomeno.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Fenomo\",f:\"cars/fenomeno.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g014_siano",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/sian.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Siano Hybrid\",f:\"cars/sian.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g015_boltrack",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/bolide.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Bolt Track\",f:\"cars/bolide.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g016_f1long",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/f1gt.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf F1 Longtail\",f:\"cars/f1gt.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g017_f1racer",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/f1gtr.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf F1 Racer\",f:\"cars/f1gtr.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g018_gwagon",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/g63.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf G-Wagon 63\",f:\"cars/g63.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g019_royalew",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/s450.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Royale White\",f:\"cars/s450.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g020_royales",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/sclass.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Royale S\",f:\"cars/sclass.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g021_pone",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/p1.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf P-One\",f:\"cars/p1.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g022_tuatar",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/tuatara.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Tuatar\",f:\"cars/tuatara.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g023_tridentgt3",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/mgt3.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Trident GT3\",f:\"cars/mgt3.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g024_thar3",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/thar.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Thar 4x4\",f:\"cars/thar.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g025_balen",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/baleno.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Balen\",f:\"cars/baleno.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g026_safar",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/safari.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Safar\",f:\"cars/safari.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g027_ciazo",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/ciaz.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Ciazo\",f:\"cars/ciaz.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g028_fortun",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/fortuner.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Fortun\",f:\"cars/fortuner.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g029_supralbw",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"cars/supralb.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf R-Sport LB\",f:\"cars/supralb.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g030_vulkan",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/vulcan.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Vulkan GT\",f:\"veh/vulcan.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g031_formularc",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/racecar12.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Formula RC\",f:\"veh/racecar12.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g032_cyberx",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/cyber_car.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Cyber X\",f:\"veh/cyber_car.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g033_gblack",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/g63b.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf G-Wagon Black\",f:\"veh/g63b.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g034_wcab",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/taxi.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf City Cab\",f:\"veh/taxi.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g035_wpatrol",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/policecar.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Patrol Car\",f:\"veh/policecar.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g036_wambu",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/ambulance1.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf Ambulance\",f:\"veh/ambulance1.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
+  },
+  {
+   "name": "g037_wbus",
+   "js": "window.WC_DEBUG.look(null);window.WC_DEBUG.drive([]);window.WC_DEBUG.tp(-170,-330,0.6);window.WC_DEBUG.carFile(\"veh/bus_nagoya.glb\");setTimeout(function(){var d=window.WC_DEBUG.drive([]);var Lc=(d&&d.len)||4.6;var k=Math.max(5.5,Lc*1.25+1.5);var y=d.y||0;var h=0.6;window.WC_DEBUG.look([-170+Math.sin(h+0.6)*k,y+1.0+Lc*0.12,-330+Math.cos(h+0.6)*k,-170,y+0.6,-330]);},10500);",
+   "wait": 13000,
+   "probe": "JSON.stringify({n:\"Wolf City Bus\",f:\"veh/bus_nagoya.glb\",m:window.WC_DEBUG.drive([]).model,fin:window.WC_DEBUG.drive([]).finish})"
   }
  ]
 }
