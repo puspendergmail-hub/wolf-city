@@ -11441,6 +11441,8 @@
     lastStream = -10;
     if (!thumbs.base) setTimeout(makeThumbs, 1500);
     try { if (window.WC_ADS) window.WC_ADS.showBanner(); } catch (e) { /* */ }
+    // daily reward pops up by itself once a day when the game is opened
+    if (!showMenu._daily && Date.now() - (save.lastDaily || 0) > 20 * 3600 * 1000 && !/[?&]test=1/.test(location.search)) { showMenu._daily = true; setTimeout(function () { try { if (inMenu) openDaily(); } catch (e) { /* */ } }, 1500); }
   }
   function hideMenu() {
     inMenu = false;
@@ -12317,11 +12319,9 @@
     { id: "rangergt", name: "Wolf Ranger GT", file: "car.glb", len: 4.8, price: 18000, cur: "gold", speed: 1.12, accel: 1.2, grip: 1.08, paint: "#b3121a", desc: "Fast and sporty" },
     { id: "black", name: "Ranger Black Edition", file: "car.glb", len: 4.8, price: 50, cur: "dia", speed: 1.28, accel: 1.45, grip: 1.18, paint: "#0b0b0d", desc: "Premium SUV" }
   ];
-  // TESTING: enough gold and diamonds to buy every car (topped up once per test build)
-  (function () {
-    let g = 0, d = 0; CARS.forEach(function (c) { if (c.cur === "dia") d += c.price || 0; else g += c.price || 0; });
-    if (save.testFill !== 2) { save.testFill = 2; save.gold = Math.max(save.gold || 0, Math.ceil(g * 1.3)); save.dia = Math.max(save.dia || 0, Math.ceil(d * 1.3)); writeSave(); }
-  })();
+  // the old testing top-up (enough gold and diamonds to buy every car) is gone: players earn money by playing and from
+  // the daily reward. A save that got that top-up goes back to the normal starting money once (cars already bought stay)
+  if (save.testFill === 2 && !save.fillReset) { save.fillReset = 1; save.gold = 5000; save.dia = 20; writeSave(); }
   if (save.car === "rangerrs") save.car = "rangergt";
   // every player starts with a home (the one-floor Wolf Hill Mansion) and a black Thar in its garage
   save.cars = save.cars || ["thar3"];
