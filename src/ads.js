@@ -1,5 +1,6 @@
 // Google AdMob ads (only inside the Android app; in a browser nothing happens).
-// - Banner: only on the main menu screen, never while driving or walking.
+// - Banner: only on the main menu screen, a plain 320x50 banner at the top centre (no black side bars, away from the
+//   BUY buttons at the bottom), never while driving or walking.
 // - Interstitial: at a natural break, when a mission ends, at most once every 4 minutes.
 // - Rewarded: the player chooses to watch an ad to double a mission reward.
 // The TEST app uses Google's test ads (window.WC_PROD is not set there); the Play Store build uses the real ad units.
@@ -40,7 +41,7 @@
     A.wantBanner = true;
     const ad = plugin(); if (!ad || !A.ready || A.bannerOn) return;
     A.bannerOn = true;
-    ad.showBanner({ adId: IDS.banner, adSize: "ADAPTIVE_BANNER", position: "BOTTOM_CENTER", margin: 0, isTesting: TESTING }).catch(function (e) { A.bannerOn = false; log("banner " + e); });
+    ad.showBanner({ adId: IDS.banner, adSize: "BANNER", position: "TOP_CENTER", margin: 0, isTesting: TESTING }).catch(function (e) { A.bannerOn = false; log("banner " + e); });
   }
   function hideBanner() {
     A.wantBanner = false;

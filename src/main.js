@@ -277,7 +277,8 @@
     // more aircraft and props
     a340: { f: "air/a340.glb", len: 75 }, yacht: { f: "sea/yacht.glb", len: 42.4 }, speedboat: { f: "sea/speedboat.glb", len: 11.35 }, jetski: { f: "sea/jetski.glb", len: 3.83 }, submarine: { f: "sea/submarine.glb", len: 36, flip: true }, cargoship: { f: "sea/cargoship.glb", len: 157.07 }, heli1: { f: "air/heli1.glb", len: 13, anim: true }, helipadM: { f: "props/helipad.glb", len: 0, scale: 1.3 },
     bumpM: { f: "props/bump.glb", len: 0, scale: 1.22 }, milbase: { f: "army/milbase.glb", len: 0, scale: 3.5 }, busstopM: { f: "city/busstop.glb", len: 6 },
-    md84b: { f: "army/md84.glb", len: 6.6 }, whBig: { f: "army/warehouse_big.glb", len: 60 }, whSmall: { f: "army/warehouse_small.glb", len: 24 },
+    md84b: { f: "army/md84.glb", len: 6.6 }, whBig: { f: PHONE ? "army/warehouse_small.glb" : "army/warehouse_big.glb", len: 60 },   // phones: the lighter hangar model, stretched to the same size
+    whSmall: { f: "army/warehouse_small.glb", len: 24 },
     garageCar: { f: "army/garage_car.glb", len: 30 }, milpack: { f: "army/milpack.glb", len: 0, scale: 1.5 }, rc14: { f: "veh/rc14.glb", len: 4.6, flip: true },
     watchtower: { f: "props/watchtower.glb", len: 0, scale: 1.6 }, guardA: { f: "army/army1.glb", len: 0, scale: 0.72 }, guardB: { f: "army/army3.glb", len: 0, scale: 0.72 }, hangar: { f: "props/hangar.glb", len: 0, scale: 2.0 }
   };
@@ -6628,7 +6629,11 @@
       c.tries = (c.tries || 0) + 1;
       if (c.tries <= 2) setTimeout(function () { if (c.state === "error") { c.state = "queued"; loadQueue.push(c); pumpQueue(); } }, 15000 * c.tries);
     })
-      .then(function () { loadingNow = false; lastStream = -10; pumpQueue(); });
+      .then(function () {
+        // phones: a short pause between building loads, so the small hitch each load causes is spread out instead of
+        // several landing back to back while driving
+        setTimeout(function () { loadingNow = false; lastStream = -10; pumpQueue(); }, PHONE ? 700 : 0);
+      });
   }
   // Glass from glTF models that uses "transmission" makes Babylon draw the whole scene a second time every frame
   // (an "opaque scene" picture that the glass bends). The same glass is shown as see-through (alpha) glass instead:
