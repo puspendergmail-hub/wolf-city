@@ -1,0 +1,3 @@
+log: BJS - [05:45:09]: Babylon.js v9.40.0 - WebGL2
+log: BJS - [05:47:06]: Babylon.js v9.40.0 - WebGL2
+PROBE g000_start: 1
