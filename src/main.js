@@ -9053,6 +9053,7 @@
   })();
   const mini = document.getElementById("mini");
   const mctx = mini.getContext("2d");
+  let mapPin = null, pinBeam = null;   // your own map pin (set by tapping the big map)
   function drawMarkerIcons(ctx, toScreen, size) {
     markers.forEach(function (o) {
       const p = toScreen(o.data.x, o.data.z);
@@ -9078,6 +9079,13 @@
       const k = d > r ? r / d : 1;
       return [S / 2 + sx * k, S / 2 + sy * k];
     }, 7);
+    if (mapPin) {   // your own map pin: red dot, kept on the edge when it is far away
+      const dx = (mapPin.x - P0.x) / MPP * zoom, dy = -(mapPin.z - P0.z) / MPP * zoom;
+      let sx = dx * Math.cos(rot) - dy * Math.sin(rot), sy = dx * Math.sin(rot) + dy * Math.cos(rot);
+      const r = S / 2 - 10, d = Math.hypot(sx, sy); if (d > r) { sx *= r / d; sy *= r / d; }
+      mctx.fillStyle = "#ff2d55"; mctx.beginPath(); mctx.arc(S / 2 + sx, S / 2 + sy, 8, 0, 6.283); mctx.fill(); mctx.strokeStyle = "#fff"; mctx.lineWidth = 2; mctx.stroke();
+      if (Math.hypot(mapPin.x - P0.x, mapPin.z - P0.z) < 12) { clearPin(); toast("📍 You reached your map pin"); }
+    }
     if (job) {
       const tg = job.type === "taxi" && job.stage === 0 ? job.from : job.to;
       const dx = (tg.x - me().x) / MPP * zoom, dy = -(tg.z - me().z) / MPP * zoom;
@@ -9105,9 +9113,59 @@
     ctx.fillStyle = "#ffcc00"; ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(11, 12); ctx.lineTo(0, 6); ctx.lineTo(-11, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
+    if (mapPin) { const q = ts(mapPin.x, mapPin.z); ctx.fillStyle = "#ff2d55"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q[0], q[1] - 18, 12, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(q[0] - 7, q[1] - 10); ctx.lineTo(q[0], q[1]); ctx.lineTo(q[0] + 7, q[1] - 10); ctx.fill(); }
+    if (!bigmap.style.display || bigmap.style.display === "none") { mapView.s = 1; mapView.x = 0; mapView.y = 0; applyMapView(); }
     bigmap.style.display = "flex";
   }
   mini.addEventListener("click", openBigMap);
+  // ---- map pin + zoom with fingers: pinch to zoom (1x-6x), drag to move, tap a place to drop a pin (tap the pin again
+  // to remove it). The pin shows on the big map, on the minimap and as a tall red light in the world ----
+  const mapView = { s: 1, x: 0, y: 0 };
+  function applyMapView() { bigc.style.transformOrigin = "50% 50%"; bigc.style.transform = "translate(" + mapView.x + "px," + mapView.y + "px) scale(" + mapView.s + ")"; }
+  function clearPin() { mapPin = null; if (pinBeam) pinBeam.setEnabled(false); }
+  function setPin(x, z) {
+    mapPin = { x: x, z: z };
+    if (!pinBeam) {
+      pinBeam = BABYLON.MeshBuilder.CreateCylinder("pinBeam", { height: 120, diameterTop: 1.2, diameterBottom: 2.2, tessellation: 10 }, scene);
+      const m = new BABYLON.StandardMaterial("pinBeamM", scene); m.emissiveColor = new BABYLON.Color3(1, 0.15, 0.3); m.disableLighting = true; m.alpha = 0.45;
+      pinBeam.material = m; pinBeam.isPickable = false;
+    }
+    pinBeam.position.set(x, W.groundH(x, z) + 60, z); pinBeam.setEnabled(true);
+    const p = me(); toast("📍 Pin set · " + Math.round(Math.hypot(x - p.x, z - p.z)) + " m away");
+  }
+  (function () {
+    const tp = {}; let pinch = null, drag = null, tapStart = null;
+    function mapToWorld(cx, cy) {
+      const r = bigc.getBoundingClientRect();
+      const u = (cx - r.left) / r.width, v = (cy - r.top) / r.height;
+      if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+      return { x: u * MAP_PX * MPP - W.HALF, z: W.HALF - v * MAP_PX * MPP };
+    }
+    bigc.style.touchAction = "none";
+    bigc.addEventListener("pointerdown", function (e) {
+      tp[e.pointerId] = { x: e.clientX, y: e.clientY }; try { bigc.setPointerCapture(e.pointerId); } catch (er) { /* */ }
+      const ids = Object.keys(tp);
+      if (ids.length === 1) { drag = { x: e.clientX, y: e.clientY, vx: mapView.x, vy: mapView.y }; tapStart = { x: e.clientX, y: e.clientY, t: performance.now() }; }
+      else if (ids.length === 2) { const a = tp[ids[0]], b = tp[ids[1]]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: mapView.s }; drag = null; tapStart = null; }
+    });
+    bigc.addEventListener("pointermove", function (e) {
+      if (!tp[e.pointerId]) return; tp[e.pointerId] = { x: e.clientX, y: e.clientY };
+      const ids = Object.keys(tp);
+      if (pinch && ids.length >= 2) { const a = tp[ids[0]], b = tp[ids[1]]; mapView.s = Math.max(1, Math.min(6, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / Math.max(10, pinch.d))); applyMapView(); }
+      else if (drag) { mapView.x = drag.vx + e.clientX - drag.x; mapView.y = drag.vy + e.clientY - drag.y; applyMapView(); }
+    });
+    function up(e) {
+      const was = tp[e.pointerId]; delete tp[e.pointerId];
+      if (Object.keys(tp).length < 2) pinch = null;
+      if (tapStart && was && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 350) {
+        const w = mapToWorld(e.clientX, e.clientY);
+        if (w) { if (mapPin && Math.hypot(w.x - mapPin.x, w.z - mapPin.z) < 40 / mapView.s) { clearPin(); toast("Pin removed"); } else setPin(w.x, w.z); openBigMap(); }
+      }
+      if (!Object.keys(tp).length) { drag = null; tapStart = null; }
+    }
+    bigc.addEventListener("pointerup", up); bigc.addEventListener("pointercancel", up);
+    bigc.addEventListener("wheel", function (e) { e.preventDefault(); mapView.s = Math.max(1, Math.min(6, mapView.s * (e.deltaY < 0 ? 1.15 : 0.87))); applyMapView(); }, { passive: false });
+  })();
   document.getElementById("mapclose").addEventListener("click", function () { bigmap.style.display = "none"; });
 
   // ---------- Markers: buy houses, gun shop, jobs ----------
@@ -11307,6 +11365,15 @@
       W.addCollider(my.col = { x: x, z: z, hw: 1.0, hd: 2.3, kind: "car" });
     }).catch(function (e) { console.warn("spare", e); });
   }
+  // a car chosen in the garage while out in the city is parked at Wolf Hill Mansion (walk up to it and press DRIVE);
+  // it also gets a map pin so it is easy to find
+  function parkAtMansion(c) {
+    const X = W.MANSION.x + 18, Z = W.MANSION.z - 17 + 11;
+    placeSpare(c.id, X, Z, Math.PI / 2);
+    try { closeGarageShop(); } catch (e) { /* */ }
+    setPin(X, Z);
+    toast("🏡 " + c.name + " is parked at Wolf Hill Mansion");
+  }
   function nearSpare() { return spare && spare.node && mode === "foot" && Math.hypot(pl.x - spare.x, pl.z - spare.z) < 4.5 ? spare : null; }
   function takeSpare() {
     const sp = spare, oldId = save.car, ox = st.x, oz = st.z, oh = st.heading;
@@ -11768,12 +11835,24 @@
     const B = gs.el.querySelector("#gsBtns");
     B.innerHTML = (own ? (save.car === c.id ? "<button class='gb gray'>✔ IN USE</button>" : "<button class='gb green' id='gsUse'>🚗 DRIVE</button>") + "<button class='gb yel' id='gsTune'>🔧 TUNING</button>"
         : "<button class='gb yel' id='gsBuy'>" + (c.cur === "dia" ? "💎 " + c.price : "🪙 " + (c.price || 0).toLocaleString()) + "</button>");
-    const use = B.querySelector("#gsUse"); if (use) use.onclick = function () { save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); toast("🚗 Ready to drive"); gsSelect(c); };
+    const use = B.querySelector("#gsUse"); if (use) use.onclick = function () {
+      if (!inMenu && !mission) { parkAtMansion(c); return; }
+      save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); toast("🚗 Ready to drive"); gsSelect(c);
+    };
     const tune = B.querySelector("#gsTune"); if (tune) tune.onclick = function () { if (save.car !== c.id) { save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); } closeGarageShop(); openModify(); };
     const buy = B.querySelector("#gsBuy"); if (buy) buy.onclick = function () {
       if (c.cur === "dia") { if (save.dia < c.price) { toast("Not enough diamonds"); return; } save.dia -= c.price; }
       else { if (save.gold < (c.price || 0)) { toast("Not enough gold"); return; } save.gold -= c.price || 0; }
-      save.cars.push(c.id); save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); toast("🎉 It's yours!"); gsSelect(c);
+      save.cars.push(c.id);
+      // bought out in the city: at a dealership the car waits outside on its SALE bay; anywhere else it is parked at the mansion
+      if (!inMenu && !mission) {
+        const p = me(); let best = null, bd = 260;
+        (W.dealers || []).forEach(function (d) { const dd = Math.hypot(d.x - p.x, d.z - p.z); if (dd < bd && d.sale && d.sale.length) { bd = dd; best = d; } });
+        writeSave();
+        if (best) { closeGarageShop(); deliverCar(best, c); toast("🎉 " + c.name + " is yours! It is waiting outside the showroom"); return; }
+        parkAtMansion(c); return;
+      }
+      save.car = c.id; save.mod = modsFor(c); writeSave(); applyCar(); toast("🎉 It's yours!"); gsSelect(c);
     };
     // paint swatches for owned cars (used when you drive it)
     const P = gs.el.querySelector("#gsPaint"); P.innerHTML = "";
