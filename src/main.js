@@ -9156,6 +9156,7 @@
     });
     function up(e) {
       const was = tp[e.pointerId]; delete tp[e.pointerId];
+      window.__tapDbg = { was: !!was, ts: !!tapStart, dt: tapStart ? performance.now() - tapStart.t : -1, w: mapToWorld(e.clientX, e.clientY) };
       if (Object.keys(tp).length < 2) pinch = null;
       if (tapStart && was && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 450) {
         const w = mapToWorld(e.clientX, e.clientY);
