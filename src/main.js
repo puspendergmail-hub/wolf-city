@@ -9157,7 +9157,7 @@
     function up(e) {
       const was = tp[e.pointerId]; delete tp[e.pointerId];
       if (Object.keys(tp).length < 2) pinch = null;
-      if (tapStart && was && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 350) {
+      if (tapStart && was && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10 && performance.now() - tapStart.t < 450) {
         const w = mapToWorld(e.clientX, e.clientY);
         if (w) { if (mapPin && Math.hypot(w.x - mapPin.x, w.z - mapPin.z) < 40 / mapView.s) { clearPin(); toast("Pin removed"); } else setPin(w.x, w.z); openBigMap(); }
       }
