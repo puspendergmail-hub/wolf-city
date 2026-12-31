@@ -8806,7 +8806,7 @@
     if (q.shadows) {
       if (!reuseShadow) shadowGen = new BABYLON.ShadowGenerator(shSize, sun);   // the shadow area is only 28 m around you: 1024 looks the same on a phone screen
       shadowGen.usePercentageCloserFiltering = true;
-      shadowGen.filteringQuality = mobile ? BABYLON.ShadowGenerator.QUALITY_MEDIUM : BABYLON.ShadowGenerator.QUALITY_HIGH;
+      shadowGen.filteringQuality = mobile ? BABYLON.ShadowGenerator.QUALITY_LOW : BABYLON.ShadowGenerator.QUALITY_HIGH;
       shadowGen.bias = 0.002; shadowGen.normalBias = 0.03;
       sun.autoUpdateExtends = false;
       sun.orthoLeft = -14; sun.orthoRight = 14; sun.orthoTop = 14; sun.orthoBottom = -14;
@@ -12395,7 +12395,7 @@
     }
     return BABYLON.Mesh.MergeMeshes(P, true, true, undefined, false, true);
   }
-  const TRAFFIC_N = 20;
+  const TRAFFIC_N = PHONE ? 12 : 20;
   const traffic = [];
   (function () {
     const colors = ["#d8d8d8", "#1a1a1a", "#8a1010", "#14306e", "#6b6f74", "#c9a227", "#f2f2f2", "#2d5a27"];
@@ -12754,8 +12754,11 @@
   }
   // traffic gets real models (the old box cars stay as a fallback until a model is ready)
   // city cars (first TRAFFIC_N), then the highway / mountain cars use HWY_MODELS; buses stop at the bus stops
-  const TRAFFIC_MODELS = ["taxi", "m5cs", "busA", "police", "escalade", "ambulance", "ghost", "busC", "rrsport", "taxi", "gblack", "busB", "m5cs", "vulkan", "escalade", "rrsport", "police", "taxi", "ghost", "m5cs"];
-  const HWY_MODELS = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "m5cs", "m5cs", "escalade", "rrsport", "ghost", "armytruck"];
+  const TRAFFIC_MODELS_ALL = ["taxi", "m5cs", "busA", "police", "escalade", "ambulance", "ghost", "busC", "rrsport", "taxi", "gblack", "busB", "m5cs", "vulkan", "escalade", "rrsport", "police", "taxi", "ghost", "m5cs"];
+  const HWY_MODELS_ALL = ["gblack", "bus", "taxi", "vulkan", "escalade", "busB", "m5cs", "m5cs", "escalade", "rrsport", "ghost", "armytruck"];
+  // phones keep only five traffic models in memory (the same five repeat); computers keep the full mix
+  const TRAFFIC_MODELS = PHONE ? ["taxi", "m5cs", "police", "escalade", "busA", "taxi", "m5cs", "escalade", "police", "taxi", "m5cs", "escalade"] : TRAFFIC_MODELS_ALL;
+  const HWY_MODELS = PHONE ? ["taxi", "m5cs", "escalade", "busA", "m5cs", "taxi"] : HWY_MODELS_ALL;
   setTimeout(function () {
     traffic.forEach(function (t, i) {
       const key = t.path ? HWY_MODELS[i % HWY_MODELS.length] : TRAFFIC_MODELS[i % TRAFFIC_MODELS.length];
@@ -13863,9 +13866,16 @@
       }
     } catch (e) { /* */ }
   });
+  // phones draw a steady 30 frames a second instead of chasing 60: half the work per second, so the phone stays cooler
+  // (a hot phone slows itself down after a few minutes, which showed up as the game stalling) and frame times stay even
+  let lastFrameT = performance.now();
+  const FRAME_MIN = PHONE && !/[?&]fps60=1/.test(location.search) ? 1000 / 31 : 0;
   engine.runRenderLoop(function () {
     if (window.WC_REC) return;
-    tick(Math.min(engine.getDeltaTime() / 1000, 0.05));
+    const now = performance.now();
+    if (FRAME_MIN && now - lastFrameT < FRAME_MIN) return;
+    const dtMs = now - lastFrameT; lastFrameT = now;
+    tick(Math.min(dtMs / 1000, 0.05));
   });
   let camInside = false;
   function tick(dt) {
