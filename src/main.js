@@ -13620,6 +13620,7 @@
     const act = scene.getActiveMeshes().data.filter(function (m) { return m && m.name === "lampsB"; }).length;
     const near = W.lamps.slice().sort(function (a, b) { return Math.hypot(a.x - st.x, a.z - st.z) - Math.hypot(b.x - st.x, b.z - st.z); })[0];
     return JSON.stringify({ meshes: ms.length, inst: n, enabled: en, active: act, total: W.lamps.length, near: near ? [near.x, near.z] : null }); };
+  window.__pin = function () { return JSON.stringify({ pin: mapPin, beam: !!(pinBeam && pinBeam.isEnabled()) }); };
   window.__activeList = function () { const out = []; scene.getActiveMeshes().forEach(function (m) { out.push(m); }); return out; };
   window.__farCull = function (on) { farCull.list.forEach(function (q) { try { q[0].removeLODLevel(null); if (on) q[0].addLODLevel(q[1], null); } catch (e) { /* */ } }); return farCull.list.length; };
 
